@@ -17,7 +17,7 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (MlS)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
-def state : TblState := overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (ThirdCombinedSmallCryptoTable.state) (nm "op_call") 3720300311901354419028417203316941574989008226) (nm "op_callcode") 3719165470207101378831428095166049651992375063) (nm "op_create") 3720833534370554044964513759280715502183578669) (nm "op_create2") 3720659309798634747843880808826460979739226278) (nm "op_delegatecall") 3718990565070448239833867812134210644401464166) (nm "op_staticcall") 3718990565070448239833867812134210644401464166) (nm "op_blobbasefee") 23819765684465692452858632921869671465798) (nm "op_selfdestruct") 1844330429573488884506921088148857808018945
+def state : TblState := overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (ThirdCombinedSmallCryptoTable.state) (nm "op_call") 49374290877566937908661064514731758431126817) (nm "op_callcode") 48239449183313897711671956363839835434493654) (nm "op_create") 49907513346766563844757620478505685625697260) (nm "op_create2") 49733288774847266724124670024251163181344869) (nm "op_delegatecall") 48064544046660758714111673332000827843582757) (nm "op_staticcall") 48064544046660758714111673332000827843582757) (nm "op_blobbasefee") 23819765684465692452858632921869671465798) (nm "op_selfdestruct") 1844330429573488884506921088148857808018945
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state := overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (ThirdCombinedSmallCryptoTable.sound) BlsCompactOpCall.op_cost) BlsCompactOpCallcode.op_cost) BlsCompactOpCreate.op_cost) BlsCompactOpCreate2.op_cost) BlsCompactOpDelegatecall.op_cost) BlsCompactOpStaticcall.op_cost) U256DivmodBound.op_blobbasefee_cost) CompactSelfdestruct.cost
 
@@ -38,7 +38,7 @@ def odTab : List MlS := [nm "op_stop", nm "op_add", nm "op_mul", nm "op_sub", nm
   nm "op_call", nm "op_callcode", nm "op_return", nm "op_delegatecall", nm "op_create2",
   nm "op_staticcall", nm "op_revert", nm "op_selfdestruct"]
 
-def bound : Nat := 3720833534370554044964513759280715502183578669
+def bound : Nat := 49907513346766563844757620478505685625697260
 def tabLe (names : List MlS) : Bool := names.all fun n => match state.1.lookup n with
   | some b => Nat.ble b bound
   | none => false

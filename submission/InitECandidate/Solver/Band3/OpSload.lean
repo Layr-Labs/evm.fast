@@ -1,4 +1,6 @@
 import InitECandidate.Solver.Band3.OpAux
+import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
 
 /-!
@@ -212,13 +214,13 @@ theorem tgt_eval {s : State σ} {Γ : Gam} {p : Ptrs} (hA : OpA s Γ p) {v : Val
 /-! ## The cost -/
 
 def bTb : Nat := 20
-def bIw : Nat := 239807672958224171027
-def bWsk : Nat := 340282366920938464588625995928050860146
-def oslSufB : Nat := 73786976294838206474
+def bIw : Nat := 18446744486026412147
+def bWsk : Nat := 36893490415161836170
+def oslSufB : Nat := 137438953514
 
 set_option cbv.maxSteps 4000000000 in
 theorem oslSuf_cost : Cost σ guestCtx oslSuf oslSufB :=
-  cost_guest_of_costA (by decide_cbv)
+  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
 
 theorem cs_pop : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "stack_pop")
     ⟨[], [], [], false⟩ stopCaps :=
@@ -325,7 +327,7 @@ theorem osl_condCost {M : Nat}
     refine costP_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
       (PreC := fun _ _ => True) cs_iw
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "is_warm_storage_key") (B := bIw) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "is_warm_storage_key") (B := bIw) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p hG _ hA vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
@@ -354,7 +356,7 @@ theorem osl_condCost {M : Nat}
         (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")]) (1 + bWsk + 0) :=
       costP_callD_S (sg := ⟨[.any, .any], [], [], true⟩) (PreC := fun _ _ => True)
         (Inv.calleeCostP_of_calleeCost
-          (Wire.calleeCost_guest (f := nm "warm_storage_key") (B := bWsk) rfl))
+          (InitECandidate.Solver.Tight.tFind_cost (f := nm "warm_storage_key") (B := bWsk) (by decide_cbv)))
         (fun _ _ _ _ _ _ => trivial)
     have wskH : Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ))
         (AuxL [(nm "key", 32), (nm "target", 20)]))

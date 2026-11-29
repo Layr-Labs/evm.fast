@@ -1,4 +1,6 @@
 import InitECandidate.Solver.MemSafe.Wg.CostGpr2
+import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.AddrDec.Rule
 
 /-!
 # Wg: the cost of `process_general_purpose_requests` (`HypGprCost`)
@@ -20,10 +22,33 @@ open InitECandidate.Solver.MemSafe.Eb
 
 variable {σ : Type}
 
-/-- The analyzer's bound of the two nested loops (`gprS8`). -/
-def bGprLoop : Nat := 269915374621627272904488359409093887002587017596876441518170
+/-- One log of the inner loop, after its strided load (analyzer over the tight table). -/
+abbrev bG16 : Nat := 202914185910316695896
 
-theorem costFin_gprS8 : costFin gprS8 = some bGprLoop := by decide_cbv
+theorem cost_g16 : Cost σ guestCtx gprS16 bG16 :=
+  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+
+/-- The log loop `while j < nl { var log = lds 1 (lp + j * 8); ... }` loads a strided mapped word in
+every completed iteration (`AddrDec.cost_while_ld`). -/
+theorem cost_g14 : Cost σ guestCtx gprS14 ((2 ^ 35 + 9) * (bG16 + 1)) := by
+  unfold gprS14 gprS15
+  exact InitECandidate.Solver.AddrDec.cost_while_ld (x := nm "log") (base := nm "lp") (i := nm "j") (k := 8)
+    (by decide) (by decide) (cost_dec cost_g16) (by decide_cbv) (by decide_cbv)
+
+/-- The bound of the two nested loops (`gprS8`): the receipt loop has the same strided-load shape. -/
+abbrev bGprLoop : Nat := (2 ^ 35 + 9) * (((2 ^ 35 + 9) * (bG16 + 1) + 0) + 1)
+
+theorem g9_steps : stepsB (nm "i") true gprS9 = true := by decide_cbv
+theorem g9_keeps : keepsB (nm "rp") gprS9 = true := by decide_cbv
+
+theorem cost_g10 : Cost σ guestCtx gprS10 ((2 ^ 35 + 9) * (bG16 + 1) + 0) := by
+  unfold gprS10 gprS11 gprS12 gprS13
+  exact cost_dec (cost_dec (cost_dec (cost_seq cost_g14 (cost_assign _ _ _))))
+
+theorem cost_gprS8 : Cost σ guestCtx gprS8 ((2 ^ 35 + 9) * (((2 ^ 35 + 9) * (bG16 + 1) + 0) + 1)) :=
+  InitECandidate.Solver.AddrDec.cost_while_ld (c := .cmp .less (lv (nm "i")) (lv (nm "nr")))
+    (x := nm "logs") (base := nm "rp") (i := nm "i") (k := 8) (rest := gprS10)
+    (by decide) (by decide) (cost_dec cost_g10) g9_steps g9_keeps
 
 /-- The cost of the four system calls and their appends. -/
 def bGprTail (Bcsr : Nat) : Nat :=

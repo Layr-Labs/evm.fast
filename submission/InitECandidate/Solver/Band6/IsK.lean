@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band6.GptsK
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Band5.Idx
 
 set_option autoImplicit false
@@ -85,7 +86,7 @@ theorem isk_condCost
     -- `memcpy(kb + 8, addr, 20)`
     refine costP_seq_callD_SG (Aux' := AIK ADDR KEY) (PreC := fun _ _ => True) cs_mc (by decide_cbv)
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "memcpy") (B := bMc) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMc) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 hG0 hp0 hA0 vs0 hvs0 callee0 => by
         obtain ⟨K, hKl, hKb⟩ := hA0.1
@@ -96,7 +97,7 @@ theorem isk_condCost
     -- `memcpy(kb + 28, key, 32)`
     refine costP_seq_callD_SG (Aux' := AIK ADDR KEY) (PreC := fun _ _ => True) cs_mc (by decide_cbv)
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "memcpy") (B := bMc) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMc) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 hG0 hp0 hA0 vs0 hvs0 callee0 => by
         obtain ⟨K, hKl, hKb⟩ := hA0.1
@@ -107,7 +108,7 @@ theorem isk_condCost
     -- `var m = htab_get(bal_idx_stor, kb)`
     refine costP_decCall_SG (Aux' := AIK ADDR KEY) (PreC := fun _ _ => True) cs_get (by decide_cbv)
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "htab_get") (B := bGet) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 _ _ _ vs0 hvs0 callee0 =>
         ⟨hargs_any (by simp) rfl hvs0, reqOK_nil⟩)

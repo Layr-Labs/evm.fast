@@ -8,12 +8,12 @@ namespace BlsCompactStart
 open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
-private def small : TblState := ([(nm "frame_exception", 2), (nm "frame_prologue", 3716534747227113443991194369720429280790171258)], [], [])
+private def small : TblState := ([(nm "frame_exception", 2), (nm "frame_prologue", 45608726203325962871438230918219464232289849)], [], [])
 private theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
   unfold small
   exact overrideCost_sound (overrideCost_sound stateSound_empty BlsCompactFrame.prologue_cost)
     (CompactCostReplay.accepted (f := nm "frame_exception") (B := 2) (by decide_cbv))
-theorem start_cost {σ : Type} : CalleeCost σ guestCtx (nm "frame_start") 3716534747227113443991194369720429280790171262 :=
+theorem start_cost {σ : Type} : CalleeCost σ guestCtx (nm "frame_start") 45608726203325962871438230918219464232289853 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_frame_start) small_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 581) (by decide)) ⟨_, rfl⟩)
     (by decide_cbv)
