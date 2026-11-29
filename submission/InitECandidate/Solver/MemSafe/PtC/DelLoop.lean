@@ -34,7 +34,7 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
     | some (.val (.word x)) => dw.toNat - x.toNat
     | _ => 0
   have hB := bloc_tl K.A ref Z (O := O)
-  have hcnt : dw.toNat ≤ 2 ^ 32 := hdw ▸ hF.cnt
+  have hcnt : dw.toNat ≤ 4127616 := hdw ▸ hF.liveCount
   have hdc (x : BitVec 64) :
       (En.set (nm "i") (.val (.word x))) (nm "dcap") = some (.val (.word dw)) := by
     rw [env_set_ne _ _ (by decide)]
@@ -56,7 +56,7 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
       HN (P x) ptS179 (P (x + BitVec.ofNat 64 1)) :=
     hn_delBody hF (hdw ▸ hx) hdel hs
   refine Inv.CostP.pre (P := I)
-    (AcceptedExactWhileCost.costP_while_exact (I := I) μ (2 ^ 32)
+    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 4127616
       (fun s ⟨x, hx, hp⟩ => ⟨x, hx, pag_decClock hB hp⟩)
       (fun _ => rfl) (Inv.costP_of_cost CompactDeletionBody.body_cost) ?_ ?_ ?_ ?_)
     (fun s _ hp => ⟨0, Nat.zero_le _, hp⟩)

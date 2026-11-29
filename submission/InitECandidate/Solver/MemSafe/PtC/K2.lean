@@ -47,7 +47,7 @@ def tbl (f : MlS) : Nat :=
 def deletionBodyPrice : Nat := 184433042994110756371157730629381081077024
 
 /-- The deletion table's typed count bounds the number of iterations. -/
-def deletionLoopPrice : Nat := 2 ^ 32 * (deletionBodyPrice + 1)
+def deletionLoopPrice : Nat := 4127616 * (deletionBodyPrice + 1)
 
 /-- Identify the deletion loop guard in the transaction spine. The cost walk
     establishes its conditional price at the typed load of `dcap`. -/

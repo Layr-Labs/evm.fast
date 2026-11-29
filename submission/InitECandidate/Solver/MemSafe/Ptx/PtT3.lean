@@ -74,6 +74,7 @@ structure DelPreF (K : TlCtx σ) (d : BitVec 64) : Prop where
   keyY : ∀ i : Nat, i < Inv.CNT K.E.s0.memory d → ∀ a,
     Overlap (Inv.keyPtr K.E.s0.memory d (Inv.ORD K.E.s0.memory d (BitVec.ofNat 64 i))).toNat 20 a → ¬ K.Y a
   cnt : Inv.CNT K.E.s0.memory d ≤ 2 ^ 32
+  liveCount : Inv.CNT K.E.s0.memory d ≤ 4127616
 
 /-- **The tail's precondition**: the facts at the anchor (the state right after `process_message_call`, typing `Γ0`). -/
 structure TlPre (K : TlCtx σ) : Prop where
