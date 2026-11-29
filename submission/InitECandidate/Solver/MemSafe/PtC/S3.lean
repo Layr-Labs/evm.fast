@@ -30,9 +30,9 @@ theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (
     CostLeaf (.call (some (dst, none)) f args) := by
   obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
   refine Or.inr ?_
-  simp only [InitECandidate.Solver.HtFd.costFinH, costA, cbd, tbl, InitECandidate.Solver.HtFd.tblH, lookup,
+  simp only [InitECandidate.Solver.Tight.costFinT, costA, cbd, tbl, InitECandidate.Solver.Tight.tblT, lookup,
     if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5, Option.map_some]
-  cases InitECandidate.Solver.HtFd.htFind f <;> rfl
+  cases InitECandidate.Solver.Tight.tFind f <;> rfl
 
 theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w : BitVec 64}

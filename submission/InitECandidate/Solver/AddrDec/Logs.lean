@@ -48,7 +48,7 @@ variable {σ : Type}
 abbrev elOuterPrice : Nat := 2041694201525630781591904383833829539906
 
 theorem el_ld_cost : Cost σ guestCtx (ldBody (nm "log") (nm "p") (nm "i") 8 elRest) elOuterPrice :=
-  MemSafe.Wg.cost_guest_costA (by decide_cbv)
+  InitECandidate.Solver.Tight.cost_guest_costAP (by decide_cbv)
 theorem el_steps : stepsB (nm "i") true (ldBody (nm "log") (nm "p") (nm "i") 8 elRest) = true := by
   decide_cbv
 theorem el_keeps : keepsB (nm "p") (ldBody (nm "log") (nm "p") (nm "i") 8 elRest) = true := by

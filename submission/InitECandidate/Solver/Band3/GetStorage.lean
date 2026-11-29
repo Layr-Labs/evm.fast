@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band3.GetStorageOriginal
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Frames.BundleJ
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
 
@@ -129,8 +130,7 @@ theorem code_gs : guestCode (nm "get_storage") = some (params_wgs, gsBody, sh4) 
 
 /-! ## The cost -/
 
-def bSk : Nat := 147573952589676412938
-
+def bSk : Nat := 274877907018
 def gsB : Nat :=
   1 + bSk + (1 + Wit.bHtabSet + 0 + (1 + bStor + (max 0 0 + (1 + bStor + 0 + (max 0 0 +
     (1 + bRpsr + 0 + (1 + wgsB + 0)))))))
@@ -211,7 +211,7 @@ theorem gs_condCost
     -- `k = sk_make(addr, key)`
     refine costP_decCall_S hH (Aux' := AuxK) (PreC := fun _ _ => True) cs_sk
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "sk_make") (B := bSk) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "sk_make") (B := bSk) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p hG _ hA vs hvs callee => ⟨hargs_any (by simp) rfl hvs, ?_⟩)
       (fun s st callee Γ p Γ' p' vs v hsh hG hA hvs _ hcore hq => ?_) ?_
@@ -234,7 +234,7 @@ theorem gs_condCost
     -- `htab_set(lds (ts + 24), k, 1)`
     refine costP_seq_callD_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_set52
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "htab_set") (B := Wit.bHtabSet) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_set") (B := Wit.bHtabSet) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s hs0 Γ p hG _ hA vs hvs callee => ?_)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>
@@ -256,7 +256,7 @@ theorem gs_condCost
     -- `var v = stor_lookup(lds (ts + 32), addr, key)`
     refine costP_decCall_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_stor
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "stor_lookup") (B := bStor) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee => ⟨hargs_any (by simp) rfl hvs, reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v _ hG hA hvs _ hcore hq =>
@@ -267,7 +267,7 @@ theorem gs_condCost
     -- `v = stor_lookup(lds (bs + 32), addr, key)`
     refine costP_seq_callA_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_stor
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "stor_lookup") (B := bStor) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee => ⟨hargs_any (by simp) rfl hvs, reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>
@@ -277,7 +277,7 @@ theorem gs_condCost
     -- `record_pre_state_read(addr)`
     refine costP_seq_callD_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_rpsr
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "record_pre_state_read") (B := bRpsr) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "record_pre_state_read") (B := bRpsr) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ hA vs hvs callee => by
         obtain ⟨A, hAl, hb⟩ := hA.1

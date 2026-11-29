@@ -139,10 +139,10 @@ theorem ctl_p3 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64)
     have regular4 : nm "lst_new" ≠ nm "check_transaction" := by decide
     have regular5 : nm "lst_new" ≠ nm "calculate_blob_gas_price" := by decide
     refine Or.inr ?_
-    simp only [ptS144, InitECandidate.Solver.HtFd.costFinH, InitECandidate.Solver.HtFd.tblH, Wg.costFin, costA, cbd, tbl,
+    simp only [ptS144, InitECandidate.Solver.Tight.costFinT, InitECandidate.Solver.Tight.tblT, Wg.costFin, costA, cbd, tbl,
       lookup, if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5, Option.map_some,
       Option.getD_some]
-    cases InitECandidate.Solver.HtFd.htFind (nm "lst_new") <;> rfl
+    cases InitECandidate.Solver.Tight.tFind (nm "lst_new") <;> rfl
   refine cw_seqN (P1 := Qm) (hc := logInitCost) ?_ ?_
   · refine hn_ite ?_ ?_
     · refine hn_post (hn_pre (hn_lstNew1 (K := K) (ref := K.ref0) (Z := Za K) hP.B

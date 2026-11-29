@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band.RootPre
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Band2.MptFromWitness
 import InitECandidate.Solver.Spec.Mpt.Leaves.Nodedb
 import InitECandidate.Solver.MemSafe.Struct.Eval
@@ -108,9 +109,8 @@ theorem code_wst :
 def WstPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ r, vs = [r] ∧ WsW s
 
-def bHtabGet : Nat := 92233720368547758087
-def bHtabSet : Nat := 340282366920938464441052043338374447206
-
+def bHtabGet : Nat := 18446744211148505127
+def bHtabSet : Nat := 36893490140283929150
 def wstB : Nat :=
   1 + bHtabGet + (max 0 0 + (1 + dwtmB + ((1 + bHtabSet + 0) + 0)))
 
@@ -168,7 +168,7 @@ theorem ws_storage_trie_costP :
     exact dwPre_congr rfl rfl hd
   · intro u _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_seq (cost_call
-      (MemSafe.Wire.calleeCost_guest (f := nm "htab_set") (B := bHtabSet) rfl)
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_set") (B := bHtabSet) (by decide_cbv))
       (by intro _ _ _ _ h; cases h)) (cost_return _))
 
 end InitECandidate.Solver.Band2

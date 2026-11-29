@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Sp.Mid
+import InitECandidate.Solver.Tight.Find
 
 /-!
 # Sp: the withdrawal part of `payload_header` with cost (mirrors of `Exb.ph_tail`, `ph_wd2`, `ph_wd`)
@@ -104,7 +105,7 @@ theorem ch_tail {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) 
     omega
   -- var reqs = encode_execution_requests(...)
   refine ch_decCallAW ha haC hCb haH hfp hsp hgr hEer (by simp) hgwE
-    (hc := Wire.calleeCost_guest (f := nm "encode_execution_requests") (B := cEer) rfl)
+    (hc := InitECandidate.Solver.Tight.tFind_cost (f := nm "encode_execution_requests") (B := cEer) (by decide_cbv))
     (L1 := fun v => Trie.LV ((nm "reqs", v) :: phKvT H WR RH BH NWw))
     (E1 := fun v Γ q m g => EC a.p0 PL C H WR RH BH WD NW NW Γ q m g ∧ Aw.EerRet v) (L2 := fun _ => False)
     (fun _ _ _ _ h => h.i.2.1) (fun _ _ _ _ _ _ _ _ _ _ => trivial) ?_

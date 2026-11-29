@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band2.MptRoot
+import InitECandidate.Solver.Tight.Find
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -100,7 +101,7 @@ theorem mpt_root7_costP : Inv.CalleeCostP σ guestCtx (nm "mpt_root") MrPre7 mrB
         (.val (.word (rd s.memory (m + BitVec.ofNat 64 0)))) s ∧
       ev u (.cmp .equal (lv (nm "root")) (cw 0)) = some (.val (.word 0)))
     (Inv.costP_of_cost (cost_ite (cost_seq (cost_call
-      (MemSafe.Wire.calleeCost_guest (f := nm "memcpy") (B := bMemeq) rfl)
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMemeq) (by decide_cbv))
       (by intro _ _ _ _ h; cases h)) (cost_return _)) cost_skip))
     (hoare_ite (hoare_seq (R := fun _ _ => True)
         (hoare_callD (funSpec_true _) (fun _ _ _ _ _ _ _ _ _ _ => trivial))
@@ -123,7 +124,7 @@ theorem mpt_root7_costP : Inv.CalleeCostP σ guestCtx (nm "mpt_root") MrPre7 mrB
     · exact Or.inr ⟨_, rfl, by simpa using h⟩
   · intro u _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_seq (cost_call
-      (MemSafe.Wire.calleeCost_guest (f := nm "memcpy") (B := bMemeq) rfl)
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMemeq) (by decide_cbv))
       (by intro _ _ _ _ h; cases h)) (cost_return _))
 
 end InitECandidate.Solver.Band7

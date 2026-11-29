@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Wg.CostCsr
+import InitECandidate.Solver.Tight.Find
 
 /-!
 # Wg: cost of `process_general_purpose_requests`, a system call with its append
@@ -20,9 +21,9 @@ open InitECandidate.Solver.MemSafe.Eb
 
 variable {σ : Type}
 
-def cRa : Nat := 73786976294838206472
-
-theorem cc_cRa : CalleeCost σ guestCtx (nm "requests_append") cRa := Wire.calleeCost_guest (by rfl)
+def cRa : Nat := 137438953512
+theorem cc_cRa : CalleeCost σ guestCtx (nm "requests_append") cRa :=
+  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 
 /-- The cost of `if c { requests_append(…) }`. -/
 def bApp : Nat := max (1 + cRa + 0) 0
