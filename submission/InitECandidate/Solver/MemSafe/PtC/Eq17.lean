@@ -18,47 +18,47 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_21 : cbd ptS21 = 2102572690550896610010094494374361407430015196032889 := by
+theorem cbk_21 : cbd ptS21 = 131714778016961554659614569495388924438855752237752 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS21, cbd, leftCost, cbk_22, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_20 : cbd ptS20 = 2102572690550896612120732745873802021959454122872724 := by
+theorem cbk_20 : cbd ptS20 = 131714778016961556770252820994829538968294679077587 := by
   have callPrice : tbl (nm "get_account") = 2110638251499440614529438926839834 := by decide +kernel
   (conv_lhs => rw [ptS20, cbd, callPrice, cbk_21]) <;> decide +kernel
 
-theorem cbk_19 : cbd ptS19 = 2102572690550896612120732745873802021959454122872725 := by
+theorem cbk_19 : cbd ptS19 = 131714778016961556770252820994829538968294679077588 := by
   have callPrice : tbl (nm "calculate_total_blob_gas") = 0 := by decide +kernel
   (conv_lhs => rw [ptS19, cbd, callPrice, cbk_20]) <;> decide +kernel
 
-theorem cbk_18 : cbd ptS18 = 2102572690550896612120732745873802021959454122872725 := by
+theorem cbk_18 : cbd ptS18 = 131714778016961556770252820994829538968294679077588 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS18, cbd, leftCost, cbk_19, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_17 : cbd ptS17 = 2289644901315136234977479587788444503885422463365293 := by
-  have callPrice : tbl (nm "check_transaction") = 187072210764239622856746841914642481925968340492567 := by decide +kernel
+theorem cbk_17 : cbd ptS17 = 131714779170178498837023695016918216997341344301794 := by
+  have callPrice : tbl (nm "check_transaction") = 1153216942066770874022088678029046665224205 := by decide +kernel
   (conv_lhs => rw [ptS17, cbd, callPrice, cbk_18]) <;> decide +kernel
 
-theorem cbk_16 : cbd ptS16 = 2289644901315136234977479587788444503885422463365293 := by
+theorem cbk_16 : cbd ptS16 = 131714779170178498837023695016918216997341344301794 := by
   (conv_lhs => rw [ptS16, cbd, cbk_17]) <;> decide +kernel
 
-theorem cbk_15 : cbd ptS15 = 2289644901315136234977479587788444503885422463365293 := by
+theorem cbk_15 : cbd ptS15 = 131714779170178498837023695016918216997341344301794 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS15, cbd, leftCost, cbk_16, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_14 : cbd ptS14 = 2289644901315136234977479587788481397373707321422041 := by
+theorem cbk_14 : cbd ptS14 = 131714779170178498837023695016955110485626202358542 := by
   have callPrice : tbl (nm "validate_transaction") = 36893488284858056747 := by decide +kernel
   (conv_lhs => rw [ptS14, cbd, callPrice, cbk_15]) <;> decide +kernel
 
-theorem cbk_13 : cbd ptS13 = 420912471786775438462236250840612005909053556971859 := by
+theorem cbk_13 : cbd ptS13 = 863636647773952120797737623199795607307095 := by
   unfold ptS13
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_12 : cbd ptS12 = 2289644901315136234977479587788481397373707321422041 := by
+theorem cbk_12 : cbd ptS12 = 131714779170178498837023695016955110485626202358542 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS12, cbd, leftCost, cbk_14, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_11 : cbd ptS11 = 2710557373101911673439715838629093403282760878393900 := by
+theorem cbk_11 : cbd ptS11 = 131714780033815146610975815814692733685421809665637 := by
   (conv_lhs => rw [ptS11, cbd, cbk_13, cbk_12]) <;> decide +kernel
 
 theorem cbk_10 : cbd ptS10 = 0 := by

@@ -1,9 +1,13 @@
 import InitECandidate.Solver.AuthorizationWork.CompactAccountPricesFast
 import InitECandidate.Solver.Improvements.CompactCostReplay
 import InitECandidate.Solver.MemSafe.Ptx.PtCode
+import InitECandidate.Solver.Tight.Find
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
+set_option maxHeartbeats 0
+set_option cbv.maxSteps 4000000000
+set_option cbv.warning false
 
 namespace CompactDeletionBody
 open Flapjack Flapjack.PanSemStateFiniteExact
@@ -11,11 +15,11 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe.Ptx
 open AcceptedCostOverrideRules
 
-private def clearPrice : Nat := 184433042994110756371157730629381081077022
+private def clearPrice : Nat := 1361131661986944992706955645690379840495
 
 private theorem clear_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "clear_account_preserving_balance") clearPrice :=
-  calleeCost_of_tbl CompactAccountPrices.clearAndCreditTable_sound.1 (by rfl)
+  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 
 private def costs : TblState :=
   ([(nm "htab_item", 0), (nm "clear_account_preserving_balance", clearPrice)], [], [])
@@ -25,7 +29,7 @@ private theorem costs_sound {σ : Type} : StateSound σ guestCtx costs :=
     (CompactCostReplay.accepted (f := nm "htab_item") (B := 0) (by decide_cbv))
 
 theorem body_cost {σ : Type} :
-    Cost σ guestCtx ptS179 184433042994110756371157730629381081077024 :=
+    Cost σ guestCtx ptS179 1361131661986944992706955645690379840497 :=
   CompactCostReplay.program_cost costs_sound (by decide_cbv)
 
 #print axioms body_cost

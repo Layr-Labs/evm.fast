@@ -1,4 +1,4 @@
-import InitECandidate.Solver.InsW.Phi
+import InitECandidate.Solver.InsW.Rho
 
 /-!
 # The decrease of the windowed insertion measure
@@ -21,21 +21,24 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec InitECandidate.
 
 variable {σ : Type} {X : Ctx 64}
 
+/-- The weight of the `A + phi` component (above the windowed `Chi0` and `rhoW` components). -/
+def WtW (Lw : Nat) : Nat := 2 * (Lw + 2) + 2
+
 open Classical in
 noncomputable def insMuW (lo : BitVec 64) (Lw : Nat) (s : PanSemStateFiniteExact 64 σ) : Nat :=
   if wl s go_ = 0 then 0 else if NZ s then
-    2 + ((wl s (nm "klen") - wl s (nm "level")).toNat + phiW lo Lw s.memory) * Wt +
-      (if Chi0 s then 0 else 1) * (2 ^ 64 + 2) + rho s.memory (wl s (nm "slot"))
+    2 + ((wl s (nm "klen") - wl s (nm "level")).toNat + phiW lo Lw s.memory) * WtW Lw +
+      (if Chi0 s then 0 else 1) * (Lw + 2) + rhoW lo Lw s.memory (wl s (nm "slot"))
   else 1
 
-def insMbW (Lw : Nat) : Nat := 2 + (64 + Lw) * Wt + (2 ^ 64 + 2) + (2 ^ 64 + 1)
+def insMbW (Lw : Nat) : Nat := 2 + (64 + Lw) * WtW Lw + (Lw + 2) + (Lw + 1)
 
 def InsIW (s : PanSemStateFiniteExact 64 σ) : Prop :=
   InsI s ∧ (wl s go_ ≠ 0 → (wl s (nm "klen") - wl s (nm "level")).toNat ≤ 64)
 
 theorem ins_decW (hC : X.code.lookup = guestCode) {lo : BitVec 64} {L : Nat}
     (hdom : DomIn X.memaddrs lo L) (hL : L + 64 < 2 ^ 64) (k : Nat) :
-    Hoare σ X (fun s => InsIW s ∧ ¬ InsDoomed X s ∧ CondTrue s goCond ∧ insMuW lo (L + 64) s = k) insLoopBody
+    Hoare σ X (fun s => InsIW s ∧ ¬ InsDoomedW lo (L + 64) X s ∧ CondTrue s goCond ∧ insMuW lo (L + 64) s = k) insLoopBody
       (fun r t => r = none ∨ r = some .continue → InsIW t ∧ insMuW lo (L + 64) t < k) := by
   classical
   intro s hs ⟨⟨hI, hA0⟩, hnd, hc, hk⟩ ht hexit
@@ -97,15 +100,15 @@ theorem ins_decW (hC : X.code.lookup = guestCode) {lo : BitVec 64} {L : Nat}
   have hNZs : NZ s := ⟨N, e1, hN⟩
   have hwk : wl s (nm "klen") = K := wl_of e4
   have hwl : wl s (nm "level") = Lv := wl_of e3
-  have hks : k = 2 + ((K - Lv).toNat + phiW lo (L + 64) s.memory) * Wt +
-      (if Chi0 s then 0 else 1) * (2 ^ 64 + 2) + rho s.memory (wl s (nm "slot")) := by
+  have hks : k = 2 + ((K - Lv).toNat + phiW lo (L + 64) s.memory) * WtW (L + 64) +
+      (if Chi0 s then 0 else 1) * (L + 64 + 2) + rhoW lo (L + 64) s.memory (wl s (nm "slot")) := by
     rw [← hk]; unfold insMuW; rw [if_neg hgo, if_pos hNZs, hwk, hwl]
   have hgo1' : wl t go_ ≠ 0 := by rw [wl_of hgo1]; decide
   by_cases hNZt : NZ t
   swap
   · unfold insMuW; rw [if_neg hgo1', if_neg hNZt]; omega
-  have hkt : insMuW lo (L + 64) t = 2 + ((K - (Lv + pl)).toNat + phiW lo (L + 64) t.memory) * Wt +
-      (if Chi0 t then 0 else 1) * (2 ^ 64 + 2) + rho t.memory (N + off) := by
+  have hkt : insMuW lo (L + 64) t = 2 + ((K - (Lv + pl)).toNat + phiW lo (L + 64) t.memory) * WtW (L + 64) +
+      (if Chi0 t then 0 else 1) * (L + 64 + 2) + rhoW lo (L + 64) t.memory (N + off) := by
     unfold insMuW; rw [if_neg hgo1', if_pos hNZt, wl_of hk', wl_of hl', wl_of hsl']
   rw [hkt, hks]
   -- `A` and `phi`
@@ -123,15 +126,15 @@ theorem ins_decW (hC : X.code.lookup = guestCode) {lo : BitVec 64} {L : Nat}
     · have := hoff 16 (by omega); first | omega | (simp only [BitVec.ofNat_eq_ofNat] at this; omega) | exact (by rw [show (N + 16 : BitVec 64) = N + BitVec.ofNat 64 16 from rfl, this]; omega)
     · have := hoff 24 (by omega); first | omega | (simp only [BitVec.ofNat_eq_ofNat] at this; omega) | exact (by rw [show (N + 24 : BitVec 64) = N + BitVec.ofNat 64 24 from rfl, this]; omega))
   rw [← hm'] at hphi hphiEq
-  have hR' : rho t.memory (N + off) ≤ 2 ^ 64 + 1 := runLenG_le _ _ _ _
+  have hR' : rhoW lo (L + 64) t.memory (N + off) ≤ L + 64 + 1 := runLenG_le _ _ _ _
   have h01 : (if Chi0 t then 0 else 1) ≤ 1 := by split <;> omega
-  have hchi' := Nat.mul_le_mul_right (2 ^ 64 + 2) h01
+  have hchi' := Nat.mul_le_mul_right (L + 64 + 2) h01
   rw [Nat.one_mul] at hchi'
   by_cases hlt : (K - (Lv + pl)).toNat + phiW lo (L + 64) t.memory < (K - Lv).toNat + phiW lo (L + 64) s.memory
-  · have hmul : ((K - (Lv + pl)).toNat + phiW lo (L + 64) t.memory) * Wt + Wt ≤
-        ((K - Lv).toNat + phiW lo (L + 64) s.memory) * Wt := by
+  · have hmul : ((K - (Lv + pl)).toNat + phiW lo (L + 64) t.memory) * WtW (L + 64) + WtW (L + 64) ≤
+        ((K - Lv).toNat + phiW lo (L + 64) s.memory) * WtW (L + 64) := by
       rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hlt
-    unfold Wt at hmul ⊢
+    unfold WtW at hmul ⊢
     omega
   -- equal: an extension step with an empty segment, memory unchanged
   have hplz : pl.toNat = 0 := by omega
@@ -165,22 +168,28 @@ theorem ins_decW (hC : X.code.lookup = guestCode) {lo : BitVec 64} {L : Nat}
   simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at e1 e2
   subst e1; subst e2
   have hnxt : nxt s.memory (S₀ - 48) = N₀ := nxt_of hMSN
-  have hq : quietB s.memory (S₀ - 48) = true := by
+  have hq0 : quietB s.memory (S₀ - 48) = true := by
     rw [quietB_iff]
     refine ⟨by rw [hnxt]; exact hN, by rw [hnxt, show S₀ - 48 + 48 = S₀ by bv_omega]; exact hMSN,
       by rw [hnxt]; exact hM2, by rw [hnxt]; exact hM40, ?_⟩
     rw [hnxt, show S₀ - 48 + 48 = S₀ by bv_omega]
     exact zeroOk_of_memAfter (by rw [← hm', hmem])
-  have hlt : rho s.memory S₀ < 2 ^ 64 + 1 := by
-    have hle : rho s.memory S₀ ≤ 2 ^ 64 + 1 := runLenG_le _ _ _ _
-    have hne : rho s.memory S₀ ≠ 2 ^ 64 + 1 := fun h =>
+  have hq : quietBW lo (L + 64) s.memory (S₀ - 48) = true := by
+    unfold quietBW
+    rw [hq0, Bool.true_and, hnxt]
+    unfold inWin
+    simp only [decide_eq_true_eq]
+    omega
+  have hlt : rhoW lo (L + 64) s.memory S₀ < L + 64 + 1 := by
+    have hle : rhoW lo (L + 64) s.memory S₀ ≤ L + 64 + 1 := runLenG_le _ _ _ _
+    have hne : rhoW lo (L + 64) s.memory S₀ ≠ L + 64 + 1 := fun h =>
       hnd ⟨hs, go_of_cond hc, S₀, N₀, hS₀, hN₀, hMSN, h⟩
     omega
-  have := runLen_step hq hlt
+  unfold rhoW at hlt
+  have := runLenW_step hq hlt
   rw [hnxt] at this
-  unfold rho
+  unfold rhoW
   rw [show N₀ + 48 - 48 = N₀ by bv_omega]
-  unfold rho at hlt
   omega
 
 

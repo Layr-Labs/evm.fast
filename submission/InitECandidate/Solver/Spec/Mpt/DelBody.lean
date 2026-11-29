@@ -162,9 +162,49 @@ def DelPre (vs : List (ValueHOL 64)) (s : PanSemStateFiniteExact 64 σ) : Prop :
     MemSafe.AllocOK s ∧ ∃ Nd, NdClosed s.memory Nd ∧ NullOrNd Nd node ∧
       KeyNib s.be s.memory key klen level
 
-/-- The bound: the (all-states) descent plus the unwind. -/
+/-- **Descent loop**, from a state whose arena value is at most `scratchEnd` (`AllocOK` at entry):
+the measure strictly decreases, so it stays below its entry value. -/
+theorem delDesc_costP (hC : X.code.lookup = guestCode) {Bf Bi Bm Bp Ba Bc : Nat}
+    (hf : CalleeCost σ X (nm "mpt_fail") Bf) (hi : CalleeCost σ X (nm "node_invalidate") Bi)
+    (hm : CalleeCost σ X (nm "memeq") Bm) (hp : CalleeCost σ X (nm "common_prefix_length") Bp)
+    (ha : CalleeCost σ X (nm "scratch_alloc") Ba) (hc : CalleeCost σ X (nm "_collapse_branch") Bc) :
+    Inv.CostP σ X (fun s => descMu s ≤ scratchEnd + 1) (.while goCond delDescBody)
+      ((scratchEnd + 1 + 1) * (delDescB Bf Bi Bm Bp Ba Bc + 1)) := by
+  have hb := delDescBody_cost (σ := σ) (X := X) hf hi hm hp ha hc
+  refine Inv.costP_while (I := fun s => descMu s ≤ scratchEnd + 1) descMu (scratchEnd + 1)
+    (fun s h => h) (fun _ => rfl) (Inv.costP_of_cost hb) ?_ (fun _ _ h _ => h) ?_
+  · intro s hs ⟨hI, hc'⟩ ht hexit
+    have := descDec (σ := σ) hC (descMu s) s hs ⟨trivial, hc', rfl⟩ ht hexit
+    omega
+  · intro k s hs ⟨_, hc', hk⟩ ht
+    exact descDec (σ := σ) hC k s hs ⟨trivial, hc', hk⟩ ht
+
+theorem descMu_le_of_ptrs {s : PanSemStateFiniteExact 64 σ} {p : MemSafe.Ptrs}
+    (hp : MemSafe.ptrsOf s = some p) (hord : p.Ordered) : descMu s ≤ scratchEnd + 1 := by
+  unfold MemSafe.ptrsOf MemSafe.gword at hp
+  unfold descMu
+  split
+  · omega
+  · have hsp : ow (s.globals.lookup spN) = p.sp ∧ ow (s.globals.lookup fpN) = p.fp := by
+      revert hp
+      split <;> try (intro h; cases h)
+      rename_i h f q hh hf hq
+      revert hh hf hq
+      unfold MemSafe.gHeap MemSafe.gFrame MemSafe.gScratch spN fpN
+      split <;> intro hh <;> (try cases hh)
+      split <;> intro hf <;> (try cases hf)
+      split <;> intro hq <;> (try cases hq)
+      rename_i a1 ha1 a2 ha2 a3 ha3
+      simp [ow, ha2, ha3]
+    rw [hsp.1, hsp.2]
+    unfold arenaV
+    obtain ⟨-, -, -, hfs, hse, -⟩ := hord
+    rw [if_pos hfs]
+    omega
+
+/-- The bound: the descent (at most `scratchEnd + 2` iterations from an `AllocOK` entry) plus the unwind. -/
 def delB (Bf Bi Bm Bp Ba Bc Bdef : Nat) : Nat :=
-  (2 ^ 64 + 2) * (delDescB Bf Bi Bm Bp Ba Bc + 1) + ((scratchEnd + 1) * (Bdef + Bc + 2 + 1) + 0)
+  (scratchEnd + 1 + 1) * (delDescB Bf Bi Bm Bp Ba Bc + 1) + ((scratchEnd + 1) * (Bdef + Bc + 2 + 1) + 0)
 
 /-- **`_mpt_delete_node_body`** under `DelPre`. -/
 theorem mpt_delete_node_body_costP (hC : X.code.lookup = guestCode) (hNS : MemSafe.NullSafe X)
@@ -211,7 +251,8 @@ theorem mpt_delete_node_body_costP (hC : X.code.lookup = guestCode) (hNS : MemSa
     · show (setVarHOLFinite _ _ _).locals.lookup _ = _
       rw [lk_set_ne _ _ (by decide), lk_set_self]; rfl
   refine Inv.costP_seq (R := fun t => ∃ SE, UInv SE p.sp t)
-    (Inv.costP_of_cost (delDesc_cost hC hf hi hm hp ha hc)) ?_ ?_
+    (Inv.CostP.pre (delDesc_costP hC hf hi hm hp ha hc) fun t _ ht => by
+      subst ht; exact descMu_le_of_ptrs (s := s3) hp0 hord) ?_ ?_
   · refine hoare_pre (hoare_post (desc_loop (be0 := s.be) (S0 := p.sp) (K := key) (KL := klen) hC hNS hsa hcb')
       fun r t _ _ h hr => uinv_of_dinv (h hr)) fun t _ ht => by subst ht; exact ⟨hI3, rfl⟩
   · refine Inv.costP_seq (R := fun _ => True) (Inv.costP_exists fun SE =>

@@ -15,7 +15,7 @@ namespace BlsCompactRun
 open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
-private def small : TblState := ([(nm "pre_bls_pairing", 6227847879387016060956084849351552815980187), (nm "pre_p256verify", 88473415399444000525675650336946984076645), (nm "pre_bls_map_fp2_to_g2", 19055812547572554178187598976192335237084), (nm "pre_bls_map_fp_to_g1", 2722258935367507775277420401452239198203), (nm "pre_bls_g2_msm", 8383536673831161001729572938797334895666519), (nm "pre_bls_g2_add", 1328165573307093655706), (nm "pre_bls_g1_msm", 1402984198815029311481816106874731525862734), (nm "pre_bls_g1_add", 368934881474196966032), (nm "pre_kzg_point_evaluation", 106168098479332803139822539497052620471776), (nm "pre_blake2f", 442721857769029238823), (nm "pre_modexp", 45249388023678713117505701797846809686581367), (nm "pre_alt_bn128_pairing_check", 204516624054656178365491159252759436679496), (nm "pre_alt_bn128_mul", 76980163034229551135338469), (nm "pre_alt_bn128_add", 184836375618569709192268), (nm "pre_identity", 4), (nm "pre_ripemd160", 2041694201525630781518117407538991333426), (nm "pre_sha256", 221360928884514619422), (nm "pre_ecrecover", 10889035741470030839756211569492010517534)], [], [])
+private def small : TblState := ([(nm "pre_bls_pairing", 40833895554724226563701054316154934140147), (nm "pre_p256verify", 88473415399444000525675650336946984076645), (nm "pre_bls_map_fp2_to_g2", 19055812547572554178187598976192335237084), (nm "pre_bls_map_fp_to_g1", 2722258935367507775277420401452239198203), (nm "pre_bls_g2_msm", 15615553923002101757691299026646439), (nm "pre_bls_g2_add", 1328165573307093655706), (nm "pre_bls_g1_msm", 2613261713055182760415262358380574), (nm "pre_bls_g1_add", 368934881474196966032), (nm "pre_kzg_point_evaluation", 106168098479332803139822539497052620471776), (nm "pre_blake2f", 442721857769029238823), (nm "pre_modexp", 674268424863796131573702421752324215), (nm "pre_alt_bn128_pairing_check", 204516624054656178365491159252759436679496), (nm "pre_alt_bn128_mul", 76980163034229551135338469), (nm "pre_alt_bn128_add", 184836375618569709192268), (nm "pre_identity", 4), (nm "pre_ripemd160", 2041694201525630781518117407538991333426), (nm "pre_sha256", 221360928884514619422), (nm "pre_ecrecover", 10889035741470030839756211569492010517534)], [], [])
 
 private theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
   unfold small
@@ -25,7 +25,7 @@ private theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
 open Flapjack.Pancake.PanLang (MlS ProgHOL)
 open InitECandidate.Solver.Band
 
-def handlerBound : Nat := 45249388023678713117505701797846809686581367
+def handlerBound : Nat := 204516624054656178365491159252759436679496
 private def names : List MlS := small.1.map Prod.fst
 private def below (f : MlS) : Bool :=
   match small.1.lookup f with
@@ -49,7 +49,7 @@ private theorem dispatch_shape : dchkB names installed = true := by decide +kern
 
 /-- The installed run_precompile body invokes at most one handler. -/
 theorem run_cost {σ : Type} : CalleeCost σ guestCtx (nm "run_precompile")
-    45249388023678713117505701797846809686581368 := by
+    204516624054656178365491159252759436679497 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨ret, hc⟩ := declPair_valid (d := Guest.Software.guestFn_run_precompile)

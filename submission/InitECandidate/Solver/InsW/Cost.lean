@@ -9,7 +9,7 @@ From an entry whose remaining key length `klen - level` is at most `64` (every `
 call with a key of at most `32` bytes: the nibble key has length `64` or `2 klen`, and the
 descent starts at level `0`), the insertion loop runs at most `insMbW LwMax + 1` iterations,
 `LwMax = 2 ^ 35 + 64` being the window size for the guest's bounded memory domain. The
-accepted all-states bound used `2 ^ 131`; this one is about `2 ^ 100`.
+accepted all-states bound used `2 ^ 131`; with the windowed `phiW` and `rhoW` this one is about `2 ^ 71`.
 -/
 
 set_option autoImplicit false
@@ -40,17 +40,17 @@ theorem insMuW_le {lo : BitVec 64} {Lw : Nat} {s : PanSemStateFiniteExact 64 σ}
   split
   · have hA := hI.2 hgo
     have hphi := phiW_le lo Lw s.memory
-    have hR : rho s.memory (wl s (nm "slot")) ≤ 2 ^ 64 + 1 := runLenG_le _ _ _ _
+    have hR : rhoW lo Lw s.memory (wl s (nm "slot")) ≤ Lw + 1 := runLenG_le _ _ _ _
     have h01 : (if Chi0 s then 0 else 1) ≤ 1 := by split <;> omega
-    have hchi := Nat.mul_le_mul_right (2 ^ 64 + 2) h01
-    have hm := Nat.mul_le_mul_right Wt (show (wl s (nm "klen") - wl s (nm "level")).toNat +
+    have hchi := Nat.mul_le_mul_right (Lw + 2) h01
+    have hm := Nat.mul_le_mul_right (WtW Lw) (show (wl s (nm "klen") - wl s (nm "level")).toNat +
       phiW lo Lw s.memory ≤ 64 + Lw by omega)
     omega
   · omega
 
 theorem insMbW_mono {L L' : Nat} (h : L ≤ L') : insMbW L ≤ insMbW L' := by
   unfold insMbW
-  have := Nat.mul_le_mul_right Wt (show 64 + L ≤ 64 + L' by omega)
+  have := Nat.mul_le_mul (show 64 + L ≤ 64 + L' by omega) (show WtW L ≤ WtW L' by unfold WtW; omega)
   omega
 
 theorem insert_costW (hC : X.code.lookup = guestCode) (hX : DomBounded X)
@@ -65,14 +65,14 @@ theorem insert_costW (hC : X.code.lookup = guestCode) (hX : DomBounded X)
   rw [hC] at hl
   obtain ⟨rfl, -, hlen, hbind⟩ := MemSafe.lookupCode_gen code_mpt_insert_node hl
   have H := hdecI_of_hoare (σ := σ) (X := X) (c := goCond) (body := insLoopBody) InsIW
-    (insMuW lo (L + 64)) (fun s => ¬ InsDoomed X s) (fun _ h => h) (fun _ => rfl) (fun _ h hd => h hd)
+    (insMuW lo (L + 64)) (fun s => ¬ InsDoomedW lo (L + 64) X s) (fun _ h => h) (fun _ => rfl) (fun _ h hd => h hd)
     (ins_decW hC hdom hL64)
   have hloop : CostP σ X InsIW (.while goCond insLoopBody)
       ((insMbW (L + 64) + 1) * (Bb + 1)) :=
-    costP_while_doomed InsIW (insMuW lo (L + 64)) (insMbW (L + 64)) (InsDoomed X)
+    costP_while_doomed InsIW (insMuW lo (L + 64)) (insMbW (L + 64)) (InsDoomedW lo (L + 64) X)
       hb (fun _ h => h)
       (fun s _ hI _ _ => insMuW_le hI) (fun s hs hI hc _ hnd hexit => H s hs hI hc hnd hexit)
-      (ins_doom hC heInv heCpl)
+      (ins_doomW hC heInv heCpl lo (L + 64))
   intro s hs ⟨hloc, K, Lv, hK, hLv, hA⟩ hg
   have h2 : 2 < vs.length := by
     rcases vs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩ <;> simp_all

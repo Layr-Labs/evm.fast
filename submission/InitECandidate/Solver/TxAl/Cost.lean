@@ -97,14 +97,14 @@ theorem outer_hit {t : PanSemStateFiniteExact 64 σ} (hc : Completes t outerBody
   have hh := load_hit (s := setVarHOLFinite (nm "rec") (.val (.word (x + a * 24#64))) t) hrec hv2
   exact hh
 
-theorem outerLoop_cost :
+theorem outerLoop_costB {B : Nat} (hb : Cost σ guestCtx outerBody B) :
     Cost σ guestCtx (.while (.cmp .lower (.var .local (nm "i")) (.var .local (nm "n"))) outerBody)
-      ((2 ^ 35 + 9) * (outerPrice + 1)) := by
+      ((2 ^ 35 + 9) * (B + 1)) := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded
   have hLs : L + alignSlack 64 ≤ 2 ^ 64 := by unfold addrStepMax at hL; omega
   have hsl : alignSlack 64 = 8 := by decide
   refine Cost.mono (cost_while_addr recAddr lo (L + alignSlack 64) 24 (by unfold addrStepMax at hL; omega)
-    outer_cost (fun _ => rfl) ?_) ?_
+    hb (fun _ => rfl) ?_) ?_
   · intro t ht hc
     obtain ⟨R, I, hR, hI, hm⟩ := outer_hit hc
     have hw : recAddr t = some (R + I * 24 + 16) := by
@@ -122,11 +122,18 @@ theorem outerLoop_cost :
   · rw [hsl]
     exact Nat.mul_le_mul_right _ (by omega)
 
-abbrev apPrice : Nat :=
-  1 + 680564733841876927129663399674341490697 +
-    (1 + 36893488147419103237 + ((2 ^ 35 + 9) * (outerPrice + 1) + 0))
+theorem outerLoop_cost :
+    Cost σ guestCtx (.while (.cmp .lower (.var .local (nm "i")) (.var .local (nm "n"))) outerBody)
+      ((2 ^ 35 + 9) * (outerPrice + 1)) := outerLoop_costB outer_cost
 
-theorem ap_cost : CalleeCost σ guestCtx (nm "tx_put_access_list") apPrice := by
+abbrev apPriceB (B : Nat) : Nat :=
+  1 + 680564733841876927129663399674341490697 +
+    (1 + 36893488147419103237 + ((2 ^ 35 + 9) * (B + 1) + 0))
+
+abbrev apPrice : Nat := apPriceB outerPrice
+
+theorem ap_costB {B : Nat} (hb : Cost σ guestCtx outerBody B) :
+    CalleeCost σ guestCtx (nm "tx_put_access_list") (apPriceB B) := by
   intro vs actual callee rs lookup
   obtain ⟨ps, hc⟩ := InitECandidate.Solver.SourceCost.lookupCode_some lookup
   rw [guestCtx_code, code_ap] at hc
@@ -135,7 +142,9 @@ theorem ap_cost : CalleeCost σ guestCtx (nm "tx_put_access_list") apPrice := by
   unfold apBody
   exact cost_decCall (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
     (cost_decCall (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
-      (cost_dec (cost_dec (cost_seq outerLoop_cost (cost_return _)))))
+      (cost_dec (cost_dec (cost_seq (outerLoop_costB hb) (cost_return _)))))
+
+theorem ap_cost : CalleeCost σ guestCtx (nm "tx_put_access_list") apPrice := ap_costB outer_cost
 
 #print axioms ap_cost
 

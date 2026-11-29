@@ -102,7 +102,7 @@ theorem keys_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
   have hret := (hR hinvEntry hpre value rfl).2
   obtain ⟨O, N, rfl, hO, hN⟩ := hret
   have hcount := FourthEncoderKeysFacts.keysRet_count hK hO (N := N) (fun hs => (hN hs).2)
-  refine (FourthBalEncodeContinuation.storage_cost hcost).pre fun t ht heq => ?_
+  refine (FourthBalEncodeContinuation.storage_cost guestCtx_bounded hcost).pre fun t ht heq => ?_
   subst t
   refine ⟨O, N, ?_, fun hsign => Nat.le_trans (hcount hsign) (by decide)⟩
   simp [setVarHOLFinite, FUPDATE]
