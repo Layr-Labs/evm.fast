@@ -23,7 +23,7 @@ open InitECandidate.Solver.MemSafe.Eb InitECandidate.Solver.MemSafe.Att
 variable {σ : Type}
 
 /-- `build_merkle_index`'s literal bound (package Rt2). -/
-abbrev bBmiL : Nat := 6949460632004596789485027832616145239543168717527527731265
+abbrev bBmiL : Nat := 6483426032494447965397560222903448571454184175145
 
 /-- `compute_state_root`'s literal bound (package Rt2). -/
 abbrev bCsrL : Nat :=

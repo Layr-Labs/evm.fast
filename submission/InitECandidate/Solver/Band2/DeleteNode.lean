@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Band.RootPre
 import InitECandidate.Solver.Spec.Mpt.Leaves.DelFinal
 
@@ -50,10 +51,10 @@ def delBG : Nat := Spec.Mpt.delB 0 0 bMemeq bCpl 2 bCollapse bDelExt
 theorem delRoot : Inv.CalleeCostP σ guestCtx (nm "_mpt_delete_node_body") DelPre delBG :=
   Spec.Mpt.Leaves.mpt_delete_node_body_costP_leaf guestCtx_code MemSafe.nullSafe_guestCtx
     MemSafe.Helpers.alignedDom_guestCtx Spec.Mpt.Leaves.domTop_guestCtx
-    (MemSafe.Wire.calleeCost_guest rfl) (MemSafe.Wire.calleeCost_guest rfl)
-    (MemSafe.Wire.calleeCost_guest rfl) (MemSafe.Wire.calleeCost_guest rfl)
-    (MemSafe.Wire.calleeCost_guest rfl) (MemSafe.Wire.calleeCost_guest rfl)
-    (MemSafe.Wire.calleeCost_guest rfl)
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
 
 def dnBody : ProgHOL 64 :=
   .decCall (nm "mark") .one (nm "scratch_mark") []
@@ -85,7 +86,7 @@ theorem mpt_delete_node_costP :
   obtain ⟨rfl, -, -, hbind⟩ := MemSafe.lookupCode_gen code_dn hl
   unfold dnBody dnB
   refine costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (MemSafe.Wire.calleeCost_guest rfl)) (fun _ _ _ _ _ _ => trivial)
+    (Inv.calleeCostP_of_calleeCost (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))) (fun _ _ _ _ _ _ => trivial)
     ((MemSafe.markSpec'_scratch_mark guestCtx_code).and (MemSafe.funSpec_be' _)) ?_
   rintro s _ ⟨hloc, hdel⟩ vs0 hvs0 callee0 vm st ⟨hR, hbe⟩ _ _
   rw [evs_nil] at hvs0

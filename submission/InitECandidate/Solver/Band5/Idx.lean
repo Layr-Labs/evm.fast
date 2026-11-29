@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band5.IdxBody
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
 
 set_option autoImplicit false
@@ -116,9 +117,8 @@ theorem argsOK_mc {Γ : Gam} {p : Ptrs} {K : BitVec 64} (hK : BufOK Types.guestC
 
 /-! ## The cost -/
 
-def bMc : Nat := 73786976294838206468
-def bGet : Nat := 92233720368547758087
-
+def bMc : Nat := 137438953508
+def bGet : Nat := 18446744211148505127
 def isB : Nat :=
   1 + 2 + 0 + (1 + bMc + 0 + (1 + bMc + 0 + (1 + bGet + (max 0 0 + (1 + gptsB + sufB)))))
 
@@ -188,7 +188,7 @@ theorem is_condCost
     -- `memcpy(kb + 8, addr, 20)`
     refine costP_seq_callD_S hH (Aux' := AuxI) (PreC := fun _ _ => True) cs_mc
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "memcpy") (B := bMc) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMc) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 hG0 hp0 hA0 vs0 hvs0 callee0 => by
         obtain ⟨K, hKl, hKb⟩ := hA0.2
@@ -199,7 +199,7 @@ theorem is_condCost
     -- `memcpy(kb + 28, key, 32)`
     refine costP_seq_callD_S hH (Aux' := AuxI) (PreC := fun _ _ => True) cs_mc
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "memcpy") (B := bMc) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMc) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 hG0 hp0 hA0 vs0 hvs0 callee0 => by
         obtain ⟨K, hKl, hKb⟩ := hA0.2
@@ -210,7 +210,7 @@ theorem is_condCost
     -- `var m = htab_get(bal_idx_stor, kb)`
     refine costP_decCall_S hH (Aux' := AuxI) (PreC := fun _ _ => True) cs_get
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "htab_get") (B := bGet) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 _ _ _ vs0 hvs0 callee0 =>
         ⟨hargs_any (by simp) rfl hvs0, reqOK_nil⟩)

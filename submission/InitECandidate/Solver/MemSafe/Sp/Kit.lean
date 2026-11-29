@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Exb.Ph
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wg.CostBase
 import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.Band.Rules
@@ -231,8 +232,7 @@ theorem ch_bmi (ha : ActOK a guestCtx) {Bbmi : Nat} (hBmi : Eb.HypBmiCost σ Bbm
   exact he2
 
 def cCrh : Nat := 4083388403051261562445939004719277015092
-def cEer : Nat := 1361129467683753854093306102685297016844
-
+def cEer : Nat := 2535301201212775310152936980524
 theorem chCrh {P : State σ → Prop} {args : List (ExpHOL 64)} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (callD (nm "compute_requests_hash") args) Q) :
     CH P (callD (nm "compute_requests_hash") args) Q (1 + cCrh + 0) :=

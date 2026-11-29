@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band7.Ms8
+import InitECandidate.Solver.InsW.Ms8W
 import InitECandidate.Solver.Band7.Root
 import InitECandidate.Solver.Band7.Loop
 import InitECandidate.Solver.Band7.Cq
@@ -94,7 +95,7 @@ def NonEmpty (m0 : Mem) (A N : BitVec 64) : Prop :=
   ∀ j : BitVec 64, j.toNat < N.toNat → rd m0 (A + j * 16#64) ≠ 0 ∧ rd m0 (A + (j * 16#64 + 8#64)) ≠ 0
 
 def bRlpW : Nat := 36893488147419103236
-def bSet : Nat := 1 + tightMsPrice + 0
+def bSet : Nat := 1 + msPriceAt InitECandidate.Solver.InsW.priceW + 0
 def bBody : Nat := 1 + bRlpW + (bSet + 0)
 
 theorem cc_rlp : CalleeCost σ guestCtx (nm "rlp_encode_word") bRlpW := Wire.calleeCost_guest (by rfl)
@@ -109,8 +110,9 @@ theorem c_set {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) (h
         (.assign .local (nm "i") (.op .add [lv (nm "i"), cw 1]))) (bSet + 0) := by
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun s _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_assign _ _ _))
-  have hcc : CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "mpt_set") Band4.msSig MsPre8 tightMsPrice :=
-    ms8_condCostTight_R
+  have hcc : CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "mpt_set") Band4.msSig
+      InitECandidate.Solver.InsW.MsPre8K (msPriceAt InitECandidate.Solver.InsW.priceW) :=
+    InitECandidate.Solver.InsW.ms8_condCostW_R
   refine Inv.costP_callD (hcc.mono (le_refl _)) ?_
   intro s hs ⟨hL, Γ, q, he, hh, hsc, hE⟩ vs hvs callee
   have hG : G Types.guestC (Hooks.guestHooksR (σ := σ)) Γ s := by rw [← haC, ← haH]; exact hh.1
@@ -122,6 +124,6 @@ theorem c_set {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) (h
   refine ⟨Γ, q, MemSafe.G_congr hF.hH rfl rfl rfl rfl hG, ?_, ?_, ?_⟩
   · exact (AllocImpl.ptrsOf_congr rfl).trans hh.2.1
   · exact argsOK_any5
-  · exact ⟨M, D, KL, _, _, rfl, mrecF_of_hRec hh.2.1 hE.1.1, by omega⟩
+  · exact ⟨⟨M, D, KL, _, _, rfl, mrecF_of_hRec hh.2.1 hE.1.1, by omega⟩, KL, rfl, by omega⟩
 
 end InitECandidate.Solver.Band7

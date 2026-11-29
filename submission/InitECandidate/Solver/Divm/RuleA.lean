@@ -117,7 +117,7 @@ theorem a_hit {t : PanSemStateFiniteExact 64 σ} (hc : Completes t aBody) :
 
 abbrev aPrice : Nat := 18446744073709551618
 
-theorem aBody_cost : Cost σ guestCtx aBody aPrice := MemSafe.Wg.cost_guest_costA (by decide_cbv)
+theorem aBody_cost : Cost σ guestCtx aBody aPrice := InitECandidate.Solver.Tight.cost_guest_costAP (by decide_cbv)
 
 theorem loopA_cost : Cost σ guestCtx (.while dCond aBody) ((2 ^ 35 + 9) * (aPrice + 1)) := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded

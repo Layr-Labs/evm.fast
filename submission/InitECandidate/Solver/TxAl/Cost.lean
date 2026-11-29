@@ -1,5 +1,5 @@
 import InitECandidate.Solver.TxAl.Defs
-import InitECandidate.Solver.MemSafe.Wg.CostBase
+import InitECandidate.Solver.Tight.Prim
 import InitECandidate.Solver.SourceCost.LoopExtra.AddrLoop
 import InitECandidate.Solver.Spec.Inv.HtabCode
 import InitECandidate.Solver.Spec.Bridge
@@ -30,7 +30,7 @@ variable {σ : Type}
 abbrev outerPrice : Nat := 2041694201525630781315203222728186265639
 
 theorem outer_cost : Cost σ guestCtx outerBody outerPrice :=
-  MemSafe.Wg.cost_guest_costA (by decide_cbv)
+  InitECandidate.Solver.Tight.cost_guest_costAP (by decide_cbv)
 
 /-- A completed `var x = e; b` evaluated `e` and completed `b` from the extended state. -/
 theorem dec_completes {t : PanSemStateFiniteExact 64 σ} {n : MlS} {sh : ShapeHOL} {e : ExpHOL 64}

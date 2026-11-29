@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Improvements.BuilderDecoderPrice
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.PayloadDecoder.ImprovedSlices
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Spec.Mpt.Leaves.Slices
@@ -244,9 +245,8 @@ def DwPre (vs : List (ValueHOL 64)) (s : PanSemStateFiniteExact 64 σ) : Prop :=
     ∃ p : Ptrs, ptrsOf s = some p ∧ p.Ordered ∧ NdbW db p.hp s.memory
 
 /-- The table costs `decode_witness_to_mpt` uses. -/
-def bMemeq : Nat := 73786976294838206468
-def bNdbLookup : Nat := 92233720368547758088
-
+def bMemeq : Nat := 137438953508
+def bNdbLookup : Nat := 18446744211148505128
 def dwtmB : Nat :=
   1 + bMemeq + (max 0 0 + (1 + bNdbLookup + (max (1 + 0 + 0) 0 +
     (1 + dwnB + (max (1 + 2 + ((1 + bMemeq + 0) + 0)) 0 + 0)))))
@@ -260,7 +260,7 @@ theorem dwtm_costP : Inv.CalleeCostP σ guestCtx (nm "decode_witness_to_mpt") Dw
   unfold dwtmBody dwtmB
   -- `var is_empty = memeq(…)`: memory and allocator pointers unchanged
   refine costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (MemSafe.Wire.calleeCost_guest (f := nm "memeq") (B := bMemeq) rfl))
+    (Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Tight.tFind_cost (f := nm "memeq") (B := bMemeq) (by decide_cbv)))
     (fun _ _ _ _ _ _ => trivial)
     ((Spec.Mpt.Leaves.ndb_mw guestCtx_code Spec.Mpt.Leaves.memeq_mem').and
       (Spec.Mpt.Leaves.ndb_ptrs guestCtx_code Spec.Mpt.Leaves.memeq_mem')) ?_
@@ -284,7 +284,7 @@ theorem dwtm_costP : Inv.CalleeCostP σ guestCtx (nm "decode_witness_to_mpt") Dw
   -- `var r = nodedb_lookup(db, root_hash)`: memory and pointers unchanged, a located slice
   refine costP_decCall (Pre := fun _ _ => True)
     (Inv.calleeCostP_of_calleeCost
-      (MemSafe.Wire.calleeCost_guest (f := nm "nodedb_lookup") (B := bNdbLookup) rfl))
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "nodedb_lookup") (B := bNdbLookup) (by decide_cbv)))
     (fun _ _ _ _ _ _ => trivial)
     ((Spec.Mpt.Leaves.ndb_mw guestCtx_code Spec.Mpt.Leaves.nodedb_lookup_mem).and
       ((Spec.Mpt.Leaves.ndb_ptrs guestCtx_code Spec.Mpt.Leaves.nodedb_lookup_mem).and
@@ -335,7 +335,7 @@ theorem dwtm_costP : Inv.CalleeCostP σ guestCtx (nm "decode_witness_to_mpt") Dw
   · intro _ _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_seq (cost_ite
       (cost_decCall (MemSafe.Wire.calleeCost_guest (f := nm "alloc") (B := 2) rfl)
-        (cost_seq (cost_call (MemSafe.Wire.calleeCost_guest (f := nm "memcpy") (B := bMemeq) rfl)
+        (cost_seq (cost_call (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := bMemeq) (by decide_cbv))
           (by intro _ _ _ _ h; cases h)) (cost_store _ _))) cost_skip) (cost_return _))
 
 end InitECandidate.Solver.Band

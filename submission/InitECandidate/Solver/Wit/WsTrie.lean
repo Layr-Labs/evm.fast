@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Wit.WitG
+import InitECandidate.Solver.Tight.Find
 
 /-!
 # Band item #6: `ws_storage_trie` under the witness fact, and from `G` (witg)
@@ -72,9 +73,8 @@ theorem code_wst : guestCode (nm "ws_storage_trie") = some (params_wst, wstBody,
 
 /-! ## The cost -/
 
-def bHtabGet : Nat := 92233720368547758087
-def bHtabSet : Nat := 340282366920938464441052043338374447206
-
+def bHtabGet : Nat := 18446744211148505127
+def bHtabSet : Nat := 36893490140283929150
 def wstB : Nat := 1 + bHtabGet + (max 0 0 + (1 + Band.dwtmB + ((1 + bHtabSet + 0) + 0)))
 
 theorem wsW_congr {s t : State σ} (hm : t.memory = s.memory) (hp : ptrsOf t = ptrsOf s)
@@ -122,7 +122,7 @@ theorem wst_costP :
   -- `var m = htab_get(t, root)`: memory, allocator pointers and `ws` unchanged
   refine Band.costP_decCall (Pre := fun _ _ => True)
     (Inv.calleeCostP_of_calleeCost
-      (MemSafe.Wire.calleeCost_guest (f := nm "htab_get") (B := bHtabGet) rfl))
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bHtabGet) (by decide_cbv)))
     (fun _ _ _ _ _ _ => trivial)
     ((ndb_mw guestCtx_code htab_get_mem).and ((ndb_ptrs guestCtx_code htab_get_mem).and
       (funSpec_gw (σ := σ) (X := guestCtx) (by rw [guestCtx_code]; exact ndb_gwClosed_ws)
@@ -170,7 +170,7 @@ theorem wst_costP :
     exact Band.dwPre_of_wsW hW' hwE hnn a2
   · intro _ _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_seq (cost_call
-      (MemSafe.Wire.calleeCost_guest (f := nm "htab_set") (B := bHtabSet) rfl)
+      (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_set") (B := bHtabSet) (by decide_cbv))
       (by intro _ _ _ _ h; cases h)) (cost_return _))
 
 /-- `ws_storage_trie`'s signature (`Sigs1`). -/

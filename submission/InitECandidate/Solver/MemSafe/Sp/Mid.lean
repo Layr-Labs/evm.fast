@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Sp.Pre
+import InitECandidate.Solver.Tight.Find
 
 /-!
 # Sp: the middle of `payload_header` with cost (mirror of `Exb.ph_mid`): the size check, the transaction root
@@ -18,8 +19,7 @@ open InitECandidate.Solver.MemSafe.Dn InitECandidate.Solver.MemSafe.Exb
 
 variable {σ : Type}
 
-def cBrl : Nat := 1701411834604692319991650927846726041889
-
+def cBrl : Nat := 1701411834604692318811059309328337994529
 def bMidE (Bbmi Bwd : Nat) : Nat := 1 + cBrl + (max 0 0 + ((1 + Bbmi + 0) + Bwd))
 
 section body
@@ -51,7 +51,7 @@ theorem ch_mid {Bbmi Bwd : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw =
       (fun _ _ _ _ _ _ h => h)
   unfold phMid
   refine ch_decCallAW ha haC hCb haH hfp hsp hgr hBrl (by simp) (funSpec_true _)
-    (hc := Wire.calleeCost_guest (f := nm "block_rlp_length") (B := cBrl) rfl)
+    (hc := InitECandidate.Solver.Tight.tFind_cost (f := nm "block_rlp_length") (B := cBrl) (by decide_cbv))
     (L1 := fun _ => Trie.LV ((nm "txr", Wv TXR) :: phKvB PL H WR RH BH))
     (E1 := fun _ Γ q m g => EB a.p0 PL C H WR RH BH Γ q m g ∧ Trie.FBlk a.p0 TXR 32 Γ q ∧ H.toNat + 248 ≤ TXR.toNat)
     (L2 := fun _ => False) (fun _ _ _ _ h => h.1.i.2.1) (fun _ _ _ _ _ _ _ _ _ _ => trivial) ?_

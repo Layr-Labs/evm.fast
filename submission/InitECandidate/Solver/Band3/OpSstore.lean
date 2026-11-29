@@ -1,4 +1,6 @@
 import InitECandidate.Solver.Band3.OpSload
+import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
 
 /-!
@@ -98,11 +100,11 @@ theorem code_oss : guestCode (nm "op_sstore") = some ([], ossBody, .one) :=
 
 /-! ## The cost -/
 
-def ossSufB : Nat := 1135522258986882073918340743116000227008344
+def ossSufB : Nat := 2110638251499569741742627818120572
 
 set_option cbv.maxSteps 4000000000 in
 theorem ossSuf_cost : Cost σ guestCtx ossSuf ossSufB :=
-  cost_guest_of_costA (by decide_cbv)
+  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
 
 theorem cs_rns : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "require_not_static")
     ⟨[], [], [], false⟩ [] :=
@@ -210,7 +212,7 @@ theorem oss_condCost {M : Nat}
     refine costP_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
       (PreC := fun _ _ => True) cs_iw
       (Inv.calleeCostP_of_calleeCost
-        (Wire.calleeCost_guest (f := nm "is_warm_storage_key") (B := bIw) rfl))
+        (InitECandidate.Solver.Tight.tFind_cost (f := nm "is_warm_storage_key") (B := bIw) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p hG _ hA vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
@@ -264,7 +266,7 @@ theorem oss_condCost {M : Nat}
     refine costP_seq_ite_S (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
       (costP_callD_S (sg := ⟨[.any, .any], [], [], true⟩) (PreC := fun _ _ => True)
         (Inv.calleeCostP_of_calleeCost
-          (Wire.calleeCost_guest (f := nm "warm_storage_key") (B := bWsk) rfl))
+          (InitECandidate.Solver.Tight.tFind_cost (f := nm "warm_storage_key") (B := bWsk) (by decide_cbv)))
         (fun _ _ _ _ _ _ => trivial))
       (Inv.costP_of_cost cost_skip)
       (hoare_callD_S hH cs_wsk

@@ -105,7 +105,7 @@ theorem d_hit {t : PanSemStateFiniteExact 64 σ} (hc : Completes t dBody) :
 
 abbrev dPrice : Nat := 73786976294838206469
 
-theorem dBody_cost : Cost σ guestCtx dBody dPrice := MemSafe.Wg.cost_guest_costA (by decide_cbv)
+theorem dBody_cost : Cost σ guestCtx dBody dPrice := InitECandidate.Solver.Tight.cost_guest_costAP (by decide_cbv)
 
 theorem off_sub8 (w lo : BitVec 64) :
     ((w - 8) - lo).toNat = if 8 ≤ (w - lo).toNat then (w - lo).toNat - 8
