@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Guest.SoftwareAst
 
 /-! Actual guest declarations selected in an explicit callee-first name order.

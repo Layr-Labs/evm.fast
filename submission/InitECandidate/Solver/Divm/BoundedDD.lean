@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Divm.Bounded
+import InitECandidate.Solver.Udiv.Cost
 import InitECandidate.Solver.MemSafe.Helpers.DigitsDiv
 import InitECandidate.Solver.CallLd.Walk
 import InitECandidate.Solver.MemSafe.Entry
@@ -305,13 +306,13 @@ theorem c8 : Cost σ guestCtx udS8 (1 + (1 + ddPrice + 1)) := by
     obtain ⟨x, y, -, -, rfl⟩ := InitECandidate.Solver.Spec.Inv.ev_add2_inv hval
     exact ⟨_, lk_set_self _ _ _⟩
 
-abbrev udmPrice : Nat := 0 + (1 + 0 + (0 + (18446744073709551619 + (1 + (1 + ddPrice + 1)))))
+abbrev udmPrice : Nat := 0 + (1 + 0 + (0 + (max (1 + Udiv.udPrice + 0) 0 + (1 + (1 + ddPrice + 1)))))
 
 theorem udm_body : Cost σ guestCtx udS0 udmPrice :=
   cost_seq (CallLd.costS_sound tbF_sound udS1 _ udS1_c)
     (cost_decCall (calleeCost_of_tbl (B := 0) (Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv))
       (cost_seq (CallLd.costS_sound tbF_sound udS4 _ udS4_c)
-        (cost_seq (CallLd.costS_sound tbF_sound udS6 _ udS6_c) c8)))
+        (cost_seq (cost_ite (cost_decCall Udiv.ud_cost (cost_return _)) cost_skip) c8)))
 
 theorem code_udm : guestCode (nm "u256_divmod") = some ([(nm "a", shK 4), (nm "b", shK 4)], udS0, shK 8) := by
   have h : fnEntry Guest.Software.guestFn_u256_divmod = (nm "u256_divmod", [(nm "a", shK 4), (nm "b", shK 4)], udS0, shK 8) := by

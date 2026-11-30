@@ -35,37 +35,37 @@ theorem nrc_6 : costS tbN nrS6 = some 2767011611056432742629 := by
   simp only [costS, nrc_7]
   all_goals decide_cbv
 
-theorem nrc_5 : costS tbN nrS5 = some 4389642533964637503598173718791854865021407 := by
+theorem nrc_5 : costS tbN nrS5 = some 4083388404306235656691310533797422045373647 := by
   rw [nrS5]
   simp only [costS, nrc_6]
   all_goals decide_cbv
 
-theorem nrc_4 : costS tbN nrS4 = some 4389642533964637503598173718791992303974916 := by
+theorem nrc_4 : costS tbN nrS4 = some 4083388404306235656691310533797559484327156 := by
   rw [nrS4]
   simp only [costS, nrc_5]
   all_goals decide_cbv
 
-theorem nrc_3 : costS tbN nrS3 = some 4440684889002778273124708119399253191719785 := by
+theorem nrc_3 : costS tbN nrS3 = some 4083388404401309451733367736905748235464065 := by
   rw [nrS3]
   simp only [costS, nrc_4]
   all_goals decide_cbv
 
-theorem nrc_2 : costS tbN nrS2 = some 1753801970003403716686152066669265564616659224796001 := by
+theorem nrc_2 : costS tbN nrS2 = some 7452183839036844393649739078026955906427521 := by
   rw [nrS2]
   simp only [costS, nrc_3]
   all_goals decide_cbv
 
-theorem nrc_1 : costS tbN nrS1 = some 1753801970003403716686152066669265564616659224796004 := by
+theorem nrc_1 : costS tbN nrS1 = some 7452183839036844393649739078026955906427524 := by
   rw [nrS1]
   simp only [costS, nrc_2]
   all_goals decide_cbv
 
-theorem nrc_0 : costS tbN nrS0 = some 1753801970003403716686152066669265564616659224796005 := by
+theorem nrc_0 : costS tbN nrS0 = some 7452183839036844393649739078026955906427525 := by
   rw [nrS0]
   simp only [costS, nrc_1]
   all_goals decide_cbv
 
-abbrev nprPrice : Nat := 1753801970003403716686152066669265564616659224796005
+abbrev nprPrice : Nat := 7452183839036844393649739078026955906427525
 
 theorem npr_cost {σ : Type} : CalleeCost σ guestCtx (nm "htr_new_payload_request") nprPrice := by
   intro vs actual callee rs lookup

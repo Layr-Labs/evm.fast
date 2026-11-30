@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.AuthorizationWork.CompactNonce
 import InitECandidate.Solver.AuthorizationWork.CompactSetCode
 import InitECandidate.Solver.MemSafe.D0.SdCode
@@ -21,17 +22,8 @@ theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
 def price := costA (fun f => state.1.lookup f) (fun f => state.2.1.contains f)
     (fun f => state.2.1.contains f || state.2.2.contains f) sdIter
 theorem iter_cost {σ : Type} : Cost σ guestCtx sdIter
-    3776793992349366006528893981282719641684626 := by
-  obtain ⟨ht, hef, hefz⟩ := state_sound (σ := σ)
-  have hf : ∀ g, (state.2.1.contains g || state.2.2.contains g) = true →
-      EfArgZero σ guestCtx.code g 1 := by
-    intro g hg
-    rcases Bool.or_eq_true_iff.mp hg with hg | hg
-    · exact efArgZero_of_ef hef hg 1
-    · exact hefz g hg
-  apply costA_sound ht hef hf guestCtx_bounded (Arith.guestArithTbls guestCtx_code)
-    (InitECandidate.Solver.Spec.p256Rule guestCtx_code) sdIter
-  decide_cbv
+    11569611112168104912596035149984592464223 :=
+  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
 #print axioms iter_cost
 #print axioms state_sound
 end AuthorizationBothReprice

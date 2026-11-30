@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Lean.Elab.Tactic.Omega
 
 /-!

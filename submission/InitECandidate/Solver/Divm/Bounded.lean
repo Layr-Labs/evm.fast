@@ -1,4 +1,6 @@
 import InitECandidate.Solver.Divm.Cost
+import InitECandidate.Solver.Divm.BoundedH
+import InitECandidate.Solver.Divm.Small
 import InitECandidate.Solver.Improvements.ModexpLocalRules
 import InitECandidate.Solver.Improvements.BoundedCountdown
 
@@ -105,7 +107,7 @@ theorem e_mn (s : PanSemStateFiniteExact 64 σ) (h : Small2 s) (v : ValueHOL 64)
   omega
 
 /-- The single-digit-divisor branch. -/
-theorem chunk0_costP : Inv.CostP σ guestCtx Small2 dmc0 (max (0 + ((8 * (aPrice + 1)) + 0)) 0) := by
+theorem chunk0_costP : Inv.CostP σ guestCtx Small2 dmc0 (max (0 + ((8 * (aPrice2 + 1)) + 0)) 0) := by
   unfold dmc0
   refine Inv.costP_ite ?_ (Inv.costP_of_cost (InitECandidate.Solver.Tight.cost_guest_costAP (p := dma0) (B := 0) (by decide_cbv)))
   refine Inv.CostP.pre (dec_keep2 (by decide) (by decide) (dec_keep2 (by decide) (by decide) ?_)) (fun s _ h => h.1)
@@ -114,9 +116,9 @@ theorem chunk0_costP : Inv.CostP σ guestCtx Small2 dmc0 (max (0 + ((8 * (aPrice
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (InitECandidate.Solver.Tight.cost_guest_costAP (p := dma2) (B := 0) (by decide_cbv)))
   exact BoundedCountdown.loop_cost (cap := 8) (nonzero_lower_zero _)
-    (stepsB_sound _ false aBody (by decide_cbv)) aBody_cost
+    (stepsB_sound _ false aBody (by decide_cbv)) aBody_cost2
 
-abbrev bdmExact : Nat := (max (0 + ((8 * (aPrice + 1)) + 0)) 0 + (1 + 0 + (0 + (18446744073709551617 + (0 + (0 + (0 + (18446744073709551617 + (0 + (0 + ((9 * (dPrice + 1)) + 36893488147419103234)))))))))))
+abbrev bdmExact : Nat := (max (0 + ((8 * (aPrice2 + 1)) + 0)) 0 + (1 + 0 + (0 + ((2 ^ 35 + 9) * (0 + 1) + (0 + (0 + (0 + ((2 ^ 35 + 9) * (0 + 1) + (0 + (0 + ((9 * (dPrice2 + 1)) + dmc9B)))))))))))
 
 theorem bdm_costP : Inv.CostP σ guestCtx Small2 dmBody bdmExact := by
   unfold dmBody
@@ -131,19 +133,19 @@ theorem bdm_costP : Inv.CostP σ guestCtx Small2 dmBody bdmExact := by
   refine decCall_keep2 (by decide) (by decide)
     (calleeCost_of_tbl (B := 0) (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)) ?_
   refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc1) (B := 0) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
-  refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc2) (B := 18446744073709551617) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
+  refine seq_keep2 dmc2_cost (by decide_cbv) (by decide_cbv) ?_
   refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc3) (B := 0) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
   refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc4) (B := 0) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
   refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc5) (B := 0) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
-  refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc6) (B := 18446744073709551617) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
+  refine seq_keep2 dmc6_cost (by decide_cbv) (by decide_cbv) ?_
   refine seq_keep2 (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc7) (B := 0) (by decide_cbv)) (by decide_cbv) (by decide_cbv) ?_
   refine dec_keep2 (by decide) (by decide) (dec_keep2 (by decide) (by decide) ?_)
   refine Inv.costP_seq (Inv.costP_of_cost (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc8) (B := 0) (by decide_cbv)))
     (assign_small (c := 9) e_mn) ?_
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (InitECandidate.Solver.Tight.cost_guest_costAP (p := dmc9) (B := 36893488147419103234) (by decide_cbv)))
+    (Inv.costP_of_cost dmc9_cost)
   exact BoundedCountdown.loop_cost (cap := 9) (nonzero_lower_zero _)
-    (stepsB_sound _ false dBody steps_j) dBody_cost
+    (stepsB_sound _ false dBody steps_j) dBody_cost2
 
 #print axioms bdm_costP
 

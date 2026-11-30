@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Flapjack.Compiler.Encoders.AsmProps.EncoderCorrect
 
 /-! Exact generic boundedness definition from the accepted Solver. No concrete
