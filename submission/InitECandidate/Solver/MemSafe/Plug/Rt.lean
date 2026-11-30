@@ -23,11 +23,11 @@ open InitECandidate.Solver.MemSafe.Eb InitECandidate.Solver.MemSafe.Att
 variable {σ : Type}
 
 /-- `build_merkle_index`'s literal bound (package Rt2). -/
-abbrev bBmiL : Nat := 6483426032494447965397560222903448571454184175145
+abbrev bBmiL : Nat := 11236452273723197037757658315756950549628474665
 
 /-- `compute_state_root`'s literal bound (package Rt2). -/
 abbrev bCsrL : Nat :=
-  13566081819207937242379493078611882501060745395467336482
+  46393782312554038713600308738827142676690788110068674
 
 theorem condCost_run_attempt_rt {M Bpuc BT : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
     (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :

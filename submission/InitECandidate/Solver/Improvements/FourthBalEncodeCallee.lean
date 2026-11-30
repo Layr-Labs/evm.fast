@@ -17,6 +17,6 @@ theorem callee_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a) :
   FourthEncoderEntry.callee_cost hK
     ⟨asp_sorted_keys32 hK hc, @obj_field σ a hc⟩
 
-theorem encoderCost_eq : encoderCost = 45493791155054879972724940561630615966403676903 := FourthEncoderEntry.encoderCost_eq
+theorem encoderCost_eq : encoderCost = 271034790693508191789949230049125079337703 := FourthEncoderEntry.encoderCost_eq
 #print axioms callee_cost
 end FourthBalEncodeCallee

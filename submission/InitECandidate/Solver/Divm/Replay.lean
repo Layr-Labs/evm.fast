@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Divm.Cost
+import InitECandidate.Solver.Divm.BoundedDD
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
 import InitECandidate.Solver.SourceCost.Shards.All
 
@@ -17,18 +18,19 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
 def replayNames : List String :=
-  ["digits_divmod", "u256_divmod", "u256_div", "taylor_exponential", "calculate_blob_gas_price",
+  ["u256_div", "taylor_exponential", "calculate_blob_gas_price",
    "check_transaction", "calculate_excess_blob_gas", "validate_header", "validate_headers"]
 
 def state : TblState :=
-  ThirdNamedCostReplay.replayNamed replayNames (overrideCost Shards.finalState (nm "divmnu") dmPrice)
+  ThirdNamedCostReplay.replayNamed replayNames
+    (overrideCost (overrideCost Shards.finalState (nm "divmnu") dmPrice) (nm "u256_divmod") udmPrice)
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
-    (overrideCost_sound Shards.finalState_sound_guest dm_cost)
+    (overrideCost_sound (overrideCost_sound Shards.finalState_sound_guest dm_cost) udm_cost)
 
-abbrev blobPrice5 : Nat := 187072209629057646236785706460502983180348263760385
-abbrev checkPrice5 : Nat := 187072210764239622856746841914642481925968340492567
+abbrev blobPrice5 : Nat := 18034965446809738567949179283426588492023
+abbrev checkPrice5 : Nat := 1153216942066770874022088678029046665224205
 
 theorem blob_cost {σ : Type} : CalleeCost σ guestCtx (nm "calculate_blob_gas_price") blobPrice5 :=
   calleeCost_of_tbl (state_sound (σ := σ)).1 (by decide_cbv)

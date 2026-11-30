@@ -21,6 +21,11 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 
+theorem tbl_rcpt : tbl (nm "encode_receipt") = InitECandidate.Solver.Bloom.rcptPrice3 := by
+  obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp
+    (show (Shards.finalState.1.lookup (nm "encode_receipt")).isSome = true by decide_cbv)
+  simp [tbl, hB]
+
 theorem cw_rcpt {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env} {lw : BitVec 64}
     {a1 a2 a3 : ExpHOL 64} {k : ProgHOL 64} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     (hP : TlPre K) (hR : HypRcpt σ) (hLg : LgOut K ref Z O lw) (hQT : ResIns (nm "rc") QT)
@@ -36,8 +41,8 @@ theorem cw_rcpt {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 �
     (Bk := fun v t => ∃ (rp rl : BitVec 64) (buf n : Nat), 1 ≤ rl.toNat ∧ buf ≤ rp.toNat ∧
       rp.toNat + rl.toNat ≤ buf + n ∧ buf + n < 2 ^ 64 ∧ v = wv [rp, rl] ∧
       TL K.A ref Z (O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩]) t)
-    (Ek := fun v => En.set (nm "rc") v) (PreC := fun _ _ => True) hQT ?_ ?_ ?_ ?_ (hszW _ (sz_comb 2 (by norm_num)))
-    (calleeCostP_tbl (by decide_cbv)) (fun _ _ _ _ _ _ => trivial) ?_
+    (Ek := fun v => En.set (nm "rc") v) (PreC := InitECandidate.Solver.Bloom.RPre) hQT ?_ ?_ ?_ ?_
+    (hszW _ (sz_comb 2 (by norm_num))) (by rw [tbl_rcpt]; exact InitECandidate.Solver.Bloom.rcpt_costP) ?_ ?_
   · intro k' Q' hQ' hk'
     refine tl_rcpt hP hR hLg hQ' hlg fun rp rl buf n h1 h2 h3 h4 => ?_
     exact hoare_pre (hk' (wv [rp, rl]) (shEq_wv _ _ rfl)) fun t _ ht => ⟨⟨rp, rl, buf, n, h1, h2, h3, h4, rfl, ht.1⟩, ht.2⟩
@@ -50,6 +55,14 @@ theorem cw_rcpt {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 �
     rw [h1'] at hlw
     obtain rfl : v = w := Option.some.inj hlw
     exact ⟨rp, rl, buf, n, h1, h2, h3, h4, hv, hb⟩
+  · intro s _ hpa vs hvs callee
+    obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+    obtain ⟨x1, x2, x3, w4, rfl, hw4⟩ := evs4 hvs
+    have hw4' : w4 = .val (.word lw) := evI_lv (hlk _ _ hlg) w4 hw4
+    subst hw4'
+    have hre : TlS K.A ref Z O (callEntryStateHOLFinite s callee) Γ p := tl_loc hr callee (s.clock - 1)
+    have hrh := tl_heapOnly hre hP.heap0
+    exact ⟨hpart Γ, p.hp, p, lw, hrh.hG, hrh.hp, le_rfl, by simp [argW, wordOf], hLg.hLK _ _ _ hrh⟩
   · intro v hv
     refine cw_pre_ex fun s _ ⟨⟨rp, rl, buf, n, h1, h2, h3, h4, hv', hb⟩, hl⟩ => ?_
     subst hv'
@@ -64,8 +77,9 @@ theorem cw_decCallKT {P : State σ → Prop} {Q : Option (PanSemResultExact 64) 
       ∀ callee v (st : State σ), R vs (callEntryStateHOLFinite s callee) (.returned v) st →
         InCtx st guestCtx → shapeEqHOL (shapeOfHOLExact v) sh = true →
         CW' (fun t => t = setVarHOLFinite rn v { st with locals := s.locals }) k (cbd k) Q)
-    (hc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv) :
+    (hc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     CW' P (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) Q :=
-  Eb.cw_decCallK (PreC := fun _ _ => True) hQ hf (calleeCostP_tbl hc) (fun _ _ _ _ _ _ => trivial) h
+  Eb.cw_decCallK (PreC := fun _ _ => True) hQ hf (calleeCostP_tbl hc hneR) (fun _ _ _ _ _ _ => trivial) h
 
 end InitECandidate.Solver.MemSafe.PtC

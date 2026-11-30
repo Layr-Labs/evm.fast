@@ -352,4 +352,33 @@ theorem delDesc_cost (hC : X.code.lookup = guestCode) {Bf Bi Bm Bp Ba Bc : Nat}
         · rw [hf']; omega
     · rcases hexit with h | h <;> rw [hv] at h <;> cases h
 
+
+/-- The decrease of the descent measure (the accepted proof of `delDesc_cost`, stated alone). -/
+theorem descDec (hC : X.code.lookup = guestCode) :
+    ∀ k, Hoare σ X (fun s => True ∧ CondTrue s goCond ∧ descMu s = k) delDescBody
+      (fun r t => r = none ∨ r = some .continue → descMu t < k) := by
+  intro k s hs ⟨_, hc, hk⟩ ht
+  have hgo : wl s go_ ≠ 0 := by
+    obtain ⟨w, hw, hw0⟩ := hc
+    obtain ⟨x, y, hx, hy, hxy⟩ := cmp_true hw hw0
+    rw [ev_lv] at hx
+    rw [ev_cw] at hy
+    cases hy
+    rw [show wl s go_ = x from wl_of hx]
+    exact notEqual_true hxy
+  have hk' : k = 1 + arenaV (ow (s.globals.lookup spN)) (ow (s.globals.lookup fpN)) := by
+    rw [← hk]; unfold descMu; rw [if_neg hgo]
+  have hpost := delDesc_hoare (σ := σ) hC (fun g => s.globals.lookup g) s hs
+    (fun _ _ => rfl) ht
+  intro hexit
+  rcases hpost with ⟨hr, hd⟩ | ⟨v, hv⟩
+  · rcases hd with hz | ⟨hf', hlt⟩
+    · have : wl (evaluateHOLFiniteState s delDescBody).2 go_ = 0 := by rw [wl_of hz]
+      unfold descMu; rw [if_pos this]; omega
+    · unfold descMu
+      split
+      · omega
+      · rw [hf']; omega
+  · rcases hexit with h | h <;> rw [hv] at h <;> cases h
+
 end InitECandidate.Solver.Spec.Mpt

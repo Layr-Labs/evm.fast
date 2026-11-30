@@ -1,11 +1,13 @@
 import InitECandidate.Solver.TxAl.Cost
+import InitECandidate.Solver.Bnm.Al
+import InitECandidate.Solver.Tight.Replay
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
 import InitECandidate.Solver.SourceCost.Shards.All
 
 /-!
 # Replaying the signing-hash and sender-recovery prices
 
-The accepted analyzer table with the new `tx_put_access_list` price, replayed (minimum-preserving)
+The tight table (`Tight.state`) with the new `tx_put_access_list` price (`Bnm.ap_cost2`), replayed (minimum-preserving)
 through the encoder, the six signing-hash variants, `signature_recovery_parameters`,
 `recover_transaction_public_key` and `recover_sender_with_chain_id`.
 -/
@@ -28,13 +30,14 @@ def replayNames : List String :=
 
 def state : TblState :=
   ThirdNamedCostReplay.replayNamed replayNames
-    (overrideCost Shards.finalState (nm "tx_put_access_list") apPrice)
+    (overrideCost InitECandidate.Solver.Tight.state (nm "tx_put_access_list")
+      (apPriceB InitECandidate.Solver.Bnm.outerPrice2))
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
-    (overrideCost_sound Shards.finalState_sound_guest ap_cost)
+    (overrideCost_sound InitECandidate.Solver.Tight.state_sound InitECandidate.Solver.Bnm.ap_cost2)
 
-abbrev recoverPrice : Nat := 420912471786775438462236250840612005909053556971858
+abbrev recoverPrice : Nat := 863636647773952120797737623199795607307094
 
 theorem recover_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "recover_sender_with_chain_id") recoverPrice :=
@@ -42,7 +45,7 @@ theorem recover_cost {σ : Type} :
 
 #print axioms recover_cost
 
-abbrev encodePrice : Nat := 70152078628633835719619159739467498100071589741420
+abbrev encodePrice : Nat := 142238029461053994477273177487686405982380
 
 theorem encode_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "encode_transaction") encodePrice :=

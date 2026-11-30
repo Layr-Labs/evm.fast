@@ -70,13 +70,12 @@ theorem cw_seqC {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) �
 
 /-- A table callee. -/
 theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Prop}
-    (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv) :
+    (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     Inv.CalleeCostP σ guestCtx f PreC (tbl f) := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hf
   by_cases h : f = nm "encode_receipt"
-  · subst f
-    simpa [tbl, hB] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.AddrDec.receipt_cost2 (σ := σ)))
+  · exact absurd h hneR
   by_cases h2 : f = nm "recover_sender_with_chain_id"
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
@@ -115,13 +114,12 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
 
 /-- A table callee (plain cost). -/
 theorem calleeCost_tbl {f : MlS}
-    (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv) :
+    (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     CalleeCost σ guestCtx f (tbl f) := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hf
   by_cases h : f = nm "encode_receipt"
-  · subst f
-    simpa [tbl, hB] using
-      (InitECandidate.Solver.AddrDec.receipt_cost2 (σ := σ))
+  · exact absurd h hneR
   by_cases h2 : f = nm "recover_sender_with_chain_id"
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
@@ -224,11 +222,12 @@ theorem cw_decCallW {rn f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {SW 
       (∀ w : BitVec 64, Hoare σ guestCtx (PA E (En.set rn (.val (.word w))) (SW w)) k' Q') →
       Hoare σ guestCtx (PA E En S) (.decCall rn .one f args k') Q')
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hk : ∀ w : BitVec 64, CW' (PA E (En.set rn (.val (.word w))) (SW w)) k (cbd k) QT) :
+    (hk : ∀ w : BitVec 64, CW' (PA E (En.set rn (.val (.word w))) (SW w)) k (cbd k) QT)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     CW' (PA E En S) (.decCall rn .one f args k) (cbd (.decCall rn .one f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun v t => ∃ w, v = .val (.word w) ∧ PB E (SW w) t) (Ek := fun v => En.set rn v)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ sz_one) (calleeCostP_tbl hf) (fun _ _ _ _ _ _ => trivial) ?_
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ sz_one) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) ?_
   · intro k' Q' hQ' hk'
     exact hrule k' Q' hQ' fun w => hoare_pre (hk' (.val (.word w)) ((shapeEqHOL_eq_true _ _).mpr (shapeOf_val _))) fun t _ ht => ⟨⟨w, rfl, ht.1⟩, ht.2⟩
   · intro v t l c ⟨w, hv, hb⟩
@@ -257,11 +256,12 @@ theorem cw_decCallV {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : 
         Hoare σ guestCtx (PA E (En.set rn v) (SV v)) k' Q') →
       Hoare σ guestCtx (PA E En S) (.decCall rn sh f args k') Q')
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hk : ∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true → CW' (PA E (En.set rn v) (SV v)) k (cbd k) QT) :
+    (hk : ∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true → CW' (PA E (En.set rn v) (SV v)) k (cbd k) QT)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun v t => PB E (SV v) t) (Ek := fun v => En.set rn v)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf) (fun _ _ _ _ _ _ => trivial) hk
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) hk
   · intro k' Q' hQ' hk'
     exact hrule k' Q' hQ' fun v hv => hk' v hv
   · intro v t l c hb
@@ -286,11 +286,12 @@ theorem cw_decCallU {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : 
         | exact ⟨wv [0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0], shEq_wv _ _ rfl⟩
         | exact ⟨wv [0, 0, 0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0, 0, 0], shEq_wv _ _ rfl⟩)
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hk : CW' (PA E En S') k (cbd k) QT) :
+    (hk : CW' (PA E En S') k (cbd k) QT)
+    (hneR : f ≠ nm "encode_receipt" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun _ t => PB E S' t) (Ek := fun _ => En)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf) (fun _ _ _ _ _ _ => trivial) (fun _ _ => hk)
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) (fun _ _ => hk)
   · intro k' Q' hQ' hk'
     obtain ⟨v0, hv0⟩ := hex
     exact hrule k' Q' hQ' (fun t hs ht => hk' v0 hv0 t hs ⟨ht.1, ht.2⟩)

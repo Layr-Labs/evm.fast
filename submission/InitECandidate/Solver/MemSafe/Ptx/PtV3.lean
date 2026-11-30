@@ -1,5 +1,4 @@
 import InitECandidate.Solver.MemSafe.Ptx.PtV2
-import InitECandidate.Solver.MemSafe.CsrCost.Span
 
 /-!
 # F3h: the re-anchor, part 2: the context `mkCtx` and the log list / delete table facts
@@ -107,14 +106,13 @@ theorem delPreF_mk (hG' : G guestC (HR σ) Γ' t) {D : Obj} (hD : D ∈ Γ') (ht
   refine ⟨yset_hdr hG' hD hty (off := 8) (by norm_num) (by norm_num),
     yset_hdr hG' hD hty (off := 24) (by norm_num) (by norm_num),
     yset_hdr hG' hD hty (off := 32) (by norm_num) (by norm_num),
-    yset_hdr hG' hD hty (off := 48) (by norm_num) (by norm_num), ?_, ?_, ?_, del_cnt_le hG' hD hty, ?_⟩
+    yset_hdr hG' hD hty (off := 48) (by norm_num) (by norm_num), ?_, ?_, ?_, del_cnt_le hG' hD hty⟩
   · intro i hi
     exact yset_ord hG' hD hty hq hi
   · intro i hi
     exact keyBuf_dropped hG' hD hty hq hi
   · intro i hi a hov hy
     exact hy.2 ⟨⟨D, hD, rfl, hty⟩, i, hi, hov⟩
-  · exact CsrCost.Span.tabOK_count_live_span hord hL (del_tabOK hG' hD hty)
 
 end mk
 

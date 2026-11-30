@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.TxAl.Replay
 import InitECandidate.Solver.AddrDec.Receipt
+import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Divm.Replay
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.MemSafe.PtC.K1
@@ -28,12 +29,12 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 848548603433434495331431037332052135625327945869236
+def bPmc : Nat := 14738955618270236134623346469762859012479899743813
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
-  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.AddrDec.receiptPrice2
+  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
       else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.recoverPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice5
@@ -44,16 +45,26 @@ def tbl (f : MlS) : Nat :=
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 184433042994110756371157730629381081077024
+def deletionBodyPrice : Nat := 1361131661986944992706955645690379840497
 
 /-- The deletion table's typed count bounds the number of iterations. -/
-def deletionLoopPrice : Nat := 4127616 * (deletionBodyPrice + 1)
+def deletionLoopPrice : Nat := 2 ^ 32 * (deletionBodyPrice + 1)
 
 /-- Identify the deletion loop guard in the transaction spine. The cost walk
     establishes its conditional price at the typed load of `dcap`. -/
 private def deletionGuard : ExpHOL 64 → Bool
   | .cmp .less (.var .local i) (.var .local cap) => i == nm "i" && cap == nm "dcap"
   | _ => false
+
+/-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain). -/
+def alBodyPrice : Nat := (2 ^ 35 + 9) * (274877907018 + 1) + 0
+
+def alLoopPrice : Nat := (2 ^ 64 + 1) * (alBodyPrice + 1)
+
+/-- Identify the access-list key copy loop (`while i < nal { var acc2 = …; … }`). -/
+private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool
+  | .cmp .less (.var .local i) (.var .local cap), .dec a _ _ _ => i == nm "i" && cap == nm "nal" && a == nm "acc2"
+  | _, _ => false
 
 /-- The structural bound of a program of the spine (binders, sequences, branches, calls); leaves by the analyzer. -/
 def cbd : ProgHOL 64 → Nat
@@ -63,9 +74,12 @@ def cbd : ProgHOL 64 → Nat
   | .decCall _ _ f _ k => 1 + tbl f + cbd k
   | .call none f _ => 1 + tbl f + 0
   | .call (some (_, none)) f _ => 1 + tbl f + 0
-  | .while c body => if deletionGuard c then deletionLoopPrice else (InitECandidate.Solver.Tight.costFinT (.while c body)).getD 0
+  | .while c body => if deletionGuard c then deletionLoopPrice else
+      if alLoopGuard c body then alLoopPrice else (InitECandidate.Solver.Tight.costFinT (.while c body)).getD 0
   | p => (Wg.costFin p).getD 0
 
 theorem cbdDeletionLoop : cbd ptS178 = deletionLoopPrice := rfl
+
+theorem cbdAlLoop : cbd ptS61 = alLoopPrice := rfl
 
 end InitECandidate.Solver.MemSafe.PtC
