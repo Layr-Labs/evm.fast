@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Flapjack.Pancake.Semantics.PanSem.EvaluateClock
 
 /-!

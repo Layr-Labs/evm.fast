@@ -18,10 +18,10 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_33 : cbd ptS33 = 20640653532003270480500076003921955063029056739315 := by
+theorem cbk_33 : cbd ptS33 = 452095207179838676244060312464562065530226263393 := by
   rw [ptS33, cbd, cbk_34]
 
-theorem cbk_32 : cbd ptS32 = 20640653532683837366812674250051080385220020420788 := by
+theorem cbk_32 : cbd ptS32 = 452095207860405562556658558593687387721189944866 := by
   let callCost := cbd (callD (nm "increment_nonce") [(lv (nm "sender"))])
   let tailCost := cbd ptS33
   have splitCost : cbd ptS32 = callCost + tailCost := by
@@ -30,42 +30,42 @@ theorem cbk_32 : cbd ptS32 = 20640653532683837366812674250051080385220020420788 
   have callValue : callCost = 680566886312598246129125322190963681473 := by
     dsimp only [callCost]
     (conv_lhs => rw [callD, cbd, callPrice]) <;> decide +kernel
-  have tailValue : tailCost = 20640653532003270480500076003921955063029056739315 := cbk_33
-  have total : 680566886312598246129125322190963681473 + 20640653532003270480500076003921955063029056739315 = 20640653532683837366812674250051080385220020420788 := by
+  have tailValue : tailCost = 452095207179838676244060312464562065530226263393 := cbk_33
+  have total : 680566886312598246129125322190963681473 + 452095207179838676244060312464562065530226263393 = 452095207860405562556658558593687387721189944866 := by
     decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
-theorem cbk_31 : cbd ptS31 = 20640653532683837366812674250051080385220020420788 := by
+theorem cbk_31 : cbd ptS31 = 452095207860405562556658558593687387721189944866 := by
   rw [ptS31, cbd, cbk_32]
 
-theorem cbk_30 : cbd ptS30 = 20640653532683837366812674250051080385220020420789 := by
+theorem cbk_30 : cbd ptS30 = 452095207860405562556658558593687387721189944867 := by
   have callPrice : tbl (nm "min") = 0 := by decide +kernel
   (conv_lhs => rw [ptS30, cbd, callPrice, cbk_31]) <;> decide +kernel
 
-theorem cbk_29 : cbd ptS29 = 20640653532683837366812674250051080385220020420789 := by
+theorem cbk_29 : cbd ptS29 = 452095207860405562556658558593687387721189944867 := by
   rw [ptS29, cbd, cbk_30]
 
-theorem cbk_28 : cbd ptS28 = 20640653532683837366812674250051080385220020420789 := by
+theorem cbk_28 : cbd ptS28 = 452095207860405562556658558593687387721189944867 := by
   rw [ptS28, cbd, cbk_29]
 
-theorem cbk_27 : cbd ptS27 = 20640653532683837366812674250051080385220020420789 := by
+theorem cbk_27 : cbd ptS27 = 452095207860405562556658558593687387721189944867 := by
   rw [ptS27, cbd, cbk_28]
 
-theorem cbk_26 : cbd ptS26 = 20640653532683837366812674250051080385220020420807 := by
+theorem cbk_26 : cbd ptS26 = 452095207860405562556658558593687387721189944885 := by
   have callPrice : tbl (nm "fee_mul") = 17 := by decide +kernel
   (conv_lhs => rw [ptS26, cbd, callPrice, cbk_27]) <;> decide +kernel
 
-theorem cbk_25 : cbd ptS25 = 18034965446809738567949179283426588492042 := by
+theorem cbk_25 : cbd ptS25 = 10548753377084393582873614797800092992998 := by
   have noCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS25, cbd, cbk_222, noCost]) <;> decide +kernel
 
-theorem cbk_24 : cbd ptS24 = 20640653532683837366812674250051080385220020420807 := by
+theorem cbk_24 : cbd ptS24 = 452095207860405562556658558593687387721189944885 := by
   rw [ptS24, cbd, cbk_26]
 
-theorem cbk_23 : cbd ptS23 = 20640653550718802813622412818000259668646608912849 := by
+theorem cbk_23 : cbd ptS23 = 452095218409158939641052141467302185521282937883 := by
   (conv_lhs => rw [ptS23, cbd, cbk_25, cbk_24]) <;> decide +kernel
 
-theorem cbk_22 : cbd ptS22 = 20640653550718802813622412818000259668646608912849 := by
+theorem cbk_22 : cbd ptS22 = 452095218409158939641052141467302185521282937883 := by
   rw [ptS22, cbd, cbk_23]
 
 end InitECandidate.Solver.MemSafe.PtC

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.InsW.Cost
 import InitECandidate.Solver.Band7.Ms8
 
@@ -54,8 +55,7 @@ theorem ms8_condCostW {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   obtain ⟨rfl, -, -, hbind⟩ := MemSafe.lookupCode_gen code_ms hl
   unfold msBody msPriceAt
   refine Band.costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (MemSafe.Wire.calleeCost_guest (f := nm "mpt_nibble_key")
-      (B := bMnk) rfl)) (fun _ _ _ _ _ _ => trivial)
+    (Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Tight.tFind_cost (f := nm "mpt_nibble_key") (B := bMnk) (by decide_cbv))) (fun _ _ _ _ _ _ => trivial)
     ((MemSafe.MptH.sumSpec_mpt_nibble_key hF hK).and ret_mpt_nibble_key) ?_
   rintro s _ ⟨hloc, Γ, p, hG, hp, -, ⟨m, key, klen, vptr, vlen, rfl, hrec, hkl2⟩, kl, hkl, hkl32⟩ vs' hvs'
     callee' v st ⟨hS, hRet⟩ _ _

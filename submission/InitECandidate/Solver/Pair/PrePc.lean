@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Pair.PcCost
+import InitECandidate.Solver.Pair.PcCost2
 
 /-! `pre_alt_bn128_pairing_check`, walked over the opcode-replay prices with the new
 `bn254_pairing_check` price (`Pair.pc_cost`) in front. -/
@@ -65,7 +65,7 @@ theorem code_pp : guestCode (nm "pre_alt_bn128_pairing_check") = some ([], ppBod
   exact code_of_entry
     (List.getElem_mem (l := Guest.Software.guestAst) (n := 694) (by decide)) ⟨_, rfl⟩ h
 
-def tbD (g : MlS) : Option Nat := ((nm "bn254_pairing_check", pcPrice) :: Band.DispPrices.prices).lookup g
+def tbD (g : MlS) : Option Nat := ((nm "bn254_pairing_check", pcPrice2) :: Band.DispPrices.prices).lookup g
 
 theorem tbD_sound {σ : Type} : TblSound σ guestCtx tbD := by
   intro g B hg
@@ -74,12 +74,12 @@ theorem tbD_sound {σ : Type} : TblSound σ guestCtx tbD := by
   split at hg
   · rename_i h
     have hg' : g = nm "bn254_pairing_check" := by simpa using h
-    subst hg'; cases hg; exact pc_cost
+    subst hg'; cases hg; exact pc_cost2
   · exact tbC_sound g B hg
 
 
 
-abbrev ppPrice : Nat := 204516624054656178365491159252759436679496
+abbrev ppPrice : Nat := 36192273326322104901163505909719332
 
 
 theorem ppS5_c : CallLd.costS tbD ppS5 = some 0 := by decide_cbv
@@ -103,22 +103,22 @@ theorem ppS9_c : CallLd.costS tbD ppS9 = some 73786976294838206472 := by
 theorem ppS7_c : CallLd.costS tbD ppS7 = some 73786976294838206472 := by
   rw [ppS7]; simp only [CallLd.costS, ppS8_c, ppS9_c]; all_goals decide_cbv
 
-theorem ppS6_c : CallLd.costS tbD ppS6 = some 204516624054656178365472712508685727127876 := by
+theorem ppS6_c : CallLd.costS tbD ppS6 = some 36192273326322086454419432200167712 := by
   rw [ppS6]; simp only [CallLd.costS, ppS7_c]; all_goals decide_cbv
 
-theorem ppS4_c : CallLd.costS tbD ppS4 = some 204516624054656178365472712508685727127876 := by
+theorem ppS4_c : CallLd.costS tbD ppS4 = some 36192273326322086454419432200167712 := by
   rw [ppS4]; simp only [CallLd.costS, ppS5_c, ppS6_c]; all_goals decide_cbv
 
-theorem ppS3_c : CallLd.costS tbD ppS3 = some 204516624054656178365472712508685727127877 := by
+theorem ppS3_c : CallLd.costS tbD ppS3 = some 36192273326322086454419432200167713 := by
   rw [ppS3]; simp only [CallLd.costS, ppS4_c]; all_goals decide_cbv
 
-theorem ppS2_c : CallLd.costS tbD ppS2 = some 204516624054656178365491159252759436679496 := by
+theorem ppS2_c : CallLd.costS tbD ppS2 = some 36192273326322104901163505909719332 := by
   rw [ppS2]; simp only [CallLd.costS, ppS3_c]; all_goals decide_cbv
 
-theorem ppS1_c : CallLd.costS tbD ppS1 = some 204516624054656178365491159252759436679496 := by
+theorem ppS1_c : CallLd.costS tbD ppS1 = some 36192273326322104901163505909719332 := by
   rw [ppS1]; simp only [CallLd.costS, ppS2_c]; all_goals decide_cbv
 
-theorem ppS0_c : CallLd.costS tbD ppS0 = some 204516624054656178365491159252759436679496 := by
+theorem ppS0_c : CallLd.costS tbD ppS0 = some 36192273326322104901163505909719332 := by
   rw [ppS0]; simp only [CallLd.costS, ppS1_c]; all_goals decide_cbv
 
 theorem pp_walk : CallLd.costS tbD ppBody = some ppPrice := ppS0_c

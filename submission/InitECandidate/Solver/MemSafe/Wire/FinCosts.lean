@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Improvements.CompactChildEffects
 import InitECandidate.Solver.Improvements.CompactCreateFinish
 import InitECandidate.Solver.MemSafe.Wire.Guest
@@ -29,16 +30,16 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 /-- The `finish_child` callee bounds in the challenge context: the cost table's literals, and
 `rollback_child_access`'s conditional bound with `htab_del`'s table cost. -/
 def finBsGuest : Frames.FinBs where
-  sr := 3743106069723064014143335109362662244352
+  sr := 1020847140059984008809982874024478244864
   rf := 0
   fh := 0
-  cf := 179669089823624876969428176797339282904788
+  cf := 680566886312598249338858793833924209989
   rb := 2 + 2 * (576460752303423488 * (92233720368547758087 + 2))
   ie := 0
   cr := 1
   sd := 73786976294838206472
   sp := 73786976294838206472
-  ios := 3402823702802125550956661664857603441189
+  ios := 680564773139045545475735477238980674158
   au := 18446744073709551622
   mn := 0
   mc := 73786976294838206468
@@ -52,7 +53,7 @@ theorem finCosts_guest {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := CompactCreateFinish.cost
+  cf := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guest (σ := σ)) (hT := HtabEntries.htabHooks_guest)
       (calleeCost_guest (B := 92233720368547758087) (by decide_cbv))
@@ -76,7 +77,7 @@ theorem finCosts_guestJ {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := CompactCreateFinish.cost
+  cf := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guestJ (σ := σ)) (hT := Hooks.htabHooks_guestJ)
       (calleeCost_guest (B := 92233720368547758087) (by decide_cbv))
@@ -100,7 +101,7 @@ theorem finCosts_guestJL {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := CompactCreateFinish.cost
+  cf := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guestJL (σ := σ)) (hT := Hooks.htabHooks_guestJL)
       (calleeCost_guest (B := 92233720368547758087) (by decide_cbv))

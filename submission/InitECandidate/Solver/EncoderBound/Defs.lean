@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Flapjack.RiscV.CorrectnessEncoding.Complete
 import Batteries.Tactic.OpenPrivate
 

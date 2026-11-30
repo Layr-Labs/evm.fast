@@ -29,7 +29,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 14738955618270236134623346469762859012479899743813
+def bPmc : Nat := 351467436621868205450526880792675228731939679155
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -48,7 +48,7 @@ def tbl (f : MlS) : Nat :=
 def deletionBodyPrice : Nat := 1361131661986944992706955645690379840497
 
 /-- The deletion table's typed count bounds the number of iterations. -/
-def deletionLoopPrice : Nat := 2 ^ 32 * (deletionBodyPrice + 1)
+def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
 
 /-- Identify the deletion loop guard in the transaction spine. The cost walk
     establishes its conditional price at the typed load of `dcap`. -/

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Gate
 import Mathlib.NumberTheory.LucasPrimality
 import Mathlib.Tactic.NormNum.Prime
 
