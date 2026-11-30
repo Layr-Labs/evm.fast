@@ -91,7 +91,7 @@ end InitECandidate.Solver.MemSafe.CsrCost
 
 namespace InitECandidate.Solver.MemSafe.CsrCost
 variable {σ : Type}
-def bound : Nat := 46393782312554038713600308738827142676690788110068674
+def bound : Nat := 14069075219175329512731690415957747458293650100162
 theorem bound_eq : bCache = bound := by decide +kernel
 theorem hypCsrCost : InitECandidate.Solver.MemSafe.Eb.HypCsrCost σ bound :=
   InitECandidate.Solver.Spec.Inv.CalleeCostP.mono csr_condCostTight (by rw [bound_eq])

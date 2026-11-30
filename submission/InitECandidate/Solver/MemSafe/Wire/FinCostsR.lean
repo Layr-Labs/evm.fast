@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wire.Guest
 import InitECandidate.Solver.MemSafe.Frames.FinRb
 import InitECandidate.Solver.MemSafe.Wire.FinCosts
@@ -22,7 +23,7 @@ theorem finCosts_guestR {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := CompactCreateFinish.cost
+  cf := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
       (calleeCost_guest (B := 92233720368547758087) (by decide_cbv))

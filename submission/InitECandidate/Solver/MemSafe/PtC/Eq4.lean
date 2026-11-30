@@ -18,12 +18,12 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_177 : cbd ptS177 = 5846015973784055122627333009962744756756606353408 := by
+theorem cbk_177 : cbd ptS177 = 44945830608991247544136907475535543005735942144 := by
   unfold ptS177
   try simp only [callD, cbd, cbk_178]
   try decide_cbv
 
-theorem cbk_176 : cbd ptS176 = 5846015973784055122627333009962744756756606353408 := by
+theorem cbk_176 : cbd ptS176 = 44945830608991247544136907475535543005735942144 := by
   unfold ptS176
   try simp only [callD, cbd, cbk_177]
   try decide_cbv
@@ -50,7 +50,7 @@ theorem cbk_172 : cbd ptS172 = 2 := by
   try simp only [callD, cbd, cbk_173]
   try decide_cbv
 
-theorem cbk_171 : cbd ptS171 = 5846015973784055122627333009962744756756606353408 := by
+theorem cbk_171 : cbd ptS171 = 44945830608991247544136907475535543005735942144 := by
   unfold ptS171
   try simp only [callD, cbd, cbk_176]
   try decide_cbv
@@ -60,13 +60,13 @@ theorem cbk_170 : cbd ptS170 = 55681630972568868332116005723629360437186997890 :
   try simp only [callD, cbd, tbl_inc, cbk_172]
   try decide_cbv
 
-theorem cbk_169 : cbd ptS169 = 5901697604756623990959449015686374117193793351298 := by
+theorem cbk_169 : cbd ptS169 = 100627461581560115876252913199164903442922940034 := by
   conv_lhs => rw [ptS169, cbd, cbk_171, cbk_170]
 
-theorem cbk_168 : cbd ptS168 = 5901697604756623990959449015686374117193793351298 := by
+theorem cbk_168 : cbd ptS168 = 100627461581560115876252913199164903442922940034 := by
   rw [ptS168, cbd, cbk_169]
 
-theorem cbk_167 : cbd ptS167 = 5901697604756623990959449015686374117193793351298 := by
+theorem cbk_167 : cbd ptS167 = 100627461581560115876252913199164903442922940034 := by
   have storeCost : cbd (.store (lv (nm "rl")) (lv (nm "stable_logs"))) = 0 := by decide_cbv
   rw [ptS167, cbd, storeCost, cbk_168, Nat.zero_add]
 

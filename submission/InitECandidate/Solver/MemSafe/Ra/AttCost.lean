@@ -2,6 +2,7 @@ import InitECandidate.Solver.MemSafe.Ra.AttKit2
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Divm.Replay
 import InitECandidate.Solver.MemSafe.IvvhCost.Main
+import InitECandidate.Solver.Vh.Cost
 
 /-!
 # `run_attempt`: the table costs of its unconditional callees
@@ -19,14 +20,14 @@ open InitECandidate.Solver.MemSafe
 
 variable {σ : Type}
 
-def cVh : Nat := 170633239345446806210268721601662223118011528391265463
+def cVh : Nat := 2368011888596127742526424241912197382
 def cHh : Nat := 4132070674984840725659
 def cVhd : Nat := 26201742252912261696106130993911733158664
 def cCgl : Nat := 18446744073709551620
 def cNdb : Nat := 58868849519154824008075153718784219415592
 def cIvvh : Nat := 22052281729726815355037019101162557098461350644
 
-theorem cc_vh : CalleeCost σ guestCtx (nm "validate_headers") cVh := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+theorem cc_vh : CalleeCost σ guestCtx (nm "validate_headers") cVh := InitECandidate.Solver.Vh.vh_cost
 theorem cc_hh : CalleeCost σ guestCtx (nm "header_hash") cHh := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 set_option cbv.maxSteps 4000000000 in
 theorem cc_vhd : CalleeCost σ guestCtx (nm "validate_header") cVhd :=

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Improvements.ScalarMsmPre
 import InitECandidate.Solver.Improvements.BlsSmallPair
 import InitECandidate.Solver.Improvements.CompactCostReplay
@@ -24,11 +25,11 @@ open Flapjack Flapjack.Pancake.PanLang
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
-def pxSmall : TblState := ([(nm "pair_accumulate", 70466562361570500692091), (nm "memzero", 73786976294838206468), (nm "fp12_is_one", 295147905179352825887), (nm "fp12_final_exp", 40833884030512616869669955254808638969474), (nm "g2_subgroup_check", 226821165130332648752156), (nm "g2_decode", 147573952589676413830), (nm "g1_subgroup_check", 37926505815546838840861), (nm "heap_release", 0), (nm "g1_decode", 36893488147419103623), (nm "fp12_set_one", 221360928884514619412), (nm "alloc", 2), (nm "heap_mark", 0)], [], [])
+def pxSmall : TblState := ([(nm "pair_accumulate", 70466562361570500692091), (nm "memzero", 73786976294838206468), (nm "fp12_is_one", 295147905179352825887), (nm "fp12_final_exp", 76059037278310304076292087931554), (nm "g2_subgroup_check", 226821165130332648752156), (nm "g2_decode", 147573952589676413830), (nm "g1_subgroup_check", 37926505815546838840861), (nm "heap_release", 0), (nm "g1_decode", 36893488147419103623), (nm "fp12_set_one", 221360928884514619412), (nm "alloc", 2), (nm "heap_mark", 0)], [], [])
 
 theorem pxSmall_sound {σ : Type} : StateSound σ guestCtx pxSmall := by
   unfold pxSmall
-  exact (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty (CompactCostReplay.accepted (f := nm "heap_mark") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "fp12_set_one") (B := 221360928884514619412) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "g1_decode") (B := 36893488147419103623) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "heap_release") (B := 0) (by decide_cbv))) G1Wrappers.subgroup) (CompactCostReplay.accepted (f := nm "g2_decode") (B := 147573952589676413830) (by decide_cbv))) G2Wrappers.subgroup) (CompactCostReplay.accepted (f := nm "fp12_final_exp") (B := 40833884030512616869669955254808638969474) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "fp12_is_one") (B := 295147905179352825887) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "memzero") (B := 73786976294838206468) (by decide_cbv))) BlsCompactPair.pair_cost)
+  exact (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty (CompactCostReplay.accepted (f := nm "heap_mark") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "fp12_set_one") (B := 221360928884514619412) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "g1_decode") (B := 36893488147419103623) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "heap_release") (B := 0) (by decide_cbv))) G1Wrappers.subgroup) (CompactCostReplay.accepted (f := nm "g2_decode") (B := 147573952589676413830) (by decide_cbv))) G2Wrappers.subgroup) (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) : CalleeCost σ guestCtx (nm "fp12_final_exp") 76059037278310304076292087931554)) (CompactCostReplay.accepted (f := nm "fp12_is_one") (B := 295147905179352825887) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "memzero") (B := 73786976294838206468) (by decide_cbv))) BlsCompactPair.pair_cost)
 
 def tbT (g : MlS) : Option Nat := pxSmall.1.lookup g
 
@@ -279,7 +280,7 @@ theorem prxS10_c : CallLd.costS tbT prxS10 = some 335398700748187083802570 := by
 theorem prxS9_c : CallLd.costS tbT prxS9 = some 335398700748187083802570 := by
   rw [prxS9]; simp only [CallLd.costS, prxS10_c]; all_goals decide_cbv
 
-theorem prxS44_c : CallLd.costS tbT prxS44 = some 40833884030512616869669955254808638969475 := by decide_cbv
+theorem prxS44_c : CallLd.costS tbT prxS44 = some 76059037278310304076292087931555 := by decide_cbv
 
 theorem prxS47_c : CallLd.costS tbT prxS47 = some 73786976294838206469 := by decide_cbv
 
@@ -301,7 +302,7 @@ theorem prxS46_c : CallLd.costS tbT prxS46 = some 73786976294838206470 := by
 theorem prxS45_c : CallLd.costS tbT prxS45 = some 368934881474191032358 := by
   rw [prxS45]; simp only [CallLd.costS, prxS46_c]; all_goals decide_cbv
 
-theorem prxS43_c : CallLd.costS tbT prxS43 = some 40833884030512616870038890136282830001833 := by
+theorem prxS43_c : CallLd.costS tbT prxS43 = some 76059037278679238957766278963913 := by
   rw [prxS43]; simp only [CallLd.costS, prxS44_c, prxS45_c]; all_goals decide_cbv
 
 theorem prxS8_cost : Cost σ guestCtx prxS8 ((2 ^ 35 + 9) * (335398700748187083802570 + 1)) :=
@@ -309,19 +310,19 @@ theorem prxS8_cost : Cost σ guestCtx prxS8 ((2 ^ 35 + 9) * (3353987007481870838
     (f := nm "g1_decode") (args := [ExpHOL.var .local (nm "p")]) (k := prxS11) (g1d_spec guestCtx_code) (by decide) (by decide)
     (by decide) (by decide) (CallLd.costS_sound tbT_sound prxS9 _ prxS9_c) (by decide_cbv) (by decide_cbv)
 
-theorem prxS7_cost : Cost σ guestCtx prxS7 40833895554724226563461246643196709969100 := cost_seq prxS8_cost (CallLd.costS_sound tbT_sound prxS43 _ prxS43_c)
+theorem prxS7_cost : Cost σ guestCtx prxS7 11600270646972101595464680158931180 := cost_seq prxS8_cost (CallLd.costS_sound tbT_sound prxS43 _ prxS43_c)
 
-theorem prxS6_cost : Cost σ guestCtx prxS6 40833895554724226563461246643196709969100 := cost_dec prxS7_cost
+theorem prxS6_cost : Cost σ guestCtx prxS6 11600270646972101595464680158931180 := cost_dec prxS7_cost
 
-theorem prxS4_cost : Cost σ guestCtx prxS4 40833895554724226563682607572081224588513 := cost_seq (CallLd.costS_sound tbT_sound prxS5 _ prxS5_c) prxS6_cost
+theorem prxS4_cost : Cost σ guestCtx prxS4 11600270646972322956393564673550593 := cost_seq (CallLd.costS_sound tbT_sound prxS5 _ prxS5_c) prxS6_cost
 
-theorem prxS3_cost : Cost σ guestCtx prxS3 40833895554724226563682607572081224588516 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS4_cost
+theorem prxS3_cost : Cost σ guestCtx prxS3 11600270646972322956393564673550596 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS4_cost
 
-theorem prxS2_cost : Cost σ guestCtx prxS2 40833895554724226563682607572081224588519 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS3_cost
+theorem prxS2_cost : Cost σ guestCtx prxS2 11600270646972322956393564673550599 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS3_cost
 
-theorem prxS1_cost : Cost σ guestCtx prxS1 40833895554724226563682607572081224588522 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS2_cost
+theorem prxS1_cost : Cost σ guestCtx prxS1 11600270646972322956393564673550602 := cost_decCall (tbT_sound (nm "alloc") 2 (by decide_cbv)) prxS2_cost
 
-theorem prxS0_cost : Cost σ guestCtx prxS0 40833895554724226563682607572081224588523 := cost_decCall (tbT_sound (nm "heap_mark") 0 (by decide_cbv)) prxS1_cost
+theorem prxS0_cost : Cost σ guestCtx prxS0 11600270646972322956393564673550603 := cost_decCall (tbT_sound (nm "heap_mark") 0 (by decide_cbv)) prxS1_cost
 
 theorem code_prxS : guestCode (nm "bls_pairing_exec") = some ([(nm "data", .one), (nm "k", .one), (nm "out", .one)], prxS0, .one) := by
   have h : fnEntry Guest.Software.guestFn_bls_pairing_exec = (nm "bls_pairing_exec", [(nm "data", .one), (nm "k", .one), (nm "out", .one)], prxS0, .one) := by
@@ -329,9 +330,9 @@ theorem code_prxS : guestCode (nm "bls_pairing_exec") = some ([(nm "data", .one)
     conv => rhs; cbv
   exact code_of_entry (List.getElem_mem (l := Guest.Software.guestAst) (n := 806) (by decide)) ⟨_, rfl⟩ h
 
--- root prxS0 price 40833895554724226563682607572081224588523
+-- root prxS0 price 11600270646972322956393564673550603
 
-abbrev pxPrice : Nat := 40833895554724226563682607572081224588523
+abbrev pxPrice : Nat := 11600270646972322956393564673550603
 
 theorem px_cost : CalleeCost σ guestCtx (nm "bls_pairing_exec") pxPrice := by
   intro vs actual callee rs lookup

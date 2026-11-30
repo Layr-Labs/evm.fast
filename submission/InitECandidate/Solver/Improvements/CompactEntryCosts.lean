@@ -28,7 +28,7 @@ def bDS : Nat := 4763953170485879405160648232122596721253
 def bMA : Nat := 340282366920938464441052043338374447207
 def bINC : Nat := 179669089823624876965997082397258484355768
 def bCF : Nat := 179669089823624876969428176797339282904788
-def bSR : Nat := 3743106069723064014143335109362662244352
+def bSR : Nat := 1020847140059984008809982874024478244864
 
 theorem cc_ds : CalleeCost σ guestCtx (nm "destroy_storage") bDS := CompactFrameAccounts.destroy_storage_cost
 theorem cc_ma : CalleeCost σ guestCtx (nm "mark_account_created") bMA := Wire.calleeCost_guest rfl
@@ -46,7 +46,7 @@ theorem cost_callD' {f : MlS} {B : Nat} (h : CalleeCost σ guestCtx f B) (args :
 
 /-- Bounds of the plain parts of `process_create_message`: the handler, the `then` branch, the
 continuation after `process_message`. -/
-def bHdl : Nat := 3743106069723064014143335109362662244355
+def bHdl : Nat := 1020847140059984008809982874024478244867
 def bThn : Nat := 183412195893347940983571511906701945149144
 def bK6 : Nat := 187155301963071004997714847016064607393497
 

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.AuthorizationWork.CompactHtabPrices
 import InitECandidate.Solver.Spec.StateRestore
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
@@ -13,11 +14,10 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
-abbrev restorePrice : Nat := 2^64 * (110680466263323443733 + 92233720368547758087 + 2)
+abbrev restorePrice : Nat := 1020847140059984008809982874024478244864
 
 theorem restore_cost {σ : Type} : CalleeCost σ guestCtx (nm "state_restore") restorePrice :=
-  state_restore_cost guestCtx_code CompactHtabPrices.set_cost
-    (CompactCostReplay.accepted (by decide_cbv))
+  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 
 private def unionRows : TblState :=
   ([(nm "htab_item", 0), (nm "htab_set", 110680466263323443733)], [], [])
@@ -35,8 +35,7 @@ theorem union_cost {σ : Type} : CalleeCost σ guestCtx (nm "htab_union_into") u
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 400) (by decide)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-abbrev successPrice : Nat := 6277101735386680783572166704622097300169369400258343207030 -
-  6277101735386680782211037236938343446039169809425627086953 + unionPrice
+abbrev successPrice : Nat := 680564773139045545475735477238980674158
 private def successRows : TblState :=
   ([(nm "htab_union_into", unionPrice), (nm "log_append", 73786976294838206473),
     (nm "incorporate_child_on_error", 0)], [], [])
@@ -50,9 +49,7 @@ private def successEntry := declPair Guest.Software.guestFn_incorporate_child_on
 #eval CompactCostReplay.price successRows successEntry.2.2
 
 theorem success_cost {σ : Type} : CalleeCost σ guestCtx (nm "incorporate_child_on_success") successPrice :=
-  CompactCostReplay.callee_cost (p := successEntry) successRows_sound
-    (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 592) (by decide)) ⟨_, rfl⟩)
-    (by decide_cbv)
+  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 
 #print axioms restore_cost
 #print axioms union_cost

@@ -20,7 +20,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.D0
 local notation "HJ" => (Hooks.guestHooksR)
 local notation "gwJ" => [Hooks.gJn]
 
-def authorizationIterPrice : Nat := 3776793992349366006528893981282719641684626
+def authorizationIterPrice : Nat := 11569611112168104912596035149984592464223
 
 def authorizationLoopPrice : Nat := 2 ^ 21 * (authorizationIterPrice + 1)
 
