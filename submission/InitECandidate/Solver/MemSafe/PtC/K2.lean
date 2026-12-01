@@ -6,6 +6,7 @@ import InitECandidate.Solver.Divm.Replay
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.MemSafe.Wg.CostWd
 
 /-!
@@ -29,7 +30,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 351467436621868205450526880792675228731939679155
+def bPmc : Nat := 542824142180105005315745907111004108488815043
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -39,13 +40,13 @@ def tbl (f : MlS) : Nat :=
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice5
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.blobPrice5
-      else match InitECandidate.Solver.Tight.tFind f with
+      else match InitECandidate.Solver.Walk.hFind f with
         | some B' => B'
         | none => B
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 1361131661986944992706955645690379840497
+def deletionBodyPrice : Nat := 2275432829593157532184763546296049
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
@@ -75,7 +76,7 @@ def cbd : ProgHOL 64 → Nat
   | .call none f _ => 1 + tbl f + 0
   | .call (some (_, none)) f _ => 1 + tbl f + 0
   | .while c body => if deletionGuard c then deletionLoopPrice else
-      if alLoopGuard c body then alLoopPrice else (InitECandidate.Solver.Tight.costFinT (.while c body)).getD 0
+      if alLoopGuard c body then alLoopPrice else (InitECandidate.Solver.Walk.costFinH (.while c body)).getD 0
   | p => (Wg.costFin p).getD 0
 
 theorem cbdDeletionLoop : cbd ptS178 = deletionLoopPrice := rfl

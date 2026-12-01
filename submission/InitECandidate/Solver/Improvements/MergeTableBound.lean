@@ -4,6 +4,7 @@ import InitECandidate.Solver.Improvements.ThirdMergeCallees
 import InitECandidate.Solver.Improvements.BuilderTableLocalFacts
 import InitECandidate.Solver.Band6.UbC1
 import InitECandidate.Solver.MemSafe.Bal.Merge
+import InitECandidate.Solver.Walk.HFind
 
 /-! Charge the outer transaction-storage merge for the entry count recorded in
 the typed source table. The five preliminary unions and the per-entry body
@@ -25,19 +26,21 @@ open ThirdMergeCallees
 
 variable {σ : Type}
 
-private theorem costs : Costs σ guestCtx 0 110680466263323443733 getB 12 CompactChildEffects.unionPrice where
+abbrev unionP : Nat := 77326686644635822378217187051137
+
+private theorem costs : Costs σ guestCtx 0 4191888082558 1236950581831 12 unionP where
   item := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
-  set := CompactHtabPrices.set_cost
-  get := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
+  set := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  get := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
   new := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
-  union := CompactChildEffects.union_cost
+  union := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
 
-def loopPrice : Nat := (BuilderHeapCount.cap) * (mergeLoopB 0 110680466263323443733 getB 12 CompactChildEffects.unionPrice + 1)
+def loopPrice : Nat := (BuilderHeapCount.cap) * (mergeLoopB 0 4191888082558 1236950581831 12 unionP + 1)
 
-def bodyPrice : Nat := 5 * (1 + CompactChildEffects.unionPrice) + loopPrice
+def bodyPrice : Nat := 5 * (1 + unionP) + loopPrice
 
 theorem bodyPrice_eq :
-    bodyPrice = 8427340000453528502464090055817377111901392765 := by decide
+    bodyPrice = 319175255654818357823007365165826118794 := by decide
 
 theorem loop_cost : Inv.CostP σ guestCtx
     (fun s => AcceptedInitializedLoopCost.Nonneg (nm "i") s ∧
@@ -94,10 +97,10 @@ theorem body_cost (E : MgEnt Γ0 s0 p0 BB TB)
     (hG : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp : ptrsOf s0 = some p0) :
     Inv.CostP σ guestCtx (fun s => s = s0) mergeBody bodyPrice := by
   let P : State σ → Prop := fun s => ∃ Γ, PI mgc Γ0 s0 p0 (fun _ _ => True) Γ s
-  have cu (k : Nat) : Inv.CostP σ guestCtx P (mergeU k) (1 + CompactChildEffects.unionPrice) :=
-    Inv.costP_of_cost (callD_cost CompactChildEffects.union_cost)
+  have cu (k : Nat) : Inv.CostP σ guestCtx P (mergeU k) (1 + unionP) :=
+    Inv.costP_of_cost (callD_cost (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_union_into") (B := unionP) (by decide_cbv)))
   have walk : Inv.CostP σ guestCtx P mergeBody
-      ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + loopPrice))))) := by
+      ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + loopPrice))))) := by
     unfold mergeBody
     refine Inv.costP_seq (cu 24) (Band6.inv_of_hoareG (mg_union E (j := 3) (th := tHTb52) (tt := tHTh52)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
@@ -110,7 +113,7 @@ theorem body_cost (E : MgEnt Γ0 s0 p0 BB TB)
     refine Inv.costP_seq (cu 48) (Band6.inv_of_hoareG (mg_union E (j := 6) (th := tHTbc32) (tt := tHTc32)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
     exact rest_cost E
-  have eq : (1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + ((1 + CompactChildEffects.unionPrice) + loopPrice))))
+  have eq : (1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + loopPrice))))
       = bodyPrice := by unfold bodyPrice; omega
   rw [eq] at walk
   refine Inv.CostP.pre walk (fun s _ hs => ?_)

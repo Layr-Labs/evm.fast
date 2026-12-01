@@ -29,8 +29,8 @@ theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
     (overrideCost_sound (overrideCost_sound Shards.finalState_sound_guest dm_cost) udm_cost)
 
-abbrev blobPrice5 : Nat := 10548753377084393582873614797800092992979
-abbrev checkPrice5 : Nat := 1145730729997045529037013113543420169725161
+abbrev blobPrice5 : Nat := 3248354680517010991343015561041
+abbrev checkPrice5 : Nat := 1135181976623209490134656509736963092293223
 
 theorem blob_cost {σ : Type} : CalleeCost σ guestCtx (nm "calculate_blob_gas_price") blobPrice5 :=
   calleeCost_of_tbl (state_sound (σ := σ)).1 (by decide_cbv)

@@ -19,40 +19,40 @@ private def u256_div_table : TblState := ([(nm "u256_divmod", udmPrice)],[],[])
 private theorem u256_div_sound {σ : Type} : StateSound σ guestCtx u256_div_table :=
   (overrideCost_sound stateSound_empty udm_cost)
 
-theorem u256_div_cost {σ : Type} : CalleeCost σ guestCtx (nm "u256_div") 571849066422435054291 :=
+theorem u256_div_cost {σ : Type} : CalleeCost σ guestCtx (nm "u256_div") 176093660050 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_u256_div) u256_div_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 70) (by decide)) ⟨_,rfl⟩)
     (by decide_cbv)
 
 
-private def taylor_exponential_table : TblState := ([(nm "u256_mul_full", 16), (nm "u256_mul", 7), (nm "u256_is_zero", 0), (nm "u256_from_word", 0), (nm "u256_div", 571849066422435054291), (nm "u256_add", 0), (nm "trap_with", 0)],[],[])
+private def taylor_exponential_table : TblState := ([(nm "u256_mul_full", 16), (nm "u256_mul", 7), (nm "u256_is_zero", 0), (nm "u256_from_word", 0), (nm "u256_div", 176093660050), (nm "u256_add", 0), (nm "trap_with", 0)],[],[])
 
 private theorem taylor_exponential_sound {σ : Type} : StateSound σ guestCtx taylor_exponential_table :=
   (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty (CompactCostReplay.accepted (f := nm "trap_with") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "u256_add") (B := 0) (by decide_cbv))) u256_div_cost) (CompactCostReplay.accepted (f := nm "u256_from_word") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "u256_is_zero") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "u256_mul") (B := 7) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "u256_mul_full") (B := 16) (by decide_cbv)))
 
-theorem taylor_exponential_cost {σ : Type} : CalleeCost σ guestCtx (nm "taylor_exponential") 10548753377084393582873614797800092992978 :=
+theorem taylor_exponential_cost {σ : Type} : CalleeCost σ guestCtx (nm "taylor_exponential") 3248354680517010991343015561040 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_taylor_exponential) taylor_exponential_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 232) (by decide)) ⟨_,rfl⟩)
     (by decide_cbv)
 
 
-private def calculate_blob_gas_price_table : TblState := ([(nm "taylor_exponential", 10548753377084393582873614797800092992978)],[],[])
+private def calculate_blob_gas_price_table : TblState := ([(nm "taylor_exponential", 3248354680517010991343015561040)],[],[])
 
 private theorem calculate_blob_gas_price_sound {σ : Type} : StateSound σ guestCtx calculate_blob_gas_price_table :=
   (overrideCost_sound stateSound_empty taylor_exponential_cost)
 
-theorem calculate_blob_gas_price_cost {σ : Type} : CalleeCost σ guestCtx (nm "calculate_blob_gas_price") 10548753377084393582873614797800092992979 :=
+theorem calculate_blob_gas_price_cost {σ : Type} : CalleeCost σ guestCtx (nm "calculate_blob_gas_price") 3248354680517010991343015561041 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_calculate_blob_gas_price) calculate_blob_gas_price_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 233) (by decide)) ⟨_,rfl⟩)
     (by decide_cbv)
 
 
-private def op_blobbasefee_table : TblState := ([(nm "stack_push", 73786976294838206472), (nm "pc_add", 0), (nm "charge_gas", 0), (nm "calculate_blob_gas_price", 10548753377084393582873614797800092992979), (nm "block_env", 0)],[],[])
+private def op_blobbasefee_table : TblState := ([(nm "stack_push", 73786976294838206472), (nm "pc_add", 0), (nm "charge_gas", 0), (nm "calculate_blob_gas_price", 3248354680517010991343015561041), (nm "block_env", 0)],[],[])
 
 private theorem op_blobbasefee_sound {σ : Type} : StateSound σ guestCtx op_blobbasefee_table :=
   (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty (CompactCostReplay.accepted (f := nm "block_env") (B := 0) (by decide_cbv))) calculate_blob_gas_price_cost) (CompactCostReplay.accepted (f := nm "charge_gas") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "pc_add") (B := 0) (by decide_cbv))) (CompactCostReplay.accepted (f := nm "stack_push") (B := 73786976294838206472) (by decide_cbv)))
 
-theorem op_blobbasefee_cost {σ : Type} : CalleeCost σ guestCtx (nm "op_blobbasefee") 10548753377084393582947401774094931199456 :=
+theorem op_blobbasefee_cost {σ : Type} : CalleeCost σ guestCtx (nm "op_blobbasefee") 3248354680590797967637853767518 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_op_blobbasefee) op_blobbasefee_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 553) (by decide)) ⟨_,rfl⟩)
     (by decide_cbv)

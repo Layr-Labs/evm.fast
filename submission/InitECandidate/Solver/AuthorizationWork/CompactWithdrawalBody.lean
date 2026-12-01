@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.AuthorizationWork.CompactAccountPricesFast
 import InitECandidate.Solver.Improvements.CompactCostReplay
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.MemSafe.Wg.Code
 
 set_option autoImplicit false
@@ -12,11 +13,11 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe.Wg
 open AcceptedCostOverrideRules
 
-private def creditPrice : Nat := 680566886312598246129125322190963681473
+private def creditPrice : Nat := 2193035540546225286390908161446177
 
 private theorem credit_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "create_ether") creditPrice :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
 
 private def costs : TblState :=
   ([(nm "u256_mul", 7), (nm "create_ether", creditPrice)], [], [])
@@ -26,7 +27,7 @@ private theorem costs_sound {σ : Type} : StateSound σ guestCtx costs :=
     (CompactCostReplay.accepted (f := nm "u256_mul") (B := 7) (by decide_cbv))
 
 theorem body_cost {σ : Type} :
-    Cost σ guestCtx wdS6 680566886312598246129125322190963681482 :=
+    Cost σ guestCtx wdS6 2193035540546225286390908161446186 :=
   CompactCostReplay.program_cost costs_sound (by decide_cbv)
 
 #print axioms body_cost

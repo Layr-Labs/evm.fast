@@ -1,4 +1,5 @@
-import InitECandidate.Solver.Divm.Bounded
+import InitECandidate.Solver.Divm.Again
+import InitECandidate.Solver.Divm.DL
 import InitECandidate.Solver.Udiv.Cost
 import InitECandidate.Solver.MemSafe.Helpers.DigitsDiv
 import InitECandidate.Solver.CallLd.Walk
@@ -29,11 +30,11 @@ def PreD (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ MM N : BitVec 64, vs[3]? = some (.val (.word MM)) ∧ vs[5]? = some (.val (.word N)) ∧
     N.toNat ≤ MM.toNat ∧ MM.toNat ≤ 8
 
-theorem bdm_callee : Inv.CalleeCostP σ guestCtx (nm "divmnu") PreD bdmExact := by
+theorem bdm_callee : Inv.CalleeCostP σ guestCtx (nm "divmnu") PreD bdmExact3 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hall⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_dm hl
-  refine Inv.CostP.pre bdm_costP ?_
+  refine Inv.CostP.pre bdm_costP3 ?_
   rintro s _ ⟨hloc, MM, N, h3, h5, hle, h8⟩
   have hl3 : 3 < vs.length := by
     rcases vs with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩⟩ <;> simp_all
@@ -114,7 +115,7 @@ abbrev TC : ProgHOL 64 := .call none (nm "digits_to_u256") [lv (nm "r")]
 abbrev CD : ProgHOL 64 := .call (some (none, none)) (nm "divmnu")
   [lv (nm "q"), lv (nm "r"), lv (nm "u"), lv (nm "mm"), lv (nm "v"), lv (nm "n")]
 
-theorem l_tail : Inv.CostP σ guestCtx QD (.seq CD TC) ((1 + bdmExact + 0) + 1) := by
+theorem l_tail : Inv.CostP σ guestCtx QD (.seq CD TC) ((1 + bdmExact3 + 0) + 1) := by
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (leafG (by decide_cbv)))
   refine Inv.costP_callD bdm_callee ?_
   rintro s _ ⟨N, MM, hn, hmm, hle, h8⟩ vs hvs callee
@@ -139,11 +140,31 @@ theorem qc_keep {p : ProgHOL 64} (hk1 : keepsB (nm "n") p = true) (hk2 : keepsB 
   intro s _ ⟨h1, h2⟩ _ hnone
   exact ⟨le8_keep hk1 hnone h1, le8_keep hk2 hnone h2⟩
 
-abbrev tailPrice : Nat := 18446744073709551617 + (1 + (0 + (18446744073709551617 + ((1 + bdmExact + 0) + 1))))
+def QCi (s : PanSemStateFiniteExact 64 σ) : Prop :=
+  QC s ∧ ∃ w : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word w)) ∧ w.toNat ≤ (BitVec.ofNat 64 16).toNat
 
-theorem l_ddtail : Inv.CostP σ guestCtx QC ddTail tailPrice := by
+def QDi (s : PanSemStateFiniteExact 64 σ) : Prop :=
+  QD s ∧ ∃ w : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word w)) ∧ w.toNat ≤ (BitVec.ofNat 64 8).toNat
+
+theorem ddz_cost {I : PanSemStateFiniteExact 64 σ → Prop} {b : String} {k : Nat}
+    (hclk : ∀ s, I s → I (decClockHOLFinite s))
+    (hinv : Hoare σ guestCtx I (match ddZero b k with | .while _ bd => bd | p => p) (fun r t => r = none → I t))
+    (hcost : InitECandidate.Solver.Tight.costFinT (match ddZero b k with | .while _ bd => bd | p => p) = some 0)
+    (hnc : noContB (match ddZero b k with | .while _ bd => bd | p => p) = true)
+    (hst : stepsB (nm "i") true (match ddZero b k with | .while _ bd => bd | p => p) = true) :
+    Inv.CostP σ guestCtx (fun s => I s ∧ ∃ w : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word w)) ∧
+      w.toNat ≤ (BitVec.ofNat 64 k).toNat) (ddZero b k) (((BitVec.ofNat 64 k).toNat + 1) * (0 + 1)) :=
+  costP_while_inc_lowerC (I := I) (c := BitVec.ofNat 64 k) hclk
+    (Inv.costP_of_cost (InitECandidate.Solver.Tight.cost_guest_costAT hcost))
+    (hoare_pre hinv (fun _ _ h => h.1)) (noContB_sound _ hnc) (stepsB_sound _ true _ hst)
+
+abbrev tailPrice : Nat := ((BitVec.ofNat 64 16).toNat + 1) * (0 + 1) + (1 + (0 + (((BitVec.ofNat 64 8).toNat + 1) * (0 + 1) +
+  ((1 + bdmExact3 + 0) + 1))))
+
+theorem l_ddtail : Inv.CostP σ guestCtx QCi ddTail tailPrice := by
   unfold ddTail
-  refine Inv.costP_seq (Inv.costP_of_cost (leafG (p := ddZero "q" 16) (by decide_cbv))) (qc_keep (by decide_cbv) (by decide_cbv)) ?_
+  refine Inv.costP_seq (R := QC) (ddz_cost (I := QC) (fun s h => h) (qc_keep (by decide_cbv) (by decide_cbv)) (by decide_cbv) (by decide_cbv) (by decide_cbv))
+    (fun s hs h ht hn => (qc_keep (by decide_cbv) (by decide_cbv)) s hs h.1 ht hn) ?_
   refine Inv.costP_seq (R := QD) (Inv.costP_of_cost (leafG (by decide_cbv))) ?_ ?_
   · refine hoare_ite ?_ ?_
     · exact hoare_tailCall (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ h => by cases h
@@ -157,8 +178,13 @@ theorem l_ddtail : Inv.CostP σ guestCtx QC ddTail tailPrice := by
         simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def, decide_eq_true_eq]; omega
       rw [this] at hxy
       simp at hxy
-  refine Inv.costP_seq (Inv.costP_of_cost (leafG (p := .assign .local (nm "i") (cw 0)) (by decide_cbv))) (qd_keep (by decide_cbv) (by decide_cbv)) ?_
-  refine Inv.costP_seq (Inv.costP_of_cost (leafG (p := ddZero "r" 8) (by decide_cbv))) (qd_keep (by decide_cbv) (by decide_cbv)) ?_
+  refine Inv.costP_seq (R := QDi) (Inv.costP_of_cost (leafG (p := .assign .local (nm "i") (cw 0)) (by decide_cbv))) ?_ ?_
+  · refine hoare_assign fun s _ ⟨N, MM, hn, hmm, hle, h8⟩ v hv _ => fun _ => ?_
+    rw [ev_cw] at hv; cases hv
+    refine ⟨⟨N, MM, by rw [TxAl.lk_setVar_ne (by decide)]; exact hn, by rw [TxAl.lk_setVar_ne (by decide)]; exact hmm, hle, h8⟩,
+      BitVec.ofNat 64 0, lk_set_self _ _ _, by decide⟩
+  refine Inv.costP_seq (R := QD) (ddz_cost (I := QD) (fun s h => h) (qd_keep (by decide_cbv) (by decide_cbv)) (by decide_cbv) (by decide_cbv) (by decide_cbv))
+    (fun s hs h ht hn => (qd_keep (by decide_cbv) (by decide_cbv)) s hs h.1 ht hn) ?_
   exact l_tail
 
 end DD2
@@ -171,23 +197,35 @@ theorem dlCost : CalleeCost σ guestCtx (nm "digits_len") 18446744073709551617 :
 
 theorem l_mm : Inv.CostP σ guestCtx QB
     (.decCall (nm "mm") .one (nm "digits_len") [lv (nm "u"), lv (nm "m")] (.dec (nm "i") .one (cw 0) ddTail))
-    (1 + 18446744073709551617 + tailPrice) := by
-  refine FourthConditionalCallCost.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost dlCost)
-    (fun _ _ _ _ _ _ => trivial) (funSpec_digits_len guestCtx_code) ?_
+    (1 + (8 * (dlIt + 1) + 0) + tailPrice) := by
+  refine FourthConditionalCallCost.costP_decCall (Pre := DLPre 8) (dl_callee 8) ?_ (funSpec_digits_len guestCtx_code) ?_
+  · rintro s _ ⟨_, ⟨M, hm, hM⟩, _⟩ vs hvs callee
+    obtain ⟨a, r1, rfl, -, h1⟩ := evs_cons_inv hvs
+    obtain ⟨b, r2, rfl, hb, h2⟩ := evs_cons_inv h1
+    rw [ev_lv, hm] at hb
+    cases hb
+    exact ⟨M, rfl, hM⟩
   rintro s _ ⟨⟨U, hu⟩, ⟨M, hm, hM⟩, hn⟩ vs hvs callee v st hR _ _
   obtain ⟨w, rfl, hw⟩ := dl_ret hvs (by rw [ev_lv]; exact hu) (by rw [ev_lv]; exact hm) hR
-  refine Inv.costP_dec fun t _ ht val _ _ => Inv.CostP.pre l_ddtail ?_
+  refine Inv.costP_dec fun t _ ht val hval _ => Inv.CostP.pre l_ddtail ?_
   rintro t' _ rfl
   subst ht
-  refine ⟨le8_set (by decide) (le8_set (by decide) ?_), le8_set (by decide) ⟨w, lk_set_self _ _ _, by omega⟩⟩
+  rw [ev_cw] at hval; cases hval
+  refine ⟨⟨le8_set (by decide) (le8_set (by decide) ?_), le8_set (by decide) ⟨w, lk_set_self _ _ _, by omega⟩⟩,
+    BitVec.ofNat 64 0, lk_set_self _ _ _, by decide⟩
   exact hn
 
 theorem l_n : Inv.CostP σ guestCtx QA
     (.decCall (nm "n") .one (nm "digits_len") [lv (nm "v"), cw 8]
       (.decCall (nm "mm") .one (nm "digits_len") [lv (nm "u"), lv (nm "m")] (.dec (nm "i") .one (cw 0) ddTail)))
-    (1 + 18446744073709551617 + (1 + 18446744073709551617 + tailPrice)) := by
-  refine FourthConditionalCallCost.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost dlCost)
-    (fun _ _ _ _ _ _ => trivial) (funSpec_digits_len guestCtx_code) ?_
+    (1 + (8 * (dlIt + 1) + 0) + (1 + (8 * (dlIt + 1) + 0) + tailPrice)) := by
+  refine FourthConditionalCallCost.costP_decCall (Pre := DLPre 8) (dl_callee 8) ?_ (funSpec_digits_len guestCtx_code) ?_
+  · rintro s _ _ vs hvs callee
+    obtain ⟨a, r1, rfl, -, h1⟩ := evs_cons_inv hvs
+    obtain ⟨b, r2, rfl, hb, h2⟩ := evs_cons_inv h1
+    rw [ev_cw] at hb
+    cases hb
+    exact ⟨_, rfl, by decide⟩
   rintro s _ ⟨hu, ⟨V, hv⟩, hm⟩ vs hvs callee v st hR _ _
   obtain ⟨w, rfl, hw⟩ := dl_ret hvs (by rw [ev_lv]; exact hv) (ev_cw s 8) hR
   refine Inv.CostP.pre l_mm ?_
@@ -195,7 +233,7 @@ theorem l_n : Inv.CostP σ guestCtx QA
   refine ⟨wd_set (by decide) hu, le8_set (by decide) hm, ⟨w, lk_set_self _ _ _, ?_⟩⟩
   simpa using hw
 
-abbrev ddPrice : Nat := 1 + (1 + 18446744073709551617 + (1 + 18446744073709551617 + tailPrice))
+abbrev ddPrice : Nat := 1 + (1 + (8 * (dlIt + 1) + 0) + (1 + (8 * (dlIt + 1) + 0) + tailPrice))
 
 theorem l_dd : Inv.CostP σ guestCtx QU ddBody ddPrice := by
   unfold ddBody

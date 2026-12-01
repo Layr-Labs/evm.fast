@@ -23,12 +23,12 @@ open InitECandidate.Solver.MemSafe.Eb
 variable {σ : Type}
 
 /-- The cost of the withdrawal loop (the analyzer's bound for `wdS5`). -/
-def bWdLoop : Nat := 2923012519453159499911551851895652078693245779968
+def bWdLoop : Nat := 9419015925611719581297184425150861228900352
 
 /-- The conditional bound of `incorporate_tx_into_block` with the typed merge count. -/
 def bInc : Nat :=
   1 + Band6.bUB + 0 +
-    ((1 + 8427340000453528502464090055817377111901392765 + 0) + 0)
+    ((1 + 319175255654818357823007365165826118794 + 0) + 0)
 
 private theorem incPrice_eq : MergeIncorporate.price = bInc := by
   unfold MergeIncorporate.price bInc

@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.D0.AuthorizationCount
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothReprice
+import InitECandidate.Solver.AuthorizationWork.AuthMulmod
 import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 import InitECandidate.Solver.Improvements.ThirdSourceAnalyzer
 import InitECandidate.Solver.MemSafe.Frames.FinCost
@@ -20,12 +21,12 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.D0
 local notation "HJ" => (Hooks.guestHooksR)
 local notation "gwJ" => [Hooks.gJn]
 
-def authorizationIterPrice : Nat := 11569611112168104912596035149984592464223
+def authorizationIterPrice : Nat := 10717985835610842473983283276237685
 
 def authorizationLoopPrice : Nat := 2 ^ 21 * (authorizationIterPrice + 1)
 
 private theorem authorizationIter_cost {σ : Type} : Cost σ guestCtx sdIter authorizationIterPrice :=
-  AuthorizationBothReprice.iter_cost
+  AuthMulmod.iter_cost
 
 section
 variable {σ : Type} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame}

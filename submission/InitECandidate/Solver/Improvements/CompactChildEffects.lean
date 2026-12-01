@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.AuthorizationWork.CompactHtabPrices
 import InitECandidate.Solver.Spec.StateRestore
+import InitECandidate.Solver.Restore.Hit
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
 
 set_option autoImplicit false
@@ -14,10 +15,10 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
-abbrev restorePrice : Nat := 1020847140059984008809982874024478244864
+abbrev restorePrice : Nat := 1267650669034584834160323466304
 
 theorem restore_cost {σ : Type} : CalleeCost σ guestCtx (nm "state_restore") restorePrice :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  (by decide : InitECandidate.Solver.Restore.restoreP2 = restorePrice) ▸ InitECandidate.Solver.Restore.restore_cost2
 
 private def unionRows : TblState :=
   ([(nm "htab_item", 0), (nm "htab_set", 110680466263323443733)], [], [])

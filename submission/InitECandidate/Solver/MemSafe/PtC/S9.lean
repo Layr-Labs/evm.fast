@@ -43,17 +43,17 @@ theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultEx
         (regular : f ≠ nm "encode_receipt") (regular2 : f ≠ nm "recover_sender_with_chain_id")
         (regular3 : f ≠ nm "encode_transaction")
         (regular4 : f ≠ nm "check_transaction") (regular5 : f ≠ nm "calculate_blob_gas_price") :
-        InitECandidate.Solver.Tight.tblT f = some (tbl f) := by
+        InitECandidate.Solver.Walk.tblH f = some (tbl f) := by
       obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
-      simp only [InitECandidate.Solver.Tight.tblT, tbl, lookup, if_neg regular, if_neg regular2, if_neg regular3,
+      simp only [InitECandidate.Solver.Walk.tblH, tbl, lookup, if_neg regular, if_neg regular2, if_neg regular3,
         if_neg regular4, if_neg regular5]
-      cases InitECandidate.Solver.Tight.tFind f <;> rfl
+      cases InitECandidate.Solver.Walk.hFind f <;> rfl
     have getCost := tableEntry (nm "get_account") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
     refine Or.inr ?_
     simp only [ptS107, ptS187, ptS192, ptS193, ptS195, ptS194, ptS196, ptS197, ptS198, ptS199,
-      ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Tight.costFinT, Wg.costFin, costA, cbd,
+      ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Walk.costFinH, Wg.costFin, costA, cbd,
       getCost, allocCost, addrCost, Option.map_some, Option.getD_some]
   unfold ptS105
   refine cw_seqN (hc := branchCost)
