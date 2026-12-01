@@ -108,7 +108,7 @@ theorem isk_condCost
     -- `var m = htab_get(bal_idx_stor, kb)`
     refine costP_decCall_SG (Aux' := AIK ADDR KEY) (PreC := fun _ _ => True) cs_get (by decide_cbv)
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 _ _ _ vs0 hvs0 callee0 =>
         ⟨hargs_any (by simp) rfl hvs0, reqOK_nil⟩)

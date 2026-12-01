@@ -1,4 +1,5 @@
-import InitECandidate.Solver.Band7.Loop
+import InitECandidate.Solver.SourceCost.CounterLoops
+import InitECandidate.Solver.Spec.Inv.CostI
 import InitECandidate.Solver.Spec.P256Fold
 import InitECandidate.Solver.Improvements.BoundedCountdown
 

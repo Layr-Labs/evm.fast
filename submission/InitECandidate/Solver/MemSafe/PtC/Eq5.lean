@@ -20,20 +20,20 @@ open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 private theorem indexInitCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
 
-theorem cbk_165 : cbd ptS165 = 47254366428194230316394436421579107895084411832 := by
+theorem cbk_165 : cbd ptS165 = 258706106911845251077937755004313923308796856 := by
   have callPrice : tbl (nm "lst_push") = 137438953512 := by decide +kernel
   conv_lhs => rw [ptS165, cbd, callPrice, cbk_167]
 
-theorem cbk_164 : cbd ptS164 = 47254366428194230316394436440025851968793963449 := by
+theorem cbk_164 : cbd ptS164 = 258706106911845251077937773451057997018348473 := by
   conv_lhs => rw [ptS164, cbd, cbk_166, cbk_165]
 
-theorem cbk_163 : cbd ptS163 = 47254366428194230316394436440025851968793963449 := by
+theorem cbk_163 : cbd ptS163 = 258706106911845251077937773451057997018348473 := by
   rw [ptS163, cbd, indexInitCost, cbk_164, Nat.zero_add]
 
-theorem cbk_162 : cbd ptS162 = 47254366428194230316394436440025851968793963449 := by
+theorem cbk_162 : cbd ptS162 = 258706106911845251077937773451057997018348473 := by
   rw [ptS162, cbd, cbk_163]
 
-theorem cbk_161 : cbd ptS161 = 47254366428194230316394436440025851968793963449 := by
+theorem cbk_161 : cbd ptS161 = 258706106911845251077937773451057997018348473 := by
   have storeCost : cbd (.store (.op .add [(lv (nm "stable_logs")), (cw 8)]) (lv (nm "nl"))) = 0 := by
     decide_cbv
   rw [ptS161, cbd, storeCost, cbk_162, Nat.zero_add]
@@ -43,11 +43,11 @@ theorem cbk_160 : cbd ptS160 = 0 := by
   try simp only [callD, cbd]
   try decide_cbv
 
-theorem cbk_159 : cbd ptS159 = 47254366428194230316394436440025851968793963456 := by
+theorem cbk_159 : cbd ptS159 = 258706106911845251077937773451057997018348480 := by
   have callPrice : tbl (nm "lst_new") = 6 := by decide +kernel
   conv_lhs => rw [ptS159, cbd, callPrice, cbk_161]
 
-theorem cbk_158 : cbd ptS158 = 47254366428194230316394436440025851968793963456 := by
+theorem cbk_158 : cbd ptS158 = 258706106911845251077937773451057997018348480 := by
   rw [ptS158, cbd, cbk_160, cbk_159, Nat.zero_add]
 
 theorem cbk_157 : cbd ptS157 = 2535301201231222054226646532138 := by
@@ -55,13 +55,13 @@ theorem cbk_157 : cbd ptS157 = 2535301201231222054226646532138 := by
   try simp only [callD, cbd, cbk_184]
   try decide_cbv
 
-theorem cbk_156 : cbd ptS156 = 47254366428194230316394436440025851968793963456 := by
+theorem cbk_156 : cbd ptS156 = 258706106911845251077937773451057997018348480 := by
   rw [ptS156, cbd, cbk_158]
 
-theorem cbk_155 : cbd ptS155 = 47254366428194232851695637671247906195440495594 := by
+theorem cbk_155 : cbd ptS155 = 258706106911847786379139004673112223664880618 := by
   conv_lhs => rw [ptS155, cbd, cbk_157, cbk_156]
 
-theorem cbk_154 : cbd ptS154 = 47254366428194232851695637671247906195440495594 := by
+theorem cbk_154 : cbd ptS154 = 258706106911847786379139004673112223664880618 := by
   rw [ptS154, cbd, indexInitCost, cbk_155, Nat.zero_add]
 
 end InitECandidate.Solver.MemSafe.PtC

@@ -54,7 +54,7 @@ theorem gpts_condCost
     unfold gptsBody gptsB
     refine costP_decCall_S hH (Aux' := AuxA (nm "addr") 20) (PreC := fun _ _ => True) cs_stor
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_nil⟩)
@@ -63,7 +63,7 @@ theorem gpts_condCost
     refine costP_guard ?_
     refine costP_seq_callD_S hH (Aux' := AuxA (nm "addr") 20) (PreC := fun _ _ => True) cs_rpsr
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "record_pre_state_read") (B := bRpsr) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "record_pre_state_read") (B := bRpsr) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ hA vs hvs callee => by
         obtain ⟨A, hAl, hb⟩ := hA

@@ -16,7 +16,7 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe.Ptx
 open AcceptedCostOverrideRules
 
-private def clearPrice : Nat := 2275432829593157532184763546296047
+private def clearPrice : Nat := 166062230272672845848212391690287
 
 private theorem clear_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "clear_account_preserving_balance") clearPrice :=
@@ -30,7 +30,7 @@ private theorem costs_sound {σ : Type} : StateSound σ guestCtx costs :=
     (CompactCostReplay.accepted (f := nm "htab_item") (B := 0) (by decide_cbv))
 
 theorem body_cost {σ : Type} :
-    Cost σ guestCtx ptS179 2275432829593157532184763546296049 :=
+    Cost σ guestCtx ptS179 166062230272672845848212391690289 :=
   CompactCostReplay.program_cost costs_sound (by decide_cbv)
 
 #print axioms body_cost

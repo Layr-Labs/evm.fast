@@ -18,12 +18,12 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_177 : cbd ptS177 = 75136903634831924162930759759266533734400 := by
+theorem cbk_177 : cbd ptS177 = 5483528949353350410308920314712864389120 := by
   unfold ptS177
   try simp only [callD, cbd, cbk_178]
   try decide_cbv
 
-theorem cbk_176 : cbd ptS176 = 75136903634831924162930759759266533734400 := by
+theorem cbk_176 : cbd ptS176 = 5483528949353350410308920314712864389120 := by
   unfold ptS176
   try simp only [callD, cbd, cbk_177]
   try decide_cbv
@@ -50,23 +50,23 @@ theorem cbk_172 : cbd ptS172 = 2 := by
   try simp only [callD, cbd, cbk_173]
   try decide_cbv
 
-theorem cbk_171 : cbd ptS171 = 75136903634831924162930759759266533734400 := by
+theorem cbk_171 : cbd ptS171 = 5483528949353350410308920314712864389120 := by
   unfold ptS171
   try simp only [callD, cbd, cbk_176]
   try decide_cbv
 
-theorem cbk_170 : cbd ptS170 = 47254291291290595484470273490819348491111723919 := by
+theorem cbk_170 : cbd ptS170 = 258700623382895897727527446083999073005454223 := by
   unfold ptS170
   try simp only [callD, cbd, tbl_inc, cbk_172]
   try decide_cbv
 
-theorem cbk_169 : cbd ptS169 = 47254366428194230316394436421579107757645458319 := by
+theorem cbk_169 : cbd ptS169 = 258706106911845251077937755004313785869843343 := by
   conv_lhs => rw [ptS169, cbd, cbk_171, cbk_170]
 
-theorem cbk_168 : cbd ptS168 = 47254366428194230316394436421579107757645458319 := by
+theorem cbk_168 : cbd ptS168 = 258706106911845251077937755004313785869843343 := by
   rw [ptS168, cbd, cbk_169]
 
-theorem cbk_167 : cbd ptS167 = 47254366428194230316394436421579107757645458319 := by
+theorem cbk_167 : cbd ptS167 = 258706106911845251077937755004313785869843343 := by
   have storeCost : cbd (.store (lv (nm "rl")) (lv (nm "stable_logs"))) = 0 := by decide_cbv
   rw [ptS167, cbd, storeCost, cbk_168, Nat.zero_add]
 

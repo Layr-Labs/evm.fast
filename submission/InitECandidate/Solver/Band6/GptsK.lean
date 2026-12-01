@@ -51,7 +51,7 @@ theorem gptsK_condCost
     refine costP_decCall_SG (Aux' := AK ADDR) (sa_of_cs sl_cs) (by decide_cbv)
       (PreC := fun _ _ => True)
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "stor_lookup") (B := bStor) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee => ⟨hargs_any (by simp [slSg]) rfl hvs, reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v _ hG hA hvs _ hcore hq hgw =>
@@ -59,7 +59,7 @@ theorem gptsK_condCost
     refine costP_guard ?_
     refine costP_seq_callD_SG (Aux' := AK ADDR) (sumSpec_record_pre_state_read_k (σ := σ)) (by decide_cbv) (PreC := fun _ _ => True)
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "record_pre_state_read") (B := bRpsr) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "record_pre_state_read") (B := bRpsr) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ hA vs hvs callee => by
         obtain rfl := evs_lv1 hA.2.2 hvs

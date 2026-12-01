@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Vbal.Item
 import InitECandidate.Solver.Tight.Prim
 import InitECandidate.Solver.Improvements.AcceptedLoopRules
@@ -36,9 +37,9 @@ def innerS : ProgHOL 64 :=
 theorem innerS_shape : innerS = .dec (nm "rcap") .one (.load .one (.op .add [.var .local (nm "sr"), cw 24]))
     (.dec (nm "j") .one (cw 0) (.while (.cmp .less (.var .local (nm "j")) (.var .local (nm "rcap"))) ibBody)) := rfl
 
-abbrev ibPrice : Nat := 92233720368547758089
+abbrev ibPrice : Nat := 1236950581833
 
-theorem ib_cost : Cost σ guestCtx ibBody ibPrice := InitECandidate.Solver.Tight.cost_guest_costAP (by decide_cbv)
+theorem ib_cost : Cost σ guestCtx ibBody ibPrice := InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)
 
 theorem ib_mw : mwFreeB htNames ibBody = true := by decide_cbv
 theorem ib_steps : stepsB (nm "j") true ibBody = true := by decide_cbv

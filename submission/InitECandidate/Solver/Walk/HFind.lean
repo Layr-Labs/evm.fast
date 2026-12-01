@@ -1,11 +1,12 @@
-import InitECandidate.Solver.Walk.HP6
+import InitECandidate.Solver.Walk.HP10
 import InitECandidate.Solver.Tight.Analyzer
 
 /-!
 # Lookups in the walk-repriced table
 
-`hFind_cost`: an entry of `HChunk.hd6` (the tight table with `htab_find_leaf` / `htab_set` bounded by the memory
-domain, replayed through their 88 transitive callers) is a callee cost.
+`hFind_cost`: an entry of `HChunk.hd10` (the tight table with `htab_find_leaf` / `htab_set` bounded by the memory
+domain, replayed through their 88 transitive callers; then `rlp_item_header ≤ 32` and `trie_lookup ≤ 6.1e23` (`Rlp/Hdr`, `Rlp/Tw`), replayed through 78 callers
+in `HP7 … HP10`) is a callee cost.
 -/
 
 set_option autoImplicit false
@@ -19,10 +20,10 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (MlS)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
-def hFind (f : MlS) : Option Nat := HChunk.hd6.1.lookup f
+def hFind (f : MlS) : Option Nat := HChunk.hd10.1.lookup f
 
 theorem hFind_cost {σ : Type} {f : MlS} {B : Nat} (h : hFind f = some B) : CalleeCost σ guestCtx f B :=
-  calleeCost_of_tbl (HChunk.hd6_sound (σ := σ)).1 h
+  calleeCost_of_tbl (HChunk.hd10_sound (σ := σ)).1 h
 
 def tblH (g : MlS) : Option Nat :=
   match hFind g with

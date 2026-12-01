@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.MemSafe.Trie.CsrFinal
 import InitECandidate.Solver.Band7.Bmi1
 import InitECandidate.Solver.Band7.Ms8
@@ -14,7 +15,7 @@ set_option cbv.warning false
 
 `CH P c Q B`: `HoareG σ guestCtx P c Q` (the memory walk's judgment) and `CostP σ guestCtx P c B`. The rules are the
 `gp_*` rules of the memory walk with the cost rule of the same statement. `cb c` is the bound the rules produce: a
-callee costs `tb f`; a `while i < c` against a constant `c` costs `(c + 1) * (cb body + 1)` (`gc_while_const`); the conditional callees `mpt_set`, `mpt_root`, `mpt_from_witness` cost their conditional bounds.
+callee costs `tb f` (`tbX`: prices from the walk-repriced table for the listed callees, else the accepted table); a `while i < c` against a constant `c` costs `(c + 1) * (cb body + 1)` (`gc_while_const`); the conditional callees `mpt_set`, `mpt_root`, `mpt_from_witness` cost their conditional bounds.
 -/
 
 namespace InitECandidate.Solver.Band7
@@ -28,12 +29,56 @@ open InitECandidate.Solver.MemSafe.Trie
 
 variable {σ : Type}
 
+/-- Callee prices taken from the walk-repriced table `Walk.tblH` (checked by `tbL_ok`); a short literal list keeps
+the elaboration of `tb` cheap. -/
+def tbL : List (MlS × Nat) :=
+  [(nm "htab_has", 1236950581831),
+   (nm "htab_set", 4191888082558),
+   (nm "ws_storage_root_of", 1267652178808354234044623436357),
+   (nm "ws_get_account_optional", 1267652178808354234044623436356),
+   (nm "htab_get", 1236950581831),
+   (nm "cache_get_root", 1267652178808354235281574018190),
+   (nm "encode_account", 166020697075702825111),
+   (nm "rlp_encode_bytes", 36893488284858056746),
+   (nm "memcpy", 137438953508),
+   (nm "htab_copy", 549755814048),
+   (nm "memzero", 137438953508),
+   (nm "keccak256", 3154393236879211233689),
+   (nm "htab_del", 1236950581831),
+   (nm "mpt_get", 324518553855271932827658067379970)]
+
+set_option cbv.maxSteps 4000000000 in
+theorem tbL_ok : tbL.all (fun p => InitECandidate.Solver.Walk.tblH p.1 == some p.2) = true := by decide_cbv
+
+theorem lookup_mem' {f : MlS} {B : Nat} : ∀ {l : List (MlS × Nat)}, l.lookup f = some B → (f, B) ∈ l
+  | [], h => by simp at h
+  | (a, b) :: t, h => by
+    simp only [List.lookup] at h
+    split at h
+    · rename_i he
+      cases h
+      have := beq_iff_eq.mp he
+      subst this
+      exact List.mem_cons_self ..
+    · exact List.mem_cons_of_mem _ (lookup_mem' h)
+
+theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost σ guestCtx f B := by
+  have hm : (f, B) ∈ tbL := lookup_mem' h
+  have := List.all_eq_true.mp tbL_ok _ hm
+  exact calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by simpa using this)
+
+/-- The table lookup behind `tb`: `tbL`, else the accepted table. -/
+def tbX (f : MlS) : Option Nat :=
+  match tbL.lookup f with
+  | some B => some B
+  | none => SourceCost.Shards.finalState.1.lookup f
+
 /-- The cost bound of a callee. -/
 def tb (f : MlS) : Nat :=
   if f = nm "mpt_set" then msPriceAt InsW.priceW
   else if f = nm "mpt_root" then Band2.mrB
   else if f = nm "mpt_from_witness" then Band2.mfwB
-  else (SourceCost.Shards.finalState.1.lookup f).getD 0
+  else (tbX f).getD 0
 
 /-- The bound the cost rules produce for a program. -/
 def cb : ProgHOL 64 → Nat
@@ -47,8 +92,13 @@ def cb : ProgHOL 64 → Nat
   | _ => 0
 
 /-- A table callee's entry at `tb f`. -/
-theorem cc_tb {f : MlS} (h : SourceCost.Shards.finalState.1.lookup f = some (tb f)) :
-    CalleeCost σ guestCtx f (tb f) := Wire.calleeCost_guest (Wire.tbLe_of_eq h)
+theorem cc_tb {f : MlS} (h : tbX f = some (tb f)) : CalleeCost σ guestCtx f (tb f) := by
+  unfold tbX at h
+  split at h
+  · rename_i B hB
+    cases h
+    exact tbL_sound hB
+  · exact Wire.calleeCost_guest (Wire.tbLe_of_eq h)
 
 /-- The memory-safety and cost judgment. -/
 def CH (σ : Type) (P : State σ → Prop) (c : ProgHOL 64)

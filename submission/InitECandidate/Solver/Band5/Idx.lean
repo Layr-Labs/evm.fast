@@ -118,7 +118,7 @@ theorem argsOK_mc {Γ : Gam} {p : Ptrs} {K : BitVec 64} (hK : BufOK Types.guestC
 /-! ## The cost -/
 
 def bMc : Nat := 137438953508
-def bGet : Nat := 18446744211148505127
+def bGet : Nat := 1236950581831
 def isB : Nat :=
   1 + 2 + 0 + (1 + bMc + 0 + (1 + bMc + 0 + (1 + bGet + (max 0 0 + (1 + gptsB + sufB)))))
 
@@ -210,7 +210,7 @@ theorem is_condCost
     -- `var m = htab_get(bal_idx_stor, kb)`
     refine costP_decCall_S hH (Aux' := AuxI) (PreC := fun _ _ => True) cs_get
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
+        (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_get") (B := bGet) (by decide_cbv)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s0 _ Γ0 p0 _ _ _ vs0 hvs0 callee0 =>
         ⟨hargs_any (by simp) rfl hvs0, reqOK_nil⟩)

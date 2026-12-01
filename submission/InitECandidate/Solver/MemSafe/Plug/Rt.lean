@@ -27,7 +27,7 @@ abbrev bBmiL : Nat := 12055392572545892398913882504660823416485
 
 /-- `compute_state_root`'s literal bound (package Rt2). -/
 abbrev bCsrL : Nat :=
-  14069075219175329512731690415957747458293650100162
+  24930344846475749319113494190172247887534312002
 
 theorem condCost_run_attempt_rt {M Bpuc BT : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
     (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :
