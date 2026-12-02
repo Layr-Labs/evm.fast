@@ -1,9 +1,12 @@
 import InitECandidate.Solver.Bnm.Rule
 import InitECandidate.Solver.SortAddr.Hit
 import InitECandidate.Solver.MemSafe.PtC.K2
+import InitECandidate.Solver.KeyL.Ins
 
 /-!
 # `process_transaction`: the access-list key copy loop is bounded by the memory domain
+
+The inner body is priced with short `memcpy` lengths (`KeyL.costK`, `Copy.memcpy_small`).
 
 `while i < nal { var acc2 = …; var ns = …; var j = 0; while j < ns { memcpy(al_keys + 52 k, …, 20);
 memcpy(…, 32); k = k + 1; j = j + 1 } … }`: a completed inner iteration's first `memcpy` (length `20`)
@@ -53,10 +56,15 @@ theorem al_hits : InitECandidate.Solver.Bnm.HitsAt (σ := σ) (nm "al_keys") (nm
   have h1' : (evaluateHOLFiniteState t ptS215).1 = none := h1
   exact H t ht rfl (by rw [h1']; trivial) h1'
 
-theorem c213 : Cost σ guestCtx ptS213 274877907018 :=
-  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+/-- The inner body (`memcpy(al_keys + 52 k, …, 20); memcpy(…, 32); k = k + 1; j = j + 1`) with the short-copy
+price of `Copy.memcpy_small` for the two literal lengths (`KeyL.costK`; was `274877907018`). -/
+theorem c213 : Cost σ guestCtx ptS213 32778 :=
+  Inv.cost_of_costP_true (Inv.CostP.pre
+    (KeyL.costK_sound KeyL.tU0 (KeyL.tCof KeyL.tcl0) Walk.HChunk.hd22_sound.1 (KeyL.tCof_sound KeyL.tcl0_ok)
+      ptS213 [] 32778 (by decide_cbv))
+    (fun _ _ _ f hf => by simp at hf))
 
-theorem c212 : Cost σ guestCtx ptS212 ((2 ^ 35 + 9) * (274877907018 + 1)) :=
+theorem c212 : Cost σ guestCtx ptS212 ((2 ^ 35 + 9) * (32778 + 1)) :=
   InitECandidate.Solver.Bnm.cost_while_hit (base := nm "al_keys") (i := nm "k") (k := 52)
     (by decide) (by decide) c213 al_hits (by decide_cbv) (by decide_cbv)
 

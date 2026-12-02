@@ -2,6 +2,7 @@ import InitECandidate.Solver.PayloadDecoder.SliceHeap
 import InitECandidate.Solver.PayloadDecoder.CappedSliceLoop
 import InitECandidate.Solver.PayloadDecoder.DecoderRows
 import InitECandidate.Solver.MemSafe.Rec.TxAcc
+import InitECandidate.Solver.Walk.HFind
 
 /-! Uniform caps for all four list loops in the installed access-list,
 authorization-list and blob-hash decoders. -/
@@ -26,25 +27,25 @@ private theorem sliceReturns : FunRet σ guestCtx (nm "rlp_list_to_slices")
 def innerBody : ProgHOL 64 := match acInner with | .while _ b => b | _ => .skip
 
 private theorem slicesPrice : CalleeCost σ guestCtx (nm "rlp_list_to_slices")
-    83047241864439341782934 := tableCost (by decide)
+    13709535612240 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
 private theorem allocPrice : CalleeCost σ guestCtx (nm "alloc") 2 := tableCost (by decide)
 
 private theorem slotsPrice : Cost σ guestCtx acSlots
-    (1 + 83047241864439341782934 +
-      (1 + 2 + ((15728640 + 1) * (165393507454077720604433 + 1) + 0))) :=
+    (1 + 13709535612240 +
+      (1 + 2 + ((15728640 + 1) * (25975962212657 + 1) + 0))) :=
   decoder_cost (lst := nm "slots") (buf := nm "keys") (i := nm "j") (size := 32)
     (body := innerBody) (tail := acFin)
     (by decide) (by decide) sliceReturns slicesPrice allocPrice
     (keepsB_sound _ _ (by decide)) (noContB_sound _ (by decide))
     (stepsB_sound _ true _ (by decide))
-    (CompactCostReplay.program_cost prices_sound (by decide_cbv))
+    (CompactCostReplay.program_cost InitECandidate.Solver.Walk.HChunk.hd22_sound (by decide_cbv))
     (CompactCostReplay.program_cost prices_sound (by decide_cbv))
 
 private theorem accessBody : Cost σ guestCtx acLoop
-    2601415764529657615712776153958 := by
-  have hitem := tableCost (σ := σ) (f := "rlp_item") (B := 165319720477782882397962) (by decide)
-  have hfixed := tableCost (σ := σ) (f := "tx_fixed_bytes") (B := 165319720477782882397963) (by decide)
-  have hlist := tableCost (σ := σ) (f := "tx_list_item") (B := 165319720477782882397963) (by decide)
+    408566689207104339706 := by
+  have hitem : CalleeCost σ guestCtx (nm "rlp_item") 25838523259146 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+  have hfixed : CalleeCost σ guestCtx (nm "tx_fixed_bytes") 25838523259147 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+  have hlist : CalleeCost σ guestCtx (nm "tx_list_item") 25838523259147 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
   have hguard (s : String) (f v : Nat) : Cost σ guestCtx (acG s f v) 0 :=
     cost_ite (cost_raise _ _) cost_skip
   exact cost_decCall hitem (cost_seq (hguard "it" 0 1) (cost_decCall slicesPrice
@@ -61,7 +62,7 @@ private theorem fromBody {f : MlS} {p : ProgHOL 64} {params shape B}
   exact hp
 
 theorem accessCost : CalleeCost σ guestCtx (nm "decode_access_list")
-    40916734652027601537704079678323622657 := by
+    6426198779097132518329060431 := by
   apply fromBody code_decode_access_list
   exact decoder_cost (lst := nm "lst") (buf := nm "recs") (i := nm "i") (size := 24)
     (body := acLoop) (tail := acRet) (by decide) (by decide) sliceReturns slicesPrice allocPrice
@@ -69,24 +70,24 @@ theorem accessCost : CalleeCost σ guestCtx (nm "decode_access_list")
     (stepsB_sound _ true _ (by decide)) accessBody (cost_return _)
 
 theorem authorizationCost : CalleeCost σ guestCtx (nm "decode_authorizations")
-    19509452782756718245277578918046 := by
+    580287492396177945192876586 := by
   apply fromBody code_decode_authorizations
   exact decoder_cost (lst := nm "lst") (buf := nm "recs") (i := nm "i") (size := 120)
-    (body := auLoop) (tail := auRet) (B := 1240377518929288066326787)
+    (body := auLoop) (tail := auRet) (B := 36893682829696744661)
     (by decide) (by decide) sliceReturns slicesPrice allocPrice
     (keepsB_sound _ _ (by decide)) (noContB_sound _ (by decide))
     (stepsB_sound _ true _ (by decide))
-    (CompactCostReplay.program_cost prices_sound (by decide_cbv)) (cost_return _)
+    (CompactCostReplay.program_cost InitECandidate.Solver.Walk.HChunk.hd22_sound (by decide_cbv)) (cost_return _)
 
 theorem blobCost : CalleeCost σ guestCtx (nm "decode_blob_hashes")
-    2601415185523254317924787177132 := by
+    408566597981998950022 := by
   apply fromBody code_decode_blob_hashes
   exact decoder_cost (lst := nm "lst") (buf := nm "buf") (i := nm "i") (size := 32)
-    (body := dbhLoop) (tail := bhRet) (B := 165393507454077720604433)
+    (body := dbhLoop) (tail := bhRet) (B := 25975962212657)
     (by decide) (by decide) sliceReturns slicesPrice allocPrice
     (keepsB_sound _ _ (by decide)) (noContB_sound _ (by decide))
     (stepsB_sound _ true _ (by decide))
-    (CompactCostReplay.program_cost prices_sound (by decide_cbv)) (cost_return _)
+    (CompactCostReplay.program_cost InitECandidate.Solver.Walk.HChunk.hd22_sound (by decide_cbv)) (cost_return _)
 
 #print axioms accessCost
 #print axioms authorizationCost

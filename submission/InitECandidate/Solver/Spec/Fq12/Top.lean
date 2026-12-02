@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Spec.Fq12.OuterBody
+import InitECandidate.Solver.Spec.Fq12.CHP
 
 /-!
 # The cost of `fq12_inv`
@@ -42,13 +43,13 @@ theorem finLoop_cost {Bmul : Nat} (hmul : CalleeCost σ X (nm "fq_mul") Bmul) :
     (stepsB_sound (σ := σ) (nm "i") true finBody (by decide))
 
 theorem finTail_cost {Bdeg Bmz Bhr Binv Bmul : Nat}
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hmz : CalleeCost σ X (nm "memzero") Bmz)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz)
     (hhr : CalleeCost σ X (nm "heap_release") Bhr) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) :
     Cost σ X finTail (finB Bdeg Bmz Bhr Binv Bmul) := by
   unfold finTail finB callN
-  exact cost_decCall hdg (cost_seq (cost_ite (cost_seq
-      (cost_call (Bh := 0) hmz (by intro _ _ _ _ h; cases h))
+  exact cost_decCallL hdg rfl (by decide) (cost_seq (cost_ite (cost_seq
+      (cost_callL hmz rfl (by decide) (by intro _ _ _ _ h; cases h))
       (cost_seq (cost_call (Bh := 0) hhr (by intro _ _ _ _ h; cases h)) (cost_return _))) cost_skip)
     (cost_dec (cost_decCall hiv (cost_dec (cost_seq (finLoop_cost hmul)
       (cost_seq (cost_call (Bh := 0) hhr (by intro _ _ _ _ h; cases h)) (cost_return _)))))))
@@ -60,13 +61,14 @@ def setupB (Bmz Bmc Bk : Nat) : Nat :=
     ((1 + Bmz + 0) + (0 + Bk))))))))
 
 theorem setup_ch {b : Bufs} {k : ProgHOL 64} {Bk Bmz Bmc : Nat}
-    (hmz : CalleeCost σ X (nm "memzero") Bmz) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
+    (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
     (hk : CH σ X (fun t => BufLk b t) k Bk (fun _ _ => True)) :
     CH σ X (fun t => BufLk b t) (setupP k) (setupB Bmz Bmc Bk) (fun _ _ => True) := by
-  have hcall : ∀ {f : MlS} {args : List (ExpHOL 64)} {Bf : Nat}, CalleeCost σ X f Bf →
+  have hcall : ∀ {f : MlS} {args : List (ExpHOL 64)} {i bd Bf : Nat} {kk : BitVec 64},
+      Inv.CalleeCostP σ X f (ArgLe i bd) Bf → args[i]? = some (.const kk) → kk.toNat ≤ bd →
       CH σ X (fun t => BufLk b t) (.call (some (none, none)) f args) (1 + Bf + 0)
         (fun r t => r = none ∧ BufLk b t) :=
-    fun hf => ch_callD hf (funSpec_true _) fun s _ hs _ _ _ _ _ _ _ => ⟨rfl, hs⟩
+    fun hf hi hk => ch_callDL hf hi hk (funSpec_true _) fun s _ hs _ _ _ _ _ _ _ => ⟨rfl, hs⟩
   have hst : ∀ {a e : ExpHOL 64}, CH σ X (fun t => BufLk b t) (.store a e) 0
       (fun r t => r = none ∧ BufLk b t) :=
     ch_of (cost_store _ _) (hoare_store fun u _ hu _ _ _ _ _ _ => ⟨rfl, hu⟩)
@@ -76,8 +78,9 @@ theorem setup_ch {b : Bufs} {k : ProgHOL 64} {Bk Bmz Bmc : Nat}
       CH σ X (fun t => BufLk b t) (.seq a c) (Ba + Bc) (fun _ _ => True) :=
     fun ha hc => ch_seq ha (fun _ _ _ _ _ _ => trivial) (hc.pre fun t _ h => h.2)
   unfold setupP setupB callN
-  exact hseq (hcall hmz) (hseq hst (hseq hst (hseq hst (hseq (hcall hmz) (hseq (hcall hmc)
-    (hseq (hcall hmz) (hseq (hcall hmz) (hseq hst hk))))))))
+  exact hseq (hcall hmz rfl (by decide)) (hseq hst (hseq hst (hseq hst (hseq (hcall hmz rfl (by decide))
+    (hseq (hcall hmc rfl (by decide)) (hseq (hcall hmz rfl (by decide)) (hseq (hcall hmz rfl (by decide))
+      (hseq hst hk))))))))
 
 /-! ## The allocations -/
 
@@ -118,8 +121,8 @@ def fq12InvB (Bhm Bal Bmz Bmc Bdeg Binv Bmul Bsm Bz Bhr : Nat) : Nat :=
 theorem fq12Inv_ch (hC : X.code.lookup = guestCode)
     {Bhm Bal Bmz Bmc Bdeg Binv Bmul Bsm Bz Bhr : Nat}
     (hhm : CalleeCost σ X (nm "heap_mark") Bhm) (hal : CalleeCost σ X (nm "alloc") Bal)
-    (hmz : CalleeCost σ X (nm "memzero") Bmz) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
+    (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
     (hz : CalleeCost σ X (nm "u256_is_zero") Bz) (hhr : CalleeCost σ X (nm "heap_release") Bhr)
     {ef : MlS → Bool} (hef : EfSound σ X.code ef)
@@ -170,6 +173,7 @@ theorem calleeCost_fq12_inv (hC : X.code.lookup = guestCode)
   refine Inv.calleeCost_of_costP_true fun vs body callee rs hl => ?_
   rw [hC] at hl
   obtain ⟨rfl, -⟩ := lookupCode_two code_fq12_inv (by decide) hl
-  exact (fq12Inv_ch hC hhm hal hmz hmc hdg hiv hmul hsm hz hhr hef he1 he2 he3).1
+  exact (fq12Inv_ch hC hhm hal (Inv.calleeCostP_of_calleeCost hmz) (Inv.calleeCostP_of_calleeCost hmc)
+    (Inv.calleeCostP_of_calleeCost hdg) hiv hmul hsm hz hhr hef he1 he2 he3).1
 
 end InitECandidate.Solver.Spec.Fq12

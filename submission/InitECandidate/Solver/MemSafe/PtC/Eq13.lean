@@ -18,49 +18,49 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_69 : cbd ptS69 = 3000171380081273100444115091395128114367054 := by
+theorem cbk_69 : cbd ptS69 = 940125107001591750051243160592886853490 := by
   (conv_lhs => rw [ptS69, cbd, cbk_71, cbk_70, Nat.zero_add]) <;> decide +kernel
 
 theorem cbk_68 : cbd ptS68 = 0 := by
   have noCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS68, cbd, cbk_207, noCost]) <;> decide +kernel
 
-theorem cbk_67 : cbd ptS67 = 3000171380081273100444115091395128114367055 := by
+theorem cbk_67 : cbd ptS67 = 940125107001591750051243160592886853491 := by
   have callPrice : tbl (nm "tx_is_setcode") = 0 := by decide +kernel
   (conv_lhs => rw [ptS67, cbd, callPrice, cbk_69]) <;> decide +kernel
 
-theorem cbk_66 : cbd ptS66 = 3000171380081273100444115091395128114367055 := by
+theorem cbk_66 : cbd ptS66 = 940125107001591750051243160592886853491 := by
   (conv_lhs => rw [ptS66, cbd, cbk_68, cbk_67, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_65 : cbd ptS65 = 3000171380081273100444115091395128114367056 := by
+theorem cbk_65 : cbd ptS65 = 940125107001591750051243160592886853492 := by
   have callPrice : tbl (nm "tx_is_blob") = 0 := by decide +kernel
   (conv_lhs => rw [ptS65, cbd, callPrice, cbk_66]) <;> decide +kernel
 
-theorem cbk_64 : cbd ptS64 = 3000171380081273100444115091395128114367056 := by
+theorem cbk_64 : cbd ptS64 = 940125107001591750051243160592886853492 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 120)]) (lv (nm "nkeys"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS64, cbd, leftCost, cbk_65, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_63 : cbd ptS63 = 3000171380081273100444115091395128114367056 := by
+theorem cbk_63 : cbd ptS63 = 940125107001591750051243160592886853492 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 112)]) (lv (nm "al_keys"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS63, cbd, leftCost, cbk_64, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_62 : cbd ptS62 = 3000171380081273100444115091395128114367056 := by
+theorem cbk_62 : cbd ptS62 = 940125107001591750051243160592886853492 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 104)]) (.op .add [(lv (nm "nal")), (cw 1)])) = 0 := by decide_cbv
   (conv_lhs => rw [ptS62, cbd, leftCost, cbk_63, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_61 : cbd ptS61 = 174224571956692812431937391979690838721188 := by
+theorem cbk_61 : cbd ptS61 = 20776159517882576639629697290109028 := by
   unfold ptS61
   try simp only [callD, cbd, cbk_208]
   try decide_cbv
 
-theorem cbk_60 : cbd ptS60 = 3000171380081273100444115091395128114367056 := by
+theorem cbk_60 : cbd ptS60 = 940125107001591750051243160592886853492 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 96)]) (lv (nm "al_addrs"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS60, cbd, leftCost, cbk_62, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_59 : cbd ptS59 = 3174395952037965912876052483374818953088244 := by
+theorem cbk_59 : cbd ptS59 = 940145883161109632627882790290176962520 := by
   (conv_lhs => rw [ptS59, cbd, cbk_61, cbk_60]) <;> decide +kernel
 
-theorem cbk_58 : cbd ptS58 = 3174395952037965912876052483374818953088244 := by
+theorem cbk_58 : cbd ptS58 = 940145883161109632627882790290176962520 := by
   have leftCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
   (conv_lhs => rw [ptS58, cbd, leftCost, cbk_59, Nat.zero_add]) <;> decide +kernel
 
