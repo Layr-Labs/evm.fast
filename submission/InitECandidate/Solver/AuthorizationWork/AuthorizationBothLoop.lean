@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.D0.AuthorizationCount
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothReprice
 import InitECandidate.Solver.AuthorizationWork.AuthMulmod
@@ -21,7 +22,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.D0
 local notation "HJ" => (Hooks.guestHooksR)
 local notation "gwJ" => [Hooks.gJn]
 
-def authorizationIterPrice : Nat := 10717985835610842473983283276237685
+def authorizationIterPrice : Nat := 7368222229186511291911584382693
 
 def authorizationLoopPrice : Nat := 2 ^ 21 * (authorizationIterPrice + 1)
 

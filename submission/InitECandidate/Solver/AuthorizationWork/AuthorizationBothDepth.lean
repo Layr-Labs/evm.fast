@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothBody
 import InitECandidate.Solver.MemSafe.D0.Wire
 import InitECandidate.Solver.MemSafe.Entry.Pi
@@ -26,7 +27,7 @@ private abbrev restPrice : Nat := 2468543293416642382612689
 
 def authorizationDepthPrice : Nat := (1 + authorizationDelegationPrice + 1) + restPrice
 
-example : authorizationDepthPrice = 23157810164964828913424387992647547177404 := by
+example : authorizationDepthPrice = 15452281984385419072148388037494265324 := by
   decide +kernel
 
 private theorem authorizationBranch_cost {tE : Nat} (hTE : TeHook σ tE)

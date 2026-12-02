@@ -20,8 +20,8 @@ open InitECandidate.Solver.MemSafe.D0
 variable {σ : Type}
 
 def authorizationDelegationPrice : Nat :=
-  1 + 12 + (340282366920938464441052043338374447207 +
-    (1 + 0 + (340282366920938464441052043338374447207 + (1 + 12 + AuthorizationBothLoop.authorizationLoopPrice))))
+  1 + 12 + (4191888082559 +
+    (1 + 0 + (4191888082559 + (1 + 12 + AuthorizationBothLoop.authorizationLoopPrice))))
 
 section
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))

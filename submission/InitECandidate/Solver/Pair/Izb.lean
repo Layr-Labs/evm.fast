@@ -101,12 +101,17 @@ theorem deg_cost : CalleeCost σ guestCtx (nm "fq_poly_deg") degPrice := by
 
 #print axioms deg_cost
 
-abbrev invPrice : Nat := Spec.Fq12.fq12InvB2 0 2 73786976294838206468 73786976294838206468 degPrice 1589279 2
+/-- `memzero` / `memcpy` with their literal lengths (`416`, `384`; `Copy.memzero_small` / `Copy.memcpy_small`) and
+`fq_poly_deg(·, 13)` from the `costF` table (`n ≤ 16`: `595`). -/
+abbrev invPrice : Nat := Spec.Fq12.fq12InvB2 0 2 16388 16388 595 1589279 2
   147573952589676412936 0 0
 
 theorem inv_cost : CalleeCost σ guestCtx (nm "fq12_inv") invPrice :=
   Spec.Fq12.calleeCost_fq12_inv2 guestCtx_code (tbC_sound _ _ (by decide_cbv)) (tbC_sound _ _ (by decide_cbv))
-    (tbC_sound _ _ (by decide_cbv)) (tbC_sound _ _ (by decide_cbv)) deg_cost (tbC_sound _ _ (by decide_cbv))
+    (Spec.Fq12.argLe_mono (Copy.memzero_small guestCtx_code) (by decide))
+    (Spec.Fq12.argLe_mono (Copy.memcpy_small guestCtx_code) (by decide))
+    (Spec.Fq12.argLe_mono (KeyF.tCL_sound KeyF.cF_ok (nm "fq_poly_deg") 1 16 595 (by decide_cbv)) (by decide))
+    (tbC_sound _ _ (by decide_cbv))
     (tbC_sound _ _ (by decide_cbv)) (tbC_sound _ _ (by decide_cbv)) (tbC_sound _ _ (by decide_cbv))
     (tbC_sound _ _ (by decide_cbv)) (Shards.finalState_sound_guest (σ := σ)).2.1
     (by decide_cbv) (by decide_cbv) (by decide_cbv)

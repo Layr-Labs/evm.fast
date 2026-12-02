@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Bnm.El3
 import InitECandidate.Solver.Bloom.Cost
 import InitECandidate.Solver.MemSafe.Rcpt.Main6
 import InitECandidate.Solver.MemSafe.Ini.Kec
@@ -144,14 +145,14 @@ theorem mi_alloc {s t st : St σ} {p0 : Ptrs} {n : BitVec 64} {v : ValueHOL 64} 
 /-! ## The walk -/
 
 open AcceptedCostOverrideRules in
-def stR : TblState := overrideCost Shards.finalState (nm "encode_logs") InitECandidate.Solver.Bnm.elPrice2
+def stR : TblState := overrideCost Shards.finalState (nm "encode_logs") InitECandidate.Solver.Bnm.elPrice3
 def tbR (g : MlS) : Option Nat := stR.1.lookup g
 
 open AcceptedCostOverrideRules in
 theorem tbR_sound : TblSound σ guestCtx tbR :=
-  (overrideCost_sound Shards.finalState_sound_guest InitECandidate.Solver.Bnm.el_cost2).1
+  (overrideCost_sound Shards.finalState_sound_guest InitECandidate.Solver.Bnm.el_cost3).1
 
-abbrev rcptTail : Nat := 130668428982572960213044909226543600895463
+abbrev rcptTail : Nat := 202824096304879937136980047968868
 abbrev rcptPrice3 : Nat :=
   1 + 18446744073709551617 + (1 + 2 + (0 + (0 + (36893488147419103237 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) +
     rcptTail)))))))

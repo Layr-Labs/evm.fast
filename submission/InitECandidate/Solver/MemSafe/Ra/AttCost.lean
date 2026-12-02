@@ -25,7 +25,7 @@ def cHh : Nat := 4132070674984840725659
 def cVhd : Nat := 8166776809350877808673962701828160227682
 def cCgl : Nat := 18446744073709551620
 def cNdb : Nat := 58868849519154824008075153718784219415592
-def cIvvh : Nat := 22052281729726815355037019101162557098461350644
+def cIvvh : Nat := 39987087847890807164452476890457081288
 
 theorem cc_vh : CalleeCost σ guestCtx (nm "validate_headers") cVh := InitECandidate.Solver.Vh.vh_cost
 theorem cc_hh : CalleeCost σ guestCtx (nm "header_hash") cHh := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
