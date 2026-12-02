@@ -1,4 +1,6 @@
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Walk.Del23
 import InitECandidate.Solver.Band.RootPre
 import InitECandidate.Solver.Spec.Mpt.Leaves.DelFinal
 
@@ -40,9 +42,9 @@ theorem delPre_congr {vs : List (ValueHOL 64)} {s t : State σ}
   exact ⟨node, key, klen, level, hvs, ⟨p, by rw [ptrsOf_glob hg]; exact hp, hord⟩, Nd,
     by rw [hm]; exact hcl, hnn, by rw [hm, hb]; exact hk⟩
 
-def bCpl : Nat := 18446744073709551618
-def bCollapse : Nat := 166020696663385964580
-def bDelExt : Nat := 147573952589676412951
+def bCpl : Nat := 34359738378
+def bCollapse : Nat := 19327352901
+def bDelExt : Nat := 19327352873
 
 /-- `_mpt_delete_node_body`'s bound with the table costs of its callees. -/
 def delBG : Nat := Spec.Mpt.delB 0 0 bMemeq bCpl 2 bCollapse bDelExt
@@ -51,10 +53,10 @@ def delBG : Nat := Spec.Mpt.delB 0 0 bMemeq bCpl 2 bCollapse bDelExt
 theorem delRoot : Inv.CalleeCostP σ guestCtx (nm "_mpt_delete_node_body") DelPre delBG :=
   Spec.Mpt.Leaves.mpt_delete_node_body_costP_leaf guestCtx_code MemSafe.nullSafe_guestCtx
     MemSafe.Helpers.alignedDom_guestCtx Spec.Mpt.Leaves.domTop_guestCtx
-    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
-    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
-    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
-    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) | exact InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)) (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) | exact InitECandidate.Solver.Walk.hFind_cost (by decide_cbv))
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) | exact InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)) (show CalleeCost σ guestCtx (nm "common_prefix_length") 34359738378 from InitECandidate.Solver.Walk.cplP2_eq ▸ InitECandidate.Solver.Walk.cpl_cost)
+    (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) | exact InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)) (show CalleeCost σ guestCtx (nm "_collapse_branch") 19327352901 from InitECandidate.Solver.Walk.collapseP_eq ▸ InitECandidate.Solver.Walk.collapse_cost)
+    (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv))
 
 def dnBody : ProgHOL 64 :=
   .decCall (nm "mark") .one (nm "scratch_mark") []
@@ -86,7 +88,7 @@ theorem mpt_delete_node_costP :
   obtain ⟨rfl, -, -, hbind⟩ := MemSafe.lookupCode_gen code_dn hl
   unfold dnBody dnB
   refine costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))) (fun _ _ _ _ _ _ => trivial)
+    (Inv.calleeCostP_of_calleeCost (by first | exact MemSafe.Wire.calleeCost_guest rfl | exact InitECandidate.Solver.Tight.tFind_cost (by decide_cbv) | exact InitECandidate.Solver.Walk.hFind_cost (by decide_cbv))) (fun _ _ _ _ _ _ => trivial)
     ((MemSafe.markSpec'_scratch_mark guestCtx_code).and (MemSafe.funSpec_be' _)) ?_
   rintro s _ ⟨hloc, hdel⟩ vs0 hvs0 callee0 vm st ⟨hR, hbe⟩ _ _
   rw [evs_nil] at hvs0

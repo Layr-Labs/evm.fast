@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wire.Guest
 import InitECandidate.Solver.MemSafe.Frames.FinRb
@@ -24,17 +25,17 @@ theorem finCosts_guestR {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  cf := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
-      (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_del") (B := 1236950581831) (by decide_cbv))
+      (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
     rw [show (2 : Nat) ^ 59 = 576460752303423488 from rfl] at h
     exact h
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
   sd := calleeCost_guest (by decide_cbv)
   sp := calleeCost_guest (by decide_cbv)
-  ios := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  ios := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   au := calleeCost_guest (by decide_cbv)
   mn := calleeCost_guest (by decide_cbv)
   mc := calleeCost_guest (by decide_cbv)

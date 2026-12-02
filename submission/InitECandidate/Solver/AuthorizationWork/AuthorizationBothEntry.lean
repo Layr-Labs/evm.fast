@@ -63,7 +63,7 @@ theorem d0Handler_nn (s : State σ) : (evaluateHOLFiniteState s d0Handler).1 ≠
 def bFO : Nat := 239807672958224171065
 def bD0 : Nat := AuthorizationBothProof.authorizationDepthPrice
 def bFS : Nat :=
-  168731901423238592904554685430626265
+  7381444645217894246234287742780
 def bH : Nat := 1267650669034584834160323466309
 
 set_option cbv.maxSteps 4000000000 in

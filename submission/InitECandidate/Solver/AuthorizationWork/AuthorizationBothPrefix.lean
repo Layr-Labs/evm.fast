@@ -1,4 +1,5 @@
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothSetFor
+import InitECandidate.Solver.Walk.HFind
 
 /-!
 # `set_delegation`: cost at the table updates
@@ -34,12 +35,12 @@ private theorem costP_seq_of_plp {u0 : State σ} {K : State σ → Prop} {L : Lo
   · intro s hctx ⟨hk, hl⟩ hgood
     exact hb s hk hl s hctx rfl hgood
 
-private abbrev tableSetPrice : Nat := 340282366920938464441052043338374447207
+private abbrev tableSetPrice : Nat := 4191888082559
 
 private theorem tableSet_cost (args : List (ExpHOL 64)) : Cost σ guestCtx
     (callD (nm "htab_set") args) tableSetPrice := by
   have hprice : CalleeCost σ guestCtx (nm "htab_set") (tableSetPrice - 1) :=
-    calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
+    calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
   exact cost_call (Bh := 0) hprice (by intro _ _ _ _ h; cases h)
 
 section

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Spec.Fq12.Inner
+import InitECandidate.Solver.Spec.Fq12.ArgLe
 
 /-!
 # The cost of the division loop
@@ -149,11 +150,11 @@ theorem step_analysis {g : IG} {D : BitVec 64} {t0 t' : PanSemStateFiniteExact 6
 def innerB (Bmul Bsm Bdeg : Nat) : Nat := (1 + Bmul) + (1 + Bsm) + (1 + Bdeg)
 
 theorem innerBody_cost {Bmul Bsm Bdeg : Nat} (hmul : CalleeCost σ X (nm "fq_mul") Bmul)
-    (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm) (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) :
+    (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm) (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) :
     Cost σ X innerBody (innerB Bmul Bsm Bdeg) := by
   unfold innerBody innerB callN
   exact (cost_dec (cost_decCall hmul (cost_seq (cost_store _ _)
-    (cost_seq (cost_call (Bh := 0) hsm (by intro _ _ _ _ h; cases h)) (cost_callTo hdg))))).mono (by omega)
+    (cost_seq (cost_call (Bh := 0) hsm (by intro _ _ _ _ h; cases h)) (cost_callL hdg rfl (by decide) (fun _ _ _ _ h => by simp at h)))))).mono (by omega)
 
 theorem innerBody_escFree {ef : MlS → Bool} (hef : EfSound σ X.code ef)
     (h1 : ef (nm "fq_mul") = true) (h2 : ef (nm "fq_poly_submul") = true)
@@ -173,7 +174,7 @@ theorem inner_hyps {g : IG} {s : PanSemStateFiniteExact 64 σ} (hI : InI g s) :
 /-- **The cost of the division loop** from its invariant. -/
 theorem inner_cost (hC : X.code.lookup = guestCode) (g : IG) {Bmul Bsm Bdeg : Nat}
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) {ef : MlS → Bool} (hef : EfSound σ X.code ef)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) {ef : MlS → Bool} (hef : EfSound σ X.code ef)
     (he1 : ef (nm "fq_mul") = true) (he2 : ef (nm "fq_poly_submul") = true)
     (he3 : ef (nm "fq_poly_deg") = true) :
     Inv.CostP σ X (InI g) innerLoop ((13 + 1) * (innerB Bmul Bsm Bdeg + 1)) := by

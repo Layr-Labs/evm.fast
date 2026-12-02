@@ -2,6 +2,7 @@ import InitECandidate.Solver.Band3.OpSload
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
+import InitECandidate.Solver.Walk.HFind
 
 /-!
 # Band item #20: `op_sstore` (sonnet-store)
@@ -100,11 +101,12 @@ theorem code_oss : guestCode (nm "op_sstore") = some ([], ossBody, .one) :=
 
 /-! ## The cost -/
 
-def ossSufB : Nat := 2110638251499569741742627818120572
+/-- Over the walk table (`set_storage` `6.2 × 10^23`; the tight table had `2.1 × 10^33`). -/
+def ossSufB : Nat := 617135823362157824761682
 
 set_option cbv.maxSteps 4000000000 in
 theorem ossSuf_cost : Cost σ guestCtx ossSuf ossSufB :=
-  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+  InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)
 
 theorem cs_rns : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "require_not_static")
     ⟨[], [], [], false⟩ [] :=

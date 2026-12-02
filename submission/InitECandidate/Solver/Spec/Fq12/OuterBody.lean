@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Spec.Fq12.OuterLk
+import InitECandidate.Solver.Spec.Fq12.CHP
 
 /-!
 # One iteration of the outer loop of `fq12_inv`, and the loop's cost
@@ -31,8 +32,8 @@ def outerB (Bdeg Bmz Binv Bmc Bmul Bsm Bz : Nat) : Nat :=
 
 theorem outer_body_ch (hC : X.code.lookup = guestCode)
     {Bdeg Bmz Binv Bmc Bmul Bsm Bz : Nat}
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hmz : CalleeCost σ X (nm "memzero") Bmz)
-    (hiv : CalleeCost σ X (nm "fq_inv") Binv) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz)
+    (hiv : CalleeCost σ X (nm "fq_inv") Binv) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
     (hz : CalleeCost σ X (nm "u256_is_zero") Bz)
     {ef : MlS → Bool} (hef : EfSound σ X.code ef)
@@ -51,7 +52,7 @@ theorem outer_body_ch (hC : X.code.lookup = guestCode)
       (funSpec_be (σ := σ) (X := X) (nm "fq_inv")))
   unfold outerB outerBody
   -- `d1 = fq_poly_deg(r1, 13)`
-  refine ch_decCallS hdg hdgS ?_
+  refine ch_decCallSL hdg rfl (by decide) hdgS ?_
   intro s hs ⟨hb, hpw, hk⟩ vs hvs callee v1 st1 hR1 hst1 _
   refine CH.post (Q := QO k) ?_ (fun r t _ _ h => qo_restore (by decide) _ h)
   obtain ⟨hr0, hr1, hs0, hs1, hq, htm⟩ := hb
@@ -97,7 +98,7 @@ theorem outer_body_ch (hC : X.code.lookup = guestCode)
     (fun u _ h => ⟨(h.1 rfl).2.1, (h.1 rfl).2.2, (h.1 rfl).1⟩)
   refine ch_pure fun hD1a => ch_pure fun hD1b => ?_
   -- `d0 = fq_poly_deg(r0, 13)`
-  refine ch_decCallS hdg hdgS ?_
+  refine ch_decCallSL hdg rfl (by decide) hdgS ?_
   intro u hu hu1 vs hvs callee2 v2 st2 hR2 hst2 _
   subst u
   refine CH.post (Q := QO k) ?_ (fun r t _ _ h => qo_restore (by decide) _ h)
@@ -124,7 +125,7 @@ theorem outer_body_ch (hC : X.code.lookup = guestCode)
       (∀ c, ¬ InBuf b.Qb c → u.memory c = t2.memory c) ∧ u.be = t2.be ∧
       u.memaddrs = t2.memaddrs) ?_ (fun r u _ hr _ h => absurd h.1 hr) ?_
   · unfold callN
-    refine ch_callD hmz hmzS ?_
+    refine ch_callDL hmz rfl (by decide) hmzS ?_
     intro u hu hu2 vs hvs callee3 v3 st3 hR3 hst3
     subst u
     have hq2 : t2.locals.lookup (nm "q") = some (.val (.word b.Qb)) := by
@@ -210,7 +211,7 @@ theorem outer_body_ch (hC : X.code.lookup = guestCode)
   refine ch_seq (R := fun r t => r = none ∧ BufLk b t ∧ ∃ D, DegFacts t b.R0 D ∧
       (D = 0 - 1 ∨ D.toNat < D1.toNat)) ?_ (fun r u _ hr _ h => absurd h.1 hr) ?_
   · unfold callN
-    refine ch_callD hmc hmcS ?_
+    refine ch_callDL hmc rfl (by decide) hmcS ?_
     intro u hu ⟨hbu, D, hdfu, hDr⟩ vs hvs callee6 v6 st6 hR6 hst6
     have hargs : evs u [lv (nm "tmp"), lv (nm "s0"), cw 416] =
         some [.val (.word b.TM), .val (.word b.S0), .val (.word (BitVec.ofNat 64 416))] :=
@@ -252,8 +253,8 @@ theorem outer_body_ch (hC : X.code.lookup = guestCode)
 /-- **The outer loop of `fq12_inv`**, from its invariant. -/
 theorem outer_cost (hC : X.code.lookup = guestCode)
     {Bdeg Bmz Binv Bmc Bmul Bsm Bz : Nat}
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hmz : CalleeCost σ X (nm "memzero") Bmz)
-    (hiv : CalleeCost σ X (nm "fq_inv") Binv) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz)
+    (hiv : CalleeCost σ X (nm "fq_inv") Binv) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
     (hz : CalleeCost σ X (nm "u256_is_zero") Bz)
     {ef : MlS → Bool} (hef : EfSound σ X.code ef)

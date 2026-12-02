@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Improvements.CompactChildEffects
 import InitECandidate.Solver.Improvements.CompactCreateFinish
@@ -34,13 +35,13 @@ def finBsGuest : Frames.FinBs where
   sr := 1267650669034584834160323466304
   rf := 0
   fh := 0
-  cf := 82397289667222462397771503695355
-  rb := 2 + 2 * (576460752303423488 * (1236950581831 + 2))
+  cf := 3684110181888981266023753759974
+  rb := 2 + 2 * (576460752303423488 * (44023414832 + 2))
   ie := 0
   cr := 1
   sd := 73786976294838206472
   sp := 73786976294838206472
-  ios := 79861987845885491176517543134894
+  ios := 3505846195775649236763212251383
   au := 18446744073709551622
   mn := 0
   mc := 73786976294838206468
@@ -54,17 +55,17 @@ theorem finCosts_guest {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  cf := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guest (σ := σ)) (hT := HtabEntries.htabHooks_guest)
-      (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_del") (B := 1236950581831) (by decide_cbv))
+      (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
     rw [show (2 : Nat) ^ 59 = 576460752303423488 from rfl] at h
     exact h
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
   sd := calleeCost_guest (by decide_cbv)
   sp := calleeCost_guest (by decide_cbv)
-  ios := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  ios := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   au := calleeCost_guest (by decide_cbv)
   mn := calleeCost_guest (by decide_cbv)
   mc := calleeCost_guest (by decide_cbv)
@@ -78,17 +79,17 @@ theorem finCosts_guestJ {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  cf := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guestJ (σ := σ)) (hT := Hooks.htabHooks_guestJ)
-      (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_del") (B := 1236950581831) (by decide_cbv))
+      (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
     rw [show (2 : Nat) ^ 59 = 576460752303423488 from rfl] at h
     exact h
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
   sd := calleeCost_guest (by decide_cbv)
   sp := calleeCost_guest (by decide_cbv)
-  ios := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  ios := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   au := calleeCost_guest (by decide_cbv)
   mn := calleeCost_guest (by decide_cbv)
   mc := calleeCost_guest (by decide_cbv)
@@ -102,17 +103,17 @@ theorem finCosts_guestJL {σ : Type} :
   sr := CompactChildEffects.restore_cost
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
-  cf := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  cf := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   rb := by
     have h := Frames.rb_condCost (hF := foldOK_guestJL (σ := σ)) (hT := Hooks.htabHooks_guestJL)
-      (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_del") (B := 1236950581831) (by decide_cbv))
+      (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
     rw [show (2 : Nat) ^ 59 = 576460752303423488 from rfl] at h
     exact h
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
   sd := calleeCost_guest (by decide_cbv)
   sp := calleeCost_guest (by decide_cbv)
-  ios := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  ios := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   au := calleeCost_guest (by decide_cbv)
   mn := calleeCost_guest (by decide_cbv)
   mc := calleeCost_guest (by decide_cbv)
