@@ -1,6 +1,7 @@
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothBody
 import InitECandidate.Solver.MemSafe.D0.Wire
 import InitECandidate.Solver.MemSafe.Entry.Pi
+import InitECandidate.Solver.Walk.HFind
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -20,11 +21,12 @@ variable {σ : Type}
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))
 local notation "gwJ" => [Hooks.gJn]
 
-private abbrev restPrice : Nat := 4540047341746002664886476852531012437178993
+/-- `d0Rest` (`prepare_dispatch` …) over the walk table (`Walk.costFinH`); was `4.54 × 10^42` over the accepted table. -/
+private abbrev restPrice : Nat := 2468543293416642382612689
 
 def authorizationDepthPrice : Nat := (1 + authorizationDelegationPrice + 1) + restPrice
 
-example : authorizationDepthPrice = 4563205151910967491331357947107017601743708 := by
+example : authorizationDepthPrice = 23157810164964828913424387992647547177404 := by
   decide +kernel
 
 private theorem authorizationBranch_cost {tE : Nat} (hTE : TeHook σ tE)
@@ -78,7 +80,7 @@ theorem authorizationDepthBody_cost {tE : Nat} (hTE : TeHook σ tE)
     have hu2 := kp_locals hH hu1 (setVarHOLFinite (nm "te") (.val (.word T)) u1).locals
     unfold authorizationDepthPrice
     refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-      (Inv.costP_of_cost (ThirdSourceAnalyzer.cost_guest_costA (by decide_cbv)))
+      (Inv.costP_of_cost (InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)))
     have hbranch : Inv.CostP σ guestCtx
         (fun t => t = setVarHOLFinite (nm "te") (.val (.word T)) u1)
         d0A (1 + authorizationDelegationPrice + 1) := authorizationBranch_cost hTE hRA hSC hu2

@@ -94,6 +94,27 @@ theorem costP_kloop (c : MC X) {cond : ExpHOL 64} {body : ProgHOL 64} {Bb : Nat}
     rw [← hm, mu_eq c (hIk K _ hk)]
     exact mu_lt c hh (hIk _ _ hk')
 
+/-- `costP_kloop` with a body cost under the loop invariant. -/
+theorem costP_kloopP (c : MC X) {cond : ExpHOL 64} {body : ProgHOL 64} {Bb : Nat}
+    (Iv : BitVec 64 → Lcl → Prop) (hIk : ∀ K m, Iv K m → Lk qK K m)
+    (hb : Inv.CostP σ X (fun s => (∃ K, Iv K s.locals) ∧ CondTrue s cond) body Bb)
+    (hspec : ∀ K, Hoare σ X (fun s => Iv K s.locals ∧ CondTrue s cond) body
+      (fun r t => r = none ∧ Iv (K + 1) t.locals ∧ c.d.off (c.D + K * c.E) < c.d.Lh)) :
+    Inv.CostP σ X (fun s => ∃ K, Iv K s.locals) (.while cond body)
+      ((c.d.Lh + 4096 + 1) * (Bb + 1)) := by
+  refine Inv.costP_while (I := fun s => ∃ K, Iv K s.locals) (mu c) (c.d.Lh + 4096)
+    (fun s h => h) (fun s => rfl) hb ?_ ?_ ?_
+  · intro s hs ⟨⟨K, hk⟩, hc⟩ ht hr
+    obtain ⟨-, hk', -⟩ := hspec K s hs ⟨hk, hc⟩ ht
+    exact ⟨K + 1, hk'⟩
+  · intro s _ _ _
+    unfold mu
+    split <;> omega
+  · intro k s hs ⟨⟨K, hk⟩, hc, hm⟩ ht _
+    obtain ⟨-, hk', hh⟩ := hspec K s hs ⟨hk, hc⟩ ht
+    rw [← hm, mu_eq c (hIk K _ hk)]
+    exact mu_lt c hh (hIk _ _ hk')
+
 /-- The same loop as a triple, with the exit condition. -/
 theorem hoare_kloop (c : MC X) {cond : ExpHOL 64} {body : ProgHOL 64}
     (Iv : BitVec 64 → Lcl → Prop) {Ex : Lcl → Prop}

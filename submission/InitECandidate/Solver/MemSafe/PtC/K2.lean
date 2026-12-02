@@ -30,7 +30,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 542434859055216616274122645297948182842944323
+def bPmc : Nat := 2863689651017437615585323206238060279826894
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -46,7 +46,7 @@ def tbl (f : MlS) : Nat :=
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 166062230272672845848212391690289
+def deletionBodyPrice : Nat := 164794578711000314948906521786599
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)

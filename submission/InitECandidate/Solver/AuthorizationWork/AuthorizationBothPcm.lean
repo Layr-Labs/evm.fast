@@ -29,7 +29,7 @@ variable {σ : Type}
 
 
 /-- `process_create_message`'s bound. -/
-def pcmB (M Bop : Nat) : Nat := 371928627324102699833313629688784062917730 + AuthorizationBothEntry.pmB M Bop
+def pcmB (M Bop : Nat) : Nat := 249727169716291947019190560497246 + AuthorizationBothEntry.pmB M Bop
 
 def bk5 (M Bop : Nat) : Nat := 1 + AuthorizationBothEntry.pmB M Bop + CompactEntryCosts.bK6
 def bk4 (M Bop : Nat) : Nat := (1 + CompactEntryCosts.bINC + 0) + bk5 M Bop

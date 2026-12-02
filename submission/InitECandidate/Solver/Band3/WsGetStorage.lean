@@ -75,9 +75,9 @@ theorem code_wgs : guestCode (nm "ws_get_storage") = some (params_wgs, wgsBody, 
 
 /-! ## The cost -/
 
-def bRoot : Nat := 1267652178808354234044623436357
+def bRoot : Nat := 617135823334738753532667
 def bMemeq : Nat := 137438953508
-def wgsSufB : Nat := 791844936408154167597579
+def wgsSufB : Nat := 617098929729424626565463
 def wgsB : Nat := 1 + bRoot + (1 + bMemeq + (max 0 0 + (1 + Wit.wstB + wgsSufB)))
 
 /-- `ws_get_storage`'s signature (`Sigs1`). -/

@@ -41,25 +41,40 @@ theorem chn_kloop (c : MC X) {cond : ExpHOL 64} {body : ProgHOL 64} {Bb : Nat}
   ⟨(costP_kloop c Iv hIk hb hspec).mono (Nat.mul_le_mul_right _ (lh_le c.d)),
     hoare_kloop c Iv hspec hex⟩
 
+theorem chn_kloopP (c : MC X) {cond : ExpHOL 64} {body : ProgHOL 64} {Bb : Nat}
+    (Iv : BitVec 64 → Lcl → Prop) {Ex : Lcl → Prop} (hIk : ∀ K m, Iv K m → Lk qK K m)
+    (hb : Inv.CostP σ X (fun s => (∃ K, Iv K s.locals) ∧ CondTrue s cond) body Bb)
+    (hspec : ∀ K, Hoare σ X (fun s => Iv K s.locals ∧ CondTrue s cond) body
+      (fun r t => r = none ∧ Iv (K + 1) t.locals ∧ c.d.off (c.D + K * c.E) < c.d.Lh))
+    (hex : ∀ s : PanSemStateFiniteExact 64 σ, ∀ K, Iv K s.locals →
+      ev s cond = some (.val (.word 0)) → Ex s.locals) :
+    CHn σ X (fun s => ∃ K, Iv K s.locals) (.while cond body) (QS * (Bb + 1))
+      (fun t => Ex t.locals) :=
+  ⟨(costP_kloopP c Iv hIk hb hspec).mono (Nat.mul_le_mul_right _ (lh_le c.d)),
+    hoare_kloop c Iv hspec hex⟩
+
 def BMerge (Cm Cg : Nat) : Nat :=
   QS * (BM Cm Cg + 1) + (QS * (BT Cm + 1) + (QS * (BT Cm + 1) + 0))
 
 theorem chn_mMerge (hC : X.code.lookup = guestCode) (c : MC X) {Cm Cg : Nat}
-    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
     CHn σ X (fun s => ∃ K, Iv1 c K s.locals) mMerge (BMerge Cm Cg) (fun t => MOut c t.locals) := by
   unfold mMerge mLoop tLoop BMerge
-  refine chn_seq (chn_kloop c (Iv1 c) (Ex := fun m => ∃ K, Iv1 c K m) iv1_k
-    (mStep_cost hcm hcg) (spec_mLoop hC c) (fun _ K h _ => ⟨K, h⟩)) ?_
-  refine chn_seq (chn_kloop c (Iv1 c) (Ex := fun m => ∃ K, Iv2 c K m) iv1_k
-    (tStep_cost hcm qI) (spec_tLoopI hC c) ?_) ?_
+  refine chn_seq (chn_kloopP c (Iv1 c) (Ex := fun m => ∃ K, Iv1 c K m) iv1_k
+    (Inv.CostP.pre (mStep_costS hcm hcg c.hE2) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (spec_mLoop hC c) (fun _ K h _ => ⟨K, h⟩)) ?_
+  refine chn_seq (chn_kloopP c (Iv1 c) (Ex := fun m => ∃ K, Iv2 c K m) iv1_k
+    (Inv.CostP.pre (tStep_costS hcm c.hE2 qI) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (spec_tLoopI hC c) ?_) ?_
   · intro s K ⟨I, J, hm⟩ h0
     obtain ⟨hI, -, hM⟩ := minv_small hm
     have := cond_less_false hm.2.1 (agree_lk (by decide) hm.1 c.hM) hI hM h0
     have hIM : I = c.M := BitVec.eq_of_toNat_eq (by have := hm.2.2.2.2.1; omega)
     subst hIM
     exact ⟨K, J, hm⟩
-  refine chn_seq (chn_kloop c (Iv2 c) (Ex := fun m => ∃ K, MInv c c.M c.R K m) iv2_k
-    (tStep_cost hcm qJ) (spec_tLoopJ hC c) ?_) ?_
+  refine chn_seq (chn_kloopP c (Iv2 c) (Ex := fun m => ∃ K, MInv c c.M c.R K m) iv2_k
+    (Inv.CostP.pre (tStep_costS hcm c.hE2 qJ) (fun s _ ⟨⟨K, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (spec_tLoopJ hC c) ?_) ?_
   · intro s K ⟨J, hm⟩ h0
     obtain ⟨-, hJ, -⟩ := minv_small hm
     have := cond_less_false hm.2.2.1 (agree_lk (by decide) hm.1 c.hR) hJ c.hR63 h0
@@ -152,7 +167,7 @@ def A2 (pc : PC X) (Lf Mv Rv : BitVec 64) (m : Lcl) : Prop :=
 def BInner (Cm Cg : Nat) : Nat := max 0 0 + (max 0 0 + BMerge Cm Cg)
 
 theorem chn_mInner (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
-    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
     {Lf : BitVec 64} (hLf : Lf.toNat < pc.N.toNat) :
     CHn σ X (fun s => PInv pc Lf s.locals) mInner (BInner Cm Cg) (fun t => PPost pc Lf t.locals) := by
   have hN63 := pc.hN63
@@ -265,7 +280,7 @@ theorem mup_eq (pc : PC X) {s : PanSemStateFiniteExact 64 σ} {Lf : BitVec 64}
 def BPass (Cm Cg : Nat) : Nat := QS * (BInner Cm Cg + 1)
 
 theorem chn_pLoop (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
-    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
     CHn σ X (fun s => ∃ Lf, PInv pc Lf s.locals) pLoop (BPass Cm Cg)
       (fun t => PInv pc pc.N t.locals) := by
   have hN63 := pc.hN63

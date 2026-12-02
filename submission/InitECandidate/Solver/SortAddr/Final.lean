@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.SortAddr.Outer
 import InitECandidate.Solver.Improvements.BoundedCopyCosts
 import InitECandidate.Solver.Improvements.SortCompare32
@@ -15,6 +16,8 @@ so they obtain an unconditional cost for the call statement.
 -/
 
 set_option autoImplicit false
+set_option cbv.maxSteps 4000000000
+set_option cbv.warning false
 set_option maxHeartbeats 8000000
 set_option maxRecDepth 100000
 
@@ -23,9 +26,9 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
-abbrev sortPrice2 : Nat := 31640566553250233860388529032217079
+abbrev sortPrice2 : Nat := 3775763120610245230473923479
 
-theorem sortPrice2_eq : BSort BoundedCopyCosts.copyPrice 32 0 2 0 = sortPrice2 := by decide
+theorem sortPrice2_eq : BSort BoundedCopyCosts.copyPrice InitECandidate.Solver.Copy.smallCopy 32 0 2 0 = sortPrice2 := by decide
 
 def SortPre {σ : Type} (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ E : BitVec 64, vs[2]? = some (.val (.word E)) ∧ 1 ≤ E.toNat ∧ E.toNat ≤ 4096
@@ -33,6 +36,7 @@ def SortPre {σ : Type} (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64
 theorem sort_cost_guest {σ : Type} :
     Inv.CalleeCostP σ guestCtx (nm "sort_elems") SortPre sortPrice2 := by
   have h := sort_costP (σ := σ) guestCtx_code guestCtx_bounded BoundedCopyCosts.memcpy_cost
+    (InitECandidate.Solver.Copy.memcpy_small guestCtx_code)
     SortCompare32.callee_cost
     (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
     (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
@@ -77,7 +81,7 @@ theorem code_keys : guestCode (nm "sorted_keys32") =
   exact code_of_entry
     (List.getElem_mem (l := Guest.Software.guestAst) (n := 431) (by decide)) ⟨_, rfl⟩ h
 
-abbrev keysPrice2 : Nat := 1 + 1361129467683753854037965870464168361993 + ((1 + sortPrice2) + 0)
+abbrev keysPrice2 : Nat := 1 + 2535301201157435077931808325673 + ((1 + sortPrice2) + 0)
 
 theorem keys_cost2 {σ : Type} : CalleeCost σ guestCtx (nm "sorted_keys32") keysPrice2 := by
   intro vs actual callee rs lookup
@@ -85,7 +89,7 @@ theorem keys_cost2 {σ : Type} : CalleeCost σ guestCtx (nm "sorted_keys32") key
   rw [guestCtx_code, code_keys] at hc
   have body : actual = keysBody := (congrArg (fun entry => entry.2.1) (Option.some.inj hc)).symm
   rw [body]
-  exact cost_decCall (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
+  exact cost_decCall (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv))
     (cost_seq (sortCall_cost (by decide) (by decide)) (cost_return _))
 
 #print axioms sort_cost_guest

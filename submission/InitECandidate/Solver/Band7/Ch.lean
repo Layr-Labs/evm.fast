@@ -34,18 +34,18 @@ the elaboration of `tb` cheap. -/
 def tbL : List (MlS × Nat) :=
   [(nm "htab_has", 1236950581831),
    (nm "htab_set", 4191888082558),
-   (nm "ws_storage_root_of", 1267652178808354234044623436357),
-   (nm "ws_get_account_optional", 1267652178808354234044623436356),
+   (nm "ws_storage_root_of", 617135823334738753532667),
+   (nm "ws_get_account_optional", 617135823334738753532666),
    (nm "htab_get", 1236950581831),
-   (nm "cache_get_root", 1267652178808354235281574018190),
-   (nm "encode_account", 166020697075702825111),
-   (nm "rlp_encode_bytes", 36893488284858056746),
+   (nm "cache_get_root", 617135823335975704114500),
+   (nm "encode_account", 18446744623465365947),
+   (nm "rlp_encode_bytes", 171798691955),
    (nm "memcpy", 137438953508),
    (nm "htab_copy", 549755814048),
    (nm "memzero", 137438953508),
    (nm "keccak256", 3154393236879211233689),
    (nm "htab_del", 1236950581831),
-   (nm "mpt_get", 324518553855271932827658067379970)]
+   (nm "mpt_get", 324518553855198145851500668127010)]
 
 set_option cbv.maxSteps 4000000000 in
 theorem tbL_ok : tbL.all (fun p => InitECandidate.Solver.Walk.tblH p.1 == some p.2) = true := by decide_cbv

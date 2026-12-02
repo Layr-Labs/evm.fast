@@ -27,7 +27,7 @@ def EncoderArgs (a : AwE σ) (vs : List (ValueHOL 64)) (_ : State σ) : Prop :=
     vs = [.val (.word dst), .val (.word addr), .val (.word ad), .val (.word tmp)] ∧
       Fits a.Γ0 (.nptr tAD) ad ∧ a.h0 ≤ dst.toNat ∧ dst.toNat + 16 ≤ 2 ^ 60
 
-def getB : Nat := 92233720368547758087
+def getB : Nat := 1236950581831
 
 theorem get_cost : CalleeCost σ guestCtx (nm "htab_get") getB :=
   (AcceptedBalEncodeCallee.accepted_callees (σ := σ)).htab_get

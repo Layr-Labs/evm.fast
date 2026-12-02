@@ -27,7 +27,7 @@ theorem receiptState2_sound {σ : Type} : StateSound σ guestCtx receiptState2 :
   exact replayStep_sound guestCtx_code guestCtx_bounded (declPair_valid hm ⟨_, rfl⟩)
     (overrideCost_sound (overrideCost_sound Shards.finalState_sound_guest bloom_cost2) InitECandidate.Solver.Bnm.el_cost2)
 
-abbrev receiptPrice2 : Nat := 111074124596911193160294044285674881473577178105635
+abbrev receiptPrice2 : Nat := 304893000998845350880870442004629831029212
 
 theorem receipt_cost2 {σ : Type} : CalleeCost σ guestCtx (nm "encode_receipt") receiptPrice2 :=
   calleeCost_of_tbl (receiptState2_sound (σ := σ)).1 (by decide_cbv)

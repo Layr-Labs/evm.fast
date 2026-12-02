@@ -119,7 +119,7 @@ theorem costFin_siK : costFin siK = some 113 := by decide_cbv
 def bSiE : Nat := (1 + 2 + 0) + (0 + (0 + (0 + (1 + Band.dwtmB + 113))))
 
 /-- **The cost of `state_init`.** -/
-def bSi : Nat := 11995256898787295895331913460614438285804549968127
+def bSi : Nat := 11381469170888033585959941188879
 
 theorem bSiE_le : bSiE ≤ bSi := by decide
 

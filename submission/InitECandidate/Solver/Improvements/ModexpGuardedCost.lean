@@ -18,7 +18,7 @@ open InitECandidate.Solver.MemSafe.Mod
 open ModexpLocalRules AcceptedCostOverrideRules
 variable {σ : Type}
 
-abbrev allowance : Nat := 2^106
+abbrev allowance : Nat := 2^104 + 2^76
 abbrev iterationsPrice : Nat := 8247 * (allowance + 1)
 abbrev modPrice : Nat := iterationsPrice + 32*(allowance+1)
 abbrev prePrice : Nat := modPrice + 32*(allowance+1)

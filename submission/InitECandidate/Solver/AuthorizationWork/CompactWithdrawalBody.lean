@@ -13,7 +13,7 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe.Wg
 open AcceptedCostOverrideRules
 
-private def creditPrice : Nat := 83664941225740600054357006840417
+private def creditPrice : Nat := 82397289664068069155051136936727
 
 private theorem credit_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "create_ether") creditPrice :=
@@ -27,7 +27,7 @@ private theorem costs_sound {σ : Type} : StateSound σ guestCtx costs :=
     (CompactCostReplay.accepted (f := nm "u256_mul") (B := 7) (by decide_cbv))
 
 theorem body_cost {σ : Type} :
-    Cost σ guestCtx wdS6 83664941225740600054357006840426 :=
+    Cost σ guestCtx wdS6 82397289664068069155051136936736 :=
   CompactCostReplay.program_cost costs_sound (by decide_cbv)
 
 #print axioms body_cost

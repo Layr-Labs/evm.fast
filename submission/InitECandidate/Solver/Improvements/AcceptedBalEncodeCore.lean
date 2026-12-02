@@ -217,18 +217,18 @@ def balBody : ProgHOL 64 :=
 
 
 /-- Accepted unconditional callee constants. -/
-def cG : Nat := 92233720368547758087
-def cS : Nat := 31640566553250233860388529032217079
-def cU : Nat := 18446744073709551621
-def cP : Nat := 147573952589676412953
-def cW : Nat := 36893488147419103236
-def cL : Nat := 18446744073709551619
-def cM : Nat := 73786976294838206468
-def cH : Nat := 36893488147419103237
-def cB : Nat := 110680464442257309706
-def cK : Nat := 1361161108250307104271826258993200579074
-def cHK : Nat := 1361129467683753854037965870464168361993
-def cHH : Nat := 92233720368547758087
+def cG : Nat := 1236950581831
+def cS : Nat := 3775763120610245230473923479
+def cU : Nat := 34359738381
+def cP : Nat := 240518168722
+def cW : Nat := 34359738445
+def cL : Nat := 67
+def cM : Nat := 137438953508
+def cH : Nat := 34359738446
+def cB : Nat := 171798691955
+def cK : Nat := 2539076964278045323162282249154
+def cHK : Nat := 2535301201157435077931808325673
+def cHH : Nat := 1236950581831
 
 def q : Nat := 2 ^ 64 + 1
 def h : Nat := 2 ^ 63
@@ -246,12 +246,6 @@ def tailB : Nat :=
       (entryCost cW + 1) + (entryCost cB + 1))
 
 def tighterCost : Nat := 3 + cB + cK + h * (outerB + 1) + tailB
-
-theorem tighterCost_eq : tighterCost =
-    53355656583503564021078450528452545366302627953606175902439 := by decide
-
-theorem oldCost_eq : 3 + cB + cK + q * (outerB + 1) + tailB =
-    106711313167007128025823220882433831482107419263103629495637 := by decide
 
 /-- A merge-sort call with a literal element size in `[1, 4096]` costs `1 + B`. -/
 def SortCall (σ : Type) (X : Ctx 64) (B : Nat) : Prop :=
@@ -502,8 +496,6 @@ theorem callee_cost_from_callees (hc : CalleeCosts σ X)
   rw [hbody]
   exact body_cost_from_callees hc
 
-#print axioms oldCost_eq
-#print axioms tighterCost_eq
 #print axioms slot_steps
 #print axioms body_cost_from_callees
 #print axioms callee_cost_from_callees

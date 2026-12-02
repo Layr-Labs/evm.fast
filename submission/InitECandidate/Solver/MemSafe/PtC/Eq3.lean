@@ -28,7 +28,7 @@ theorem cbk_188 : cbd ptS188 = 0 := by
   try simp only [callD, cbd, cbk_189]
   try decide_cbv
 
-theorem cbk_187 : cbd ptS187 = 1267652182091874694764244849760 := by
+theorem cbk_187 : cbd ptS187 = 620290216587045487300145 := by
   unfold ptS187
   try simp only [callD, cbd, cbk_192]
   decide +kernel
@@ -58,23 +58,23 @@ theorem cbk_182 : cbd ptS182 = 0 := by
   try simp only [callD, cbd, cbk_183]
   try decide_cbv
 
-theorem cbk_181 : cbd ptS181 = 166062230272672845848212391690288 := by
-  have clearPrice : tbl (nm "clear_account_preserving_balance") = 166062230272672845848212391690287 := by decide +kernel
+theorem cbk_181 : cbd ptS181 = 164794578711000314948906521786598 := by
+  have clearPrice : tbl (nm "clear_account_preserving_balance") = 164794578711000314948906521786597 := by decide +kernel
   unfold ptS181
   try simp only [callD, cbd, clearPrice]
   try decide_cbv
 
-theorem cbk_180 : cbd ptS180 = 166062230272672845848212391690288 := by
+theorem cbk_180 : cbd ptS180 = 164794578711000314948906521786598 := by
   unfold ptS180
   try simp only [callD, cbd, cbk_181]
   try decide_cbv
 
-theorem cbk_179 : cbd ptS179 = 166062230272672845848212391690289 := by
+theorem cbk_179 : cbd ptS179 = 164794578711000314948906521786599 := by
   unfold ptS179
   try simp only [callD, cbd, cbk_180]
   decide +kernel
 
-theorem cbk_178 : cbd ptS178 = 5483528949353350410308920314712864389120 := by
+theorem cbk_178 : cbd ptS178 = 5441669918406274207905165934645749964800 := by
   rw [cbdDeletionLoop]
   decide +kernel
 

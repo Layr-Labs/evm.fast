@@ -1,4 +1,6 @@
 import InitECandidate.Solver.SortAddr.Loop
+import InitECandidate.Solver.Copy.Small
+import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 
 /-!
 # The merge phase `mMerge` of one `left` segment
@@ -35,6 +37,52 @@ theorem mStep_cost {Cm Cg : Nat} (hcm : CalleeCost σ X (nm "memcpy") Cm)
     (cost_seq (cost_call hcm (fun _ _ _ _ h => by simp at h)) (cost_assign _ _ _))
     (cost_seq (cost_call hcm (fun _ _ _ _ h => by simp at h)) (cost_assign _ _ _)))
     (cost_assign _ _ _))))
+
+/-- A copy `memcpy(_, _, esz)` with `esz ≤ 4096`, then an assignment. -/
+theorem copyStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) {E : BitVec 64}
+    (hE2 : E.toNat ≤ 4096) (a b : ExpHOL 64) (x : MlS) (e : ExpHOL 64) :
+    Inv.CostP σ X (fun s => Lk qE E s.locals) (.seq (callD (nm "memcpy") [a, b, lv qE]) (.assign .local x e))
+      ((1 + Cs + 0) + 0) := by
+  refine Inv.costP_seq (R := fun _ => True) (Inv.costP_callD hcs ?_) (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_assign _ _ _))
+  intro s _ hE vs hvs _
+  obtain ⟨v1, r1, rfl, -, h1⟩ := evs_cons_inv hvs
+  obtain ⟨v2, r2, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨v3, r3, rfl, h3, -⟩ := evs_cons_inv h2
+  have he : ev s (lv qE) = some (.val (.word E)) := hE
+  rw [he] at h3; cases h3
+  exact ⟨E, rfl, hE2⟩
+
+theorem tStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) {E : BitVec 64}
+    (hE2 : E.toNat ≤ 4096) (x : MlS) :
+    Inv.CostP σ X (fun s => Lk qE E s.locals) (tStep x) (BT Cs) := by
+  unfold tStep BT
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
+  refine Inv.costP_callD hcs ?_
+  intro s _ hE vs hvs _
+  obtain ⟨v1, r1, rfl, -, h1⟩ := evs_cons_inv hvs
+  obtain ⟨v2, r2, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨v3, r3, rfl, h3, -⟩ := evs_cons_inv h2
+  have he : ev s (lv qE) = some (.val (.word E)) := hE
+  rw [he] at h3; cases h3
+  exact ⟨E, rfl, hE2⟩
+
+theorem mStep_costS {Cs Cg : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs)
+    (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) {E : BitVec 64} (hE2 : E.toNat ≤ 4096) :
+    Inv.CostP σ X (fun s => Lk qE E s.locals) mStep (BM Cs Cg) := by
+  unfold mStep BM
+  refine Inv.costP_dec fun s _ hE v _ _ => Inv.CostP.pre (P := fun t => Lk qE E t.locals) ?_
+    (fun t _ ht => by subst ht; exact lk_upd (by decide) hE)
+  refine Inv.costP_dec fun s _ hE v _ _ => Inv.CostP.pre (P := fun t => Lk qE E t.locals) ?_
+    (fun t _ ht => by subst ht; exact lk_upd (by decide) hE)
+  refine Spec.Mpt.costP_decCall hcg (funSpec_true _) fun s _ hE _ _ _ v st _ _ => ?_
+  refine Inv.CostP.pre (P := fun t => Lk qE E t.locals) ?_
+    (fun t _ ht => by subst ht; exact lk_upd (by decide) hE)
+  refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_assign _ _ _))
+  · exact Inv.CostP.pre (copyStep_costS hcs hE2 _ _ _ _) (fun t _ h => h.1)
+  · exact Inv.CostP.pre (copyStep_costS hcs hE2 _ _ _ _) (fun t _ h => h.1)
 
 /-! ## Conditions -/
 

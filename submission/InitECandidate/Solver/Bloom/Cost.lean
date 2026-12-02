@@ -5,6 +5,7 @@ import InitECandidate.Solver.Spec.Mpt.Leaves.FinKeccak
 import InitECandidate.Solver.Spec.Mpt.Leaves.MemDom
 import InitECandidate.Solver.MemSafe.Helpers.GuestCtx
 import InitECandidate.Solver.MemSafe.WaveHelpers.Common
+import InitECandidate.Solver.Keccak.Bloom
 
 /-!
 # `logs_bloom` under a heap precondition: the topic loop is bounded by the topic count
@@ -335,7 +336,7 @@ theorem hoare_outer (hE : BEnv s0 M L O ks kp p) (k : Nat) :
 
 /-! ## Costs -/
 
-abbrev addPrice : Nat := ReceiptBloomCall.price
+abbrev addPrice : Nat := InitECandidate.Solver.Keccak.bloomP
 abbrev zeroPrice : Nat := 73786976294838206468
 abbrev innerPrice : Nat := (1 + addPrice) + 0
 abbrev innerLoopPrice : Nat := (2 ^ 20 + 1) * (innerPrice + 1)
@@ -345,7 +346,7 @@ abbrev bloomPrice3 : Nat := (1 + zeroPrice) + ((2 ^ 25 + 1) * (outerPrice3 + 1) 
 theorem invoke_short (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
     Cost σ guestCtx (inv "add_to_bloom" [lx "out", entry, cw n]) (1 + addPrice) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD ReceiptBloomCall.callee_cost ?_
+  refine Inv.costP_callD InitECandidate.Solver.Keccak.bloom_callee ?_
   intro s _ _ vs he _
   obtain ⟨a, b, c, rfl, _, _, hc⟩ :=
     InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he

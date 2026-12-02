@@ -4,6 +4,7 @@ import InitECandidate.Solver.Improvements.AcceptedInitializedLoopCost
 import InitECandidate.Solver.Improvements.AcceptedIvvhCalleeCore
 import InitECandidate.Solver.Improvements.AcceptedCostOverrideRules
 import InitECandidate.Solver.Spec.Mpt.Leaves.Common
+import InitECandidate.Solver.Keccak.Bloom
 
 /-!
 # Receipt encoding: the log loops bounded by the memory domain
@@ -96,7 +97,7 @@ private def body : ProgHOL 64 :=
           (.seq (.while (.cmp .less (v "i") (v "n")) (ldBody (nm "log") (nm "p") (nm "i") 8 outerRest))
             (.return (cw 0))))))
 
-private abbrev addPrice : Nat := ReceiptBloomCall.price
+private abbrev addPrice : Nat := InitECandidate.Solver.Keccak.bloomP
 private abbrev zeroPrice : Nat := 73786976294838206468
 private abbrev innerPrice : Nat := (1 + addPrice) + 0
 private abbrev outerPrice : Nat := (1 + addPrice) + (2^63 * (innerPrice + 1) + 0)
@@ -110,7 +111,7 @@ private theorem invoke_cost {X : Ctx 64} {s : String} {B : Nat}
 private theorem invoke_short (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
     Cost σ guestCtx (invoke "add_to_bloom" [v "out", entry, cw n]) (1 + addPrice) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD ReceiptBloomCall.callee_cost ?_
+  refine Inv.costP_callD InitECandidate.Solver.Keccak.bloom_callee ?_
   intro s _ _ vs he _
   obtain ⟨a, b, c, rfl, _, _, hc⟩ :=
     InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he

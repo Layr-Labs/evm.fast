@@ -3,6 +3,7 @@ import InitECandidate.Solver.Improvements.AcceptedIvvhCalleeCore
 import InitECandidate.Solver.Improvements.AcceptedCostOverrideRules
 import InitECandidate.Solver.SourceCost.Shards.All
 import InitECandidate.Solver.Spec.Bridge
+import InitECandidate.Solver.Keccak.Bloom
 
 /-! Both loops in logs_bloom start at zero and test signed less-than. The
 callee and its caller below use the guest declarations and the accepted
@@ -43,7 +44,7 @@ private def body : ProgHOL 64 :=
         (.dec (nm "i") .one (cw 0)
           (.seq (.while (.cmp .less (v "i") (v "n")) outer) (.return (cw 0))))))
 
-private abbrev addPrice : Nat := ReceiptBloomCall.price
+private abbrev addPrice : Nat := InitECandidate.Solver.Keccak.bloomP
 private abbrev zeroPrice : Nat := 73786976294838206468
 private abbrev innerPrice : Nat := (1 + addPrice) + 0
 private abbrev outerPrice : Nat := (1 + addPrice) + (2^63 * (innerPrice + 1) + 0)
@@ -58,7 +59,7 @@ private theorem invoke_cost {σ : Type} {X : Ctx 64} {s : String} {B : Nat}
 private theorem invoke_short {σ : Type} (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
     Cost σ guestCtx (invoke "add_to_bloom" [v "out", entry, cw n]) (1 + addPrice) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD ReceiptBloomCall.callee_cost ?_
+  refine Inv.costP_callD InitECandidate.Solver.Keccak.bloom_callee ?_
   intro s _ _ vs he _
   obtain ⟨a, b, c, rfl, _, _, hc⟩ :=
     InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
@@ -97,7 +98,7 @@ theorem bloom_cost {σ : Type} : CalleeCost σ guestCtx (nm "logs_bloom") bloomP
 
 private def receiptEntry := declPair Guest.Software.guestFn_encode_receipt
 private def receiptState := replayStep (overrideCost Shards.finalState (nm "logs_bloom") bloomPrice) receiptEntry
-abbrev price : Nat := 67478843655406818234288866658375994875593972640878793064578
+abbrev price : Nat := 37662610459088137023371608277700738885935142031962518061186
 
 theorem receipt_cost {σ : Type} : CalleeCost σ guestCtx (nm "encode_receipt") price := by
   have hm : Guest.Software.guestFn_encode_receipt ∈ Guest.Software.guestAst :=

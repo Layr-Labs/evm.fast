@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.BuilderDecoderPrice
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.PayloadDecoder.ImprovedSlices
@@ -32,6 +33,8 @@ and `ws_storage_trie` alike.
 -/
 
 set_option autoImplicit false
+set_option cbv.maxSteps 4000000000
+set_option cbv.warning false
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
 
@@ -49,17 +52,19 @@ variable {σ : Type}
 
 /-- `_decode_witness_node_body`'s bound with the table costs of its callees. -/
 def decBG : Nat :=
-  decB 579117083762230246286555
-    165411954198151430156058
-    165319720477782882397962 3 0
+  decB 91431263819973
+    27075473840986
+    25838523259146 3 0
 
 /-- **The decode root** in `guestCtx` (`Leaves.decode_witness_node_body_costP_final` with the
 table costs). -/
 theorem decRoot :
     Inv.CalleeCostP σ guestCtx (nm "_decode_witness_node_body") (DecPre NdbW) decBG :=
   Spec.Mpt.Leaves.decode_witness_node_body_costP_final guestCtx_code
-    MemSafe.Helpers.alignedDom_guestCtx (BuilderDecoderPrice.decode_fast PayloadDecoder.improvedSlices)
-    BuilderDecoderPrice.resolve BuilderDecoderPrice.item
+    MemSafe.Helpers.alignedDom_guestCtx
+    (InitECandidate.Solver.Walk.hFind_cost (f := nm "_decode_step") (B := 91431263819973) (by decide_cbv))
+    (InitECandidate.Solver.Walk.hFind_cost (f := nm "_resolve_step") (B := 27075473840986) (by decide_cbv))
+    (InitECandidate.Solver.Walk.hFind_cost (f := nm "rlp_item") (B := 25838523259146) (by decide_cbv))
     (MemSafe.Wire.calleeCost_guest rfl) (MemSafe.Wire.calleeCost_guest rfl)
 
 theorem ptrsOf_glob {s t : PanSemStateFiniteExact 64 σ} (hg : t.globals = s.globals) :
