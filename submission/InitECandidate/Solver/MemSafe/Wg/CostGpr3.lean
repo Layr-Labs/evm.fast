@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Wg.CostGpr2
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.AddrDec.Rule
+import InitECandidate.Solver.MemSafe.Wg.Edd
 
 /-!
 # Wg: the cost of `process_general_purpose_requests` (`HypGprCost`)
@@ -22,11 +23,11 @@ open InitECandidate.Solver.MemSafe.Eb
 
 variable {σ : Type}
 
-/-- One log of the inner loop, after its strided load (analyzer over the tight table). -/
-abbrev bG16 : Nat := 202914185910316695896
+/-- One log of the inner loop, after its strided load (`Edd.lean`: `extract_deposit_data` with the
+memory-domain price of `is_zero_bytes`). -/
+abbrev bG16 : Nat := 1477468750256
 
-theorem cost_g16 : Cost σ guestCtx gprS16 bG16 :=
-  InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+theorem cost_g16 : Cost σ guestCtx gprS16 bG16 := cost_g16E
 
 /-- The log loop `while j < nl { var log = lds 1 (lp + j * 8); ... }` loads a strided mapped word in
 every completed iteration (`AddrDec.cost_while_ld`). -/

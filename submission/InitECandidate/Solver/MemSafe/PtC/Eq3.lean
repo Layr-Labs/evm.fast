@@ -74,7 +74,7 @@ theorem cbk_179 : cbd ptS179 = 164794578711000314948906521786599 := by
   try simp only [callD, cbd, cbk_180]
   decide +kernel
 
-theorem cbk_178 : cbd ptS178 = 5441669918406274207905165934645749964800 := by
+theorem cbk_178 : cbd ptS178 = 20378452030260759636862435605504 := by
   rw [cbdDeletionLoop]
   decide +kernel
 

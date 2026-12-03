@@ -1,4 +1,4 @@
-import InitECandidate.Solver.SortAddr.Pass
+import InitECandidate.Solver.SortAddr.PassA
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 import InitECandidate.Solver.MemSafe.Helpers.Basic
 
@@ -59,7 +59,7 @@ theorem opost_res {oc : OC X} {W : BitVec 64} {m : Lcl} {x : MlS} {o : Option (V
     (h1 : x ∉ oNames) (h2 : x ≠ qW) (h : OPost oc W m) : OPost oc W (m.resVarEq (x, o)) :=
   let ⟨W', ho, hw⟩ := h; ⟨W', oinv_res h1 h2 ho, hw⟩
 
-def BOuter (Cm Cg : Nat) : Nat := BPass Cm Cg + (0 + (0 + 0))
+def BOuter (Cm Cg : Nat) : Nat := BPassA Cm Cg + (0 + (0 + 0))
 
 theorem chn_mOuter (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
     (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
@@ -83,7 +83,7 @@ theorem chn_mOuter (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
       hE1 := oc.hE1, hE2 := oc.hE2, hN63 := hN63, hW1 := hs.2.2.1, hWN := hWN, hO0 := rfl }
   have hsub : ∀ x ∈ oNames, x ∈ pNames := by decide
   refine chn_seq (R := fun t => PInv pc pc.N t.locals)
-    ((chn_pLoop hC pc hcm hcg).pre (fun t _ ht => ?_)) ?_
+    ((chn_pLoopA hC pc hcm hcg).pre (fun t _ ht => ?_)) ?_
   · subst ht
     refine ⟨0, agree_refl _ _, lk_new _ _ _, Nat.zero_le _, ?_, Or.inl rfl⟩
     show oc.d.off (D + 0 * oc.E) = oc.d.off D + (0 : BitVec 64).toNat * oc.E.toNat

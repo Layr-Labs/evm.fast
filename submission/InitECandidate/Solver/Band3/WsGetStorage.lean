@@ -3,6 +3,7 @@ import InitECandidate.Solver.Band3.Core
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
+import InitECandidate.Solver.Band3.WsShort
 
 /-!
 # Band item #14: `ws_get_storage` (sonnet-store)
@@ -75,9 +76,9 @@ theorem code_wgs : guestCode (nm "ws_get_storage") = some (params_wgs, wgsBody, 
 
 /-! ## The cost -/
 
-def bRoot : Nat := 617135823334738753532667
+def bRoot : Nat := 3228253573208334242817
 def bMemeq : Nat := 137438953508
-def wgsSufB : Nat := 617098929729424626565463
+def wgsSufB : Nat := 3191359967894207275613
 def wgsB : Nat := 1 + bRoot + (1 + bMemeq + (max 0 0 + (1 + Wit.wstB + wgsSufB)))
 
 /-- `ws_get_storage`'s signature (`Sigs1`). -/
@@ -85,7 +86,7 @@ def wgsSig : Sig := ⟨[.any, .any], [], [], true⟩
 
 set_option cbv.maxSteps 4000000000 in
 theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB :=
-  InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)
+  CompactCostReplay.program_cost sufRows_sound (by decide_cbv)
 
 /-- The signature used for the `ws_storage_trie` call (`wst_condCost` holds for any). -/
 def wstSigA : Sig := ⟨[.any], [], [], true⟩
@@ -116,7 +117,7 @@ theorem wgs_condCost
     unfold wgsBody wgsB
     refine costP_decCall_S hH (Aux' := fun _ _ _ => True) (PreC := fun _ _ => True) cs_root
       (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "ws_storage_root_of") (B := bRoot) (by decide_cbv)))
+        (root_cost (σ := σ)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_nil⟩)

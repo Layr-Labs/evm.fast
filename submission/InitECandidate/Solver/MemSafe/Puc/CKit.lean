@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.Puc.Final
 import InitECandidate.Solver.MemSafe.PtC.K3
 
@@ -24,12 +25,17 @@ open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 30000002`. -/
-def bPmcP : Nat := 5102423883643002922821294304349244965576014
+def bPmcP : Nat := 97450918301145858025305463118526655853
+
+/-- Walk-table overrides of table entries. -/
+def ovP : List (MlS × Nat) := [(nm "ext_code_of", 617135823335591304542106)]
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_unchecked_system_transaction`. -/
 def tblP (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
-  | some B => B
+  | some B => match ovP.lookup f with
+    | some C => C
+    | none => B
   | none => if f = nm "process_message_call" then bPmcP else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- The structural bound of a program of the spine. -/
@@ -70,7 +76,20 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv) :
     Inv.CalleeCostP σ guestCtx f PreC (tblP f) := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hf
-  have : tblP f = B := by simp [tblP, hB]
+  cases ho : ovP.lookup f with
+  | some C =>
+    have : tblP f = C := by simp [tblP, hB, ho]
+    rw [this]
+    have hf' : f = nm "ext_code_of" ∧ C = 617135823335591304542106 := by
+      unfold ovP at ho
+      simp only [List.lookup_cons, List.lookup_nil] at ho
+      split at ho
+      · rename_i h; exact ⟨beq_iff_eq.mp h, (Option.some.inj ho).symm⟩
+      · cases ho
+    obtain ⟨rfl, rfl⟩ := hf'
+    exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv))
+  | none =>
+  have : tblP f = B := by simp [tblP, hB, ho]
   rw [this]
   exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
 

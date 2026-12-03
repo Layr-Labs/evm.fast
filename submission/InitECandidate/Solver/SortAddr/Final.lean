@@ -26,7 +26,7 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
-abbrev sortPrice2 : Nat := 3775763120610245230473923479
+abbrev sortPrice2 : Nat := 329669840557523029
 
 theorem sortPrice2_eq : BSort BoundedCopyCosts.copyPrice InitECandidate.Solver.Copy.smallCopy 32 0 2 0 = sortPrice2 := by decide
 
