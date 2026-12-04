@@ -1,4 +1,4 @@
-import InitECandidate.Solver.MemSafe.Ptx.PtZ2
+import InitECandidate.Solver.MemSafe.Ptx.PtGrow
 
 /-! Replay the installed suffix after state_fresh_tx with the post-allocation
 state as its entry. The input typing and buffer conditions are stated at this
@@ -69,6 +69,29 @@ theorem suffix_mono {M : Nat} (hpm : HypPmM σ M) (hcf : HypCfL σ)
   obtain ⟨p', hp', _⟩ := hpost.hG
   exact ⟨hr, p', hp', (hpost.keep p p' hpre.hp hp' (ordered_of_G hG hpre.hp)).1⟩
 
+/-- The suffix advances the heap by at least `6152` bytes (the message, the access-list buffer and the
+two warm tables). -/
+theorem suffix_grow {M : Nat} (hpm : HypPmM σ M) (hcf : HypCfL σ)
+    (hR : HypRcpt σ) (hgs : Bal.HGS σ) (hEnc : HypEncTx σ)
+    {Γ : Gam} {s : State σ} {p : Ptrs} {tx idx bo be txs rcs : BitVec 64}
+    (hG : G guestC (HR σ) Γ s) (hpre : PtPreD2 M Γ s p tx idx bo be txs rcs)
+    (hts : GObj Γ s nmTs tTS)
+    (htx : s.locals.lookup (nm "tx") = some (.val (.word tx)))
+    (hidx : s.locals.lookup (nm "index") = some (.val (.word idx))) :
+    Hoare σ guestCtx (fun t => t = s) ptS0
+      (fun r t => r = some (.returned (.val (.word 0))) ∧ ∃ p', ptrsOf t = some p' ∧ p.hp + 6152 ≤ p'.hp) := by
+  let E := entryE Γ s p tx idx bo be txs rcs
+  have hPX := ptPreX_of hG hpre
+  have init := reanchor hPX.toPtPre hts htx hidx
+  have h := chain1 hPX.toPtPre hEnc (locIns_ptEndG E (E.p0.hp + 6152)) (cx0_enter E)
+    (fun En' S' rp rl buf n CV w a b c pr mg rs C3 =>
+      chain2G hPX hpre.own hpre.coinR hpre.hM hpm (pcm_funSpec hpm hcf) hR hgs C3.2.2.2.1 C3)
+  intro t hc heq ht
+  subst t
+  obtain ⟨hr, -, p', hp', hle⟩ := h s hc init ht
+  exact ⟨hr, p', hp', hle⟩
+
 #print axioms reanchor
 #print axioms suffix_mono
+#print axioms suffix_grow
 end TransactionSuffixFrontier

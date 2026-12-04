@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Improvements.BlsDispatchCost
+import InitECandidate.Solver.Improvements.DispG
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothPmc
 import InitECandidate.Solver.MemSafe.FramesAsm
 import InitECandidate.Solver.MemSafe.Dn.Cfg
@@ -25,22 +26,22 @@ open InitECandidate.Solver InitECandidate.Solver.MemSafe.Entry2 AuthorizationBot
 variable {σ : Type}
 
 /-- The bound of one `op_dispatch` call (`Dn.op_dispatch_condCost_Cfg`). -/
-abbrev bOp : Nat := Improvements.BlsDispatchCost.bOp
+abbrev bOp : Nat := Improvements.DispG.bOpG
 
 theorem pm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message") (sg1 [])
       (PmPre M) (AuthorizationBothEntry.pmB M bOp) :=
-  AuthorizationBothEntry.pm_condCost fhypsB_of_stage D0.d0Spec_final hM Improvements.BlsDispatchCost.dispatch_cost
+  AuthorizationBothEntry.pm_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
 theorem pcm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_create_message") (sg1 [])
       (PmPre M) (AuthorizationBothEntry2.pcmB M bOp) :=
-  AuthorizationBothEntry2.pcm_condCost fhypsB_of_stage D0.d0Spec_final hM Improvements.BlsDispatchCost.dispatch_cost
+  AuthorizationBothEntry2.pcm_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
 theorem pmc_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message_call") (sg1 [])
       (PmPre M) (AuthorizationBothEntry2.pmcB M bOp) :=
-  AuthorizationBothEntry2.pmc_condCost fhypsB_of_stage D0.d0Spec_final hM Improvements.BlsDispatchCost.dispatch_cost
+  AuthorizationBothEntry2.pmc_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
 /-- **`process_message`'s post on a return, with no hypotheses** (`PmR`: `MarkV` for the returned `child`, `G`,
 `ev` / `cur_cont` null): the frame lane's bundle (`fhypsB_of_stage`), `depth0_prepare`'s spec with the

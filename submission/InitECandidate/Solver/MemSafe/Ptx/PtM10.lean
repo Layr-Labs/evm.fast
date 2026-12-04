@@ -24,6 +24,7 @@ def SafeK : Fct → Prop
   | .prop _ => True
   | .gobj _ _ => True
   | .cellv _ _ => True
+  | .hpge _ => True
   | _ => False
 
 theorem inObj_append {Γ : Gam} {x : Obj} {a : Nat} (h : InObj (Γ ++ [x]) a) :
@@ -66,5 +67,6 @@ theorem holds_adopt {p0 : Ptrs} {Γ : Gam} {p : Ptrs} {u : State σ} {x : Obj} (
   | bufok _ _ => exact absurd hf (by simp [SafeK])
   | memw _ _ => exact absurd hf (by simp [SafeK])
   | arrbuf _ _ _ _ => exact absurd hf (by simp [SafeK])
+  | hpge _ => exact h
 
 end InitECandidate.Solver.MemSafe.Ptx

@@ -28,7 +28,7 @@ section lw17
 variable {E : EbE σ} {En : Env} {M : Nat} {QT : Option (PanSemResultExact 64) → State σ → Prop}
 
 /-- The cost of the loop and what follows it. -/
-def bLoop (BT Bn : Nat) : Nat := 11440 * (bLB BT + 1) + Bn
+def bLoop (BT Bn : Nat) : Nat := 8940 * (bLB BT + 1) + Bn
 
 theorem cw_loop_walk {BT Bn : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
     (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)

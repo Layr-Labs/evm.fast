@@ -3,6 +3,7 @@ import InitECandidate.Solver.TxAl.Replay
 import InitECandidate.Solver.AddrDec.Receipt
 import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Divm.Replay
+import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
@@ -30,7 +31,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 2863689651017437615585323206238060279826894
+def bPmc : Nat := 45526347325328826900880723716834891377
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -38,7 +39,7 @@ def tbl (f : MlS) : Nat :=
   | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
       else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.recoverPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
-      else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice5
+      else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.blobPrice5
       else match InitECandidate.Solver.Walk.hFind f with
         | some B' => B'
@@ -46,7 +47,7 @@ def tbl (f : MlS) : Nat :=
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 164794578711000314948906521786599
+def deletionBodyPrice : Nat := 617137472037756165933992
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
@@ -58,7 +59,7 @@ private def deletionGuard : ExpHOL 64 → Bool
   | _ => false
 
 /-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain). -/
-def alBodyPrice : Nat := (2 ^ 35 + 9) * (274877907018 + 1) + 0
+def alBodyPrice : Nat := (2 ^ 35 + 9) * (32778 + 1) + 0
 
 def alLoopPrice : Nat := (2 ^ 64 + 1) * (alBodyPrice + 1)
 

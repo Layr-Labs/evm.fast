@@ -1,9 +1,11 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.D0.AuthorizationCount
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothReprice
 import InitECandidate.Solver.AuthorizationWork.AuthMulmod
 import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 import InitECandidate.Solver.Improvements.ThirdSourceAnalyzer
 import InitECandidate.Solver.MemSafe.Frames.FinCost
+import InitECandidate.Solver.MemSafe.D0.AuthG
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -21,12 +23,12 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.D0
 local notation "HJ" => (Hooks.guestHooksR)
 local notation "gwJ" => [Hooks.gJn]
 
-def authorizationIterPrice : Nat := 10717985835610842473983283276237685
+def authorizationIterPrice : Nat := 3105990630607613141159657
+
+theorem authorizationIterPrice_eq : InitECandidate.Solver.MemSafe.D0.bSdIter = authorizationIterPrice := by
+  decide_cbv
 
 def authorizationLoopPrice : Nat := 2 ^ 21 * (authorizationIterPrice + 1)
-
-private theorem authorizationIter_cost {σ : Type} : Cost σ guestCtx sdIter authorizationIterPrice :=
-  AuthMulmod.iter_cost
 
 section
 variable {σ : Type} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame}
@@ -100,9 +102,20 @@ theorem authorizationLoop_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e
       · cases h
       · obtain rfl := Option.some.inj h
         simp [Abn] at habn
+  have hbody : Inv.CostP σ guestCtx (fun s => I s ∧ CondTrue s guard) sdIter authorizationIterPrice := by
+    intro u hctx ⟨⟨hk,i,hle,hl⟩,hc⟩ hg
+    have hlt := hguard u i hk hle hl hc
+    obtain ⟨hJ, Γ1, p1, hrun, hch, hE, hΦ, h112, hB1⟩ := hk
+    have hG1 := hrun.2.2.2.2.2.1
+    have hp1 := hrun.2.1
+    have hself : KP HJ gwJ Γ1 u p1 fs e mg u :=
+      ⟨hJ, Γ1, p1, runT_refl hG1 hp1, hch, hE, le_refl _, h112⟩
+    rw [← authorizationIterPrice_eq]
+    exact sdIter_cost hRA hSC hfs hself hG1 hxW hxS hxA hfr hl hB1.1 hB1.2.1 hB1.2.2 hlt
+      u hctx rfl hg
   exact AcceptedExactWhileCost.costP_while_exact (I := I) (c := guard) μ (2 ^ 21)
     (fun u ⟨hk,i,hle,hl⟩ => ⟨kpd_same hH hk rfl rfl rfl rfl,i,hle,hl⟩)
-    (fun _ => rfl) (Inv.costP_of_cost authorizationIter_cost)
+    (fun _ => rfl) hbody
     (by
       intro u hctx ⟨⟨hk,i,hle,hl⟩,hc⟩ ht hexit
       have hlt := hguard u i hk hle hl hc

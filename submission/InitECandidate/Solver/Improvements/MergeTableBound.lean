@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.CompactChildEffects
 import InitECandidate.Solver.Improvements.BuilderHeapCount
 import InitECandidate.Solver.Improvements.ThirdMergeCallees
@@ -26,21 +27,21 @@ open ThirdMergeCallees
 
 variable {σ : Type}
 
-abbrev unionP : Nat := 77326686644635822378217187051137
+abbrev unionP : Nat := 3327582829749619595693883654369
 
-private theorem costs : Costs σ guestCtx 0 4191888082558 1236950581831 12 unionP where
+private theorem costs : Costs σ guestCtx 0 180388626654 44023414832 12 unionP where
   item := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
-  set := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
-  get := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  set := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  get := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   new := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
-  union := InitECandidate.Solver.Walk.hFind_cost (by decide_cbv)
+  union := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 
-def loopPrice : Nat := (BuilderHeapCount.cap) * (mergeLoopB 0 4191888082558 1236950581831 12 unionP + 1)
+def loopPrice : Nat := (BuilderHeapCount.cap) * (mergeLoopB 0 180388626654 44023414832 12 unionP + 1)
 
 def bodyPrice : Nat := 5 * (1 + unionP) + loopPrice
 
 theorem bodyPrice_eq :
-    bodyPrice = 319175255654818357823007365165826118794 := by decide
+    bodyPrice = 13735000767313954586123870476434800618 := by decide
 
 theorem loop_cost : Inv.CostP σ guestCtx
     (fun s => AcceptedInitializedLoopCost.Nonneg (nm "i") s ∧
@@ -98,7 +99,7 @@ theorem body_cost (E : MgEnt Γ0 s0 p0 BB TB)
     Inv.CostP σ guestCtx (fun s => s = s0) mergeBody bodyPrice := by
   let P : State σ → Prop := fun s => ∃ Γ, PI mgc Γ0 s0 p0 (fun _ _ => True) Γ s
   have cu (k : Nat) : Inv.CostP σ guestCtx P (mergeU k) (1 + unionP) :=
-    Inv.costP_of_cost (callD_cost (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_union_into") (B := unionP) (by decide_cbv)))
+    Inv.costP_of_cost (callD_cost (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_union_into") (B := unionP) (by decide_cbv)))
   have walk : Inv.CostP σ guestCtx P mergeBody
       ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + ((1 + unionP) + loopPrice))))) := by
     unfold mergeBody

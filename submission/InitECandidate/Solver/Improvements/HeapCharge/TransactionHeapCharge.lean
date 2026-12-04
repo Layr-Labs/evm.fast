@@ -19,7 +19,7 @@ variable {σ : Type}
 def Growth (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) (r : PanSemResultExact 64) (t : State σ) : Prop :=
   ∀ Γ, G guestC (HR σ) Γ s → Eb.CPre Γ → ∀ tx idx : BitVec 64, vs = [.val (.word tx), .val (.word idx)] →
     ∀ (p : Ptrs) (bo be txs rcs : BitVec 64), PtPreD2 M Γ s p tx idx bo be txs rcs →
-    ∀ v, r = .returned v → ∃ p', ptrsOf t = some p' ∧ p.hp + 22000 ≤ p'.hp
+    ∀ v, r = .returned v → ∃ p', ptrsOf t = some p' ∧ p.hp + 28152 ≤ p'.hp
 
 private theorem start {M : Nat} {Γ : Gam} {s : State σ} {p : Ptrs} {tx idx bo be txs rcs : BitVec 64}
     (hg : G guestC (HR σ) Γ s) (hc : Eb.CPre Γ) (pre : PtPreD2 M Γ s p tx idx bo be txs rcs)
@@ -55,7 +55,7 @@ theorem process_heap {M : Nat} (hpm : HypPmM σ M) (hcf : HypCfL σ)
   have h := funSpec_of_hoare (σ := σ) (X := guestCtx) (f := nm "process_transaction")
     (R := fun vs s _ t => ∀ Γ, G guestC (HR σ) Γ s → Eb.CPre Γ → ∀ tx idx : BitVec 64,
       vs = [.val (.word tx), .val (.word idx)] → ∀ (p : Ptrs) (bo be txs rcs : BitVec 64),
-        PtPreD2 M Γ s p tx idx bo be txs rcs → ∃ p', ptrsOf t = some p' ∧ p.hp + 22000 ≤ p'.hp) ?_
+        PtPreD2 M Γ s p tx idx bo be txs rcs → ∃ p', ptrsOf t = some p' ∧ p.hp + 28152 ≤ p'.hp) ?_
   · exact FunSpec.mono h (fun vs s r t hr Γ hg hc tx idx hv p bo be txs rcs hp v hr' =>
       hr v hr' Γ hg hc tx idx hv p bo be txs rcs hp)
   intro vs body callee rs hl s0 hs hloc
@@ -68,13 +68,13 @@ theorem process_heap {M : Nat} (hpm : HypPmM σ M) (hcf : HypCfL σ)
     simp only [List.cons.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, and_true] at hv'
     exact ⟨hv'.1.symm, hv'.2.symm⟩
   have key : Hoare σ guestCtx (fun t => t = s0) ptBody
-      (fun _ t => ∃ p', ptrsOf t = some p' ∧ p.hp + 22000 ≤ p'.hp) := by
+      (fun _ t => ∃ p', ptrsOf t = some p' ∧ p.hp + 28152 ≤ p'.hp) := by
     unfold ptBody
     refine hseqN (start hg hc pre (by rw [hloc]; exact hA) (by rw [hloc]; exact hB)) ?_
     rintro u hu ⟨Γ', q, gu, pu, ts, hx, hi, qeq⟩ ht'
-    obtain ⟨_, q', hq', hle⟩ := TransactionSuffixFrontier.suffix_mono hpm hcf hR hgs hEnc gu pu ts hx hi
+    obtain ⟨_, q', hq', hle⟩ := TransactionSuffixFrontier.suffix_grow hpm hcf hR hgs hEnc gu pu ts hx hi
       u hu rfl ht'
-    exact ⟨q', hq', qeq ▸ hle⟩
+    exact ⟨q', hq', by omega⟩
   exact key s hs' he ht
 
 #print axioms process_heap

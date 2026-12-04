@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.BuilderHeapCount
 import InitECandidate.Solver.Tight.Analyzer
@@ -90,10 +91,10 @@ end c1
 
 /-! ## Loop 1 -/
 
-def bL1 : Nat := 7605904220608128583927341305029
+def bL1 : Nat := 534790714937211097352197158444
 
 set_option cbv.maxSteps 4000000000 in
-theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)
+theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
 
 section c2
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}

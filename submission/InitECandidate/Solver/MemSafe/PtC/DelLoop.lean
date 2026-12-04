@@ -2,6 +2,7 @@ import InitECandidate.Solver.DeletionWork.CompactDeletionBody
 import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 import InitECandidate.Solver.MemSafe.PtC.K3
 import InitECandidate.Solver.MemSafe.PtC.DelCount
+import InitECandidate.Solver.Dst.Del
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -59,7 +60,11 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
   refine Inv.CostP.pre (P := I)
     (AcceptedExactWhileCost.costP_while_exact (I := I) μ 33020928
       (fun s ⟨x, hx, hp⟩ => ⟨x, hx, pag_decClock hB hp⟩)
-      (fun _ => rfl) (Inv.costP_of_cost CompactDeletionBody.body_cost) ?_ ?_ ?_ ?_)
+      (fun _ => rfl)
+      (Bb := deletionBodyPrice)
+      (fun s hctx ⟨⟨x, hx, hp⟩, hc⟩ hg =>
+        Dst.del_body_costP (ref := ref) (Z := Z) (O := O) hF (hdw ▸ hguard x s hx hp hc) hdel hs s hctx hp hg)
+      ?_ ?_ ?_ ?_)
     (fun s _ hp => ⟨0, Nat.zero_le _, hp⟩)
   · intro s hctx ⟨⟨x, hx, hp⟩, hc⟩ ht hexit
     have hlt := hguard x s hx hp hc

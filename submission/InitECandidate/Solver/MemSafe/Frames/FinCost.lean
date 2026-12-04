@@ -43,18 +43,21 @@ structure FinBs where
 
 /-- The callee costs of `finish_child`: table entries, and the conditional entry of
 `rollback_child_access`. -/
-structure FinCosts (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (tEV : Nat) (b : FinBs) :
+structure FinCosts (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (tEV : Nat)
+    (Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop) (gwcf gw : List MlS) (b : FinBs) :
     Prop where
   sr : CalleeCost σ X (nm "state_restore") b.sr
   rf : CalleeCost σ X (nm "refill_frame_state_gas") b.rf
   fh : CalleeCost σ X (nm "frame_halt") b.fh
-  cf : CalleeCost σ X (nm "create_finish") b.cf
+  /-- Under `G`, at `FinHyps.cf`'s precondition (`set_code` priced under `G`). -/
+  cf : CondCost σ X C H (nm "create_finish") (sgA 2 gwcf) (CfPre C tEV) b.cf
   rb : CondCost σ X C H (nm "rollback_child_access") (sgRb tEV) (fun _ _ _ => True) b.rb
   ie : CalleeCost σ X (nm "incorporate_child_on_error") b.ie
   cr : CalleeCost σ X (nm "credit_state_gas_refund") b.cr
   sd : CalleeCost σ X (nm "set_retdata") b.sd
   sp : CalleeCost σ X (nm "stack_push") b.sp
-  ios : CalleeCost σ X (nm "incorporate_child_on_success") b.ios
+  /-- Under `G`, at `FinHyps.ic`'s precondition (the child's deletion table is a live table). -/
+  ios : CondCost σ X C H (nm "incorporate_child_on_success") (sgA 1 gw) (IcPreG tEV Ic) b.ios
   au : CalleeCost σ X (nm "address_to_u256") b.au
   mn : CalleeCost σ X (nm "min") b.mn
   mc : CalleeCost σ X (nm "memcpy") b.mc
@@ -63,12 +66,12 @@ structure FinCosts (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (tEV : Nat)
   pc : CalleeCost σ X (nm "pc_add") b.pc
 
 def bH (b : FinBs) : Nat := 3 + b.sr + b.rf + b.fh
-def bA (b : FinBs) : Nat := 2 + b.cf + bH b + b.sr
+def bA (b : FinBs) : Nat := max (1 + b.cf + bH b) (1 + b.sr)
 def bErr (b : FinBs) : Nat := 5 + b.rb + b.ie + b.cr + b.sd + b.sp
 def bOk2 (b : FinBs) : Nat := 4 + b.ios + b.sd + b.au + b.sp
 def bOk1 (b : FinBs) : Nat := 3 + b.ios + b.sd + b.sp
 def bCopy (b : FinBs) : Nat := 2 + b.mn + b.mc
-def bB (b : FinBs) : Nat := bErr b + bOk2 b + bOk1 b + bCopy b
+def bB (b : FinBs) : Nat := max (max (bErr b) (bOk2 b)) (max (bErr b) (bOk1 b) + bCopy b)
 def bR (b : FinBs) : Nat := 3 + b.scr + b.fmr + b.pc
 
 /-- **The bound of `finish_child`.** -/
@@ -89,11 +92,24 @@ def PRb (C : Cfg) (H : Hooks σ) (tEV : Nat) (e : BitVec 64) (s : State σ) : Pr
   s.locals.lookup (nm "child") = some (.val (.word e)) ∧
     ∃ Γ, G C H Γ s ∧ ∃ o ∈ Γ, o.base = e ∧ o.ty = tEV
 
+/-- At the success branches: `PRb` and `incorporate_child_on_success`'s precondition. -/
+def PRbI (C : Cfg) (H : Hooks σ) (tEV : Nat) (Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop)
+    (e : BitVec 64) (s : State σ) : Prop :=
+  PRb C H tEV e s ∧ ∃ Γ p, G C H Γ s ∧ ptrsOf s = some p ∧ IcPreG tEV Ic [.val (.word e)] s Γ
+
 theorem prb_setVar {C : Cfg} {H : Hooks σ} (hH : HooksLawful C H) {tEV : Nat} {e : BitVec 64}
     {s : State σ} (h : PRb C H tEV e s) {n : MlS} (hn : n ≠ nm "child") (v : ValueHOL 64) :
     PRb C H tEV e (setVarHOLFinite n v s) := by
   obtain ⟨hc, Γ, hG, ho⟩ := h
   exact ⟨by rw [lk_set_ne _ _ hn]; exact hc, Γ, (G_locFree hH s _ s.clock).mpr hG, ho⟩
+
+theorem prbI_setVar {C : Cfg} {H : Hooks σ} (hH : HooksLawful C H) {tEV : Nat}
+    {Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop} {e : BitVec 64}
+    {s : State σ} (h : PRbI C H tEV Ic e s) {n : MlS} (hn : n ≠ nm "child") (v : ValueHOL 64) :
+    PRbI C H tEV Ic e (setVarHOLFinite n v s) := by
+  obtain ⟨h1, Γ, p, hG, hp, hpre⟩ := h
+  exact ⟨prb_setVar hH h1 hn v, Γ, p, (G_locFree hH s _ s.clock).mpr hG,
+    (ptrsOf_congr rfl).trans hp, hpre⟩
 
 /-- One local load, for the cost walk. -/
 theorem dl_costDec {s0 : State σ} {lw : List (MlS × BitVec 64)} {n : MlS} {e : ExpHOL 64}
@@ -112,7 +128,8 @@ theorem dl_costDec {s0 : State σ} {lw : List (MlS × BitVec 64)} {n : MlS} {e :
   · rw [lk_set_ne _ _ (fun h => hn (by rw [h]; exact List.mem_map_of_mem hxw))]; exact hlw xw hxw
 
 section costs
-variable {C : Cfg} {H : Hooks σ} {tEV : Nat} {b : FinBs} (K : FinCosts σ X C H tEV b)
+variable {C : Cfg} {H : Hooks σ} {tEV : Nat} {Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop}
+  {gwcf gw : List MlS} {b : FinBs} (K : FinCosts σ X C H tEV Ic gwcf gw b)
 
 include K
 
@@ -124,11 +141,6 @@ theorem finH_cost : Cost σ X finH (bH b) :=
   Cost.mono (cost_seq (noH K K.sr) (cost_seq (noH K K.rf) (cost_seq (noH K K.fh)
     (cost_seq (cost_store _ _) (cost_store _ _))))) (by simp only [bH]; omega)
 
-theorem finA_cost : Cost σ X finA (bA b) :=
-  Cost.mono (cost_ite (cost_dec (cost_ite (cost_dec (cost_call K.cf
-    (fun _ _ _ _ h => by cases h; exact finH_cost K))) (noH K K.sr))) cost_skip)
-    (by simp only [bA]; omega)
-
 theorem finErrR_cost : Cost σ X (.seq (callD (nm "incorporate_child_on_error") [lv (nm "child")])
     (.seq (.ite (.cmp .notEqual (lv (nm "new_account_charged")) (cw 0))
       (callD (nm "credit_state_gas_refund") [cw 183600]) .skip)
@@ -138,12 +150,31 @@ theorem finErrR_cost : Cost σ X (.seq (callD (nm "incorporate_child_on_error") 
   Cost.mono (cost_seq (noH K K.ie) (cost_seq (cost_ite (noH K K.cr) cost_skip)
     (cost_seq (noH K K.sd) (noH K K.sp)))) (by omega)
 
-theorem finOk2_cost : Cost σ X finOk2 (bOk2 b) :=
-  Cost.mono (cost_seq (noH K K.ios) (cost_seq (noH K K.sd) (cost_decCall K.au (noH K K.sp))))
+/-- `incorporate_child_on_success(child)` under `PRbI`. -/
+theorem iosCall_costP (hH : HooksLawful C H) {e : BitVec 64} :
+    Inv.CostP σ X (PRbI C H tEV Ic e) (callD (nm "incorporate_child_on_success") [lv (nm "child")])
+      (1 + b.ios + 0) := by
+  refine Inv.costP_callD K.ios fun s _ hs vs hvs callee => ?_
+  obtain ⟨⟨hc, -⟩, Γ, p, hG, hp, hpre⟩ := hs
+  obtain ⟨v, vs', rfl, hv, hvs'⟩ := evs_cons_inv hvs
+  rw [evs_nil] at hvs'
+  cases hvs'
+  rw [ev_lv, hc] at hv
+  cases hv
+  exact ⟨Γ, p, (G_locFree hH s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
+    argsOK_any (sgA_any 1 gw) (by simp [sgA]), hpre⟩
+
+theorem finOk2_costP (hH : HooksLawful C H) {e : BitVec 64} :
+    Inv.CostP σ X (PRbI C H tEV Ic e) finOk2 (bOk2 b) :=
+  Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) (iosCall_costP K hH)
+    (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (noH K K.sd) (cost_decCall K.au (noH K K.sp)))))
     (by simp only [bOk2]; omega)
 
-theorem finOk1_cost : Cost σ X finOk1 (bOk1 b) :=
-  Cost.mono (cost_seq (noH K K.ios) (cost_seq (noH K K.sd) (noH K K.sp)))
+theorem finOk1_costP (hH : HooksLawful C H) {e : BitVec 64} :
+    Inv.CostP σ X (PRbI C H tEV Ic e) finOk1 (bOk1 b) :=
+  Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) (iosCall_costP K hH)
+    (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_seq (noH K K.sd) (noH K K.sp))))
     (by simp only [bOk1]; omega)
 
 theorem finCopy_cost : Cost σ X finCopy (bCopy b) :=
@@ -178,25 +209,25 @@ theorem finErr_costP (hH : HooksLawful C H) {e : BitVec 64} :
   exact Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) hrb (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (finErrR_cost K))) (by simp only [bErr]; omega)
 
-/-- **The parent's part** under `PRb`. -/
+/-- **The parent's part** under `PRbI`. -/
 theorem finB_costP (hH : HooksLawful C H) {e : BitVec 64} :
-    Inv.CostP σ X (PRb C H tEV e) finB (bB b) := by
+    Inv.CostP σ X (PRbI C H tEV Ic e) finB (bB b) := by
   have hE := finErr_costP K hH (e := e)
-  have h2 : Inv.CostP σ X (PRb C H tEV e)
-      (.ite (.cmp .notEqual (lLoad "child" 160) (cw 0)) finErr finOk2) (bErr b + bOk2 b) :=
-    Inv.CostP.mono (Inv.costP_ite (Inv.CostP.pre hE fun t _ h => h.1)
-      (Inv.costP_of_cost (finOk2_cost K))) (by omega)
-  have h1 : Inv.CostP σ X (PRb C H tEV e)
+  have h2 : Inv.CostP σ X (PRbI C H tEV Ic e)
+      (.ite (.cmp .notEqual (lLoad "child" 160) (cw 0)) finErr finOk2) (max (bErr b) (bOk2 b)) :=
+    Inv.CostP.mono (Inv.costP_ite (Inv.CostP.pre hE fun t _ h => h.1.1)
+      (Inv.CostP.pre (finOk2_costP K hH (e := e)) fun t _ h => h.1)) (by omega)
+  have h1 : Inv.CostP σ X (PRbI C H tEV Ic e)
       (.seq (.ite (.cmp .notEqual (lLoad "child" 160) (cw 0)) finErr finOk1) finCopy)
-      (bErr b + bOk1 b + bCopy b) :=
-    Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) (Inv.costP_ite (Inv.CostP.pre hE fun t _ h => h.1)
-      (Inv.costP_of_cost (finOk1_cost K))) (fun _ _ _ _ _ => trivial)
+      (max (bErr b) (bOk1 b) + bCopy b) :=
+    Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) (Inv.costP_ite (Inv.CostP.pre hE fun t _ h => h.1.1)
+      (Inv.CostP.pre (finOk1_costP K hH (e := e)) fun t _ h => h.1)) (fun _ _ _ _ _ => trivial)
       (Inv.costP_of_cost (finCopy_cost K))) (by omega)
   unfold finB
   refine Inv.CostP.mono (Inv.costP_ite (Inv.costP_dec fun s _ hs v _ _ =>
     Inv.CostP.pre h2 fun t _ ht => ?_) (Inv.CostP.pre h1 fun t _ h => h.1)) (by simp only [bB]; omega)
   subst ht
-  exact prb_setVar hH hs.1 (by decide) v
+  exact prbI_setVar hH hs.1 (by decide) v
 
 end costs
 
@@ -204,9 +235,62 @@ section walk
 variable {C : Cfg} {H : Hooks σ} {tEV tCK : Nat} {P : Gam → Mem → Ptrs → Frame → Prop}
   {R : Gam → Mem → Frame → Frame → Prop} {Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop} {W : FinGw}
   (Hy : FinHyps σ X C H tEV tCK P R Ic W)
-  {b : FinBs} (K : FinCosts σ X C H tEV b)
+  {b : FinBs} (K : FinCosts σ X C H tEV Ic W.cf W.ic b)
 
 include Hy K
+
+/-- **The kind-2 prefix** under `PA`: `create_finish` at its precondition (`CfOK` of the child's
+`CK_MSG` from the child / parent extension, `FinHyps.cfX`). -/
+theorem finA_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {L0 : Locs}
+    (hLm : L0.lookup (nm "msg") = some (.val (.word (fld s0.memory c 40)))) :
+    Inv.CostP σ X (PA C H tEV tCK P R s0 e c ((e', c') :: rest) L0) finA (bA b) := by
+  have hF := fin_hF Hy
+  have hH := hF.hooks
+  have hcall : Inv.CostP σ X (PA C H tEV tCK P R s0 e c ((e', c') :: rest) L0)
+      (.call (some (none, some (nmEvmErr, nm "err", finH))) (nm "create_finish")
+        [lv (nm "msg"), lv (nm "child")]) (1 + b.cf + bH b) := by
+    refine Inv.costP_call K.cf ?_ (fun _ _ _ _ h => by cases h; exact finH_cost K)
+    intro s _ hpa vs hvs callee
+    have hev0 : gword s nmEv = some e := pa_ev hpa
+    obtain ⟨hfl, hJ, Γa, hG, hch, hΦ, hck, hx⟩ := hpa
+    have hG0 := hG
+    obtain ⟨p, hp, -⟩ := hG0
+    obtain ⟨oe, hoe, hoeb, hoet⟩ := (hch.objs (e, c) (by simp)).1
+    have hoeb' : oe.base = e := hoeb
+    refine ⟨Γa, p, (G_locFree hH s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
+      (argsA Hy (evs_two hvs)).1, ⟨⟨oe, hoe, hoet, by rw [hoeb']; exact hev0⟩, jrNZ_congr rfl hJ, ?_⟩⟩
+    intro msg hmsg q hq
+    obtain ⟨v1, vs1, rfl, hv1, -⟩ := evs_cons_inv hvs
+    rw [ev_lv, hfl _ (by simp [finNames]), hLm] at hv1
+    simp only [List.head?_cons, Option.some.injEq] at hmsg
+    rw [← Option.some.inj hv1] at hmsg
+    simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hmsg
+    subst hmsg
+    have hq' : ptrsOf s = some q := (ptrsOf_congr rfl).symm.trans hq
+    have h40 : fld s.memory c 40 = fld s0.memory c 40 := hck 5 (by omega)
+    have h1 : CfOK C Γa s.memory q (fld s.memory c 40) :=
+      Hy.cfX Γa s.memory q (e, c) (e', c') (hx.1 q hq' (e, c) (by simp))
+        (hx.2 (e, c) (e', c') ⟨[], rest, rfl⟩)
+    rw [h40] at h1
+    exact h1
+  unfold finA
+  have hin : Inv.CostP σ X (PA C H tEV tCK P R s0 e c ((e', c') :: rest) L0)
+      (.ite (.cmp .equal (lLoad "child" 160) (cw 0))
+        (.dec (nm "err") .one (cw 0)
+          (.call (some (none, some (nmEvmErr, nm "err", finH))) (nm "create_finish")
+            [lv (nm "msg"), lv (nm "child")]))
+        (callD (nm "state_restore") [lv (nm "csnap")])) (max (1 + b.cf + bH b) (1 + b.sr + 0)) :=
+    Inv.costP_ite (Inv.costP_dec fun s' _ hs' v' _ _ => Inv.CostP.pre hcall (by
+      intro t _ ht
+      subst ht
+      exact pa_locals hH hs'.1 _ fun y hy => lk_set_ne _ _ fun h => absurd (h ▸ hy) (by decide)))
+      (Inv.costP_of_cost (noH K K.sr))
+  refine Inv.CostP.mono (Inv.costP_ite (Inv.costP_dec fun s _ hs v _ _ => ?_)
+    (Inv.costP_of_cost cost_skip)) (show max (max (1 + b.cf + bH b) (1 + b.sr + 0)) 0 ≤ bA b by
+      simp only [bA]; omega)
+  refine Inv.CostP.pre hin (fun t _ ht => ?_)
+  subst ht
+  exact pa_locals hH hs.1 _ fun y hy => lk_set_ne _ _ fun h => absurd (h ▸ hy) (by decide)
 
 /-- **The tail of `finish_child`**: its cost from `PA`. -/
 theorem finTail_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {L0 : Locs}
@@ -223,7 +307,7 @@ theorem finTail_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame
     hoare_of_hoareG (hoareG_conseq (finA_hoare Hy hLmsg) (fun _ _ h => h)
       (fun r t _ _ h hr => h.elim (fun h => h.2) (fun h => absurd hr h.1)))
   unfold finTail
-  refine Inv.CostP.mono (Inv.costP_seq (Inv.costP_of_cost (finA_cost K)) hA ?_)
+  refine Inv.CostP.mono (Inv.costP_seq (finA_costP Hy K hLmsg) hA ?_)
     (show bA b + (bB b + bR b) ≤ finBnd b by simp only [finBnd]; omega)
   intro u hu hpa
   obtain ⟨hfl, hJ, Γa, hG, hch, -, hck, hx⟩ := hpa
@@ -259,10 +343,24 @@ theorem finTail_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame
     show ((u.globals.update (nmEv, _)).update (nmCC, _)).lookup g = _
     rw [lookup_update_ne _ _ (Ne.symm h2), lookup_update_ne _ _ (Ne.symm h1)]
   obtain ⟨hB, -⟩ := finB_switch hD hG hch (t := u2) rfl rfl rfl hge hgc hgo hJ hx
-  have hprb : PRb C H tEV e u2 := by
+  have hprb0 : PRb C H tEV e u2 := by
     refine ⟨?_, Γa, hB.G, (hB.objs (e, c) (by simp)).1⟩
     show u.locals.lookup _ = _
     rw [hfl _ (by simp [finNames]), hLc]
+  have hprb : PRbI C H tEV Ic e u2 := by
+    refine ⟨hprb0, ?_⟩
+    obtain ⟨o, ho, hob, hot⟩ := (hB.objs (e', c') (by simp)).1
+    have hnd := hB.nodupE
+    simp only [List.map_cons, List.nodup_cons, List.mem_cons, not_or] at hnd
+    obtain ⟨p, hp, -⟩ := hB.G
+    have hIc := Hy.icX Γa u2.memory p (e, c) (e', c') (hB.x.1 p hp (e', c') (by simp))
+      (hB.x.1 p hp (e, c) (by simp)) (hB.x.2 (e, c) (e', c') ⟨[], rest, rfl⟩)
+    have hob' : o.base = e' := hob
+    refine ⟨Γa, p, hB.G, hp, o, e, ⟨ho, hot, by rw [hob]; exact hB.ev⟩, rfl,
+      (hB.objs (e, c) (by simp)).1, by rw [hob]; exact hnd.1.1, fun p' hp' => ?_⟩
+    have hpp : p' = p := Option.some.inj (hp'.symm.trans hp)
+    rw [hpp, hob']
+    exact hIc
   -- the exact states of the switch
   suffices H0 : Inv.CostP σ X (fun w => w = u) (.seq (.assign .global nmEv (lv (nm "parent")))
       (.seq (.assign .global nmCC (lLoad "rec" 8)) (.seq finB finR))) (bB b + bR b) from H0 u hu rfl

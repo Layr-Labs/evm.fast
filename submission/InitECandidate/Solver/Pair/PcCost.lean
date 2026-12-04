@@ -2,12 +2,15 @@ import InitECandidate.Solver.Pair.PcBody
 import InitECandidate.Solver.Pair.Rule
 import InitECandidate.Solver.CallLd.Walk
 import InitECandidate.Solver.Band.DispPrices
+import InitECandidate.Solver.Fe.EcpMul
+import InitECandidate.Solver.KeyF.Fin
 
 /-!
 # `bn254_pairing_check`: the pair loop is bounded by the memory domain
 
 The body is walked structurally (`CallLd.costS`) over the checked opcode-replay prices
-(`Band.DispPrices.prices`), except for the pair loop `while i <+ n_pairs { var chunk = pairs + 192 i;
+(`Band.DispPrices.prices`); the pair body's Miller-loop branch and the two point parsers are priced over the `costF`
+table (`KeyF.costT`, `KeyF.tblF`), except for the pair loop `while i <+ n_pairs { var chunk = pairs + 192 i;
 e1 = bn254_parse_g1(chunk, g1); … }`, which is bounded by `Pair.cost_while_pl`
 (`(2^35 + 9)` iterations) instead of the accepted `2^64 + 1` loop rule.
 -/
@@ -38,15 +41,6 @@ theorem l52 : CallLd.costS tbC (fstS pcS52) = some 12794616996227286275479381265
 theorem l53 : CallLd.costS tbC (fstS pcS53) = some 73786976294838206469 := by decide_cbv
 theorem l54 : CallLd.costS tbC (sndS pcS54) = some 73786976294838206469 := by decide_cbv
 theorem l55 : CallLd.costS tbC pcS55 = some 1 := by decide_cbv
-theorem l46 : CallLd.costS tbC pcS46 = some 3467987885857395716842 := by decide_cbv
-theorem l45 : CallLd.costS tbC pcS45 = some 6935975771714791433684 := by
-  rw [pcS45]; simp only [CallLd.costS, l46]; decide_cbv
-theorem l44 : CallLd.costS tbC pcS44 = some 47472142471369319908070531 := by
-  rw [pcS44]; simp only [CallLd.costS, l45]; decide_cbv
-theorem l43 : CallLd.costS tbC pcS43 = some 47472216258345614746277001 := by
-  rw [pcS43]; simp only [CallLd.costS, l44]; decide_cbv
-theorem l42 : CallLd.costS tbC pcS42 = some 47483044497116882253076182 := by
-  rw [pcS42]; simp only [CallLd.costS, l43]; decide_cbv
 theorem l40a : CallLd.costS tbC (sndS pcS40) = some 0 := by decide_cbv
 theorem l36 : CallLd.costS tbC pcS36 = some 1 := by decide_cbv
 theorem l31 : CallLd.costS tbC pcS31 = some 1 := by decide_cbv
@@ -71,33 +65,43 @@ theorem iteE {p a b : ProgHOL 64} {B : Nat} (e : ∃ c, p = .ite c a b)
     (h : ∀ c, Cost σ guestCtx (.ite c a b) B) : Cost σ guestCtx p B := by
   obtain ⟨c, e⟩ := e; exact e ▸ h c
 
-theorem mulCall {p : ProgHOL 64} (e : ∃ args, fstS p = .call (some (none, none)) (nm "ecp_mul") args) :
-    Cost σ guestCtx (fstS p) (1 + 76979664972139560975855402 + 0) := by
-  obtain ⟨args, e⟩ := e
+theorem mulCall {p : ProgHOL 64} (e : ∃ (k : Nat) (args : List (ExpHOL 64)),
+      fstS p = .call (some (none, none)) (nm "ecp_mul") (cw k :: args) ∧ 1 ≤ k ∧ k ≤ 2) :
+    Cost σ guestCtx (fstS p) (1 + 2 ^ 40 + 0) := by
+  obtain ⟨k, args, e, hk1, hk2⟩ := e
   rw [e]
-  exact cost_call (tbC_sound _ _ tMul) (fun _ _ _ _ h => by cases h)
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD InitECandidate.Solver.Fe.ecp_mul_c ?_
+  intro s _ _ vs hvs _
+  obtain ⟨a, r, rfl, ha, -⟩ := evs_cons_inv hvs
+  rw [ev_cw] at ha
+  cases ha
+  refine ⟨BitVec.ofNat 64 k, rfl, ?_, ?_⟩ <;> rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] <;> omega
 
-theorem cost19 : Cost σ guestCtx pcS19 201443186098135247425058321 := by
+theorem cost19 : Cost σ guestCtx pcS19 73786978494206929865 := by
   have s := fun {p} {B} (h : CallLd.costS tbC p = some B) => CallLd.costS_sound (σ := σ) tbC_sound p B h
-  have h41 := iteE (p := pcS41) ⟨_, rfl⟩ (fun _ => cost_ite (s l42) (s lskip))
+  have h41 := iteE (p := pcS41) ⟨_, rfl⟩
+    (fun _ => cost_ite (KeyF.costT (p := pcS42) (B := 345352472) (by decide_cbv)) (s lskip))
   have h40 := seqE (p := pcS40) rfl (cost_seq h41 (s l40a))
   have h39 : Cost σ guestCtx pcS39 _ := cost_decCall (tbC_sound _ _ tInf) h40
   have h38 : Cost σ guestCtx pcS38 _ := cost_decCall (tbC_sound _ _ tInf) h39
   have h35 : Cost σ guestCtx pcS35 _ := cost_seq (s l36) h38
   have h34 : Cost σ guestCtx pcS34 _ := cost_decCall (tbC_sound _ _ tInf) h35
-  have h33 := seqE (p := pcS33) rfl (cost_seq (mulCall (p := pcS33) ⟨_, rfl⟩) h34)
+  have h33 := seqE (p := pcS33) rfl (cost_seq (mulCall (p := pcS33) ⟨_, _, rfl, by decide, by decide⟩) h34)
   have h30 : Cost σ guestCtx pcS30 _ := cost_seq (s l31) h33
   have h29 : Cost σ guestCtx pcS29 _ := cost_decCall (tbC_sound _ _ tInf) h30
-  have h28 := seqE (p := pcS28) rfl (cost_seq (mulCall (p := pcS28) ⟨_, rfl⟩) h29)
+  have h28 := seqE (p := pcS28) rfl (cost_seq (mulCall (p := pcS28) ⟨_, _, rfl, by decide, by decide⟩) h29)
   have h25 : Cost σ guestCtx pcS25 _ := cost_seq (s l26) h28
-  have h24 : Cost σ guestCtx pcS24 _ := cost_decCall (tbC_sound _ _ tG2) h25
+  have h24 : Cost σ guestCtx pcS24 _ :=
+    cost_decCall (KeyF.tblF (f := nm "bn254_parse_g2") (B := 66080) (by decide_cbv)) h25
   have h21 : Cost σ guestCtx pcS21 _ := cost_seq (s l22) h24
-  have h20 : Cost σ guestCtx pcS20 _ := cost_decCall (tbC_sound _ _ tG1) h21
+  have h20 : Cost σ guestCtx pcS20 _ :=
+    cost_decCall (KeyF.tblF (f := nm "bn254_parse_g1") (B := 49273) (by decide_cbv)) h21
   have h19 : Cost σ guestCtx pcS19 _ := cost_dec h20
   exact Cost.mono h19 (by omega)
 
-theorem cost18 : Cost σ guestCtx pcS18 ((2 ^ 35 + 9) * (201443186098135247425058321 + 1)) := by
-  have hb : Cost σ guestCtx (plBody pcS21) 201443186098135247425058321 := cost19
+theorem cost18 : Cost σ guestCtx pcS18 ((2 ^ 35 + 9) * (73786978494206929865 + 1)) := by
+  have hb : Cost σ guestCtx (plBody pcS21) 73786978494206929865 := cost19
   exact cost_while_pl hb steps19 keeps19
 
 theorem cost54 : Cost σ guestCtx pcS54 (0 + 73786976294838206469) := by
@@ -122,7 +126,7 @@ theorem cost47 : Cost σ guestCtx pcS47 c47 := by
   exact cost_dec (cost_seq h49 (CallLd.costS_sound tbC_sound _ _ l55))
 
 theorem cost16 : Cost σ guestCtx pcS16
-    ((2 ^ 35 + 9) * (201443186098135247425058321 + 1) + c47) :=
+    ((2 ^ 35 + 9) * (73786978494206929865 + 1) + c47) :=
   cost_dec (cost_seq cost18 cost47)
 
 theorem leafFe (a : MlS) : CallLd.costS tbC
@@ -137,7 +141,7 @@ theorem alloc2 : tbC (nm "alloc") = some 2 := by decide_cbv
 theorem mark0 : tbC (nm "heap_mark") = some 0 := by decide_cbv
 
 abbrev pcInner : Nat :=
-  (2 ^ 35 + 9) * (201443186098135247425058321 + 1) + c47
+  (2 ^ 35 + 9) * (73786978494206929865 + 1) + c47
 
 theorem cost13 : Cost σ guestCtx pcS13 (73786976294838206470 + (73786976294838206470 + pcInner)) :=
   cost_seq (CallLd.costS_sound tbC_sound _ _ (leafFe _))

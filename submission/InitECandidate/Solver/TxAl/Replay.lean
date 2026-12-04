@@ -1,5 +1,6 @@
 import InitECandidate.Solver.TxAl.Cost
-import InitECandidate.Solver.Bnm.Al
+import InitECandidate.Solver.Bnm.Al3
+import InitECandidate.Solver.Divm.MulmodReplay
 import InitECandidate.Solver.Tight.Replay
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
 import InitECandidate.Solver.SourceCost.Shards.All
@@ -7,7 +8,8 @@ import InitECandidate.Solver.SourceCost.Shards.All
 /-!
 # Replaying the signing-hash and sender-recovery prices
 
-The tight table (`Tight.state`) with the new `tx_put_access_list` price (`Bnm.ap_cost2`), replayed (minimum-preserving)
+The walk table (`Walk.HChunk.hd22`) with `tx_put_access_list` over the walk table (`Bnm.ap_cost3`) and the
+`secp256k1_recover` / `secp256k1_ecrecover` prices of `MulmodB.state` (16-digit `u256_mulmod`) in front, replayed
 through the encoder, the six signing-hash variants, `signature_recovery_parameters`,
 `recover_transaction_public_key` and `recover_sender_with_chain_id`.
 -/
@@ -28,16 +30,26 @@ def replayNames : List String :=
    "signing_hash_2930", "signing_hash_1559", "signing_hash_4844", "signing_hash_7702",
    "signature_recovery_parameters", "recover_transaction_public_key", "recover_sender_with_chain_id"]
 
+abbrev recP : Nat := 10846685516165854845907
+abbrev ecrP : Nat := 14001078753182505033118
+
+theorem rec_cost {σ : Type} : CalleeCost σ guestCtx (nm "secp256k1_recover") recP :=
+  calleeCost_of_tbl (InitECandidate.Solver.MulmodB.state_sound (σ := σ)).1 (by decide_cbv)
+theorem ecr_cost {σ : Type} : CalleeCost σ guestCtx (nm "secp256k1_ecrecover") ecrP :=
+  calleeCost_of_tbl (InitECandidate.Solver.MulmodB.state_sound (σ := σ)).1 (by decide_cbv)
+
 def state : TblState :=
   ThirdNamedCostReplay.replayNamed replayNames
-    (overrideCost InitECandidate.Solver.Tight.state (nm "tx_put_access_list")
-      (apPriceB InitECandidate.Solver.Bnm.outerPrice2))
+    (overrideCost (overrideCost (overrideCost InitECandidate.Solver.Walk.HChunk.hd22 (nm "secp256k1_recover") recP)
+      (nm "secp256k1_ecrecover") ecrP) (nm "tx_put_access_list")
+      (InitECandidate.Solver.Bnm.apPriceW InitECandidate.Solver.Bnm.outerPrice3))
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
-    (overrideCost_sound InitECandidate.Solver.Tight.state_sound InitECandidate.Solver.Bnm.ap_cost2)
+    (overrideCost_sound (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Walk.HChunk.hd22_sound rec_cost)
+      ecr_cost) InitECandidate.Solver.Bnm.ap_cost3)
 
-abbrev recoverPrice : Nat := 863636647773952120797737623199795607307094
+abbrev recoverPrice : Nat := 1346244939189304735540176367544218
 
 theorem recover_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "recover_sender_with_chain_id") recoverPrice :=
@@ -45,7 +57,7 @@ theorem recover_cost {σ : Type} :
 
 #print axioms recover_cost
 
-abbrev encodePrice : Nat := 142238029461053994477273177487686405982380
+abbrev encodePrice : Nat := 224374156526062882894286432518153
 
 theorem encode_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "encode_transaction") encodePrice :=

@@ -13,7 +13,7 @@ open InitECandidate.Solver.MemSafe.BalEnc
 variable {σ : Type}
 
 def phase2BoundTight : Nat :=
-  313276381780315005287871976373522356652982
+  1914024735860424598455641298794609852532
 open InitECandidate.Solver.MemSafe.BalCost FourthEncoderPhase2Prices
 
 /-- Shared arithmetic for the sort, size loop, allocator, encoding loop, and tail. -/
@@ -25,7 +25,7 @@ private def tableBudget (body : Nat) : Nat :=
   atPrices (1 + InitECandidate.Solver.SortAddr.sortPrice2) Loop.sizeB Suffix.allocB (Suffix.oldB Suffix.encTail) body
 
 private def literalBudget (body : Nat) : Nat :=
-  atPrices 3775763120610245230473923480
+  atPrices 329669840557523030
     147573952589676412939 2 55340232221128654858 body
 
 private theorem prices_congr {s s' z z' a a' t t' : Nat}

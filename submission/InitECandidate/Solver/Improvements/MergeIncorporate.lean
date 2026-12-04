@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Improvements.MergeTableBound
+import InitECandidate.Solver.Dst.MergeCost
 import InitECandidate.Solver.MemSafe.Bal.Ub9
 import InitECandidate.Solver.Band6.UbCost
 
@@ -18,7 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames
 
 variable {σ : Type}
 
-def price : Nat := (1 + Band6.bUB + 0) + ((1 + MergeTableBound.bodyPrice + 0) + 0)
+def price : Nat := (1 + Band6.bUB + 0) + ((1 + InitECandidate.Solver.Dst.MergeCost.bMerge + 0) + 0)
 
 theorem cost :
     CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "incorporate_tx_into_block")
@@ -77,7 +78,7 @@ theorem cost :
       have e : ∀ g, gword t g = gword s g := fun g => by unfold gword; rw [hg]
       refine ⟨rfl, ?_⟩
       simpa only [BsNN, TsNN, e] using And.intro hbs hts)
-    (MergeTableBound.callee_cost (σ := σ))
+    (InitECandidate.Solver.Dst.MergeCost.callee_cost (σ := σ))
   unfold icBody
   exact Inv.costP_seq cu (Band6.inv_of_hoareG hU)
     (Inv.costP_seq (R := fun _ => True) cm (fun _ _ _ _ _ => trivial)

@@ -46,6 +46,6 @@ theorem callee_cost {a : AwE σ} (hK : AwOK a) (hc : FourthEncoderPrefix.PrefixF
   exact hcost
 
 theorem encoderCost_eq : encoderCost =
-    29746556502592652153548811238606440 := by decide
+    52728201692116100244515269660190 := by decide
 #print axioms callee_cost
 end FourthEncoderEntry
