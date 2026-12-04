@@ -1,9 +1,14 @@
+import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.BuilderHeapCount
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Improvements.BuilderCapDeclarations
 import InitECandidate.Solver.Band6.Loop
 import InitECandidate.Solver.MemSafe.Frames.FinCost
+import InitECandidate.Solver.BalR.RemoveK
+import InitECandidate.Solver.MemSafe.Bal.RemoveChange
+import InitECandidate.Solver.MemSafe.Bn.Code
+import InitECandidate.Solver.Walk.HFind23
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -90,10 +95,104 @@ end c1
 
 /-! ## Loop 1 -/
 
-def bL1 : Nat := 7605904220608128583927341305029
+/-- `bal_remove_change(addr, which, esz, idx)` with `16 ≤ esz ≤ 4096`: `htab_get`, then the
+stride-aware `bal_list_remove_idx` (`BalR.blr_calleeK 16`). -/
+abbrev brcP : Nat := 1 + 44023414832 + (max 0 0 + ((1 + BalR.blrPK 16 + 0) + 0))
+
+def BrcPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
+  ∃ E : BitVec 64, vs[2]? = some (.val (.word E)) ∧ 16 ≤ E.toNat ∧ E.toNat ≤ 4096
+
+theorem brc_callee : Inv.CalleeCostP σ guestCtx (nm "bal_remove_change") BrcPre brcP := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, C, D, rfl, -, -, -, -, -, -, hC, -⟩ :=
+    InitECandidate.Solver.MemSafe.Bn.lookupCode_four code_bal_remove_change (by decide) hl
+  refine Inv.CostP.mono (P := fun t => ∃ E : BitVec 64, t.locals.lookup (nm "esz") = some (.val (.word E)) ∧
+    16 ≤ E.toNat ∧ E.toNat ≤ 4096) ?_ le_rfl |>.pre ?_
+  · unfold rcBody
+    have hg : CalleeCost σ guestCtx (nm "htab_get") 44023414832 :=
+      InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+    refine FourthConditionalCallCost.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hg)
+      (fun _ _ _ _ _ _ => trivial) (funSpec_true _)
+      fun s _ hE _ _ _ v st _ _ _ => Inv.CostP.pre (P := fun t => ∃ E : BitVec 64,
+        t.locals.lookup (nm "esz") = some (.val (.word E)) ∧ 16 ≤ E.toNat ∧ E.toNat ≤ 4096) ?_ ?_
+    · refine Inv.costP_seq (R := fun t => ∃ E : BitVec 64, t.locals.lookup (nm "esz") = some (.val (.word E)) ∧
+        16 ≤ E.toNat ∧ E.toNat ≤ 4096) (Inv.costP_of_cost (cost_ite (cost_return _) cost_skip)) ?_ ?_
+      · intro t _ ⟨E, hE, h1, h2⟩ _ hn
+        exact ⟨E, (keepsB_sound (σ := σ) (nm "esz") _ (by decide_cbv) t (Or.inl hn)).trans hE, h1, h2⟩
+      · refine Inv.costP_seq (R := fun _ => True) (Inv.costP_callD (BalR.blr_calleeK 16 (by decide)) ?_)
+          (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))
+        rintro t _ ⟨E, hE, h1, h2⟩ vs he _
+        obtain ⟨va, vb, vc, rfl, _, hb, _⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
+        have : ev t (lv (nm "esz")) = some (.val (.word E)) := hE
+        rw [this] at hb
+        cases hb
+        exact ⟨E, rfl, h1, h2⟩
+    · rintro t _ rfl
+      obtain ⟨E, hE, h1, h2⟩ := hE
+      exact ⟨E, by rw [TxAl.lk_setVar_ne (by decide)]; exact hE, h1, h2⟩
+  · rintro s _ ⟨hloc, E, hE, h1, h2⟩
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hE
+    subst hE
+    exact ⟨E, by rw [hloc]; exact hC, h1, h2⟩
+
+theorem brc_call (a b c : ExpHOL 64) (W : Nat) (hW1 : 16 ≤ W) (hW2 : W ≤ 4096) :
+    Cost σ guestCtx (callD (nm "bal_remove_change") [a, b, cw W, c]) (1 + brcP + 0) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD brc_callee ?_
+  intro s _ _ vs he _
+  obtain ⟨va, r1, rfl, -, h1⟩ := evs_cons_inv he
+  obtain ⟨vb, r2, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨vc, r3, rfl, hc, -⟩ := evs_cons_inv h2
+  rw [ev_cw] at hc
+  cases hc
+  refine ⟨BitVec.ofNat 64 W, rfl, ?_, ?_⟩ <;>
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] <;> omega
+
+section l1
+open InitECandidate.Solver.Walk (hFind23_cost)
 
 set_option cbv.maxSteps 4000000000 in
-theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)
+theorem cost_ubEq : Cost σ guestCtx ubEq
+    (max (1 + 18446744307785269591 + 0) (1 + brcP + 0) +
+      (max (1 + 18446744307785269590 + 0) (1 + brcP + 0) +
+        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + 18446744307785269591 + 0)) (1 + brcP + 0)))) := by
+  unfold ubEq ubCode
+  exact cost_seq (cost_ite (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+      (brc_call _ _ _ 40 (by decide) (by decide)))
+    (cost_seq (cost_ite (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+        (brc_call _ _ _ 16 (by decide) (by decide)))
+      (cost_seq (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+        (cost_ite (cost_decCall (hFind23_cost (by decide_cbv))
+            (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h)))
+          (brc_call _ _ _ 24 (by decide) (by decide)))))
+
+abbrev bEq : Nat :=
+  max (1 + 18446744307785269591 + 0) (1 + brcP + 0) +
+      (max (1 + 18446744307785269590 + 0) (1 + brcP + 0) +
+        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + 18446744307785269591 + 0)) (1 + brcP + 0)))
+
+/-- The account-loop body: `htab_item`, then the found-account update. -/
+abbrev bL1 : Nat :=
+  1 + 0 + (max (1 + 617135823335108120720725 + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) 0 + 0)
+
+set_option cbv.maxSteps 4000000000 in
+theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := by
+  have hpost : Cost σ guestCtx ubPost (max (0 + (0 + 0)) 0 + (1 + 0 + bEq)) := by
+    unfold ubPost ubAssigns
+    exact cost_seq (cost_ite (cost_seq (cost_assign _ _ _) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))) cost_skip)
+      (cost_decCall (hFind23_cost (f := nm "u256_eq") (B := 0) (by decide_cbv)) cost_ubEq)
+  have hthen : Cost σ guestCtx ubThen
+      (1 + 617135823335108120720725 + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) := by
+    unfold ubThen
+    exact cost_dec (cost_dec (cost_decCall (hFind23_cost (f := nm "idx_start_account")
+      (B := 617135823335108120720725) (by decide_cbv))
+      (cost_dec (cost_dec (cost_dec (cost_dec (cost_dec (cost_dec hpost))))))))
+  unfold ubL1Body
+  exact cost_decCall (hFind23_cost (f := nm "htab_item") (B := 0) (by decide_cbv))
+    (cost_seq (cost_ite hthen cost_skip) (cost_assign _ _ _))
+
+end l1
 
 section c2
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}

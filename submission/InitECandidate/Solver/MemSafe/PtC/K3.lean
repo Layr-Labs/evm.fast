@@ -93,7 +93,7 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne2 : nm "check_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     have hne3 : nm "check_transaction" ≠ nm "encode_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.check_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.check_cost2 (σ := σ)))
   by_cases h5 : f = nm "calculate_blob_gas_price"
   · subst f
     have hne : nm "calculate_blob_gas_price" ≠ nm "encode_receipt" := by decide
@@ -137,7 +137,7 @@ theorem calleeCost_tbl {f : MlS}
     have hne2 : nm "check_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     have hne3 : nm "check_transaction" ≠ nm "encode_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3] using
-      (InitECandidate.Solver.Divm.check_cost (σ := σ))
+      (InitECandidate.Solver.Divm.check_cost2 (σ := σ))
   by_cases h5 : f = nm "calculate_blob_gas_price"
   · subst f
     have hne : nm "calculate_blob_gas_price" ≠ nm "encode_receipt" := by decide

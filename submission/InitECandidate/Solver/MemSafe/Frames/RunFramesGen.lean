@@ -217,8 +217,9 @@ structure RFHyps (σ : Type) (X : Ctx 64) (J : State σ → Prop) (Φ : State σ
       (∀ v, r = .returned v → J t ∧ Φ t < Φ s) ∧
       (∀ v, r = .exception nmEvmErr v → J t ∧ Φ t + 1 ≤ Φ s + act t))
 
-/-- The per-iteration bound. -/
-def rfIterB (Bop Bexc Bepi Bfin : Nat) : Nat := (Bop + Bexc + 2) + (Bepi + Bfin + Bexc + 3)
+/-- The per-iteration bound: an iteration either dispatches one opcode (`Bop`, with its handler `Bexc`) or
+finishes the current frame (`Bepi + Bfin`, with the handler), never both, so the bound is the maximum. -/
+def rfIterB (Bop Bexc Bepi Bfin : Nat) : Nat := max (Bop + Bexc + 2) (Bepi + Bfin + Bexc + 3)
 
 /-- The bound of `run_frames`. -/
 def rfB (M Bop Bexc Bepi Bfin : Nat) : Nat := (M + 2) * (rfIterB Bop Bexc Bepi Bfin + 1)
@@ -574,21 +575,135 @@ theorem fin_cost (H : RFHyps σ X J Φ M Bop Bexc Bepi Bfin) {K : Nat} {G : BitV
   · simp only [Nat.zero_max, Nat.add_zero, Nat.zero_add, Nat.max_zero]
     omega
 
+/-! ### One iteration, by the branch it takes -/
+
+/-- The iteration from `t` (just after `var done = 0`) dispatches an opcode: the frame is ready and
+its `pc` is inside the code. -/
+def DispP (t : State σ) : Prop :=
+  ev t condDone = some (.val (.word 0)) ∧ ev t condStop = some (.val (.word 0)) ∧
+    ∃ v, ev t (gLoad "ev" 0) = some v ∧
+      ev (setVarHOLFinite nmPc v t) condEnd = some (.val (.word 0))
+
+theorem ne_of_ev_zero {s : State σ} {c : ExpHOL 64}
+    (h0 : ev s c = some (.val (.word 0))) (h : ∃ w, ev s c = some (.val (.word w)) ∧ w ≠ 0) :
+    False := by
+  obtain ⟨w, hw, hw0⟩ := h
+  rw [h0] at hw
+  simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hw
+  exact hw0 hw.symm
+
+theorem costP_false' {P : State σ → Prop} {p : ProgHOL 64} (h : ∀ s, P s → False) :
+    Spec.Inv.CostP σ X P p 0 := fun s _ hp _ => (h s hp).elim
+
+theorem hoare_false' {P : State σ → Prop} {p : ProgHOL 64}
+    {Q : Option (PanSemResultExact 64) → State σ → Prop} (h : ∀ s, P s → False) :
+    Hoare σ X P p Q := fun s _ hp _ => (h s hp).elim
+
+/-- A step that does not dispatch only sets `done`: no ticks. -/
+theorem step_cost_nd (t0 : State σ) (hD : ¬ DispP t0) :
+    Spec.Inv.CostP σ X (fun t => t = t0) rfStep 0 := by
+  have hA : Spec.Inv.CostP σ X (fun s => s = t0 ∧ ev s condDone = some (.val (.word 0)))
+      (.ite condStop setDone
+        (.dec nmPc .one (gLoad "ev" 0) (.ite condEnd setDone (.dec nmErr .one (cw 0) opCall))))
+      (max 0 (max 0 0)) := by
+    refine Spec.Inv.costP_ite (Spec.Inv.costP_of_cost (cost_assign _ _ _)) ?_
+    refine Spec.Inv.costP_dec fun s _ hs1 v hv _ => ?_
+    obtain ⟨⟨hs, hd0⟩, hs0⟩ := hs1
+    refine Spec.Inv.costP_ite (Spec.Inv.costP_of_cost (cost_assign _ _ _)) ?_
+    refine costP_false' fun u hu1 => ?_
+    obtain ⟨hu, he0⟩ := hu1
+    subst hu
+    subst hs
+    exact hD ⟨hd0, hs0, v, hv, he0⟩
+  refine (Spec.Inv.costP_ite (Spec.Inv.costP_of_cost (cost_assign _ _ _)) hA).mono ?_
+  simp
+
+/-- `done = 0` after the step. -/
+def Done0 (r : Option (PanSemResultExact 64)) (t : State σ) : Prop :=
+  r = none ∧ t.locals.lookup nmDone = some (.val (.word 0))
+
+theorem done0_res {r : Option (PanSemResultExact 64)} {t : State σ} {x : MlS}
+    {o : Option (ValueHOL 64)} (hx : x ≠ nmDone) (h : Done0 r t) :
+    Done0 r { t with locals := t.locals.resVarEq (x, o) } := by
+  refine ⟨h.1, ?_⟩
+  show (t.locals.resVarEq (x, o)).lookup nmDone = _
+  rw [lookup_resVarEq_ne _ _ hx]
+  exact h.2
+
+theorem opCall_done0 (H : RFHyps σ X J Φ M Bop Bexc Bepi Bfin) {K : Nat} (hK : K ≤ M) :
+    Hoare σ X (fun s => J s ∧ Φ s = K ∧ Ready s ∧ s.locals.lookup nmDone = some (.val (.word 0)))
+      opCall Done0 := by
+  refine hoare_callH (R := _) H.opS ?_ ?_
+  · rintro s - ⟨hJs, hΦs, hrd, hdo⟩ vs hvs callee v st hR _
+    refine ⟨fun _ => ⟨rfl, hdo⟩, ?_⟩
+    intro k x h; cases h
+  · rintro s - ⟨hJs, hΦs, hrd, hdo⟩ vs hvs callee v st hR _
+    have hR' := (hR (by simp [Good]) (evs_one hvs) ((H.hJ.entry _ _).mpr hJs)
+      (by rw [H.hΦ.entry]; omega) (by exact hrd)).2 v rfl
+    rw [H.hΦ.entry, hΦs] at hR'
+    refine hoare_post (excH_hoare H hR'.1 hR'.2 hK) ?_
+    intro r t _ _ ⟨hr, hloc, _, _⟩
+    refine ⟨hr, ?_⟩
+    show t.locals.lookup nmDone = _
+    rw [hloc, lk_set_ne _ _ (by decide)]; exact hdo
+
+/-- A dispatching step leaves `done = 0`. -/
+theorem step_done0 (H : RFHyps σ X J Φ M Bop Bexc Bepi Bfin) {K : Nat} (hK : K ≤ M)
+    (t0 : State σ) (hD : DispP t0) :
+    Hoare σ X (fun s => s = t0 ∧ J s ∧ Φ s = K ∧ s.locals.lookup nmDone = some (.val (.word 0)))
+      rfStep Done0 := by
+  obtain ⟨hd0, hs0, v0, hv0, he0⟩ := hD
+  refine hoare_ite (hoare_false' fun s ⟨⟨hs, _⟩, h⟩ => by subst hs; exact ne_of_ev_zero hd0 h) ?_
+  refine hoare_ite (hoare_false' fun s ⟨⟨⟨hs, _⟩, _⟩, h⟩ => by
+    subst hs; exact ne_of_ev_zero hs0 h) ?_
+  refine hoare_dec fun s _ ⟨⟨⟨hs, hJs, hΦs, hdo⟩, _⟩, _⟩ v hv _ => ?_
+  subst hs
+  rw [hv0] at hv
+  cases hv
+  refine hoare_post (Q := Done0) ?_ fun r t _ _ h => done0_res (by decide) h
+  refine hoare_ite (hoare_false' fun u ⟨hu, h⟩ => by subst hu; exact ne_of_ev_zero he0 h) ?_
+  refine hoare_dec fun u _ ⟨hu, _⟩ v' _ _ => ?_
+  subst hu
+  refine hoare_post (Q := Done0) ?_ fun r t _ _ h => done0_res (by decide) h
+  refine hoare_pre (opCall_done0 H hK) fun w _ hw => ?_
+  subst hw
+  exact ⟨(H.hJ.setVar _ _ _).mpr ((H.hJ.setVar _ _ _).mpr hJs),
+    by rw [H.hΦ.setVar, H.hΦ.setVar]; exact hΦs, ⟨doneZ_of hd0, runNZ_of hs0⟩,
+    by rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hdo⟩
+
+/-- With `done = 0` the finish part is skipped. -/
+theorem fin_cost0 :
+    Spec.Inv.CostP σ X (fun s => s.locals.lookup nmDone = some (.val (.word 0))) rfFin 0 := by
+  refine (Spec.Inv.costP_ite (costP_false' fun s ⟨hd, w, hw, hw0⟩ => ?_)
+    (Spec.Inv.costP_of_cost cost_skip)).mono (by simp)
+  have := ev_cmp0 (ev_lv_eq hd) hw
+  rw [this] at hw0
+  exact absurd (by decide) hw0
+
 theorem loopBody_cost (H : RFHyps σ X J Φ M Bop Bexc Bepi Bfin) :
     Spec.Inv.CostP σ X (fun s => J s ∧ Φ s ≤ M ∧ ∃ G, s.locals.lookup nmGo = some (.val (.word G)))
       rfLoopBody (rfIterB Bop Bexc Bepi Bfin) := by
   refine Spec.Inv.costP_dec fun s _ ⟨hJs, hΦs, G, hgo⟩ v hv _ => ?_
   rw [ev_cw] at hv; cases hv
-  refine Spec.Inv.costP_seq (R := StepPost J Φ (Φ s) G none) ?_ ?_ (fin_cost H hΦs)
-  · refine (step_cost H).pre fun t _ ht => ?_
-    subst ht
-    exact ⟨(H.hJ.setVar _ _ _).mpr hJs, by rw [H.hΦ.setVar]; exact hΦs⟩
-  · refine hoare_conseq (step_hoare H (K := Φ s) (G := G) hΦs) ?_ ?_
-    · intro t _ ht
+  by_cases hD : DispP (setVarHOLFinite nmDone (.val (.word (BitVec.ofNat 64 0))) s)
+  · refine (Spec.Inv.costP_seq (R := fun t => t.locals.lookup nmDone = some (.val (.word 0)))
+      ((step_cost H).pre fun t _ ht => ?_) ?_ fin_cost0).mono ?_
+    · subst ht
+      exact ⟨(H.hJ.setVar _ _ _).mpr hJs, by rw [H.hΦ.setVar]; exact hΦs⟩
+    · refine hoare_post (hoare_pre (step_done0 H (K := Φ s) hΦs _ hD) fun t _ ht => ?_)
+        fun r t _ _ h _ => h.2
       subst ht
-      exact ⟨(H.hJ.setVar _ _ _).mpr hJs, by rw [H.hΦ.setVar],
-        by rw [lk_set_ne _ _ (by decide)]; exact hgo, lk_set_self _ _ _⟩
-    · intro r t _ _ h hr; subst hr; exact h
+      exact ⟨rfl, (H.hJ.setVar _ _ _).mpr hJs, H.hΦ.setVar _ _ _, lk_set_self _ _ _⟩
+    · unfold rfIterB; omega
+  · refine (Spec.Inv.costP_seq (R := StepPost J Φ (Φ s) G none)
+      ((step_cost_nd _ hD).pre fun t _ ht => ht) ?_ (fin_cost H hΦs)).mono ?_
+    · refine hoare_conseq (step_hoare H (K := Φ s) (G := G) hΦs) ?_ ?_
+      · intro t _ ht
+        subst ht
+        exact ⟨(H.hJ.setVar _ _ _).mpr hJs, by rw [H.hΦ.setVar],
+          by rw [lk_set_ne _ _ (by decide)]; exact hgo, lk_set_self _ _ _⟩
+      · intro r t _ _ h hr; subst hr; exact h
+    · unfold rfIterB; omega
 
 /-! ### The loop and the function -/
 

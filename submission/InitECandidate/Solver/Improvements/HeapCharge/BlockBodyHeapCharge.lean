@@ -22,7 +22,7 @@ variable {σ : Type}
 
 def Growth (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) (r : PanSemResultExact 64) (t : State σ) : Prop :=
   ∀ Γ p, G guestC (HR σ) Γ s → PtPreE M vs s Γ p → ∀ v, r = .returned v →
-    ∃ p', ptrsOf t = some p' ∧ p.hp + 22000 ≤ p'.hp
+    ∃ p', ptrsOf t = some p' ∧ p.hp + 28152 ≤ p'.hp
 
 section pt
 variable {E : EbE σ} {En : Env} {S : FS} {Z : List MlS} {M : Nat}
@@ -34,7 +34,7 @@ theorem hn_pt_charge (hPt : FunSpec σ guestCtx (nm "process_transaction") (Grow
     (hTx : S (Fct.obj T tTX 0)) :
     HN (fun s => PAX E En S (fun Γ p u => CPre Γ ∧ Rec.TxBuf Γ (Exb.gp0 p) u.memory T 152) s ∧ lo ≤ frontier s)
       (callD (nm "process_transaction") [lv (nm "tx"), lv (nm "i")])
-      (fun t => lo + 22000 ≤ frontier t) := by
+      (fun t => lo + 28152 ≤ frontier t) := by
   have hvs : ∀ (s : State σ) (vs : List (ValueHOL 64)), PA E En S s →
       evs s [lv (nm "tx"), lv (nm "i")] = some vs → vs = [.val (.word T), .val (.word iv)] := by
     intro s vs hpa hvs
@@ -64,10 +64,10 @@ theorem hn_pt_charge (hPt : FunSpec σ guestCtx (nm "process_transaction") (Grow
     change ((ptrsOf st).map Ptrs.hp).getD 0 = _
     simp [hr]
   refine ⟨rfl, ?_⟩
-  change lo + 22000 ≤ frontier { st with locals := s.locals }
+  change lo + 28152 ≤ frontier { st with locals := s.locals }
   rw [hend]
   rw [hstart] at hlo
-  exact (Nat.add_le_add_right hlo 22000).trans he
+  exact (Nat.add_le_add_right hlo 28152).trans he
 end pt
 section body
 variable {E : EbE σ} {En : Env} {M : Nat}
@@ -78,7 +78,7 @@ theorem body_growth (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hPt
     (hpl : S (Fct.obj pl0 tPL 136)) (h32 : S (Fct.pcv (pl0 + BitVec.ofNat 64 32) ptxs0))
     (h40 : S (Fct.pcv (pl0 + BitVec.ofNat 64 40) ntx0)) (hEn : En (nm "tx") = none) (lo : Nat) (hlt : iv.toNat < ntx0.toNat) :
     Hoare σ guestCtx (fun s => PA E (EnL En X ptxs0 iv) (SLs S t r iv.toNat) s ∧ frontier s = lo) ebS29
-      (fun result u => result = none ∨ result = some .continue → lo + 22000 ≤ frontier u) := by
+      (fun result u => result = none ∨ result = some .continue → lo + 28152 ≤ frontier u) := by
   have hptxs : (EnL En X ptxs0 iv) (nm "ptxs") = some (.val (.word ptxs0)) := by
     simp (config := { decide := true }) [EnL, Env.set]
   have hi : (EnL En X ptxs0 iv) (nm "i") = some (.val (.word iv)) := by
@@ -86,7 +86,7 @@ theorem body_growth (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hPt
 
   have hled' := led_sla hled iv
   unfold ebS29
-  refine hoare_post (hoare_pre (DecoderHeapCharge.hdec_charge lo (QT := fun _ u => lo + 22000 ≤ frontier u)
+  refine hoare_post (hoare_pre (DecoderHeapCharge.hdec_charge lo (QT := fun _ u => lo + 28152 ≤ frontier u)
     (fun _ _ _ => id) hK hE0 (safe_sls hS t r iv.toNat) (tidy_sls hT t r iv.toNat) hzt hptxs hi hlt hled.bt
     (Or.inl hpl) (Or.inl h32) (Or.inl h40) (fun T => ?_)) ?_) (fun _ _ _ _ h _ => h)
   · unfold ebS30

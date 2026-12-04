@@ -218,7 +218,7 @@ def balBody : ProgHOL 64 :=
 
 /-- Accepted unconditional callee constants. -/
 def cG : Nat := 1236950581831
-def cS : Nat := 3775763120610245230473923479
+def cS : Nat := 329669840557523029
 def cU : Nat := 34359738381
 def cP : Nat := 240518168722
 def cW : Nat := 34359738445
@@ -226,7 +226,7 @@ def cL : Nat := 67
 def cM : Nat := 137438953508
 def cH : Nat := 34359738446
 def cB : Nat := 171798691955
-def cK : Nat := 2539076964278045323162282249154
+def cK : Nat := 2535301201157764747772365848704
 def cHK : Nat := 2535301201157435077931808325673
 def cHH : Nat := 1236950581831
 

@@ -83,7 +83,7 @@ theorem inner_hoare (hC : X.code.lookup = guestCode) (g : IG) :
 
 theorem inner_ch (hC : X.code.lookup = guestCode) (g : IG) {Bmul Bsm Bdeg : Nat}
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) {ef : MlS → Bool} (hef : EfSound σ X.code ef)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) {ef : MlS → Bool} (hef : EfSound σ X.code ef)
     (he1 : ef (nm "fq_mul") = true) (he2 : ef (nm "fq_poly_submul") = true)
     (he3 : ef (nm "fq_poly_deg") = true) :
     CH σ X (InI g) innerLoop ((13 + 1) * (innerB Bmul Bsm Bdeg + 1))

@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.InsW.Cost
+import InitECandidate.Solver.KeyL.InsNode
 import InitECandidate.Solver.Band7.Ms8
 
 /-!
@@ -31,17 +32,12 @@ open InitECandidate.Solver.Band4 InitECandidate.Solver.Band7
 
 variable {σ : Type}
 
-abbrev priceW : Nat := (insMbW LwMax + 1) * (TightTrieInsert.stepPrice 3 0 0 CompactTrieCalls.leafPrice
-  CommonPrefixAddress.price CompactTrieCalls.splitPrice 3 + 1)
+/-- The insertion price with short-key callee prices (`KeyL.insert_cost_key`: the loop body under
+`klen - level ≤ 4096` costs `36897`, was `TightTrieInsert.stepPrice … ≈ 3.1 × 10^11`). -/
+abbrev priceW : Nat := KeyL.insPriceK
 
 theorem insert_cost_guest : Inv.CalleeCostP σ guestCtx (nm "_mpt_insert_node") InsPreW priceW :=
-  insert_costW guestCtx_code guestCtx_bounded
-    (TightTrieInsert.iteration_cost (CompactCostReplay.accepted (by decide_cbv))
-      (CompactCostReplay.accepted (by decide_cbv)) (CompactCostReplay.accepted (by decide_cbv))
-      CompactTrieCalls.leaf_cost CommonPrefixAddress.calleeCost CompactTrieCalls.split_cost
-      (CompactCostReplay.accepted (by decide_cbv)))
-    (calleeEscFree_of_ef (Shards.finalState_sound_guest (σ := σ)).2.1 (by decide_cbv))
-    (calleeEscFree_of_ef (Shards.finalState_sound_guest (σ := σ)).2.1 (by decide_cbv))
+  KeyL.insert_cost_key
 
 /-- `MsPre8` and a key of at most 32 bytes. -/
 def MsPre8K (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=

@@ -32,6 +32,7 @@ inductive Fct where
   | bufok0 (w : BitVec 64) (n : Nat)
   | arrbuf (blk : BitVec 64) (nblk cnt n : Nat)
   | cellv (a v : BitVec 64)
+  | hpge (n : Nat)
 
 /-- The cells a fact reads from memory. -/
 def Fct.reads : Fct → BitVec 64 → Prop
@@ -57,6 +58,7 @@ def Fct.holds (p0 : Ptrs) (Γ : Gam) (p : Ptrs) (u : State σ) : Fct → Prop
           InObj Γ x.toNat ∨ p0.Allocated x.toNat) ∧
       (∀ j, j < cnt → ¬ InObj Γ (blk + BitVec.ofNat 64 (8 * j)).toNat ∧
         Fresh p0 p (blk + BitVec.ofNat 64 (8 * j)))
+  | .hpge n => n ≤ p.hp
 
 /-- A set of facts. -/
 abbrev FS := Fct → Prop
@@ -174,6 +176,7 @@ theorem holds_step {p0 : Ptrs} {Γ Γ' : Gam} {p p' : Ptrs} {u t : State σ} (h 
       exact ⟨bufOK_step hord hord' h.mono h.ext h.nf (hb j hj).1,
         fun x hx => ((hb j hj).2 x hx).imp (inObj_ext h.ext) id⟩
     · exact notInObj_after hord hord' h.mono h.nf (hna j hj).1 (alloc_of_fresh h0 hord (hna j hj).2)
+  | hpge n => exact le_trans hh h.mono.1
 
 
 /-- Pairwise disjoint blocks. -/

@@ -12,12 +12,12 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Eb
 open InitECandidate.Solver.MemSafe.Wg
 
 theorem loop_cost {σ : Type} {E : EbE σ} {En : Env} {S : FS} {nwd : BitVec 64}
-    (hn : nwd.toNat < 2 ^ 32) (hEn : En (nm "nwd") = some (.val (.word nwd))) :
-    Inv.CostP σ guestCtx (PA E (EnI En 0) S) wdS5 353893664386211183338810986350903035953152 := by
-  have hLoop := AccountWithdrawalCosts.loop_cost (E := E) (S := S)
+    (hn : nwd.toNat ≤ 5719505) (hEn : En (nm "nwd") = some (.val (.word nwd))) :
+    Inv.CostP σ guestCtx (PA E (EnI En 0) S) wdS5 21071286587823369904183016571406649480 := by
+  have hLoop := AccountWithdrawalCosts.loop_costN (E := E) (S := S) 5719505
     CompactWithdrawalBody.body_cost hn hEn
-  have hPrice : 2 ^ 32 * (82397289664068069155051136936736 + 1) =
-      353893664386211183338810986350903035953152 := by decide +kernel
+  have hPrice : 5719505 * (3684110178734588028891139455495 + 1) =
+      21071286587823369904183016571406649480 := by decide +kernel
   exact hPrice ▸ hLoop
 
 #print axioms loop_cost

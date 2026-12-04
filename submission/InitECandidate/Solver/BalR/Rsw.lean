@@ -1,4 +1,4 @@
-import InitECandidate.Solver.BalR.Remove
+import InitECandidate.Solver.BalR.RemoveK
 import InitECandidate.Solver.MemSafe.Bal.RemoveStorage
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Spec.Bridge
@@ -28,12 +28,12 @@ variable {σ : Type}
 abbrev hgP : Nat := 1236950581831
 abbrev hdP : Nat := 1236950581831
 
-abbrev rswP : Nat := 1 + hgP + (max 0 0 + (1 + hgP + (max 0 0 + ((1 + blrP + 0) + (max (1 + hdP + 0) 0 + 0)))))
+abbrev rswP : Nat := 1 + hgP + (max 0 0 + (1 + hgP + (max 0 0 + ((1 + blrPK 40 + 0) + (max (1 + hdP + 0) 0 + 0)))))
 
 theorem blr_call (a c : ExpHOL 64) :
-    Cost σ guestCtx (.call (some (none, none)) (nm "bal_list_remove_idx") [a, cw 40, c]) (1 + blrP + 0) := by
+    Cost σ guestCtx (.call (some (none, none)) (nm "bal_list_remove_idx") [a, cw 40, c]) (1 + blrPK 40 + 0) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD blr_callee ?_
+  refine Inv.costP_callD (blr_calleeK 40 (by decide)) ?_
   intro s _ _ vs he _
   obtain ⟨va, vb, vc, rfl, _, hb, _⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
   rw [ev_cw] at hb

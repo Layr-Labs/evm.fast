@@ -1,5 +1,7 @@
 import InitECandidate.Solver.MemSafe.Sp.Mid
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.MemSafe.Wg.Wd1
+import InitECandidate.Solver.Improvements.BoundedInitializedLoop
 
 /-!
 # Sp: the withdrawal part of `payload_header` with cost (mirrors of `Exb.ph_tail`, `ph_wd2`, `ph_wd`)
@@ -23,9 +25,29 @@ open InitECandidate.Solver.MemSafe.Dn InitECandidate.Solver.MemSafe.Exb InitECan
 
 variable {σ : Type}
 
-def bLoopPh : Nat := 6465364971497830807021602650068426424367
+/-- The withdrawal loop: at most `5719505` iterations (the withdrawal array, `44` bytes per entry, lies in
+one object of the typed heap, of at most `heapEnd - heapBase = 251658240` bytes). -/
+def bLoopPh : Nat := 5719505 * (350488137400481480750 + 1)
 
-theorem costFin_phWdLoop : costFin phWdLoop = some bLoopPh := by decide_cbv
+theorem costFin_phWdBody : costFin phWdBody = some 350488137400481480750 := by decide_cbv
+
+/-- The withdrawal count of a payload object is at most `251658240 / 44`. -/
+theorem pl_nwd_le {Γ : Gam} {s : State σ} (hG : G Types.guestC (Hooks.guestHooksR (σ := σ)) Γ s) {o : Obj}
+    (ho : o ∈ Γ) (ht : o.ty = Types.tPL) :
+    (rd s.memory (o.base + BitVec.ofNat 64 56)).toNat ≤ 5719505 := by
+  obtain ⟨-, -, x, hx, -, h1, h2⟩ := plFacts hG ho ht
+  obtain ⟨q, -, hord, hL, -⟩ := hG
+  have hlive := (hL.1 x hx).2.2.2.2
+  have hsz : x.size ≤ 251658240 := by
+    obtain ⟨h1', h2', h3', h4', h5', -⟩ := hord
+    have e1 : heapBase = 2701131776 := rfl
+    have e2 : heapEnd = 2952790016 := rfl
+    have e3 : scratchEnd = 2965299200 := rfl
+    revert hlive
+    cases (Types.guestC.ty x.ty).region <;> simp only [Region.Live] <;> intro hlive <;> omega
+  unfold Obj.hi at h2
+  unfold Obj.lo at h1
+  omega
 
 def bTailE (Bbmi : Nat) : Nat := (1 + Bbmi + 0) + (1 + cEer + ((1 + cCrh + 0) + ((1 + cKec + 0) + 0)))
 
@@ -189,7 +211,7 @@ include ha haC hCb haH hfp hsp hgr hWd
 
 /-- From the count: the allocation, the loop and the tail. -/
 theorem ch_wd2 {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw = []) (hjr : Frames.JrNZ a.s0)
-    (hev : Eb.EvCc a.s0) {PL C H WR RH BH NWw : BitVec 64} (hN : NWw.toNat < 2 ^ 32)
+    (hev : Eb.EvCc a.s0) {PL C H WR RH BH NWw : BitVec 64} (hN : NWw.toNat < 2 ^ 32) (hNK : NWw.toNat ≤ 5719505)
     (hM : rd a.s0.memory (PL + BitVec.ofNat 64 56) = NWw) {L2 : LocalsH → Prop}
     {E2 : Gam → Ptrs → Mem → LocalsH → Prop} :
     CH (PJ a (Trie.LV ((nm "nwd", Wv NWw) :: phKvB PL H WR RH BH)) (EB a.p0 PL C H WR RH BH))
@@ -212,8 +234,15 @@ theorem ch_wd2 {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw = [])
     intro p hp
     simp only [phKvT, phKvB, List.mem_cons, List.not_mem_nil, or_false] at hp ⊢
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
-  refine ch_seq (ch_leaf (hoareG_pre (ph_wdLoop ha haC hCb haH hfp hsp hgr hWd hN rfl) fun s _ h => ⟨BitVec.ofNat 64 0, h⟩)
-    (cost_guest_costA costFin_phWdLoop)) ?_
+  refine ch_seq ⟨hoareG_pre (ph_wdLoop ha haC hCb haH hfp hsp hgr hWd hN rfl) fun s _ h => ⟨BitVec.ofNat 64 0, h⟩,
+    Inv.CostP.pre (BoundedInitializedLoop.costP_while_local_cap (I := fun _ => True) (i := nm "i") (cap := nm "nwd")
+      (C := 5719505) (fun _ _ => trivial) (Inv.costP_of_cost (cost_guest_costA costFin_phWdBody))
+      (fun _ _ _ _ _ => trivial) (noContB_sound _ (by decide_cbv)) (stepsB_sound (nm "i") true _ (by decide_cbv))
+      (keepsB_sound (nm "nwd") _ (by decide_cbv))) ?_⟩ ?_
+  · intro s _ h
+    obtain ⟨⟨-, -, hL⟩, -⟩ := h
+    exact ⟨trivial, ⟨BitVec.ofNat 64 0, hL (nm "i", Wv (BitVec.ofNat 64 0)) (by simp), by decide⟩,
+      ⟨NWw, hL (nm "nwd", Wv NWw) (by simp [phKvT]), hNK⟩⟩
   exact ch_rv (ch_tail ha haC hCb haH hfp hsp hgr hBmiC hgw hjr hev rfl hN) fun Γ q m g v h => ⟨WD, NWw.toNat, hN, by rw [hM], h⟩
 
 
@@ -224,7 +253,7 @@ theorem ch_wd {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw = []) 
     CH (PJ a (Trie.LV (phKvB PL H WR RH BH)) (EB a.p0 PL C H WR RH BH)) phWd
       (PP a L2 E2 (PhRx a.p0 a.s0.memory PL C H WR RH BH)) (bWd2E Bbmi) := by
   unfold phWd
-  refine ch_dec ha.hH (L1 := fun m => ∃ NWw : BitVec 64, NWw.toNat < 2 ^ 32 ∧
+  refine ch_dec ha.hH (L1 := fun m => ∃ NWw : BitVec 64, NWw.toNat < 2 ^ 32 ∧ NWw.toNat ≤ 5719505 ∧
       rd a.s0.memory (PL + BitVec.ofNat 64 56) = NWw ∧
       Trie.LV ((nm "nwd", Wv NWw) :: phKvB PL H WR RH BH) m) (L2 := fun _ => False) ?_ ?_ (fun _ _ _ h => h.elim)
   · intro s Γ q _ hL hh hE v hv
@@ -234,18 +263,20 @@ theorem ch_wd {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw = []) 
       have := hh.1
       rwa [haC, haH] at this
     obtain ⟨-, h32, -⟩ := hPl Γ s o hG ho ht
+    have hK := pl_nwd_le hG ho ht
     rw [txF_eq hb 7] at h32
+    rw [hb] at hK
     subst hv'
     have hc := pl_cell_const (k := 7) haC hPE.1 hPE.2.1 hh hPE.2.2.1 hPE.2.2.2 (by omega)
-    refine ⟨_, h32, ?_, Trie.lv_new hL (by ph_freshB) _⟩
+    refine ⟨_, h32, hK, ?_, Trie.lv_new hL (by ph_freshB) _⟩
     rw [← hc]
   refine ⟨?_, ?_⟩
   · intro s hs h hg
-    obtain ⟨⟨NWw, hN, hM, hL⟩, Γ, q, he, hh, hE⟩ := h
-    exact (ch_wd2 ha haC hCb haH hfp hsp hgr hWd hBmiC hgw hjr hev hN hM (L2 := fun _ => False) (E2 := E2) (C := C) (H := H) (WR := WR) (RH := RH) (BH := BH)).1 s hs ⟨hL, Γ, q, he, hh, hE⟩ hg
+    obtain ⟨⟨NWw, hN, hNK, hM, hL⟩, Γ, q, he, hh, hE⟩ := h
+    exact (ch_wd2 ha haC hCb haH hfp hsp hgr hWd hBmiC hgw hjr hev hN hNK hM (L2 := fun _ => False) (E2 := E2) (C := C) (H := H) (WR := WR) (RH := RH) (BH := BH)).1 s hs ⟨hL, Γ, q, he, hh, hE⟩ hg
   · intro s hs h hg
-    obtain ⟨⟨NWw, hN, hM, hL⟩, Γ, q, he, hh, hE⟩ := h
-    exact (ch_wd2 ha haC hCb haH hfp hsp hgr hWd hBmiC hgw hjr hev hN hM (L2 := fun _ => False) (E2 := E2) (C := C) (H := H) (WR := WR) (RH := RH) (BH := BH)).2 s hs ⟨hL, Γ, q, he, hh, hE⟩ hg
+    obtain ⟨⟨NWw, hN, hNK, hM, hL⟩, Γ, q, he, hh, hE⟩ := h
+    exact (ch_wd2 ha haC hCb haH hfp hsp hgr hWd hBmiC hgw hjr hev hN hNK hM (L2 := fun _ => False) (E2 := E2) (C := C) (H := H) (WR := WR) (RH := RH) (BH := BH)).2 s hs ⟨hL, Γ, q, he, hh, hE⟩ hg
 
 end body
 

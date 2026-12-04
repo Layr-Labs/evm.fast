@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.CompactFrameAccounts
 import InitECandidate.Solver.Improvements.CompactCreateFinish
 import InitECandidate.Solver.Improvements.CompactChildEffects
@@ -27,20 +28,20 @@ variable {σ : Type}
 
 /-! ## Table costs -/
 
-def bDS : Nat := 82397289046932245793855384849870
-def bMA : Nat := 4191888082559
-def bINC : Nat := 82397289664068069155051136936726
-def bCF : Nat := 82397289667222462397771503695355
-def bSR : Nat := 1267650669034584834160323466304
+def bDS : Nat := 3684109561598764693163469701540
+def bMA : Nat := 180388626655
+def bINC : Nat := 3684110178734588028891139455485
+def bCF : Nat := 3684110181888981266023753759974
+def bSR : Nat := 39614083470741462246123111552
 
 theorem cc_ds : CalleeCost σ guestCtx (nm "destroy_storage") bDS :=
-  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_ma : CalleeCost σ guestCtx (nm "mark_account_created") bMA :=
-  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_inc : CalleeCost σ guestCtx (nm "increment_nonce") bINC :=
-  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_cf : CalleeCost σ guestCtx (nm "create_finish") bCF :=
-  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_sr : CalleeCost σ guestCtx (nm "state_restore") bSR := CompactChildEffects.restore_cost
 theorem cc_refill : CalleeCost σ guestCtx (nm "refill_frame_state_gas") 0 :=
   Wire.calleeCost_guest rfl
@@ -53,7 +54,7 @@ theorem cost_callD' {f : MlS} {B : Nat} (h : CalleeCost σ guestCtx f B) (args :
 
 /-- Bounds of the plain parts of `process_create_message`: the handler, the `then` branch, the
 continuation after `process_message`. -/
-def bHdl : Nat := 1267650669034584834160323466307
+def bHdl : Nat := 39614083470741462246123111555
 def bThn : Nat := 83664940336257047231931827161672
 def bK6 : Nat := 84932591005291632066092150627986
 
@@ -84,12 +85,12 @@ theorem cost_k6 : Cost σ guestCtx pcmK6 bK6 := by
 
 def bALLOC : Nat := 2
 def bMZ : Nat := 73786976294838206468
-def bDEP : Nat := 1234271646691467739629929
+def bDEP : Nat := 1234271646670138932030001
 
 theorem cc_alloc : CalleeCost σ guestCtx (nm "alloc") bALLOC := Wire.calleeCost_guest rfl
 theorem cc_mz : CalleeCost σ guestCtx (nm "memzero") bMZ := Wire.calleeCost_guest rfl
 theorem cc_dep : CalleeCost σ guestCtx (nm "account_deployable") bDEP :=
-  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_fsgu : CalleeCost σ guestCtx (nm "frame_state_gas_used") 0 := Wire.calleeCost_guest rfl
 
 theorem cost_stores_dep : Cost σ guestCtx pmcStoresDep 0 := by

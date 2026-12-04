@@ -23,16 +23,16 @@ open InitECandidate.Solver.MemSafe.Eb
 variable {σ : Type}
 
 /-- The cost of the withdrawal loop (the analyzer's bound for `wdS5`). -/
-def bWdLoop : Nat := 353893664386211183338810986350903035953152
+def bWdLoop : Nat := 21071286587823369904183016571406649480
 
 /-- The conditional bound of `incorporate_tx_into_block` with the typed merge count. -/
 def bInc : Nat :=
   1 + Band6.bUB + 0 +
-    ((1 + 319175255654818357823007365165826118794 + 0) + 0)
+    ((1 + 3073324256444297568479621 + 0) + 0)
 
 private theorem incPrice_eq : MergeIncorporate.price = bInc := by
   unfold MergeIncorporate.price bInc
-  rw [MergeTableBound.bodyPrice_eq]
+  rw [InitECandidate.Solver.Dst.MergeCost.bMerge_eq]
 
 theorem incCost : CondCost σ guestCtx guestC (HR σ) (nm "incorporate_tx_into_block") Bal.biSig Bal.UbPre bInc := by
   rw [← incPrice_eq]
@@ -67,7 +67,7 @@ theorem cp_inc {Sk : FS} {w : BitVec 64} (hbal : BalS Sk) :
 def bWd : Nat := (1 + cSft + 0) + (bWdLoop + ((1 + bInc + 0) + 0))
 
 theorem cw_wd_walk (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) {pl nwd wd bs ba bk bi bs2 sk : BitVec 64}
-    (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hnw : nwd.toNat < 2 ^ 32)
+    (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hnw : nwd.toNat < 2 ^ 32) (hnwK : nwd.toNat ≤ 5719505)
     (hEnpl : En (nm "pl") = some (.val (.word pl))) (hn1 : En (nm "nwd") = none) (hn2 : En (nm "wd") = none)
     (hn3 : En (nm "i") = none) (hn4 : En (nm "w") = none) (hn5 : En (nm "amt") = none) (hn6 : En (nm "wei") = none) :
     CW (PA E En (WdS E.Γ0 E.s0 pl nwd wd bs ba bk bi bs2 sk)) wdBody bWd (RetW E (fun _ => False)) := by
@@ -97,7 +97,7 @@ theorem cw_wd_walk (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) {pl 
     (R := PA E (EnI ((En.set (nm "nwd") (.val (.word nwd))).set (nm "wd") (.val (.word wd))) nwd)
       (WdS1 (WdS E.Γ0 E.s0 pl nwd wd bs ba bk bi bs2 sk) w))
     ⟨by
-        exact CompactWithdrawalLoop.loop_cost hnw (by
+        exact CompactWithdrawalLoop.loop_cost hnwK (by
           simp (config := { decide := true }) [Env.set]),
       wd_loop (Z := nm "ts" :: zBal) hnw hmin wdS1_tidy (by decide) (by decide)
         (by simp (config := { decide := true }) [Env.set]) (by simp (config := { decide := true }) [Env.set])
@@ -136,6 +136,19 @@ theorem hypWdCost (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) : Hyp
   have hnone : ∀ n : MlS, n ≠ nm "pl" → En n = none := fun n hn => by simp [En, Env.set, hn]
   have hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty := fun o ho => keepTy_of_cpre hC ho
   rw [hob] at hnw h1 h2
+  have hnwK : (rd s.memory (pl + BitVec.ofNat 64 56)).toNat ≤ 5719505 := by
+    obtain ⟨q, -, hord, hL, -⟩ := hG
+    have hlive := (hL.1 x hx).2.2.2.2
+    have hsz : x.size ≤ 251658240 := by
+      obtain ⟨h1', h2', h3', h4', h5', -⟩ := hord
+      have e1 : heapBase = 2701131776 := rfl
+      have e2 : heapEnd = 2952790016 := rfl
+      have e3 : scratchEnd = 2965299200 := rfl
+      revert hlive
+      cases (guestC.ty x.ty).region <;> simp only [Region.Live] <;> intro hlive <;> omega
+    unfold Obj.hi at h2
+    unfold Obj.lo at h1
+    omega
   have hpa : PA E En (WdS Γ s pl (rd s.memory (pl + BitVec.ofNat 64 56)) (rd s.memory (pl + BitVec.ofNat 64 48))
       bs ba bk bi bs2 sk) s := by
     refine ⟨⟨Γ, p, ebRun_refl hG hp hJ hE.1 hE.2, ?_⟩, ?_⟩
@@ -161,7 +174,7 @@ theorem hypWdCost (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) : Hyp
         rw [hloc]; exact hb0.1
       · rw [hnone y hyp] at hy; cases hy
   have hw := cw_wd_walk (E := E) (En := En) hSft hK hgs (wd := rd s.memory (pl + BitVec.ofNat 64 48)) (bs := bs) (ba := ba)
-    (bk := bk) (bi := bi) (bs2 := bs2) (sk := sk) hE0 hnw hEnpl (hnone _ (by decide)) (hnone _ (by decide))
+    (bk := bk) (bi := bi) (bs2 := bs2) (sk := sk) hE0 hnw hnwK hEnpl (hnone _ (by decide)) (hnone _ (by decide))
     (hnone _ (by decide)) (hnone _ (by decide)) (hnone _ (by decide)) (hnone _ (by decide))
   exact hw.1 s hs hpa hgood
 

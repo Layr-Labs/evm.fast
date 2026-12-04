@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Vbal.Cost
+import InitECandidate.Solver.Vbal.Outer
 import InitECandidate.Solver.AddrDec.Logs
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.Tight.Find
@@ -29,13 +29,13 @@ def cKeccak : Nat := 3154393236879211233689
 def cMax : Nat := 0
 def cLstNew : Nat := 6
 def cTrack : Nat := 0
-def cVbal : Nat := InitECandidate.Solver.Vbal.vbPrice
-def cLogsBloom : Nat := InitECandidate.Solver.AddrDec.bloomPrice2
+def cVbal : Nat := InitECandidate.Solver.Vbal.vbPrice2
+def cLogsBloom : Nat := InitECandidate.Solver.AddrDec.bloomPrice3
 def cCrh : Nat := 1361129472754356256537303467339758436532
-def cBbl : Nat := 315998640831038717651784044141026015073071
+def cBbl : Nat := 4636283786584136962367709066298268272621
 def cBalInit : Nat := 42
 def cSft : Nat := 107
-def cDecTx : Nat := 40916756762898298238700568878083590891
+def cDecTx : Nat := 7009215101083834442914760095
 
 theorem cc_cAlloc : CalleeCost σ guestCtx (nm "alloc") cAlloc := Wire.calleeCost_guest (by rfl)
 theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero :=
@@ -48,8 +48,8 @@ theorem cc_cMax : CalleeCost σ guestCtx (nm "max") cMax := Wire.calleeCost_gues
 theorem cc_cLstNew : CalleeCost σ guestCtx (nm "lst_new") cLstNew := Wire.calleeCost_guest (by rfl)
 theorem cc_cTrack : CalleeCost σ guestCtx (nm "track_ancestor_access") cTrack := Wire.calleeCost_guest (by rfl)
 theorem cc_cVbal : CalleeCost σ guestCtx (nm "validate_block_access_list_gas_limit") cVbal :=
-  InitECandidate.Solver.Vbal.vb_cost
-theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom := InitECandidate.Solver.AddrDec.bloom_cost2
+  InitECandidate.Solver.Vbal.vb_cost2
+theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom := InitECandidate.Solver.AddrDec.bloom_cost3
 theorem cc_cCrh : CalleeCost σ guestCtx (nm "compute_requests_hash") cCrh :=
   InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 theorem cc_cBbl : CalleeCost σ guestCtx (nm "build_block_access_list_rlp") 1804909045353169020656890361888606632600169938960154361865870097135842364348562771478388845869804237 := Wire.calleeCost_guest (by rfl)

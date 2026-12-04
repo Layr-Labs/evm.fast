@@ -52,13 +52,13 @@ theorem finLoop_cost2 {Bmul : Nat} (hmul : CalleeCost σ X (nm "fq_mul") Bmul) :
     (stepsB_sound (σ := σ) (nm "i") true finBody (by decide))
 
 theorem finTail_cost2 {Bdeg Bmz Bhr Binv Bmul : Nat}
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hmz : CalleeCost σ X (nm "memzero") Bmz)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz)
     (hhr : CalleeCost σ X (nm "heap_release") Bhr) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) :
     Cost σ X finTail (finB2 Bdeg Bmz Bhr Binv Bmul) := by
   unfold finTail finB2 callN
-  exact cost_decCall hdg (cost_seq (cost_ite (cost_seq
-      (cost_call (Bh := 0) hmz (by intro _ _ _ _ h; cases h))
+  exact cost_decCallL hdg rfl (by decide) (cost_seq (cost_ite (cost_seq
+      (cost_callL hmz rfl (by decide) (by intro _ _ _ _ h; cases h))
       (cost_seq (cost_call (Bh := 0) hhr (by intro _ _ _ _ h; cases h)) (cost_return _))) cost_skip)
     (cost_dec (cost_decCall hiv (cost_dec (cost_seq (finLoop_cost2 hmul)
       (cost_seq (cost_call (Bh := 0) hhr (by intro _ _ _ _ h; cases h)) (cost_return _)))))))
@@ -71,8 +71,8 @@ def fq12InvB2 (Bhm Bal Bmz Bmc Bdeg Binv Bmul Bsm Bz Bhr : Nat) : Nat :=
 theorem fq12Inv_ch2 (hC : X.code.lookup = guestCode)
     {Bhm Bal Bmz Bmc Bdeg Binv Bmul Bsm Bz Bhr : Nat}
     (hhm : CalleeCost σ X (nm "heap_mark") Bhm) (hal : CalleeCost σ X (nm "alloc") Bal)
-    (hmz : CalleeCost σ X (nm "memzero") Bmz) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
+    (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
     (hz : CalleeCost σ X (nm "u256_is_zero") Bz) (hhr : CalleeCost σ X (nm "heap_release") Bhr)
     {ef : MlS → Bool} (hef : EfSound σ X.code ef)
@@ -112,8 +112,8 @@ theorem fq12Inv_ch2 (hC : X.code.lookup = guestCode)
 theorem calleeCost_fq12_inv2 (hC : X.code.lookup = guestCode)
     {Bhm Bal Bmz Bmc Bdeg Binv Bmul Bsm Bz Bhr : Nat}
     (hhm : CalleeCost σ X (nm "heap_mark") Bhm) (hal : CalleeCost σ X (nm "alloc") Bal)
-    (hmz : CalleeCost σ X (nm "memzero") Bmz) (hmc : CalleeCost σ X (nm "memcpy") Bmc)
-    (hdg : CalleeCost σ X (nm "fq_poly_deg") Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
+    (hmz : Inv.CalleeCostP σ X (nm "memzero") (ArgLe 1 416) Bmz) (hmc : Inv.CalleeCostP σ X (nm "memcpy") (ArgLe 2 416) Bmc)
+    (hdg : Inv.CalleeCostP σ X (nm "fq_poly_deg") (ArgLe 1 13) Bdeg) (hiv : CalleeCost σ X (nm "fq_inv") Binv)
     (hmul : CalleeCost σ X (nm "fq_mul") Bmul) (hsm : CalleeCost σ X (nm "fq_poly_submul") Bsm)
     (hz : CalleeCost σ X (nm "u256_is_zero") Bz) (hhr : CalleeCost σ X (nm "heap_release") Bhr)
     {ef : MlS → Bool} (hef : EfSound σ X.code ef)
