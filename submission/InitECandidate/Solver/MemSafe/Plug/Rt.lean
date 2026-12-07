@@ -26,8 +26,7 @@ variable {σ : Type}
 abbrev bBmiL : Nat := 1438522451382135635847806735114485
 
 /-- `compute_state_root`'s literal bound (package Rt2). -/
-abbrev bCsrL : Nat :=
-  2969026304085614091829492068349308015082
+abbrev bCsrL : Nat := InitECandidate.Solver.MemSafe.CsrCost.bound
 
 theorem condCost_run_attempt_rt {M Bpuc BT : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
     (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :

@@ -4,6 +4,7 @@ import InitECandidate.Solver.CallLd.Walk
 import InitECandidate.Solver.Band.DispPrices
 import InitECandidate.Solver.Fe.EcpMul
 import InitECandidate.Solver.KeyF.Fin
+import InitECandidate.Solver.Improvements.FourthConditionalCallCost
 
 /-!
 # `bn254_pairing_check`: the pair loop is bounded by the memory domain
@@ -78,18 +79,37 @@ theorem mulCall {p : ProgHOL 64} (e : ∃ (k : Nat) (args : List (ExpHOL 64)),
   cases ha
   refine ⟨BitVec.ofNat 64 k, rfl, ?_, ?_⟩ <;> rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] <;> omega
 
-theorem cost19 : Cost σ guestCtx pcS19 73786978494206929865 := by
+private theorem infDecCall {rn : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {n Bf Bk : Nat}
+    (hn : n < 2 ^ 64)
+    (hf : Inv.CalleeCostP σ guestCtx (nm "ecp_is_inf") (KeyF.PreB 0 n) Bf)
+    (hk : Cost σ guestCtx k Bk) :
+    Cost σ guestCtx (.decCall rn .one (nm "ecp_is_inf") (cw n :: args) k) (1 + Bf + Bk) := by
+  apply Inv.cost_of_costP_true
+  refine FourthConditionalCallCost.costP_decCall hf ?_ (funSpec_true _) ?_
+  · intro s _ _ vs hvs _
+    obtain ⟨a, rest, rfl, ha, -⟩ := evs_cons_inv hvs
+    rw [ev_cw] at ha
+    cases ha
+    exact ⟨BitVec.ofNat 64 n, rfl, by simp [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]⟩
+  · intro s hs hp vs hvs callee v st hret hctx hshape
+    exact Inv.costP_of_cost hk
+
+abbrev pairIterPrice : Nat := 2199368723593
+
+theorem cost19Tight : Cost σ guestCtx pcS19 pairIterPrice := by
+  have inf1 := KeyF.tCL_sound (σ := σ) KeyF.c112_ok (nm "ecp_is_inf") 0 1 35 (by decide_cbv)
+  have inf2 := KeyF.tCL_sound (σ := σ) KeyF.c113_ok (nm "ecp_is_inf") 0 2 67 (by decide_cbv)
   have s := fun {p} {B} (h : CallLd.costS tbC p = some B) => CallLd.costS_sound (σ := σ) tbC_sound p B h
   have h41 := iteE (p := pcS41) ⟨_, rfl⟩
     (fun _ => cost_ite (KeyF.costT (p := pcS42) (B := 345352472) (by decide_cbv)) (s lskip))
   have h40 := seqE (p := pcS40) rfl (cost_seq h41 (s l40a))
-  have h39 : Cost σ guestCtx pcS39 _ := cost_decCall (tbC_sound _ _ tInf) h40
-  have h38 : Cost σ guestCtx pcS38 _ := cost_decCall (tbC_sound _ _ tInf) h39
+  have h39 : Cost σ guestCtx pcS39 _ := infDecCall (by decide) inf2 h40
+  have h38 : Cost σ guestCtx pcS38 _ := infDecCall (by decide) inf1 h39
   have h35 : Cost σ guestCtx pcS35 _ := cost_seq (s l36) h38
-  have h34 : Cost σ guestCtx pcS34 _ := cost_decCall (tbC_sound _ _ tInf) h35
+  have h34 : Cost σ guestCtx pcS34 _ := infDecCall (by decide) inf2 h35
   have h33 := seqE (p := pcS33) rfl (cost_seq (mulCall (p := pcS33) ⟨_, _, rfl, by decide, by decide⟩) h34)
   have h30 : Cost σ guestCtx pcS30 _ := cost_seq (s l31) h33
-  have h29 : Cost σ guestCtx pcS29 _ := cost_decCall (tbC_sound _ _ tInf) h30
+  have h29 : Cost σ guestCtx pcS29 _ := infDecCall (by decide) inf1 h30
   have h28 := seqE (p := pcS28) rfl (cost_seq (mulCall (p := pcS28) ⟨_, _, rfl, by decide, by decide⟩) h29)
   have h25 : Cost σ guestCtx pcS25 _ := cost_seq (s l26) h28
   have h24 : Cost σ guestCtx pcS24 _ :=
@@ -98,7 +118,10 @@ theorem cost19 : Cost σ guestCtx pcS19 73786978494206929865 := by
   have h20 : Cost σ guestCtx pcS20 _ :=
     cost_decCall (KeyF.tblF (f := nm "bn254_parse_g1") (B := 49273) (by decide_cbv)) h21
   have h19 : Cost σ guestCtx pcS19 _ := cost_dec h20
-  exact Cost.mono h19 (by omega)
+  exact Cost.mono h19 (by decide +kernel)
+
+theorem cost19 : Cost σ guestCtx pcS19 73786978494206929865 :=
+  Cost.mono cost19Tight (by decide)
 
 theorem cost18 : Cost σ guestCtx pcS18 ((2 ^ 35 + 9) * (73786978494206929865 + 1)) := by
   have hb : Cost σ guestCtx (plBody pcS21) 73786978494206929865 := cost19

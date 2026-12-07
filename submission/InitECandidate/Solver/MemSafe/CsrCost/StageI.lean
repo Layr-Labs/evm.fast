@@ -16,7 +16,7 @@ open InitECandidate.Solver.MemSafe.Trie InitECandidate.Solver.Band7
 namespace InitECandidate.Solver.MemSafe.CsrCost
 variable {σ : Type}
 def capMax : Nat := 4127616
-def bBody : Nat := 719307605095977128458382220835335
+def bBody : Nat := 11325338931658091192873265150471
 def bState : Nat := 724369777360770618278964085962044
 def bLoop : Nat := capMax * (bBody + 1)
 def bI : Nat := bLoop + bState

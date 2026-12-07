@@ -26,7 +26,7 @@ variable {σ : Type}
 section c8
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
 
-def bAW : Nat := (BuilderHeapCount.cap) * (bL1 + 1) + bRB
+def bAW : Nat := (BuilderHeapCount.accountCap) * (bL1 + 1) + bRB
 
 theorem c_aw (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR))
     (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) (IDX A : BitVec 64) :
@@ -34,11 +34,11 @@ theorem c_aw (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR))
       (.dec (nm "cap") .one (ld1 (add2 (lvv "aw") 24))
         (.dec (nm "i") .one (cw 0) (.seq ubLoop1 ubRest))) bAW := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
-  refine cdecE hH (G := fun v => ∃ w : BitVec 64, v = .val (.word w) ∧ w.toNat ≤ BuilderHeapCount.cap) ?_ ?_
+  refine cdecE hH (G := fun v => ∃ w : BitVec 64, v = .val (.word w) ∧ w.toNat ≤ BuilderHeapCount.accountCap) ?_ ?_
   · intro Γ s' v hP hv
     obtain ⟨S, hS, hSb, hSt⟩ := hP.2.2
-    apply BuilderHeapCount.count_load (Struct.trk_G hP.1.1) hS
-      (by rw [hSt]; decide) ?_ hv
+    apply BuilderHeapCount.count_load_packed (keyLen := 20) (Struct.trk_G hP.1.1) hS
+      (by rw [hSt]; decide) (by rw [hSt]; decide) (by decide) (by decide) ?_ hv
     rw [hSb]
     exact le_ev hP.2 (env_set_self _ _ _)
   rintro v ⟨CW, rfl, hCW⟩
@@ -106,7 +106,7 @@ theorem ub_condCost :
 
 /-- The literal bound. -/
 def bUB : Nat :=
-  141709391262978628122513440446576896
+  1902534846768227676626482150177920
 
 theorem bAW_eq : bAW = bUB := by decide +kernel
 
@@ -114,7 +114,7 @@ theorem bAW_eq : bAW = bUB := by decide +kernel
 `CondCost … (nm "update_builder_from_tx") biSig UbPre bUB` (the shape of F3's `Ptx.HypUbCost σ bUB`). -/
 theorem ub_condCost_lit :
     CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "update_builder_from_tx") biSig UbPre
-      141709391262978628122513440446576896 :=
+      1902534846768227676626482150177920 :=
   Inv.CalleeCostP.mono ub_condCost (by decide +kernel)
 
 end InitECandidate.Solver.Band6

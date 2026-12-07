@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.BoundedCopySortCost
 import InitECandidate.Solver.SortAddr.Final
 import InitECandidate.Solver.Improvements.AcceptedBalEncodeIdentity
@@ -33,15 +34,15 @@ theorem accepted_callees {σ : Type} : CalleeCosts σ guestCtx where
   htab_get := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   sort_elems := fun _ _ _ _ _ h1 h2 => InitECandidate.Solver.SortAddr.sortCall_cost h1 h2
   u256_from_be := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
-  rlp_put_u256 := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  rlp_put_u256 := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   rlp_encode_word := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   rlp_list_header_len := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   memcpy := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   rlp_encode_list_header := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   rlp_encode_bytes := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   sorted_keys32 := InitECandidate.Solver.SortAddr.keys_cost2
-  htab_keys := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
-  htab_has := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  htab_keys := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  htab_has := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   heap_mark := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
   heap_release := calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
 

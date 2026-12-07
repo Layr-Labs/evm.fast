@@ -207,8 +207,11 @@ theorem tb_v {s : PanSemStateFiniteExact 64 σ} {L : LF} (hel : (nm "elen", smal
   cases h2
   exact hR a0 E rfl hE1 v rfl
 
+/-- Price for the length-guarded modular exponentiation body. -/
+abbrev mxPrice : Nat := 5 * 10 ^ 26
+
 theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CostP σ guestCtx (Hold L0) mxBody (2 ^ 89) := by
+    Inv.CostP σ guestCtx (Hold L0) mxBody mxPrice := by
   unfold mxBody mxN mxAllocs mxW mxT
   exact Inv.CostP.mono
     (decCallK (by decide_cbv) (tc (f := nm "heap_mark") (B := 0) (by decide_cbv))
@@ -246,7 +249,7 @@ def MxPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   smallNat 1024 vs[1]? ∧ smallNat 1024 vs[3]? ∧ smallNat 1024 vs[5]?
 
 theorem mx_callee (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre (2 ^ 89) := by
+    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre mxPrice := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hall⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_modexp hl

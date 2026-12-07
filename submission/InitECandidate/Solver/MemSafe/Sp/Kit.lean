@@ -1,4 +1,6 @@
 import InitECandidate.Solver.MemSafe.Exb.Ph
+import InitECandidate.Solver.MemSafe.Exb.CrhCost
+import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wg.CostBase
 import InitECandidate.Solver.MemSafe.Frames.FinCost
@@ -106,13 +108,14 @@ theorem cost_callT {f : MlS} {args : List (ExpHOL 64)} {B : Nat} (h : Shards.fin
   cost_call (fun _ _ _ _ hl => Wire.calleeCost_guest (Wire.tbLe_of_eq h) _ _ _ _ hl) (by intro _ _ _ _ h; cases h)
 
 def cMz : Nat := 73786976294838206468
-def cKec : Nat := 680564733841876927387917816706275213341
+def cKec : Nat := 3154393236879211233689
 
 theorem cost_memzero {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "memzero") args) (1 + cMz + 0) :=
   cost_callT rfl
 
 theorem cost_keccak {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "keccak256") args) (1 + cKec + 0) :=
-  cost_callT rfl
+  cost_call (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (by intro _ _ _ _ h; cases h)
 
 theorem chS {P : State σ → Prop} {a e : ExpHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (.store a e) Q) : CH P (.store a e) Q 0 := ch_leaf h (cost_store _ _)
@@ -231,12 +234,12 @@ theorem ch_bmi (ha : ActOK a guestCtx) {Bbmi : Nat} (hBmi : Eb.HypBmiCost σ Bbm
   refine ⟨Γ, q, hGe, hq0, Eb.argsOK_cc rfl, Frames.jrNZ_congr rfl hj, ?_, q, hq0, hA, hpb callee, A, N, O, rfl, hN⟩
   exact he2
 
-def cCrh : Nat := 4083388403051261562445939004719277015092
+def cCrh : Nat := Exb.requestsHashPrice
 def cEer : Nat := 2535301201212775310152936980524
 theorem chCrh {P : State σ → Prop} {args : List (ExpHOL 64)} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (callD (nm "compute_requests_hash") args) Q) :
     CH P (callD (nm "compute_requests_hash") args) Q (1 + cCrh + 0) :=
-  ch_leaf h (cost_callT rfl)
+  ch_leaf h (cost_call Exb.requestsHash_cost (by intro _ _ _ _ h; cases h))
 
 theorem ch_exE {α : Type} {L : LocalsH → Prop} {E : α → Gam → Ptrs → Mem → LocalsH → Prop} {c : ProgHOL 64}
     {Q : Option (PanSemResultExact 64) → State σ → Prop} {B : Nat}
