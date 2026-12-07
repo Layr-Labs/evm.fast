@@ -12,8 +12,8 @@ fun 1 rollback_child_access(1 child) {
 ```
 
 **`rb_condCost`**: under `G` with `child` an EV object (`sgRb tEV`), at most
-`2 + 2 · 2 ^ 59 · (Bdel + 2)` ticks. EV slots 21 / 22 are typed `ptr tHTh20` / `ptr tHTh52`, so
-each truncated table is a `Γ` header whose hook gives `TableWF` (`htab_truncate_costP_wf`);
+`2 + 2 · (2 ^ 31 + 1) · (Bdel + 2)` ticks. EV slots 21 / 22 are typed `ptr tHTh20` / `ptr tHTh52`, so
+each truncated table is a `Γ` header whose hook gives `TableWF` (`htab_truncate_costP_capacity`);
 between the calls `G` and the EV object survive by `csumm_htab_truncate`.
 -/
 
@@ -74,7 +74,7 @@ theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : 
     {k th : Nat} (hk : k = 21 ∨ k = 22) (hsl : (guestC.ty tEV).slot k = .ptr th)
     (hth : th ∈ hdrTys) (j : Nat) :
     Inv.CostP σ X (PRb guestC H tEV e) (callD (nm "htab_truncate") [lLoad "child" (8 * k), lLoad "child" j])
-      (1 + 2 ^ 59 * (Bdel + 2) + 0) ∧
+      (1 + (2 ^ 31 + 1) * (Bdel + 2) + 0) ∧
     Hoare σ X (PRb guestC H tEV e) (callD (nm "htab_truncate") [lLoad "child" (8 * k), lLoad "child" j])
       (fun r t => r = none → PRb guestC H tEV e t) := by
   have hH := hF.hH
@@ -88,7 +88,7 @@ theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : 
     rw [evs_nil] at hr2
     cases hr2
     rw [ev_lLoad_eq hs.1 h1, ev_lLoad_eq hs.1 h2]
-  refine ⟨Inv.costP_callD (Inv.htab_truncate_costP_wf hF.hX hdel) fun s _ hs vs hvs callee => ?_, ?_⟩
+  refine ⟨Inv.costP_callD (Inv.htab_truncate_costP_capacity hF.hX hdel) fun s _ hs vs hvs callee => ?_, ?_⟩
   · rw [hargs s hs vs hvs]
     obtain ⟨-, Γ, hG, o, ho, rfl, hot⟩ := hs
     have hGe : G guestC H Γ (callEntryStateHOLFinite s callee) := (G_locFree hH s _ _).mpr hG
@@ -128,14 +128,14 @@ theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : 
 /-- **The conditional cost of `rollback_child_access`.** -/
 theorem rb_condCost {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) :
     CondCost σ X guestC H (nm "rollback_child_access") (sgRb tEV) (fun _ _ _ => True)
-      (2 + 2 * (2 ^ 59 * (Bdel + 2))) := by
+      (2 + 2 * ((2 ^ 31 + 1) * (Bdel + 2))) := by
   intro vs body callee rs hl
   rw [hF.hX] at hl
   obtain ⟨rfl, -, A, rfl, hsa, hla⟩ := lookupCode_one code_rb hl
   obtain ⟨e, rfl⟩ := val_of_shapeEq_one hsa
   have c1 := rb_call hF hT hdel (e := e) (k := 21) (Or.inl rfl) rfl (by decide) 264
   have c2 := rb_call hF hT hdel (e := e) (k := 22) (Or.inr rfl) rfl (by decide) 272
-  have H0 : Inv.CostP σ X (PRb guestC H tEV e) rbBody (2 + 2 * (2 ^ 59 * (Bdel + 2))) :=
+  have H0 : Inv.CostP σ X (PRb guestC H tEV e) rbBody (2 + 2 * ((2 ^ 31 + 1) * (Bdel + 2))) :=
     Inv.CostP.mono (Inv.costP_seq c1.1 c1.2 (Inv.costP_seq (R := fun _ => True) c2.1
       (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _)))) (by omega)
   rintro s hs ⟨hloc, Γ, p, hG, -, ⟨-, hA⟩, -⟩ hg

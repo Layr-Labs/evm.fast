@@ -1,10 +1,12 @@
 import InitECandidate.Solver.Vbal.Outer
 import InitECandidate.Solver.AddrDec.Logs
+import InitECandidate.Solver.Improvements.ReceiptBloomLoopCompact
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.PayloadDecoder.TransactionCost
 import InitECandidate.Solver.MemSafe.Eb.Cost5
 import InitECandidate.Solver.MemSafe.BalCost.Main
+import InitECandidate.Solver.MemSafe.Exb.CrhCost
 
 /-!
 # `execute_block`: the cost walk, part 6 (the unconditional table bounds)
@@ -30,9 +32,9 @@ def cMax : Nat := 0
 def cLstNew : Nat := 6
 def cTrack : Nat := 0
 def cVbal : Nat := InitECandidate.Solver.Vbal.vbPrice2
-def cLogsBloom : Nat := InitECandidate.Solver.AddrDec.bloomPrice3
-def cCrh : Nat := 1361129472754356256537303467339758436532
-def cBbl : Nat := 4636283786584136962367709066298268272621
+def cLogsBloom : Nat := ReceiptBloomLoopCompact.price
+def cCrh : Nat := Exb.requestsHashPrice
+def cBbl : Nat := 346864931531106738397344487835013259284
 def cBalInit : Nat := 42
 def cSft : Nat := 107
 def cDecTx : Nat := 7009215101083834442914760095
@@ -49,9 +51,10 @@ theorem cc_cLstNew : CalleeCost σ guestCtx (nm "lst_new") cLstNew := Wire.calle
 theorem cc_cTrack : CalleeCost σ guestCtx (nm "track_ancestor_access") cTrack := Wire.calleeCost_guest (by rfl)
 theorem cc_cVbal : CalleeCost σ guestCtx (nm "validate_block_access_list_gas_limit") cVbal :=
   InitECandidate.Solver.Vbal.vb_cost2
-theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom := InitECandidate.Solver.AddrDec.bloom_cost3
+theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom :=
+  ReceiptBloomLoopCompact.callee_cost
 theorem cc_cCrh : CalleeCost σ guestCtx (nm "compute_requests_hash") cCrh :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  Exb.requestsHash_cost
 theorem cc_cBbl : CalleeCost σ guestCtx (nm "build_block_access_list_rlp") 1804909045353169020656890361888606632600169938960154361865870097135842364348562771478388845869804237 := Wire.calleeCost_guest (by rfl)
 theorem cc_cBalInit : CalleeCost σ guestCtx (nm "bal_init") cBalInit := Wire.calleeCost_guest (by rfl)
 theorem cc_cSft : CalleeCost σ guestCtx (nm "state_fresh_tx") cSft := Wire.calleeCost_guest (by rfl)
