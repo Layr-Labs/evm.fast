@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.BalCost.Suffix
 import InitECandidate.Solver.MemSafe.BalEnc.Bbl4
+import InitECandidate.Solver.Walk.HFind
 set_option autoImplicit false
 set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
@@ -13,9 +14,9 @@ open InitECandidate.Solver.MemSafe.BalCost.Loop InitECandidate.Solver.MemSafe.Ba
 namespace InitECandidate.Solver.MemSafe.BalCost.Phase2
 variable {σ : Type}
 def keysName : MlS := Basis.Pure.MlString.ofString "htab_keys"
-def keysB : Nat := 1361129467683753854037965870464168361993
+def keysB : Nat := 2535301201157435077931808325673
 theorem keys_cost : CalleeCost σ guestCtx keysName keysB := by
-  exact Wire.calleeCost_guest (by rfl)
+  exact calleeCost_of_tbl (Walk.tblH_sound (σ := σ)) (by decide_cbv)
 
 theorem keys_count {a : AwE σ} (hK : AwOK a) {v : ValueHOL 64}
     (h : KeysRetM 24 a v) :

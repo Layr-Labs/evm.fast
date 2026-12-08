@@ -7,8 +7,8 @@ import InitECandidate.Solver.SortAddr.Base
 The accepted measure of `_mpt_insert_node` counts nonzero words over all `2 ^ 64` addresses
 (`phi`). A descending iteration only zeroes `N + 8`, `N + 16`, `N + 24` for the visited node
 `N`, and `N` itself was loaded by the iteration (`lds 1 (node + 0)`), so it is a mapped
-address. Counting nonzero words only inside the window `[lo, lo + Lw)` around the bounded
-memory domain therefore has the same monotonicity, with range `Lw` instead of `2 ^ 64`.
+word-aligned address. Counting nonzero words at aligned addresses in the window
+`[lo, lo + Lw)` therefore has the same monotonicity, with at most `(Lw + 7) / 8` cells.
 -/
 
 set_option autoImplicit false
@@ -22,33 +22,56 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec InitECandidate.
 
 variable {σ : Type} {X : Ctx 64}
 
-open Classical in
-/-- Nonzero words inside the window `[lo, lo + Lw)`. -/
-noncomputable def phiW (lo : BitVec 64) (Lw : Nat) (M : BitVec 64 → HolWordLab 64) : Nat :=
-  (Finset.univ.filter (fun a : BitVec 64 => (a - lo).toNat < Lw ∧ M a ≠ .word 0)).card
+def windowWords (length : Nat) : Nat := (length + 7) / 8
 
-theorem phiW_le (lo : BitVec 64) (Lw : Nat) (M : BitVec 64 → HolWordLab 64) : phiW lo Lw M ≤ Lw := by
+def WordInWindow (lo : BitVec 64) (length : Nat) (a : BitVec 64) : Prop :=
+  (a - lo).toNat < length ∧ a.toNat % 8 = 0
+
+theorem window_index_lt {lo : BitVec 64} {length : Nat} {a : BitVec 64}
+    (h : WordInWindow lo length a) :
+    (a - lo).toNat / 8 < windowWords length := by
+  unfold windowWords
+  have := h.1
+  omega
+
+theorem window_index_inj {lo x y : BitVec 64}
+    (hx : x.toNat % 8 = 0) (hy : y.toNat % 8 = 0)
+    (h : (x - lo).toNat / 8 = (y - lo).toNat / 8) : x = y := by
+  have hm : (x - lo).toNat % 8 = (y - lo).toNat % 8 := by
+    rw [BitVec.toNat_sub, BitVec.toNat_sub]
+    omega
+  have hd : x - lo = y - lo := BitVec.eq_of_toNat_eq (by omega)
+  have := congrArg (· + lo) hd
+  simpa using this
+
+open Classical in
+/-- Nonzero cells at word-aligned addresses in the window. -/
+noncomputable def phiW (lo : BitVec 64) (Lw : Nat) (M : BitVec 64 → HolWordLab 64) : Nat :=
+  (Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M a ≠ .word 0)).card
+
+theorem phiW_le (lo : BitVec 64) (Lw : Nat) (M : BitVec 64 → HolWordLab 64) :
+    phiW lo Lw M ≤ windowWords Lw := by
   classical
   unfold phiW
-  have hinj : Set.InjOn (fun a : BitVec 64 => (a - lo).toNat)
-      ↑(Finset.univ.filter (fun a : BitVec 64 => (a - lo).toNat < Lw ∧ M a ≠ .word 0)) := by
-    intro a _ b _ hab
-    have h : a - lo = b - lo := BitVec.eq_of_toNat_eq hab
-    have := congrArg (· + lo) h
-    simpa using this
-  have := Finset.card_le_card_of_injOn (fun a : BitVec 64 => (a - lo).toNat)
-    (t := Finset.range Lw) (fun a ha => by
-      simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at ha
-      simpa using ha.1) hinj
+  have hinj : Set.InjOn (fun a : BitVec 64 => (a - lo).toNat / 8)
+      ↑(Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M a ≠ .word 0)) := by
+    intro a ha b hb hab
+    simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at ha hb
+    exact window_index_inj ha.1.2 hb.1.2 hab
+  have := Finset.card_le_card_of_injOn (fun a : BitVec 64 => (a - lo).toNat / 8)
+    (s := Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M a ≠ .word 0))
+    (t := Finset.range (windowWords Lw)) (fun a ha => by
+      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at ha
+      simpa only [Finset.mem_coe, Finset.mem_range] using window_index_lt ha.1) hinj
   simpa using this
 
 /-- A change that only writes zero words inside the window. -/
 theorem phiW_mono {lo : BitVec 64} {Lw : Nat} {M M' : BitVec 64 → HolWordLab 64}
-    (h : ∀ a, M' a ≠ M a → M' a = .word 0 ∧ (a - lo).toNat < Lw) :
+    (h : ∀ a, M' a ≠ M a → M' a = .word 0 ∧ WordInWindow lo Lw a) :
     phiW lo Lw M' ≤ phiW lo Lw M ∧ (phiW lo Lw M' = phiW lo Lw M → M' = M) := by
   classical
-  have hsub : Finset.univ.filter (fun a : BitVec 64 => (a - lo).toNat < Lw ∧ M' a ≠ .word 0) ⊆
-      Finset.univ.filter (fun a : BitVec 64 => (a - lo).toNat < Lw ∧ M a ≠ .word 0) := by
+  have hsub : Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M' a ≠ .word 0) ⊆
+      Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M a ≠ .word 0) := by
     intro a ha
     simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ha ⊢
     refine ⟨ha.1, fun h0 => ?_⟩
@@ -61,7 +84,7 @@ theorem phiW_mono {lo : BitVec 64} {Lw : Nat} {M M' : BitVec 64 → HolWordLab 6
   by_contra hd
   obtain ⟨h0, hw⟩ := h a hd
   have hMa : M a ≠ .word 0 := fun e => hd (h0.trans e.symm)
-  have : a ∈ Finset.univ.filter (fun a : BitVec 64 => (a - lo).toNat < Lw ∧ M a ≠ .word 0) := by
+  have : a ∈ Finset.univ.filter (fun a : BitVec 64 => WordInWindow lo Lw a ∧ M a ≠ .word 0) := by
     simp only [Finset.mem_filter, Finset.mem_univ, true_and]; exact ⟨hw, hMa⟩
   rw [← hset] at this
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at this
