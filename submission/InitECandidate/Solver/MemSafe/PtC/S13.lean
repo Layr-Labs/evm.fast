@@ -67,13 +67,13 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
     have regularScratch5 : nm "scratch_release" ≠ nm "calculate_blob_gas_price" := by decide
     have regularFrame5 : nm "frame_mem_release" ≠ nm "calculate_blob_gas_price" := by decide
     refine Or.inr ?_
-    simp only [ptS174, ptS175, callD, InitECandidate.Solver.Walk.costFinH, InitECandidate.Solver.Walk.tblH,
+    simp only [ptS174, ptS175, callD, InitECandidate.Solver.Walk.costFinH23, InitECandidate.Solver.Walk.tblH23,
       Wg.costFin, costA, cbd, tbl, scratch, frame,
       if_neg regularScratch, if_neg regularFrame, if_neg regularScratch2, if_neg regularFrame2, if_neg regularScratch3, if_neg regularFrame3, if_neg regularScratch4, if_neg regularFrame4,
       if_neg regularScratch5, if_neg regularFrame5, Option.map_some,
       Option.getD_some]
-    cases InitECandidate.Solver.Walk.hFind (nm "scratch_release") <;>
-      cases InitECandidate.Solver.Walk.hFind (nm "frame_mem_release") <;> rfl
+    cases InitECandidate.Solver.Walk.hFind23 (nm "scratch_release") <;>
+      cases InitECandidate.Solver.Walk.hFind23 (nm "frame_mem_release") <;> rfl
   refine cw_seqN (P1 := fun t => TailPost K t) (hc := releaseCost) ?_ ?_
   · unfold ptS174
     refine hn_ite ?_ ?_

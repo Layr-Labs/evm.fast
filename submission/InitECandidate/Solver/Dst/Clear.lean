@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Dst.Msc
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # `clear_account_preserving_balance` under `G`
@@ -61,7 +62,7 @@ theorem fe_msc : findEnt clEnv cA5 (nm "modify_state_commit") cAvs5 =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bCL : Nat :=
-  (1 + bDS + 0) + (1 + 617135823335240190965227 + (9663676434 + (0 + (0 + ((1 + bMSC + 0) + 0)))))
+  (1 + bDS + 0) + (1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + (0 + ((1 + bMSC + 0) + 0)))))
 
 theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC clCaps) (hsg : a.sg = clSig) (hcp : a.caps = clCaps)
@@ -79,8 +80,7 @@ theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   intro Γ Θ
   unfold clGet
   refine costP_dc_chk ha hE hT hsg' hcE fs_ga
-    (InitECandidate.Solver.Walk.hFind23_cost (f := nm "get_account") (B := 617135823335240190965227)
-      (by decide_cbv)) ?_ Γ Θ
+    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
   intro Γ Θ
   unfold clCopy
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (A := cA2) (p := cS3) cA3_eq

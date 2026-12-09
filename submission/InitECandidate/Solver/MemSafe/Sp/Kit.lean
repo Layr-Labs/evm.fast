@@ -3,6 +3,8 @@ import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wg.CostBase
 import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.Band.Rules
+import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.MemSafe.CrhSmall
 
 /-!
 # Sp: the `payload_header` cost walk, kit
@@ -105,14 +107,17 @@ theorem cost_callT {f : MlS} {args : List (ExpHOL 64)} {B : Nat} (h : Shards.fin
     Cost σ guestCtx (callD f args) (1 + B + 0) :=
   cost_call (fun _ _ _ _ hl => Wire.calleeCost_guest (Wire.tbLe_of_eq h) _ _ _ _ hl) (by intro _ _ _ _ h; cases h)
 
-def cMz : Nat := 73786976294838206468
-def cKec : Nat := 680564733841876927387917816706275213341
+set_option cbv.maxSteps 4000000000
+set_option cbv.warning false
+
+def cMz : Nat := 9663676429
+def cKec : Nat := 3154393236879211233689
 
 theorem cost_memzero {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "memzero") args) (1 + cMz + 0) :=
-  cost_callT rfl
+  cost_call (Walk.hFind23_cost (f := nm "memzero") (B := cMz) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
 
 theorem cost_keccak {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "keccak256") args) (1 + cKec + 0) :=
-  cost_callT rfl
+  cost_call (Walk.hFind23_cost (f := nm "keccak256") (B := cKec) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
 
 theorem chS {P : State σ → Prop} {a e : ExpHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (.store a e) Q) : CH P (.store a e) Q 0 := ch_leaf h (cost_store _ _)
@@ -231,12 +236,17 @@ theorem ch_bmi (ha : ActOK a guestCtx) {Bbmi : Nat} (hBmi : Eb.HypBmiCost σ Bbm
   refine ⟨Γ, q, hGe, hq0, Eb.argsOK_cc rfl, Frames.jrNZ_congr rfl hj, ?_, q, hq0, hA, hpb callee, A, N, O, rfl, hN⟩
   exact he2
 
-def cCrh : Nat := 4083388403051261562445939004719277015092
-def cEer : Nat := 2535301201212775310152936980524
-theorem chCrh {P : State σ → Prop} {args : List (ExpHOL 64)} {Q : Option (PanSemResultExact 64) → State σ → Prop}
-    (h : HoareG σ guestCtx P (callD (nm "compute_requests_hash") args) Q) :
+def cCrh : Nat := InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB
+def cEer : Nat := 178263365989136152921909493781
+
+theorem chCrhSmall {P : State σ → Prop} {args : List (ExpHOL 64)}
+    {Q : Option (PanSemResultExact 64) → State σ → Prop}
+    (h : HoareG σ guestCtx P (callD (nm "compute_requests_hash") args) Q)
+    (hpre : ∀ (s : State σ), InCtx s guestCtx → P s → ∀ vs, evs s args = some vs →
+      ∃ A N O : BitVec 64, vs = [.val (.word A), .val (.word N), .val (.word O)] ∧ N.toNat ≤ 5) :
     CH P (callD (nm "compute_requests_hash") args) Q (1 + cCrh + 0) :=
-  ch_leaf h (cost_callT rfl)
+  ⟨h, Inv.costP_callD InitECandidate.Solver.MemSafe.CrhSmall.callee_cost
+    (fun s hs hp vs hvs _ => hpre s hs hp vs hvs)⟩
 
 theorem ch_exE {α : Type} {L : LocalsH → Prop} {E : α → Gam → Ptrs → Mem → LocalsH → Prop} {c : ProgHOL 64}
     {Q : Option (PanSemResultExact 64) → State σ → Prop} {B : Nat}

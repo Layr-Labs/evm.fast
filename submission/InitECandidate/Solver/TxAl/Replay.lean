@@ -1,5 +1,5 @@
 import InitECandidate.Solver.TxAl.Cost
-import InitECandidate.Solver.Bnm.Al3
+import InitECandidate.Solver.Bnm.TxPutFast
 import InitECandidate.Solver.Divm.MulmodReplay
 import InitECandidate.Solver.Tight.Replay
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
@@ -40,16 +40,23 @@ theorem ecr_cost {σ : Type} : CalleeCost σ guestCtx (nm "secp256k1_ecrecover")
 
 def state : TblState :=
   ThirdNamedCostReplay.replayNamed replayNames
-    (overrideCost (overrideCost (overrideCost InitECandidate.Solver.Walk.HChunk.hd22 (nm "secp256k1_recover") recP)
-      (nm "secp256k1_ecrecover") ecrP) (nm "tx_put_access_list")
-      (InitECandidate.Solver.Bnm.apPriceW InitECandidate.Solver.Bnm.outerPrice3))
+    (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
+      InitECandidate.Solver.Walk.HChunk.hd23I (nm "secp256k1_recover") recP)
+      (nm "secp256k1_ecrecover") ecrP)
+      (nm "tx_put_access_list") (InitECandidate.Solver.Bnm.apPriceW InitECandidate.Solver.Bnm.outerPrice3))
+      (nm "tx_put_blob_hashes") InitECandidate.Solver.Bnm.TxPutFast.tbhPrice)
+      (nm "tx_put_authorizations") InitECandidate.Solver.Bnm.TxPutFast.authPrice)
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
-    (overrideCost_sound (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Walk.HChunk.hd22_sound rec_cost)
-      ecr_cost) InitECandidate.Solver.Bnm.ap_cost3)
+    (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
+      InitECandidate.Solver.Walk.HChunk.hd23I_sound rec_cost)
+      ecr_cost)
+      InitECandidate.Solver.Bnm.ap_cost3)
+      InitECandidate.Solver.Bnm.TxPutFast.tx_put_blob_hashes_cost)
+      InitECandidate.Solver.Bnm.TxPutFast.tx_put_authorizations_cost)
 
-abbrev recoverPrice : Nat := 1346244939189304735540176367544218
+abbrev recoverPrice : Nat := 265267869851235379092291
 
 theorem recover_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "recover_sender_with_chain_id") recoverPrice :=
@@ -57,7 +64,7 @@ theorem recover_cost {σ : Type} :
 
 #print axioms recover_cost
 
-abbrev encodePrice : Nat := 224374156526062882894286432518153
+abbrev encodePrice : Nat := 38723405279484230322345
 
 theorem encode_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "encode_transaction") encodePrice :=

@@ -1,4 +1,7 @@
 import InitECandidate.Solver.Wit.WitG
+import InitECandidate.Solver.Wit.DecFast
+import InitECandidate.Solver.Walk.HP23B
+import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Tight.Find
 
 /-!
@@ -73,9 +76,9 @@ theorem code_wst : guestCode (nm "ws_storage_trie") = some (params_wst, wstBody,
 
 /-! ## The cost -/
 
-def bHtabGet : Nat := 18446744211148505127
-def bHtabSet : Nat := 36893490140283929150
-def wstB : Nat := 1 + bHtabGet + (max 0 0 + (1 + Band.dwtmB + ((1 + bHtabSet + 0) + 0)))
+def bHtabGet : Nat := 44023414832
+def bHtabSet : Nat := InitECandidate.Solver.Walk.hsP3
+def wstB : Nat := 1 + bHtabGet + (max 0 0 + (1 + DecFast.dwtmBFast + ((1 + bHtabSet + 0) + 0)))
 
 theorem wsW_congr {s t : State σ} (hm : t.memory = s.memory) (hp : ptrsOf t = ptrsOf s)
     (hg : t.globals.lookup (nm "ws") = s.globals.lookup (nm "ws")) (h : Band.WsW s) :
@@ -122,7 +125,7 @@ theorem wst_costP :
   -- `var m = htab_get(t, root)`: memory, allocator pointers and `ws` unchanged
   refine Band.costP_decCall (Pre := fun _ _ => True)
     (Inv.calleeCostP_of_calleeCost
-      (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_get") (B := bHtabGet) (by decide_cbv)))
+      (calleeCost_of_tbl (InitECandidate.Solver.Walk.HChunk.hd23B_sound (σ := σ)).1 rfl))
     (fun _ _ _ _ _ _ => trivial)
     ((ndb_mw guestCtx_code htab_get_mem).and ((ndb_ptrs guestCtx_code htab_get_mem).and
       (funSpec_gw (σ := σ) (X := guestCtx) (by rw [guestCtx_code]; exact ndb_gwClosed_ws)
@@ -140,7 +143,7 @@ theorem wst_costP :
   · exact hoare_ite (hoare_return fun _ _ _ _ _ h => by cases h)
       (hoare_skip fun t _ ht _ => by rw [ht.1]; exact j1)
   -- `var node = decode_witness_to_mpt(lds (ws + 0), root)`: `DwPre` from the witness fact
-  refine Band.costP_decCall Band.dwtm_costP ?_ (funSpec_true _) ?_
+  refine Band.costP_decCall DecFast.dwtm_costP_fast ?_ (funSpec_true _) ?_
   · rintro t _ ⟨jm, jp, jg⟩ vs3 hvs3 callee3
     obtain ⟨a1, vs', rfl, h1, h2⟩ := evs_cons_inv hvs3
     obtain ⟨a2, vs'', rfl, -, h3⟩ := evs_cons_inv h2
@@ -170,7 +173,7 @@ theorem wst_costP :
     exact Band.dwPre_of_wsW hW' hwE hnn a2
   · intro _ _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_seq (cost_call
-      (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_set") (B := bHtabSet) (by decide_cbv))
+      InitECandidate.Solver.Walk.hs_cost3
       (by intro _ _ _ _ h; cases h)) (cost_return _))
 
 /-- `ws_storage_trie`'s signature (`Sigs1`). -/

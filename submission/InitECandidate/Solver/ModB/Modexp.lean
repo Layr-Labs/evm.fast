@@ -1,5 +1,6 @@
 import InitECandidate.Solver.ModB.Hold
 import InitECandidate.Solver.Divm.BnModB
+import InitECandidate.Solver.Bnm.MulFast
 import InitECandidate.Solver.Spec.Rlp
 
 /-!
@@ -83,7 +84,7 @@ theorem lv_s256 {L : LF} {x : MlS} (hx : (x, s256) ∈ L) :
   cases hv
   exact ⟨N, rfl, by omega⟩
 
-abbrev mulP : Nat := 1180591621404606070883
+abbrev mulP : Nat := InitECandidate.Solver.Bnm.mulPriceFast
 abbrev modP : Nat := InitECandidate.Solver.Divm.bmPrice
 
 theorem modCall {L : LF} {u : MlS} {m : ExpHOL 64} {r : String} (hu : (u, isW) ∈ L)
@@ -106,10 +107,10 @@ abbrev iterP : Nat :=
 theorem iter_costLr : Inv.CostP σ guestCtx (Hold Lr) mxIter iterP := by
   unfold mxIter
   refine seqK (L := Lr) (cost_assign _ _ _) (by decide_cbv) ?_
-  refine seqK (L := Lr) (callC InitECandidate.Solver.Bnm.mul_cost _) (by decide_cbv) ?_
+  refine seqK (L := Lr) (callC InitECandidate.Solver.Bnm.mul_cost_fast _) (by decide_cbv) ?_
   refine seqKP (L := Lr) (modCall (u := nm "prod") (m := mx2n) (r := "r") (by simp [Lr]) (two_n (by simp [Lr]))) (by decide_cbv) ?_
   refine Inv.costP_ite (Inv.CostP.pre ?_ (fun s _ h => h.1)) (Inv.costP_of_cost cost_skip)
-  exact seqK (L := Lr) (callC InitECandidate.Solver.Bnm.mul_cost _) (by decide_cbv)
+  exact seqK (L := Lr) (callC InitECandidate.Solver.Bnm.mul_cost_fast _) (by decide_cbv)
     (modCall (u := nm "prod") (m := mx2n) (r := "r") (by simp [Lr]) (two_n (by simp [Lr])))
 
 theorem keep_gen {L : LF} {p : ProgHOL 64} (hk : keptBy L p = true) {s : PanSemStateFiniteExact 64 σ}
@@ -208,7 +209,7 @@ theorem tb_v {s : PanSemStateFiniteExact 64 σ} {L : LF} (hel : (nm "elen", smal
   exact hR a0 E rfl hE1 v rfl
 
 theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CostP σ guestCtx (Hold L0) mxBody (2 ^ 89) := by
+    Inv.CostP σ guestCtx (Hold L0) mxBody 610000000000000000000000 := by
   unfold mxBody mxN mxAllocs mxW mxT
   exact Inv.CostP.mono
     (decCallK (by decide_cbv) (tc (f := nm "heap_mark") (B := 0) (by decide_cbv))
@@ -246,7 +247,7 @@ def MxPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   smallNat 1024 vs[1]? ∧ smallNat 1024 vs[3]? ∧ smallNat 1024 vs[5]?
 
 theorem mx_callee (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre (2 ^ 89) := by
+    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre 610000000000000000000000 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hall⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_modexp hl

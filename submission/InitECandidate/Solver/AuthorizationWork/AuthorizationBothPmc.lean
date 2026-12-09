@@ -91,7 +91,8 @@ theorem preP_of_fl {M : Nat} {msg : BitVec 64} {s : State σ} (hP : FL M msg s) 
   exact ⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG,
     (ptrsOf_congr rfl).trans hp, argsOK_any (by simp [sg1]) rfl, msg, rfl, hfo⟩
 
-def pmcB (M Bop : Nat) : Nat := 1234345433667762577836499 + pcmB M Bop
+def pmcB (M Bop : Nat) : Nat :=
+  (1 + bALLOC) + (1 + bMZ) + (1 + CompactEntryCosts.bDEP) + 2 + pcmB M Bop
 
 def pbCall (M Bop : Nat) : Nat :=
   max (1 + CompactEntryCosts.bDEP + (max 0 0 + (1 + pcmB M Bop + 0))) (1 + AuthorizationBothEntry.pmB M Bop + 0)

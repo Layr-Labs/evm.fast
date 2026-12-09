@@ -1,4 +1,5 @@
-import InitECandidate.Solver.Band7.Loop
+import InitECandidate.Solver.Spec.Inv.CostI
+import InitECandidate.Solver.SourceCost.CounterLoops
 
 /-!
 # Constant-bound counter loops with a step `k`
@@ -18,6 +19,23 @@ open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
 variable {σ : Type} {X : Ctx 64}
+
+private theorem cond_var_const {s : PanSemStateFiniteExact 64 σ} {i : MlS} {c : BitVec 64}
+    (h : CondTrue s (.cmp .less (.var .local i) (.const c))) :
+    ∃ v : BitVec 64, s.locals.lookup i = some (.val (.word v)) ∧
+      Compiler.Encoders.Asm.wordCmpHOL .less v c = true := by
+  obtain ⟨w, hw, hne⟩ := h
+  simp only [evalHOLFinite, evalHOLExact] at hw
+  split at hw
+  · rename_i l r hl hr
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hr
+    subst hr
+    refine ⟨l, hl, ?_⟩
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hw
+    cases hc : Compiler.Encoders.Asm.wordCmpHOL .less l c
+    · rw [hc] at hw; simp at hw; exact absurd hw.symm hne
+    · rfl
+  · simp at hw
 
 theorem costP_while_inc_constK {I : PanSemStateFiniteExact 64 σ → Prop} {i : MlS} {c : BitVec 64} {k : Nat}
     {body : ProgHOL 64} {B : Nat} (hk1 : 1 ≤ k) (hc : c.toNat + k < 2 ^ 63)
@@ -42,8 +60,8 @@ theorem costP_while_inc_constK {I : PanSemStateFiniteExact 64 σ → Prop} {i : 
     simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hv
     subst hv
     simp only [Compiler.Encoders.Asm.wordCmpHOL, Compiler.Encoders.Asm.holAsmSignedLess] at hlt
-    have h1 : w.toNat < 2 ^ (64 - 1) := by norm_num; omega
-    have h2 : c.toNat < 2 ^ (64 - 1) := by norm_num; omega
+    have h1 : w.toNat < 2 ^ (64 - 1) := by show w.toNat < 2 ^ 63; omega
+    have h2 : c.toNat < 2 ^ (64 - 1) := by show c.toNat < 2 ^ 63; omega
     simp only [h1, h2, if_true, decide_eq_true_eq] at hlt
     exact hlt
   have hsucc : ∀ w : BitVec 64, w.toNat < c.toNat → (w + BitVec.ofNat 64 k).toNat = w.toNat + k := by

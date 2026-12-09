@@ -1,5 +1,7 @@
 import InitECandidate.Solver.Improvements.CompactEntryCosts
 import InitECandidate.Solver.AuthorizationWork.AuthorizationBothEntry
+import InitECandidate.Solver.Dst.Ds
+import InitECandidate.Solver.Dst.Inc
 
 /-!
 # Entry2: the conditional cost of `process_create_message` (band item #25)
@@ -29,12 +31,14 @@ variable {σ : Type}
 
 
 /-- `process_create_message`'s bound. -/
-def pcmB (M Bop : Nat) : Nat := 249727169716291947019190560497246 + AuthorizationBothEntry.pmB M Bop
+def pcmB (M Bop : Nat) : Nat :=
+  1 + (1 + Dst.bDS) + (1 + CompactEntryCosts.bMA) + (1 + Dst.bIN) + 1 + CompactEntryCosts.bK6 +
+    AuthorizationBothEntry.pmB M Bop
 
 def bk5 (M Bop : Nat) : Nat := 1 + AuthorizationBothEntry.pmB M Bop + CompactEntryCosts.bK6
-def bk4 (M Bop : Nat) : Nat := (1 + CompactEntryCosts.bINC + 0) + bk5 M Bop
+def bk4 (M Bop : Nat) : Nat := (1 + Dst.bIN + 0) + bk5 M Bop
 def bk3 (M Bop : Nat) : Nat := (1 + CompactEntryCosts.bMA + 0) + bk4 M Bop
-def bk2 (M Bop : Nat) : Nat := (1 + CompactEntryCosts.bDS + 0) + bk3 M Bop
+def bk2 (M Bop : Nat) : Nat := (1 + Dst.bDS + 0) + bk3 M Bop
 def bk0 (M Bop : Nat) : Nat := 1 + 0 + bk2 M Bop
 
 section main
@@ -63,8 +67,14 @@ theorem pcm_k4 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3 M msg tgt) pcmK4 (bk4 M Bop) :=
   Inv.costP_seq (R := J3 M msg tgt)
-    (Inv.costP_callD (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost CompactEntryCosts.cc_inc)
-      (fun _ _ _ _ _ _ => trivial))
+    (Inv.costP_callD (Dst.in_cost (σ := σ)) fun s _ hP vs hvs callee => by
+      obtain ⟨⟨Γ, p, hG, hp, hfo, hb⟩, -, hl2⟩ := hP
+      rw [evs_cons (ev_lv_eq hl2) evs_nil] at hvs
+      cases hvs
+      have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee) :=
+        (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG
+      exact ⟨Γ, p, hGe, (ptrsOf_congr rfl).trans hp, argsOK_sgB hb,
+        reqOK_jrs incCaps_g hGe (jrNZ_congr rfl hfo.2.2.2.2.1)⟩)
     (j3_call stSum_inc) (pcm_k5 M msg tgt hF hD0 hM hop)
 
 theorem pcm_k3 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
@@ -81,8 +91,12 @@ theorem pcm_k2 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3 M msg tgt) pcmK2 (bk2 M Bop) :=
   Inv.costP_seq (R := J3 M msg tgt)
-    (Inv.costP_callD (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost CompactEntryCosts.cc_ds)
-      (fun _ _ _ _ _ _ => trivial))
+    (Inv.costP_callD (Dst.ds_cost (sg := sgB [Hooks.gJn]) (Pre := fun _ _ _ => True)) fun s _ hP vs hvs callee => by
+      obtain ⟨⟨Γ, p, hG, hp, hfo, hb⟩, -, hl2⟩ := hP
+      rw [evs_cons (ev_lv_eq hl2) evs_nil] at hvs
+      cases hvs
+      exact ⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG,
+        (ptrsOf_congr rfl).trans hp, argsOK_sgB hb, trivial⟩)
     (j3_call stSum_ds) (pcm_k3 M msg tgt hF hD0 hM hop)
 
 theorem pcm_k1 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
@@ -136,7 +150,7 @@ theorem pcm_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M < 
   obtain rfl : A = .val (.word msg) := List.head_eq_of_cons_eq hvs
   refine (Inv.CostP.mono (pcm_body M msg hF hD0 hM hop) ?_) s hs
     ⟨⟨Γ, p, hG, hp, hfo⟩, by rw [hloc]; exact hlk⟩ hg
-  unfold bk0 bk2 bk3 bk4 bk5 pcmB CompactEntryCosts.bDS CompactEntryCosts.bMA CompactEntryCosts.bINC CompactEntryCosts.bK6
+  unfold bk0 bk2 bk3 bk4 bk5 pcmB
   omega
 
 end AuthorizationBothEntry2

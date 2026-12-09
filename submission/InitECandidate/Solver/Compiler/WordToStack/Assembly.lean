@@ -169,13 +169,13 @@ premises, same conclusion) under two extra hypotheses — the program has node c
 oracle can install has `wsize ≤ S` (`CodeBoundedW S source`) — with the extra stack clock
 bounded by
 
-  `extraClock ≤ (S + 1) * (source.clock - sourcePost.clock) + wsize program`.
+  `extraClock ≤ S * (source.clock - sourcePost.clock) + wsize program`.
 
 (The witnesses are `0` except `1` per executed `Raise` — a call to the raise stub, which
 ticks — and `1` per executed `ShareInst` — the stack `ShMemOp` ticks; `Seq`, `Loop` and calls
 add the witnesses of their parts, and the word tick of each loop iteration or call pays for the
 size `≤ S` of the body it enters.) In potential form, without subtraction:
-`extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize program`. -/
+`extraClock + S * sourcePost.clock ≤ S * source.clock + wsize program`. -/
 theorem compCorrect_bounded {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (S : Nat) :
     ∀ (program : WordLangProgHOL (BitVec width))
@@ -201,10 +201,11 @@ theorem compCorrect_bounded {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock ≤ (S + 1) * (source.clock - sourcePost.clock) + wsize program := by
+      extraClock ≤ S * (source.clock - sourcePost.clock) + wsize program := by
   intro program source k f frame sourcePost target result bs bsPost n nPost compiled lens h hs hc
   obtain ⟨e, t, r, run, rel, bound⟩ := simBAll ac S program source k f frame sourcePost target
     result bs bsPost n nPost compiled lens h hs hc
-  exact ⟨e, t, r, run, rel, bound_sub bound⟩
+  have hw := wsizeRes_le_wsize program result
+  exact ⟨e, t, r, run, rel, Nat.le_trans (bound_sub bound) (Nat.add_le_add_left hw _)⟩
 
 end InitECandidate.Solver.Compiler.WordToStack

@@ -6,10 +6,10 @@ open Flapjack
 
 /-- The baseline ROM (bootstrap, data initializer, literal image), claimed at a finite score. -/
 def submission : InitE.Submission :=
-  InitECandidate.Solver.Final.withScore InitE.baselineSubmission (.finite 808461765400461468341299606648458465377838798471314)
+  InitECandidate.Solver.Final.withScore InitE.baselineSubmission (.finite 46772377951868054651033284152545515228127696)
 
 /-- The certified step bound. -/
-def claimedScore : InitE.NatE := .finite 808461765400461468341299606648458465377838798471314
+def claimedScore : InitE.NatE := .finite 46772377951868054651033284152545515228127696
 
 theorem certificate : InitE.Certificate submission claimedScore :=
   InitECandidate.Solver.MemSafe.Init.certificate_lit

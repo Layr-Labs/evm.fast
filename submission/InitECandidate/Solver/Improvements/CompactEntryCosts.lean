@@ -4,6 +4,7 @@ import InitECandidate.Solver.Improvements.CompactCreateFinish
 import InitECandidate.Solver.Improvements.CompactChildEffects
 import InitECandidate.Solver.MemSafe.Entry2.Code
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # Entry2: table (all-states) costs and the plain parts of `process_create_message` /
@@ -32,7 +33,7 @@ def bDS : Nat := 3684109561598764693163469701540
 def bMA : Nat := 180388626655
 def bINC : Nat := 3684110178734588028891139455485
 def bCF : Nat := 3684110181888981266023753759974
-def bSR : Nat := 39614083470741462246123111552
+def bSR : Nat := 193690813375245713856
 
 theorem cc_ds : CalleeCost σ guestCtx (nm "destroy_storage") bDS :=
   InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
@@ -54,9 +55,9 @@ theorem cost_callD' {f : MlS} {B : Nat} (h : CalleeCost σ guestCtx f B) (args :
 
 /-- Bounds of the plain parts of `process_create_message`: the handler, the `then` branch, the
 continuation after `process_message`. -/
-def bHdl : Nat := 39614083470741462246123111555
-def bThn : Nat := 83664940336257047231931827161672
-def bK6 : Nat := 84932591005291632066092150627986
+def bHdl : Nat := bSR + 3
+def bThn : Nat := 1 + bCF + bHdl
+def bK6 : Nat := bThn + 1 + bSR
 
 theorem cost_hdl : Cost σ guestCtx pcmHandler bHdl := by
   unfold pcmHandler
@@ -85,12 +86,12 @@ theorem cost_k6 : Cost σ guestCtx pcmK6 bK6 := by
 
 def bALLOC : Nat := 2
 def bMZ : Nat := 73786976294838206468
-def bDEP : Nat := 1234271646670138932030001
+def bDEP : Nat := InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable
 
 theorem cc_alloc : CalleeCost σ guestCtx (nm "alloc") bALLOC := Wire.calleeCost_guest rfl
 theorem cc_mz : CalleeCost σ guestCtx (nm "memzero") bMZ := Wire.calleeCost_guest rfl
 theorem cc_dep : CalleeCost σ guestCtx (nm "account_deployable") bDEP :=
-  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  InitECandidate.Solver.Band3.GetAcctFast.account_deployable_cost
 theorem cc_fsgu : CalleeCost σ guestCtx (nm "frame_state_gas_used") 0 := Wire.calleeCost_guest rfl
 
 theorem cost_stores_dep : Cost σ guestCtx pmcStoresDep 0 := by

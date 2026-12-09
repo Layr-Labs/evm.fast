@@ -168,7 +168,8 @@ theorem cpt_c7 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 
     ex_get hex (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hnal)))
   have K : L2C E En S ak nv nkv w rp rl buf n CV := ⟨C0, hnal', hak, hnv, hnkv, fxs_get hfx hobj, fxs_get hfx hpp⟩
   unfold ptS59
-  refine cw_seqC (P1 := PA E (LE2 En nv nkv) S) ⟨Inv.costP_of_cost alLoop_cost, ?_⟩ ?_
+  refine cw_seqC (P1 := PA E (LE2 En nv nkv) S)
+    ⟨Inv.CostP.pre (alLoop_costP hP K) (fun s _ hpa => by rw [le2_zero_same hnk hni]; exact hpa), ?_⟩ ?_
   · refine hoare_pre (pt_loop2 hP K) ?_
     intro s _ hpa
     rw [le2_zero_same hnk hni]; exact hpa

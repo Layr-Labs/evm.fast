@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band6.UbC2
+import InitECandidate.Solver.Band6.UpsertFast
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.MemSafe.Bal.Ub8
 import InitECandidate.Solver.BalR.Rsw
@@ -35,13 +36,13 @@ def ubInnerRest : ProgHOL 64 :=
 theorem ubInner_eq : ubInner = .decCall (nm "pre_v") Bal.sh4 (nm "idx_start_storage")
     [.rfield 1 (lvv "s2"), .rfield 1 (lvv "e")] ubInnerRest := rfl
 
-def bIR : Nat := 1 + 0 + max (1 + 18446755068825833971 + 0) (1 + BalR.rswP + 0)
+def bIR : Nat := 1 + 0 + max (1 + bAswFast + 0) (1 + BalR.rswP + 0)
 
 set_option cbv.maxSteps 4000000000 in
-/-- `u256_eq` and `add_storage_write` from the walk table; `remove_storage_write` from `BalR.rsw_callee`. -/
+/-- `u256_eq` from the walk table; `add_storage_write` from `asw_cost_fast`; `remove_storage_write` from `BalR.rsw_callee`. -/
 theorem cost_ir : Cost σ guestCtx ubInnerRest bIR :=
   cost_dec (cost_decCall (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv))
-    (cost_ite (cost_call (Bh := 0) (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv))
+    (cost_ite (cost_call (Bh := 0) asw_cost_fast
         (by intro _ _ _ _ h; cases h))
       (cost_call (Bh := 0) BalR.rsw_callee (by intro _ _ _ _ h; cases h))))
 

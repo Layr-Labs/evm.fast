@@ -4,6 +4,7 @@ import InitECandidate.Solver.AuthorizationWork.AuthorizationBothDepth
 import InitECandidate.Solver.Improvements.EntryFreshCallees
 import InitECandidate.Solver.MemSafe.Entry.Steps3
 import InitECandidate.Solver.Band3.Core
+import InitECandidate.Solver.MemSafe.D0.ProCost
 
 /-!
 # Entry: the conditional cost of `process_message` (band item #24)
@@ -63,8 +64,8 @@ theorem d0Handler_nn (s : State σ) : (evaluateHOLFiniteState s d0Handler).1 ≠
 def bFO : Nat := 239807672958224171065
 def bD0 : Nat := AuthorizationBothProof.authorizationDepthPrice
 def bFS : Nat :=
-  7381444645217894246234287742780
-def bH : Nat := 39614083470741462246123111557
+  InitECandidate.Solver.MemSafe.D0.bFst
+def bH : Nat := CompactChildEffects.restorePrice + 5
 
 set_option cbv.maxSteps 4000000000 in
 theorem handler_cost : Cost σ guestCtx d0Handler bH :=
@@ -117,9 +118,13 @@ theorem k3_cost (hF : FHypsB σ) (hM : M < 2 ^ 64) {Bop : Nat}
     Inv.costP_seq (R := fun _ => True) rfCost (fun s _ _ _ _ => trivial)
       (Inv.costP_of_cost (cost_return _))
   have fsC : Inv.CostP σ guestCtx (PI M) (callD (nm "frame_start") []) (1 + bFS + 0) :=
-    Inv.costP_callD (Pre := fun _ _ => True)
-      (Inv.calleeCostP_of_calleeCost (BlsCompactStart.start_cost))
-      (fun _ _ _ _ _ _ => trivial)
+    Inv.costP_callD (Pre := fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧
+      ptrsOf s = some p ∧ ArgsOK guestC Γ p (sg0 [Hooks.gJn]).params vs ∧
+      PreInvX guestC tEV tCK GP GR M vs s Γ) (InitECandidate.Solver.MemSafe.D0.fst_cost (M := M))
+      (fun s hs hP vs hvs callee => by
+        obtain rfl := evs_zero hvs
+        obtain ⟨Γ, p, hG, hp, hpre⟩ := pi_entry hP callee
+        exact ⟨Γ, p, hG, hp, argsOK_any (by simp [sg0]) rfl, hpre⟩)
   have fsH : Hoare σ guestCtx (PI M) (callD (nm "frame_start") []) (PIQ M) :=
     hoare_PI_callD (fs_spec (FHypsB.preHyps hF) M) (fun u callee v st hP h => pi_fs hP h)
   have K3b := Inv.costP_seq (R := PI M) fsC fsH tailC

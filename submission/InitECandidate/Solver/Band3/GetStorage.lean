@@ -233,8 +233,7 @@ theorem gs_condCost
         ((Frames.ptrsOf_congr rfl).trans hcore.2.1) hfit
     -- `htab_set(lds (ts + 24), k, 1)`
     refine costP_seq_callD_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_set52
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "htab_set") (B := Wit.bHtabSet) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost InitECandidate.Solver.Walk.hs_cost3)
       (fun _ _ _ _ _ _ => trivial)
       (fun s hs0 Γ p hG _ hA vs hvs callee => ?_)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>

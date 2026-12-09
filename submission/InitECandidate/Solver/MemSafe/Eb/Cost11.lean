@@ -49,10 +49,22 @@ theorem cw_bmi {ea en eo : ExpHOL 64} {A N O : BitVec 64} {n Bb : Nat} (hc : Hyp
 
 theorem cw_crh {ea en eo : ExpHOL 64} {N O : BitVec 64} (hT : Tidy Z S) (hz : ∀ g ∈ Z, ¬ (tabW.contains g = true))
     (hA : ∀ s : State σ, PA E En S s → ∀ v, ev s ea = some v → ∃ d, v = .val (.word d))
-    (hN : ∀ s : State σ, PA E En S s → EvI s en (.val (.word N))) (hNb : N.toNat < 2 ^ 20)
+    (hN : ∀ s : State σ, PA E En S s → EvI s en (.val (.word N))) (hNb : N.toNat ≤ 5)
     (hO : ∀ s : State σ, PA E En S s → EvI s eo (.val (.word O))) (hfb : S (Fct.fbuf O 32)) :
-    CW (PA E En S) (callD (nm "compute_requests_hash") [ea, en, eo]) (1 + cCrh + 0) (fun r t => r = none ∧ PA E En S t) :=
-  cw_hn (hn_crh hT hz hA hN hNb hO hfb) (costU cc_cCrh)
+    CW (PA E En S) (callD (nm "compute_requests_hash") [ea, en, eo]) (1 + cCrh + 0) (fun r t => r = none ∧ PA E En S t) := by
+  refine cw_hn (hn_crh hT hz hA hN (by omega) hO hfb) (Inv.costP_callD CrhSmall.callee_cost ?_)
+  intro s _ hp vs hvs _
+  obtain ⟨v0, vs1, rfl, h0, hvs1⟩ := evs_cons_inv hvs
+  obtain ⟨v1, vs2, rfl, h1, hvs2⟩ := evs_cons_inv hvs1
+  obtain ⟨v2, vs3, rfl, h2, hvs3⟩ := evs_cons_inv hvs2
+  rw [evs_nil] at hvs3
+  cases hvs3
+  obtain ⟨A, rfl⟩ := hA s hp v0 h0
+  have h1' := hN s hp v1 h1
+  have h2' := hO s hp v2 h2
+  subst h1'
+  subst h2'
+  exact ⟨A, N, O, rfl, hNb⟩
 
 theorem cw_keccak {ea eb eo : ExpHOL 64} {O : BitVec 64} (hT : Tidy Z S) (hz : ∀ g ∈ Z, ¬ (tabW.contains g = true))
     (hO : ∀ s : State σ, PA E En S s → EvI s eo (.val (.word O))) (hfb : S (Fct.fbuf O 32)) :

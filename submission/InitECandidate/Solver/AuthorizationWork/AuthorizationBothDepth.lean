@@ -27,7 +27,7 @@ private abbrev restPrice : Nat := 2468543293416642382612689
 
 def authorizationDepthPrice : Nat := (1 + authorizationDelegationPrice + 1) + restPrice
 
-example : authorizationDepthPrice = 6513736931503310539235417871852 := by
+example : authorizationDepthPrice = 5219509459172503228555391620588 := by
   decide +kernel
 
 private theorem authorizationBranch_cost {tE : Nat} (hTE : TeHook σ tE)

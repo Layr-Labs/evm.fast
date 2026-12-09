@@ -62,7 +62,7 @@ def prefixBody : ProgHOL 64 :=
   .dec AcceptedBalEncodeCore.bP .one (.op .add [AcceptedIvvhCalleeCore.lv AcceptedBalEncodeCore.bDst, AcceptedIvvhCalleeCore.cw 9]) writerStage
 theorem body_identity : AcceptedBalEncodeCore.balBody = prefixBody := by rfl
 
-def keysB : Nat := 1 + AcceptedBalEncodeCore.cK + FourthBalEncodeContinuation.storageCost
+def keysB : Nat := 1 + InitECandidate.Solver.Bnm.sortedKeys32PriceFast + FourthBalEncodeContinuation.storageCost
 def markB : Nat := 1 + 0 + keysB
 def prefixB : Nat := 1 + AcceptedBalEncodeCore.cB + markB
 
@@ -86,7 +86,7 @@ theorem input_restore {a : AwE σ} (hK : AwOK a) {s st : State σ} {x : MlS} {va
 theorem keys_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
     (hcost : AcceptedBalEncodeCore.CalleeCosts σ guestCtx) :
     Inv.CostP σ guestCtx (ScReady a) keysStage keysB := by
-  refine InitECandidate.Solver.Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcost.sorted_keys32)
+  refine InitECandidate.Solver.Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) InitECandidate.Solver.Bnm.sorted_keys32_cost_fast)
     (by intros; trivial) hc.sortedKeys ?_
   intro s hs hp vs hvs callee value st hR hctx hshape
   obtain ⟨hinv, sc, tmp, hsc, htmp, hfit⟩ := hp
@@ -102,7 +102,7 @@ theorem keys_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
   have hret := (hR hinvEntry hpre value rfl).2
   obtain ⟨O, N, rfl, hO, hN⟩ := hret
   have hcount := FourthEncoderKeysFacts.keysRet_count hK hO (N := N) (fun hs => (hN hs).2)
-  refine (FourthBalEncodeContinuation.storage_cost guestCtx_bounded hcost).pre fun t ht heq => ?_
+  refine (FourthBalEncodeContinuation.storage_cost hcost).pre fun t ht heq => ?_
   subst t
   refine ⟨O, N, ?_, fun hsign => Nat.le_trans (hcount hsign) (by decide)⟩
   simp [setVarHOLFinite, FUPDATE]
@@ -204,8 +204,7 @@ theorem body_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
 
 theorem prefixB_eq : prefixB = FourthBalEncodeContinuation.boundedCost := by
   unfold prefixB markB keysB FourthBalEncodeContinuation.boundedCost
-    FourthBalEncodeContinuation.storageCost AcceptedBalEncodeCore.tailB AcceptedBalEncodeCore.keysCost AcceptedBalEncodeCore.wrapCost
-  decide
+  omega
 
 #print axioms keys_stage_cost
 #print axioms load_stage_cost

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Band3.GetAcctFast
 import InitECandidate.Solver.MemSafe.Puc.Final
 import InitECandidate.Solver.MemSafe.PtC.K3
 
@@ -25,10 +26,10 @@ open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 30000002`. -/
-def bPmcP : Nat := 3899794055570870870635365626588962925
+def bPmcP : Nat := 41853367582446815172701158901982
 
 /-- Walk-table overrides of table entries. -/
-def ovP : List (MlS × Nat) := [(nm "ext_code_of", 617135823335591304542106)]
+def ovP : List (MlS × Nat) := [(nm "ext_code_of", InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf)]
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_unchecked_system_transaction`. -/
 def tblP (f : MlS) : Nat :=
@@ -80,14 +81,14 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
   | some C =>
     have : tblP f = C := by simp [tblP, hB, ho]
     rw [this]
-    have hf' : f = nm "ext_code_of" ∧ C = 617135823335591304542106 := by
+    have hf' : f = nm "ext_code_of" ∧ C = InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf := by
       unfold ovP at ho
       simp only [List.lookup_cons, List.lookup_nil] at ho
       split at ho
       · rename_i h; exact ⟨beq_iff_eq.mp h, (Option.some.inj ho).symm⟩
       · cases ho
     obtain ⟨rfl, rfl⟩ := hf'
-    exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv))
+    exact Inv.calleeCostP_of_calleeCost InitECandidate.Solver.Band3.GetAcctFast.ext_code_of_cost
   | none =>
   have : tblP f = B := by simp [tblP, hB, ho]
   rw [this]

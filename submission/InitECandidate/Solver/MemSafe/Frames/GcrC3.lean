@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Frames.GcrC2
 import InitECandidate.Solver.Walk.H23A
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-! # `generic_create` paired: the body walk with `increment_nonce` / `start_child` under `G` -/
 
@@ -29,16 +30,19 @@ structure GcrCosts (σ : Type) (X : Ctx 64) (H : Hooks σ) (M : Nat) (gwS : List
     (fun _ s _ => JrNZ s) Binc
   sc : CondCost σ X guestC H (nm "start_child") (sgSC gwS)
     (PreSCX guestC guestSt tEV tCK M NewPreG XPG) Bsc
+  dep : CalleeCost σ X (nm "account_deployable") InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable
+  al : CalleeCost σ X (nm "is_account_alive") InitECandidate.Solver.Band3.GetAcctFast.pIsAcctAlive
+  ga : CalleeCost σ X (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
 
 def bMarksG (Bsc : Nat) : Nat := 1 + 0 + (1 + 0 + (1 + 9663676434 + ((1 + Bsc + 0) + 0)))
 def bTailG (Binc Bsc : Nat) : Nat := 0 + ((1 + Binc + 0) + bMarksG Bsc)
 def bUndepG (Binc : Nat) : Nat := (1 + Binc + 0) + (0 + (max 2 0 + 9663676434))
 def bGasG (Binc Bsc : Nat) : Nat :=
-  0 + (1 + 1234271646670138932030001 + (max (bUndepG Binc) 0 + bTailG Binc Bsc))
+  0 + (1 + InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable + (max (bUndepG Binc) 0 + bTailG Binc Bsc))
 def bAliveG (Binc Bsc : Nat) : Nat :=
-  (1 + 180388626655 + 0) + (1 + 617135823335249854641654 + (max (0 + 2) 0 + bGasG Binc Bsc))
+  (1 + 180388626655 + 0) + (1 + InitECandidate.Solver.Band3.GetAcctFast.pIsAcctAlive + (max (0 + 2) 0 + bGasG Binc Bsc))
 def bAcctG (Binc Bsc : Nat) : Nat :=
-  1 + 617135823335240190965227 + (1 + 0 + (max 9663676434 0 + bAliveG Binc Bsc))
+  1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + (1 + 0 + (max 9663676434 0 + bAliveG Binc Bsc))
 def bBodyG (Binc Bsc : Nat) : Nat :=
   max 0 0 + ((1 + 9663676433 + 0) + bAcctG Binc Bsc)
 
@@ -315,7 +319,7 @@ theorem hc_gas {sa ca mz nac : BitVec 64} {u : State σ}
   rw [Nat.zero_add] at hu3
   have L3 : ∀ x, x ≠ nm "create_gas" → x ≠ nm "gl" → u3.locals.lookup x = s.locals.lookup x :=
     fun x h1 h2 => by rw [hl3]; exact L2 x h1 h2
-  refine hc_acctDC hD hfs hKc.dep hKc.depF (hCc.F (B := 1234271646670138932030001) (by decide_cbv)) (b := ca) (by simp) hu3
+  refine hc_acctDC hD hfs hKc.dep hKc.depF hCc.dep (b := ca) (by simp) hu3
     ((L3 _ (by decide) (by decide)).trans lca) fun v st hst => ?_
   set u4 := setVarHOLFinite (nm "deployable") v { st with locals := u3.locals } with hu4d
   have L4 : ∀ x, x ≠ nm "deployable" → u4.locals.lookup x = u3.locals.lookup x :=
@@ -358,7 +362,7 @@ theorem hc_alive {sa ca mz : BitVec 64} {u : State σ}
   refine hc_pt fun u1 h => ?_
   rcases h with ⟨-, hu1, hl1⟩ | ⟨h0, -⟩
   swap; · exact absurd rfl h0
-  refine hc_acctDC hD hfs hKc.al hKc.alF (hCc.F (B := 617135823335249854641654) (by decide_cbv)) (b := ca) (by simp) hu1 (by rw [hl1]; exact lca)
+  refine hc_acctDC hD hfs hKc.al hKc.alF hCc.al (b := ca) (by simp) hu1 (by rw [hl1]; exact lca)
     fun v st hst => ?_
   refine hc_dec fun s _ hs vn hvn _ => ?_
   rw [hs] at hvn ⊢
@@ -448,7 +452,7 @@ theorem hc_acct {ca mz : BitVec 64} {u : State σ} (hu : KG H gw Γ0 s0 p0 fs e 
     fun x hx => lk_set_ne _ _ (Ne.symm hx)
   have lsa1 : u1.locals.lookup (nm "sender_address") = some (.val (.word sa)) := lk_set_self _ _ _
   refine hc_pre (P := fun t => t = u1) ?_ (fun _ _ h => h)
-  refine hc_acctDC hD hfs hKc.ga hKc.gaF (hCc.F (B := 617135823335240190965227) (by decide_cbv)) (b := sa) (by simp) hu1 lsa1 fun v st hst => ?_
+  refine hc_acctDC hD hfs hKc.ga hKc.gaF hCc.ga (b := sa) (by simp) hu1 lsa1 fun v st hst => ?_
   have hu2 : KG H gw Γ0 s0 p0 fs e [sa, ca] 0
       (setVarHOLFinite (nm "sender") v { st with locals := u1.locals }) :=
     kg_locF hH _ _ (kg_locF hH _ _ hst)

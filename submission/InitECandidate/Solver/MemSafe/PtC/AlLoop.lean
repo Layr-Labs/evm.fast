@@ -1,6 +1,7 @@
-import InitECandidate.Solver.Bnm.Rule
+import InitECandidate.Solver.Bnm.HitDiv
 import InitECandidate.Solver.SortAddr.Hit
 import InitECandidate.Solver.MemSafe.PtC.K2
+import InitECandidate.Solver.MemSafe.Ptx.PtL15
 import InitECandidate.Solver.KeyL.Ins
 
 /-!
@@ -64,21 +65,70 @@ theorem c213 : Cost σ guestCtx ptS213 32778 :=
       ptS213 [] 32778 (by decide_cbv))
     (fun _ _ _ f hf => by simp at hf))
 
-theorem c212 : Cost σ guestCtx ptS212 ((2 ^ 35 + 9) * (32778 + 1)) :=
-  InitECandidate.Solver.Bnm.cost_while_hit (base := nm "al_keys") (i := nm "k") (k := 52)
+theorem c212 : Cost σ guestCtx ptS212 (((2 ^ 35 + 8) / 52 + 2) * (32778 + 1)) :=
+  InitECandidate.Solver.Bnm.cost_while_hit_div (base := nm "al_keys") (i := nm "k") (k := 52)
     (by decide) (by decide) c213 al_hits (by decide_cbv) (by decide_cbv)
 
 theorem c208 : Cost σ guestCtx ptS208 alBodyPrice :=
   cost_dec (cost_dec (cost_dec (cost_seq c212 (cost_assign _ _ _))))
 
-theorem alLoop_cost : Cost σ guestCtx ptS61 (cbd ptS61) := by
+theorem nalOK_le_cap {E : PtE σ} (hP : PtPre E) {nv : BitVec 64} (h : NalOK E nv) :
+    nv.toNat ≤ 10485760 := by
+  rcases h with rfl | rfl
+  · simp
+  · obtain ⟨o, ho, hb, ht, hw⟩ := txw_entry hP
+    have hsub := hw.2.2.2.1
+    have e27 : Hooks.txF E.s0.memory o 27 = cnt0 E := by unfold Hooks.txF cnt0 Obj.cell; rw [hb]
+    rw [e27] at hsub
+    rcases hsub with h0 | ⟨x, hx, -, hxt, hsz, -⟩
+    · omega
+    · obtain ⟨p, -, hord, hL, -⟩ := hP.hG
+      have hl := (hL.1 x hx).2.2.2.2
+      have hreg : (Types.guestC.ty x.ty).region = .heap := by rw [hxt]; decide
+      rw [hreg] at hl
+      have := hord.2.1
+      have hhe : heapEnd = 2952790016 := rfl
+      unfold Region.Live heapBase at hl
+      omega
+
+theorem alLoop_costP {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w : BitVec 64} {rp rl : BitVec 64} {buf n : Nat}
+    {CV : List (BitVec 64)} (hP : PtPreX E) (K : L2C E En0 S ak nv nkv w rp rl buf n CV) :
+    Inv.CostP σ guestCtx (PA E (LE2 En0 0 0) S) ptS61 (cbd ptS61) := by
   rw [cbdAlLoop]
   unfold ptS61 alLoopPrice
+  have hnv_le : nv.toNat ≤ 10485760 := nalOK_le_cap hP.toPtPre K.hnv
+  have e_nal : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "nal") = some (.val (.word nv)) := by
+    intro iv kv; unfold LE2; simp (config := {decide := true}) [Env.set]; exact K.hnal
+  have e_i : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "i") = some (.val (.word iv)) := by
+    intro iv kv; unfold LE2; simp (config := {decide := true}) [Env.set]
   have hs : Steps σ (nm "i") (· + 1) ptS208 := by
     have h := stepsB_sound (σ := σ) (nm "i") true ptS208 (by decide_cbv)
     simpa [stepFun] using h
-  exact cost_while_inc_less c208 hs
+  let mu : State σ → Nat := fun s => 10485760 -
+    match s.locals.lookup (nm "i") with
+    | some (.val (.word w)) => w.toNat
+    | _ => 0
+  refine Inv.CostP.pre (Inv.costP_while (I := I2 E En0 S nv) mu 10485760
+    (fun s h => i2_clk s h) (fun _ => rfl) (Inv.costP_of_cost c208) ?_ ?_ ?_) ?_
+  · intro s hs' ⟨⟨iv, kv, hle, hkv, hpa⟩, hc⟩ hgood _
+    have hlt := cond_lt_true (hpa.2 _ _ (e_i iv kv)) (hpa.2 _ _ (e_nal iv kv)) (by omega) (by omega) hc
+    exact (l2_outer_step hP K iv kv hlt hkv s hs' hpa hgood).2
+  · intro _ _ _ _
+    exact Nat.sub_le _ _
+  · intro k s hs' ⟨⟨iv, kv, hle, hkv, hpa⟩, hc, hmu⟩ _ htr
+    have hlt := cond_lt_true (hpa.2 _ _ (e_i iv kv)) (hpa.2 _ _ (e_nal iv kv)) (by omega) (by omega) hc
+    have hi0 : s.locals.lookup (nm "i") = some (.val (.word iv)) := hpa.2 _ _ (e_i iv kv)
+    have hi1 : (evaluateHOLFiniteState s ptS208).2.locals.lookup (nm "i") = some (.val (.word (iv + 1))) :=
+      hs s iv hi0 htr
+    have hip1 : (iv + 1).toNat = iv.toNat + 1 := by rw [BitVec.toNat_add]; simp; omega
+    have hmu' : 10485760 - iv.toNat = k := by simpa only [mu, hi0] using hmu
+    show 10485760 - (match (evaluateHOLFiniteState s ptS208).2.locals.lookup (nm "i") with
+      | some (.val (.word w)) => w.toNat
+      | _ => 0) < k
+    rw [hi1]; dsimp only; rw [hip1]; omega
+  · intro s _ hpa
+    exact ⟨0, 0, by simp, by simp [nsS], hpa⟩
 
-#print axioms alLoop_cost
+#print axioms alLoop_costP
 
 end InitECandidate.Solver.MemSafe.PtC

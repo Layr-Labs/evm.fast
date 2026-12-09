@@ -1,9 +1,11 @@
 import InitECandidate.Solver.MemSafe.BalCost.Suffix
 import InitECandidate.Solver.MemSafe.BalEnc.Bbl4
+import InitECandidate.Solver.Walk.HFind23
 set_option autoImplicit false
 set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 set_option cbv.maxSteps 4000000000
+set_option cbv.warning false
 open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (MlS ProgHOL ExpHOL ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
@@ -13,9 +15,9 @@ open InitECandidate.Solver.MemSafe.BalCost.Loop InitECandidate.Solver.MemSafe.Ba
 namespace InitECandidate.Solver.MemSafe.BalCost.Phase2
 variable {σ : Type}
 def keysName : MlS := Basis.Pure.MlString.ofString "htab_keys"
-def keysB : Nat := 1361129467683753854037965870464168361993
-theorem keys_cost : CalleeCost σ guestCtx keysName keysB := by
-  exact Wire.calleeCost_guest (by rfl)
+def keysB : Nat := 178263365933795920700780838930
+theorem keys_cost : CalleeCost σ guestCtx keysName keysB :=
+  Walk.hFind23_cost (f := keysName) (B := keysB) (by decide_cbv)
 
 theorem keys_count {a : AwE σ} (hK : AwOK a) {v : ValueHOL 64}
     (h : KeysRetM 24 a v) :

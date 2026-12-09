@@ -58,7 +58,7 @@ theorem cbk_218 : cbd ptS218 = 0 := by
   try simp only [callD, cbd, cbk_219]
   try decide_cbv
 
-theorem cbk_217 : cbd ptS217 = 137438953509 := by
+theorem cbk_217 : cbd ptS217 = 9663676430 := by
   unfold ptS217
   try simp only [callD, cbd]
   decide +kernel
@@ -68,12 +68,12 @@ theorem cbk_216 : cbd ptS216 = 0 := by
   try simp only [callD, cbd]
   try decide_cbv
 
-theorem cbk_215 : cbd ptS215 = 137438953509 := by
+theorem cbk_215 : cbd ptS215 = 9663676430 := by
   unfold ptS215
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_214 : cbd ptS214 = 137438953509 := by
+theorem cbk_214 : cbd ptS214 = 9663676430 := by
   unfold ptS214
   try simp only [callD, cbd, cbk_216, cbk_217]
   try decide_cbv

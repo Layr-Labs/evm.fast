@@ -75,7 +75,7 @@ def tbX (f : MlS) : Option Nat :=
 
 /-- The cost bound of a callee. -/
 def tb (f : MlS) : Nat :=
-  if f = nm "mpt_set" then msPriceAt InsW.priceW
+  if f = nm "mpt_set" then InsW.msPriceW
   else if f = nm "mpt_root" then Band2.mrB
   else if f = nm "mpt_from_witness" then Band2.mfwB
   else (tbX f).getD 0

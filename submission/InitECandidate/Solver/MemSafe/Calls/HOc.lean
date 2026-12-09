@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Calls.HK2
 import InitECandidate.Solver.MemSafe.Calls.OpCall
 import InitECandidate.Solver.Walk.H23A
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-! # `op_call` under `G`, paired (`HC`): `generic_call` priced by its conditional cost -/
 
@@ -32,12 +33,12 @@ def bTailO : Nat := max (1 + 0 + 0) 0 + 0
 def bGcO (Bgc : Nat) : Nat := 1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 + (1 + Bgc + 0))))
 def bInsO : Nat :=
   (1 + 9663676433 + 0) + ((1 + 9663676433 + 0) + (0 + (0 + max ((1 + 1 + 0) + 0) 0)))
-def bK5 (Bgc : Nat) : Nat := 1 + 617135823335240190965227 + (1 + 0 + (max bInsO (bGcO Bgc) + bTailO))
+def bK5 (Bgc : Nat) : Nat := 1 + Band3.GetAcctFast.pGetAcct + (1 + 0 + (max bInsO (bGcO Bgc) + bTailO))
 def bK4 (Bgc : Nat) : Nat :=
   1 + 0 + (1 + 4 + ((1 + 0 + 0) + (0 + ((1 + 19327352863 + 0) + (0 + bK5 Bgc)))))
-def bK3 (Bgc : Nat) : Nat := 1 + 617135823335591304542106 +
-  (max (1 + 617135823335249854641654 + max (0 + ((1 + 1 + 0) + 0)) 0) 0 + bK4 Bgc)
-def bK2 (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + 617135823335644991633375 +
+def bK3 (Bgc : Nat) : Nat := 1 + Band3.GetAcctFast.pExtCodeOf +
+  (max (1 + Band3.GetAcctFast.pIsAcctAlive + max (0 + ((1 + 1 + 0) + 0)) 0) 0 + bK4 Bgc)
+def bK2 (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + Band3.GetAcctFast.pCalcDelegCost +
   (max ((1 + 0 + 0) + ((1 + 180388626655 + 0) + 0)) 0 + bK3 Bgc))
 def bK1 (Bgc : Nat) : Nat :=
   1 + 42 + (1 + 44023414833 + (max 0 0 + (max 0 0 + (1 + 0 + ((1 + 0 + 0) + bK2 Bgc)))))
@@ -249,7 +250,7 @@ theorem hoc_k5 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
     HC σ guestCtx (fun t => t = u0) ocK5 (QCall Γ0 s0) (bK5 Bgc) := by
   unfold bK5
   unfold ocK5
-  refine hcq_tab (hcf := Walk.hFind23_cost (B := 617135823335240190965227) (by decide_cbv)) hfs ha0 (fun g h => h) ga_mem ga_fp callE_ga (funSpec_true _) hu ?_
+  refine hcq_tab (hcf := Band3.GetAcctFast.get_account_cost) hfs ha0 (fun g h => h) ga_mem ga_fp callE_ga (funSpec_true _) hu ?_
     fun vs hvs callee v st hk1 hkE hk112 _ _ => ?_
   · intro vs hvs Γ1 p1 hrun hch hE _
     obtain ⟨x1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
@@ -465,7 +466,7 @@ theorem hoc_k3 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
     HC σ guestCtx (fun t => t = u0) ocK3 (QCall Γ0 s0) (bK3 Bgc) := by
   unfold bK3
   unfold ocK3
-  refine hcq_eco (hcf := Walk.hFind23_cost (B := 617135823335591304542106) (by decide_cbv)) hCH.eco hfs ha0 hu (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
+  refine hcq_eco (hcf := Band3.GetAcctFast.ext_code_of_cost) hCH.eco hfs ha0 hu (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
   have hL1 := la_set (s := { st with locals := u0.locals }) hL (nm "code") (wv [C0, C1])
   refine hc_dec fun s _ hs v hv _ => ?_
   subst s
@@ -497,7 +498,7 @@ theorem hoc_k3 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
     refine hc_pre (P := fun t => t = u2) ?_ (fun t _ h => h.1)
     unfold ocAlive
     refine hc_decCall (Pre := fun _ _ => True) (FunSpec.and (sumSpecA_relX (tabJL_guestR _ _ _ alive_mem)) alive_fp)
-      (Inv.calleeCostP_of_calleeCost (Walk.hFind23_cost (B := 617135823335249854641654) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost Band3.GetAcctFast.is_account_alive_cost)
       (fun _ _ _ _ _ _ => trivial) ?_ ?_
     · intro s _ hs vs hvs callee va st3 ⟨hR, hfk⟩ _ _
       subst s
@@ -625,7 +626,7 @@ theorem hoc_k2 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   · exact absurd rfl h'
   have hL1 : LocsAre t1.locals xs := by rw [hl1]; exact hL
   -- `dl = calculate_delegation_cost(to)`
-  refine hcq_dlg (hcf := Walk.hFind23_cost (B := 617135823335644991633375) (by decide_cbv)) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
+  refine hcq_dlg (hcf := Band3.GetAcctFast.calculate_delegation_cost_cost) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
     fun a b cc st hk2 hab hkE2 hk112 => ?_
   have hS2 : Slots e st.memory u0.memory := by
     intro k hk

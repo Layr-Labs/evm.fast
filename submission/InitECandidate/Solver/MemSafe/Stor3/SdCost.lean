@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Stor3.Final
 import InitECandidate.Solver.Dst.Me
 import InitECandidate.Solver.MemSafe.Frames.HC
 import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # `op_selfdestruct` under `G`: the cost
@@ -65,6 +66,13 @@ theorem hcA {P : State σ → Prop} {Q : Option (PanSemResultExact 64) → State
     (hs : (Walk.hFind23 f).isSome = true) :
     HC σ guestCtx P (.call (some (some (.local, x), none)) f args) Q (1 + (Walk.hFind23 f).getD 0 + 0) :=
   hc_cost h (cost_call (tcost f hs) (fun _ _ _ _ h => by cases h))
+
+theorem hcA_cc {P : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {f x : MlS}
+    {args : List (ExpHOL 64)} {B : Nat}
+    (h : HoareG σ guestCtx P (.call (some (some (.local, x), none)) f args) Q)
+    (hcc : CalleeCost σ guestCtx f B) :
+    HC σ guestCtx P (.call (some (some (.local, x), none)) f args) Q (1 + B + 0) :=
+  hc_cost h (cost_call hcc (fun _ _ _ _ h => by cases h))
 
 section twins
 variable {X : Ctx 64} {E : GEnv} {K : Nat → State σ → Prop}
@@ -235,13 +243,13 @@ def bSdG : Nat :=
             (max 0 0 +
               (1 + (Walk.hFind23 (nm "charge_gas")).getD 0 + 0 +
                 (max (1 + (Walk.hFind23 (nm "warm_address")).getD 0 + 0) 0 +
-                  (1 + (Walk.hFind23 (nm "is_account_alive")).getD 0 +
-                    (1 + (Walk.hFind23 (nm "get_account")).getD 0 +
+                  (1 + Band3.GetAcctFast.pIsAcctAlive +
+                    (1 + Band3.GetAcctFast.pGetAcct +
                       (1 + (Walk.hFind23 (nm "u256_is_zero")).getD 0 +
                         (max (0 + 0) 0 +
                           (1 + (Walk.hFind23 (nm "charge_gas")).getD 0 + 0 +
                             (1 + (Walk.hFind23 (nm "charge_state_gas")).getD 0 + 0 +
-                              (1 + (Walk.hFind23 (nm "get_account")).getD 0 + 0 +
+                              (1 + Band3.GetAcctFast.pGetAcct + 0 +
                                 (1 + Dst.bME + 0 +
                                   (1 + (Walk.hFind23 (nm "memeq")).getD 0 +
                                     (max (1 + (Walk.hFind23 (nm "emit_transfer_log")).getD 0 + 0) 0 +
@@ -325,13 +333,13 @@ theorem sd_hc (hEtl : EtlStep σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (fs : 
     have hu9 : K2 (GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u8 pd fs) (bd true)
         (setVarHOLFinite (nm "originator") (.val (.word T)) u8) := K2_mk (kok_loc hK' hk0' _)
     -- alive = is_account_alive(beneficiary)
-    rfn hcl_decCallS2 (tcost _ (by decide_cbv)) (E := iaE) (args := [lv (nm "beneficiary")]) (tabJL_guestR _ _ _ ia_mem) ia_fp' hfs iaE_ok (fun g h => h) hu9
+    rfn hcl_decCallS2 Band3.GetAcctFast.is_account_alive_cost (E := iaE) (args := [lv (nm "beneficiary")]) (tabJL_guestR _ _ _ ia_mem) ia_fp' hfs iaE_ok (fun g h => h) hu9
       (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK9.1 hvs (addr_bufOK hfs hrun hch)) ?_
     intro t4 ht4 hloc4 alive hsh4
     have LK4 : LkBO e T (setVarHOLFinite (nm "alive") alive t4).locals :=
       lkBO_set (by decide) (by decide) _ _ (lkBO_loc hloc4 LK9)
     -- oa = get_account(originator)
-    rfn hcl_decCallS2 (tcost _ (by decide_cbv)) (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp hfs opsBE_ga (fun g h => h)
+    rfn hcl_decCallS2 Band3.GetAcctFast.get_account_cost (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp hfs opsBE_ga (fun g h => h)
       (kok_loc hK2 ht4 _)
       (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK4.2 hvs (bufOK_runT hGd hrun hBuf)) ?_
     intro t5 ht5 hloc5 oa hsh5
@@ -373,9 +381,9 @@ theorem sd_hc (hEtl : EtlStep σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (fs : 
             ∀ y, y ≠ nm "oa" → t.locals.lookup y = u11.locals.lookup y) ∧
         ∀ r, ro = some r → ¬ Abortive r →
           K2 (GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u8 pd fs) (rbd r) t)
-      (hcA (hl_callAsgS2 (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp
+      (hcA_cc (hl_callAsgS2 (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp
         hfs opsBE_ga (fun g h => h) hu11
-        (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK11.2 hvs (bufOK_runT hGd hrun hBuf))) (by decide_cbv))
+        (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK11.2 hvs (bufOK_runT hGd hrun hBuf))) Band3.GetAcctFast.get_account_cost)
       (fun r t _ hr _ h => ⟨fun h0 => absurd h0 hr, h.2⟩) (hc_pt fun u hu => ?_)
     obtain ⟨hKu12, voa, hvoa, hy⟩ := hu.1 rfl
     have LK12 : LkBO e T u.locals :=

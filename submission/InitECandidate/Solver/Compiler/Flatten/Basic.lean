@@ -41,18 +41,19 @@ set_option autoImplicit false
 introduce no additional Lab instructions. -/
 def psize {width : Nat} [NeZero width] : HolProg width → Nat
   | .seq c1 c2 => psize c1 + psize c2
-  | .ite _ _ _ c1 c2 => max (psize c1) (psize c2) + 1
-  | .loop b => psize b + 1
-  | .call none _ none => 1
-  | .call (some (r, _, _, _)) _ none => psize r + 1
-  | .call none _ (some (h, _, _)) => psize h + 1
-  | .call (some (r, _, _, _)) _ (some (h, _, _)) => psize r + psize h + 1
-  | .skip => 0
+  | .ite _ _ _ c1 c2 => max (psize c1) (psize c2) + 2
+  | .loop b => psize b + 2
+  | .call none _ none => 2
+  | .call (some (r, _, _, _)) _ none => psize r + 2
+  | .call none _ (some (h, _, _)) => psize h + 2
+  | .call (some (r, _, _, _)) _ (some (h, _, _)) => max (psize r) (psize h) + 2
+  | .skip | .continue _ | .shMemOp _ _ _ => 0
+  | .ffi _ _ _ _ _ _ | .install _ _ _ _ _ => 2
   | _ => 1
 
-/-- The explicit bound: `(2 * S + 2)` per StackSem clock tick consumed, `2` per node. -/
+/-- The explicit bound: `(S + 2)` per StackSem clock tick consumed, `1` per allowance unit. -/
 def flatBound {width : Nat} [NeZero width] (S Δ : Nat) (p : HolProg width) : Nat :=
-  (2 * S + 2) * Δ + 2 * psize p
+  (S + 2) * Δ + psize p
 
 section
 variable {width : Nat} [NeZero width] {C F : Type}
@@ -325,7 +326,7 @@ theorem evClock {p : HolProg width} {s s' : StackSemStateFiniteExact width C F}
 
 /-- One sub-run inside a larger program, plus `e` extra lines. -/
 theorem flatBound_one {S Δ e ck : Nat} {p1 p : HolProg width}
-    (h : ck ≤ flatBound S Δ p1) (hp : e + 2 * psize p1 ≤ 2 * psize p) :
+    (h : ck ≤ flatBound S Δ p1) (hp : e + psize p1 ≤ psize p) :
     e + ck ≤ flatBound S Δ p := by
   unfold flatBound at *
   omega
@@ -334,7 +335,7 @@ theorem flatBound_one {S Δ e ck : Nat} {p1 p : HolProg width}
 lines. -/
 theorem flatBound_two {S a b c e ck1 ck2 : Nat} {p1 p2 p : HolProg width}
     (h1 : ck1 ≤ flatBound S (a - b) p1) (h2 : ck2 ≤ flatBound S (b - c) p2)
-    (hab : b ≤ a) (hbc : c ≤ b) (hp : e + 2 * psize p1 + 2 * psize p2 ≤ 2 * psize p) :
+    (hab : b ≤ a) (hbc : c ≤ b) (hp : e + psize p1 + psize p2 ≤ psize p) :
     e + ck1 + ck2 ≤ flatBound S (a - c) p := by
   unfold flatBound at *
   rw [show a - c = (a - b) + (b - c) by omega, Nat.mul_add]

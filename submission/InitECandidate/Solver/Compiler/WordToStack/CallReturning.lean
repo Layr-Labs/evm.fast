@@ -87,7 +87,7 @@ theorem executeReturningContinuationB {width : Nat} [NeZero width] {C F : Type}
         (copyRetNative false false (k, f, frame) values compiled,
           {target with clock := target.clock + extraClock}) = (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize retCode := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes retCode result := by
   obtain ⟨extraClock, targetPost, targetResult, continuationRun, conclusion, bound⟩ :=
     ih k f frame sourcePost restored result bs bsPost n nPost compiled lens
       ⟨sourceRun, notError, related, conventions, flat, compilation, lengthBound,
@@ -182,7 +182,7 @@ theorem simulateReturningContinuationFromHistoryB {width : Nat} [NeZero width] {
         (copyRetNative false false (k, callerSize, frame) values returnCode,
           {target with clock := target.clock + extraClock}) = (targetResult, targetPost) ∧
       compCorrectResult ac k callerSize frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * bodyPost.clock + wsize retCode := by
+      extraClock + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes retCode result := by
   obtain ⟨popped, restored, popRun, sourceContinuation, continuationIH, copyRun, restoredRelation⟩ :=
     restoreCallerFromBodyReturn ac k callerSize frame calleeSize calleeFrame values names
       retCode l1 l2 dest args source sourcePost bodyPost result location returned saved target
@@ -234,7 +234,7 @@ theorem simulateReturningContinuationFromHistoryB {width : Nat} [NeZero width] {
   rw [returningResultInitialHandler ac k callerSize frame source
     (WordSemStateFiniteExact.setVars values returned popped) sourcePost targetPost
     result targetResult lens handler] at conclusion
-  change extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * popped.clock + wsize retCode at bound
+  change extraClock + S * sourcePost.clock ≤ S * popped.clock + wsizeRes retCode result at bound
   rw [popClock] at bound
   exact ⟨popped, restored, extraClock, targetPost, targetResult, popRun, copyRun,
     targetContinuation, conclusion, bound⟩
@@ -311,7 +311,7 @@ theorem simulateCalleeBodyAtB {width : Nat} [NeZero width] {C F : Type}
               (WordSemStateFiniteExact.pushEnv envs none
                 (WordSemStateFiniteExact.decClock source)))
             bodyPost targetPost bodyResult targetResult (callerFrame :: lens) ∧
-          extraClock + (S + 1) * bodyPost.clock ≤ (S + 1) * (source.clock - 1) + wsize prog := by
+          extraClock + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog := by
   obtain ⟨moved, entry, moveRun, allocationRun, entryRelation⟩ :=
     enterCallee ac k callerSize callerFrame calleeSize calleeFrame values names retCode
       l1 l2 dest args source saved lens xs args1 prog ss envs destinationCode destination
@@ -370,7 +370,7 @@ theorem simulateCalleeBodyAtB {width : Nat} [NeZero width] {C F : Type}
       allocationClock extraClock]
     exact targetRun
   exact ⟨moved, entry, extraClock, targetPost, targetResult, moveRun, allocationRun,
-    targetRun, calleeRun, conclusion, bound⟩
+    targetRun, calleeRun, conclusion, Nat.le_trans bound (Nat.add_le_add_left (wsizeRes_le_wsize prog _) _)⟩
 
 theorem simulatePreparedCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k f frame : Nat)
@@ -457,7 +457,7 @@ theorem simulatePreparedCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
             (WordSemStateFiniteExact.callEnv args1 ss
               (WordSemStateFiniteExact.pushEnv envs none (WordSemStateFiniteExact.decClock source)))
             bodyPost targetPost bodyResult targetResult (frame :: lens) ∧
-          extraClock + (S + 1) * bodyPost.clock ≤ (S + 1) * (source.clock - 1) + wsize prog) := by
+          extraClock + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog) := by
   obtain ⟨destinationTarget, saved, moved, location, calleeSize, calleeFrame, body,
     calleeBs, calleeBsPost, calleeIndex, calleeIndexPost, destinationRun, savedRun, moveRun,
     savedRelation, pushedRelation, sourceCode, savedLookup, bodyCompile, bodyConventions,
@@ -556,16 +556,16 @@ theorem normalCompiledCallFromHistoryB {width : Nat} [NeZero width] {C F : Type}
     (bndCode : CodeBoundedW S source)
     (bndSize : wsize ((.call (some (values, names, retCode, l1, l2)) dest args none) :
       WordLangProgHOL (BitVec width)) ≤ S)
-    (bodyBound : bodyExtraClock + (S + 1) * bodyPost.clock ≤ (S + 1) * (source.clock - 1) + wsize prog) :
+    (bodyBound : bodyExtraClock + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog) :
     ∃ (extraClock : Nat) (targetPost : StackSemStateFiniteExact width C F)
       (targetResult : Option (StackSemResult width)),
       StackSemEvaluate.evaluate (compiled, {initial with clock := initial.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k callerSize frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock +
-        wsize ((.call (some (values, names, retCode, l1, l2)) dest args none) :
-          WordLangProgHOL (BitVec width)) := by
-  have retSize : wsize retCode ≤ S := by simp only [wsize] at bndSize; omega
+      extraClock + S * sourcePost.clock ≤ S * source.clock +
+        wsizeRes ((.call (some (values, names, retCode, l1, l2)) dest args none) :
+          WordLangProgHOL (BitVec width)) result := by
+  have retSize : wsize retCode ≤ S := by simpa only [wsize, wsizePair] using bndSize
   obtain ⟨_, _, _, _, _, _, _, _, _, _, valid, _, _⟩ := sourceReturningContinuation ac values names
     retCode l1 l2 dest args source sourcePost bodyPost result xs args1 prog ss envs location
     returned guards ih nonzero execution notError bodyRun
@@ -613,7 +613,7 @@ theorem normalCompiledCallFromHistoryB {width : Nat} [NeZero width] {C F : Type}
     exact argumentsRun
   refine ⟨bodyExtraClock + continuationClock, finalTarget, finalResult, ?_, conclusion,
     callBound nonzero (CodeBoundedW.findCode guards.2.2.1 bndCode) bodyBound contBound
-      (by simp only [wsize]; omega)⟩
+      (wsizeRes_call_ret values names retCode l1 l2 dest args none result)⟩
   exact completeCallFromPrelude ac k callerSize frame values names retCode l1 l2 dest args
     bs savedBitmaps finalBitmaps n savedIndex finalIndex destinationCode savedCode returnCode compiled
     destination initial moved finalTarget (bodyExtraClock + continuationClock) finalResult
@@ -673,9 +673,9 @@ theorem simulateSuccessfulCallB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extra}) =
         (targetResult, targetFinal) ∧
       compCorrectResult ac k f frame source sourcePost targetFinal result targetResult lens ∧
-      extra + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock +
-        wsize ((.call (some (values, names, retCode, l1, l2)) dest args none) :
-          WordLangProgHOL (BitVec width)) := by
+      extra + S * sourcePost.clock ≤ S * source.clock +
+        wsizeRes ((.call (some (values, names, retCode, l1, l2)) dest args none) :
+          WordLangProgHOL (BitVec width)) result := by
   have postClock : sourcePost.clock ≤ bodyPost.clock :=
     returningCallPostClock values names retCode l1 l2 dest args none source sourcePost bodyPost
       result bodyResult xs args1 prog ss envs guards.1 guards.2.1 guards.2.2.1 guards.2.2.2.1
@@ -709,9 +709,9 @@ theorem simulateSuccessfulCallB {width : Nat} [NeZero width] {C F : Type}
     split_ifs at calleeShape space <;> omega
   obtain ⟨entry, bodyExtra, calleeTarget, targetResult, allocationRun, bodyTargetRun,
     calleeRun, bodyConclusion, bodyBound⟩ := simulation calleeSpace
-  have witnessBound : bodyExtra + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock +
-      wsize ((.call (some (values, names, retCode, l1, l2)) dest args none) :
-        WordLangProgHOL (BitVec width)) :=
+  have witnessBound : bodyExtra + S * sourcePost.clock ≤ S * source.clock +
+      wsizeRes ((.call (some (values, names, retCode, l1, l2)) dest args none) :
+        WordLangProgHOL (BitVec width)) result :=
     callBound1 nonzero progSize bodyBound postClock
   have savedPrelude : StackSemEvaluate.evaluate (.seq destinationCode savedCode, target) =
       (none, saved) := by
@@ -746,9 +746,9 @@ theorem simulateSuccessfulCallB {width : Nat} [NeZero width] {C F : Type}
         StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extra}) =
           (finalResult, targetFinal) ∧
         compCorrectResult ac k f frame source sourcePost targetFinal result finalResult lens ∧
-        extra + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock +
-          wsize ((.call (some (values, names, retCode, l1, l2)) dest args none) :
-            WordLangProgHOL (BitVec width)) := by
+        extra + S * sourcePost.clock ≤ S * source.clock +
+          wsizeRes ((.call (some (values, names, retCode, l1, l2)) dest args none) :
+            WordLangProgHOL (BitVec width)) result := by
     obtain ⟨callRun, conclusion⟩ := terminalCallFromCallee ac k f frame calleeSize calleeFrame values
       names retCode l1 l2 dest args source sourcePost bodyPost result bodyResult target moved calleeTarget
       targetResult lens xs args1 prog ss envs bodyExtra destination callee continuation guards related

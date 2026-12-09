@@ -18,12 +18,12 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_201 : cbd ptS201 = 4191888082559 := by
+theorem cbk_201 : cbd ptS201 = 180388626655 := by
   unfold ptS201
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_200 : cbd ptS200 = 4191888082559 := by
+theorem cbk_200 : cbd ptS200 = 180388626655 := by
   unfold ptS200
   try simp only [callD, cbd, cbk_201]
   try decide_cbv
@@ -48,7 +48,7 @@ theorem cbk_196 : cbd ptS196 = 0 := by
   try simp only [callD, cbd, cbk_197]
   try decide_cbv
 
-theorem cbk_195 : cbd ptS195 = 3154393237257168356125 := by
+theorem cbk_195 : cbd ptS195 = 3154393237001617801967 := by
   unfold ptS195
   try simp only [callD, cbd]
   decide +kernel
@@ -58,12 +58,12 @@ theorem cbk_194 : cbd ptS194 = 0 := by
   try simp only [callD, cbd, cbk_196]
   try decide_cbv
 
-theorem cbk_193 : cbd ptS193 = 3154393237257168356125 := by
+theorem cbk_193 : cbd ptS193 = 3154393237001617801967 := by
   unfold ptS193
   try simp only [callD, cbd, cbk_194, cbk_195]
   try decide_cbv
 
-theorem cbk_192 : cbd ptS192 = 3154393237257168356128 := by
+theorem cbk_192 : cbd ptS192 = 3154393237001617801970 := by
   unfold ptS192
   try simp only [callD, cbd, cbk_193]
   decide +kernel

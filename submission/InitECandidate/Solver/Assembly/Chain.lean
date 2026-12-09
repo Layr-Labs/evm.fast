@@ -54,16 +54,16 @@ clock ticks and code-size bounds `Sc` (crep, `csize`), `Sw` (word, `wsize`), `Ss
 
 `F = 6 * ((2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (k + 1) + 3) + 1) + 1) + 4 * Ss) + 7`. -/
 def nativeStepBound (k Sc Sw Ss : Nat) : Nat :=
-  6 * ((2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (k + 1) + 3) + 1) + 1) + 4 * Ss) + 7
+  6 * ((Ss + 3) * (2 * ((Sw + 1) * ((Sc + 2) * (k + 1) + 3)) + 1) + 2 * Ss) + 7
 
 theorem nativeStepBound_mono {k k' Sc Sw Ss : Nat} (h : k ≤ k') :
     nativeStepBound k Sc Sw Ss ≤ nativeStepBound k' Sc Sw Ss := by
   unfold nativeStepBound
   have h1 : (Sc + 2) * (k + 1) ≤ (Sc + 2) * (k' + 1) := Nat.mul_le_mul_left _ (by omega)
-  have h2 : (Sw + 2) * ((Sc + 2) * (k + 1) + 3) ≤ (Sw + 2) * ((Sc + 2) * (k' + 1) + 3) :=
+  have h2 : (Sw + 1) * ((Sc + 2) * (k + 1) + 3) ≤ (Sw + 1) * ((Sc + 2) * (k' + 1) + 3) :=
     Nat.mul_le_mul_left _ (by omega)
-  have h3 : (2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (k + 1) + 3) + 1) + 1) ≤
-      (2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (k' + 1) + 3) + 1) + 1) :=
+  have h3 : (Ss + 3) * (2 * ((Sw + 1) * ((Sc + 2) * (k + 1) + 3)) + 1) ≤
+      (Ss + 3) * (2 * ((Sw + 1) * ((Sc + 2) * (k' + 1) + 3)) + 1) :=
     Nat.mul_le_mul_left _ (by omega)
   omega
 
@@ -332,27 +332,27 @@ theorem panToTarget_halts_bounded {σ : Type}
     have hx : InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1 ≤ 1 := by
       rcases res1 with _ | ⟨v | v | n | n | w | _ | e | _⟩ <;>
         simp [InitECandidate.Solver.Compiler.StackPasses.Remove.extraR]
-    have hck' : ck ≤ (Sw + 1) * kw + 1 := by
-      have : (Sw + 1) * (kw - tw.clock) ≤ (Sw + 1) * kw := Nat.mul_le_mul_left _ (Nat.sub_le _ _)
+    have hck' : ck ≤ Sw * kw := by
+      have : Sw * (kw - tw.clock) ≤ Sw * kw := Nat.mul_le_mul_left _ (Nat.sub_le _ _)
       omega
-    have hKS : kw + ck ≤ (Sw + 2) * ((Sc + 2) * (kk + 1) + 3) + 1 := by
-      have h1 : (Sw + 2) * kw ≤ (Sw + 2) * ((Sc + 2) * (kk + 1) + 3) := Nat.mul_le_mul_left _ hkw
-      have h2 : (Sw + 2) * kw = (Sw + 1) * kw + kw := by
-        rw [show Sw + 2 = (Sw + 1) + 1 from rfl, Nat.add_mul, Nat.one_mul]
+    have hKS : kw + ck ≤ (Sw + 1) * ((Sc + 2) * (kk + 1) + 3) := by
+      have h1 : (Sw + 1) * kw ≤ (Sw + 1) * ((Sc + 2) * (kk + 1) + 3) := Nat.mul_le_mul_left _ hkw
+      have h2 : (Sw + 1) * kw = Sw * kw + kw := by
+        rw [Nat.add_mul, Nat.one_mul]
       omega
     have he' : e ≤ kw + ck + 1 := by omega
-    have hck2' : ck2 ≤ (2 * Ss + 2) * (kw + ck + e) + 4 * Ss := by
-      have : (2 * Ss + 2) * (kw + ck + e + 1 - 1 - post3.clock) ≤ (2 * Ss + 2) * (kw + ck + e) :=
+    have hck2' : ck2 ≤ (Ss + 2) * (kw + ck + e) + 2 * Ss := by
+      have : (Ss + 2) * (kw + ck + e + 1 - 1 - post3.clock) ≤ (Ss + 2) * (kw + ck + e) :=
         Nat.mul_le_mul_left _ (by omega)
       omega
     have hKlab : kw + ck + e + 1 - 1 + ck2 ≤
-        (2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (kk + 1) + 3) + 1) + 1) + 4 * Ss := by
-      have h1 : kw + ck + e ≤ 2 * ((Sw + 2) * ((Sc + 2) * (kk + 1) + 3) + 1) + 1 := by omega
-      have h2 : (2 * Ss + 3) * (kw + ck + e) ≤
-          (2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (kk + 1) + 3) + 1) + 1) :=
+        (Ss + 3) * (2 * ((Sw + 1) * ((Sc + 2) * (kk + 1) + 3)) + 1) + 2 * Ss := by
+      have h1 : kw + ck + e ≤ 2 * ((Sw + 1) * ((Sc + 2) * (kk + 1) + 3)) + 1 := by omega
+      have h2 : (Ss + 3) * (kw + ck + e) ≤
+          (Ss + 3) * (2 * ((Sw + 1) * ((Sc + 2) * (kk + 1) + 3)) + 1) :=
         Nat.mul_le_mul_left _ h1
-      have h3 : (2 * Ss + 3) * (kw + ck + e) = (2 * Ss + 2) * (kw + ck + e) + (kw + ck + e) := by
-        rw [show 2 * Ss + 3 = (2 * Ss + 2) + 1 from rfl, Nat.add_mul, Nat.one_mul]
+      have h3 : (Ss + 3) * (kw + ck + e) = (Ss + 2) * (kw + ck + e) + (kw + ck + e) := by
+        rw [show Ss + 3 = (Ss + 2) + 1 from rfl, Nat.add_mul, Nat.one_mul]
       omega
     unfold nativeStepBound
     omega

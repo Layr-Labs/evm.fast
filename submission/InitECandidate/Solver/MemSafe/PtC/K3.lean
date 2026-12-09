@@ -39,12 +39,12 @@ theorem sz_comb (k : Nat) (hk : k ≤ 32) : ∀ c : Flapjack.Pancake.PanLang.Str
 
 /-- A leaf priced by the accepted analyzer or by the analyzer over the improved table. -/
 def CostLeaf (c : ProgHOL 64) : Prop :=
-  Wg.costFin c = some (cbd c) ∨ InitECandidate.Solver.Walk.costFinH c = some (cbd c)
+  Wg.costFin c = some (cbd c) ∨ InitECandidate.Solver.Walk.costFinH23 c = some (cbd c)
 
 theorem cost_cbd {c : ProgHOL 64} (h : CostLeaf c) : Cost σ guestCtx c (cbd c) := by
   rcases h with h | h
   · exact Wg.cost_guest_costA h
-  · exact InitECandidate.Solver.Walk.cost_guest_costAH h
+  · exact InitECandidate.Solver.Walk.cost_guest_costAH23 h
 
 theorem cw_hnN {P P1 : State σ → Prop} {c : ProgHOL 64} (hn : HN P c P1)
     (hc : CostLeaf c := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
@@ -102,11 +102,11 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.blob_cost (σ := σ)))
-  cases hh : InitECandidate.Solver.Walk.hFind f with
+  cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
     have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
     rw [this]
-    exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind_cost hh)
+    exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost hh)
   | none =>
     have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
     rw [this]
@@ -146,11 +146,11 @@ theorem calleeCost_tbl {f : MlS}
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (InitECandidate.Solver.Divm.blob_cost (σ := σ))
-  cases hh : InitECandidate.Solver.Walk.hFind f with
+  cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
     have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
     rw [this]
-    exact InitECandidate.Solver.Walk.hFind_cost hh
+    exact InitECandidate.Solver.Walk.hFind23_cost hh
   | none =>
     have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
     rw [this]

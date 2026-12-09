@@ -91,7 +91,7 @@ theorem cstage_z_delete {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.
             (fun Γ q mm _ => Or.inl rfl) (Rv := Rv)).1,
           (cstage_delete 0 ha haC hCb haH hgr hcI hK (k := e1) (kl := BitVec.ofNat 64 32)
               (C := C) (NR := NR) (SW := SW) (AW := AW) (ND := ND) (M := M) (VB := VB)
-              (Rv := Rv) hev (by decide)).2.pre (fun s _ ⟨ll, Γ, q, h, hh, hsc, hIA⟩ =>
+              (Rv := Rv) hev (by decide) (by decide)).2.pre (fun s _ ⟨ll, Γ, q, h, hh, hsc, hIA⟩ =>
                 ⟨ll, Γ, q, h, hh, hsc, hIA, Nat.zero_le _⟩)⟩
       · exact gc_skip (fun s h => h.1)
 

@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Dst.Msc
 import InitECandidate.Solver.MemSafe.Frames.SCGuestJL
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # `increment_nonce` under `G`
@@ -66,7 +67,7 @@ theorem fe_imsc : findEnt inEnv iA3 (nm "modify_state_commit")
     ([lv (nm "addr"), lv (nm "a")].map (aev inEnv.C iA3 chkFuel)) =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
-def bIN : Nat := 1 + 617135823335240190965227 + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
+def bIN : Nat := 1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
 
 theorem in_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC Frames.incCaps) (hsg : a.sg = inSig) (hcp : a.caps = Frames.incCaps)
@@ -79,8 +80,7 @@ theorem in_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold inBody bIN
   refine costP_dc_chk ha hE hT hsg' hcE fs_iga
-    (InitECandidate.Solver.Walk.hFind23_cost (f := nm "get_account") (B := 617135823335240190965227)
-      (by decide_cbv)) ?_ Γ Θ
+    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
   intro Γ Θ
   unfold inK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := inCp) iA2_eq

@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Ops7.HK
 import InitECandidate.Solver.MemSafe.Ops7.Create
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-! # `op_create`, paired: the handler walk with `generic_create` priced under `PreGCR` -/
 
@@ -30,7 +31,7 @@ structure CrCosts (σ : Type) (Bgc : Nat) : Prop where
   sw : CalleeCost σ guestCtx (nm "sat_word") 0
   cca : CalleeCost σ guestCtx (nm "compute_contract_address") 3283520445670056002049
   al : CalleeCost σ guestCtx (nm "alloc") 2
-  ga : CalleeCost σ guestCtx (nm "get_account") 617135823335240190965227
+  ga : CalleeCost σ guestCtx (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
   em : CalleeCost σ guestCtx (nm "extend_memory") 274877907021
   emc : CalleeCost σ guestCtx (nm "extend_memory_cost1") 20
   wo : CalleeCost σ guestCtx (nm "words_of") 2
@@ -44,7 +45,7 @@ def bGcrC (Bgc : Nat) : Nat := 1 + Bgc + bTailC
 def bSC (Bgc : Nat) : Nat := 1 + 0 + bGcrC Bgc
 def bCaC (Bgc : Nat) : Nat := (1 + 3283520445670056002049 + 0) + bSC Bgc
 def bAlC (Bgc : Nat) : Nat := 1 + 2 + bCaC Bgc
-def bGaC (Bgc : Nat) : Nat := 1 + 617135823335240190965227 + bAlC Bgc
+def bGaC (Bgc : Nat) : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + bAlC Bgc
 def bEmC (Bgc : Nat) : Nat := (1 + 274877907021 + 0) + bGaC Bgc
 def bCostC (BK : Nat) : Nat := 1 + 0 + (1 + 20 + (1 + 2 + (1 + 0 + ((1 + 0 + 0) + BK))))
 def bCrC (Bgc : Nat) : Nat :=

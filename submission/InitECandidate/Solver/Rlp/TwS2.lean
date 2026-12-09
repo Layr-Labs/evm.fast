@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Rlp.TwS
+import InitECandidate.Solver.Walk.HFind
 
 /-!
 # `trie_walk` under the position invariant
@@ -257,7 +258,7 @@ theorem tw_callee2 : Inv.CalleeCostP σ guestCtx (nm "trie_walk") TwPre twP2 := 
   refine (cnt_le_n _ _ _).trans ?_
   simpa using hle
 
-abbrev tlP2 : Nat := 36893488147419103235 + (1 + twP2 + 0)
+abbrev tlP2 : Nat := (1 + 68719476754 + 0) + (1 + twP2 + 0)
 
 theorem tl_callee2 : CalleeCost σ guestCtx (nm "trie_lookup") tlP2 := by
   intro vs body callee rs hl
@@ -265,7 +266,9 @@ theorem tl_callee2 : CalleeCost σ guestCtx (nm "trie_lookup") tlP2 := by
   obtain ⟨rfl, -⟩ := lookupCode_two code_tl (by decide) hl
   refine Inv.cost_of_costP_true ?_
   refine Inv.costP_seq (R := fun _ => True)
-    (Inv.costP_of_cost (InitECandidate.Solver.Walk.W6.cost_guest_costAH (p := tlK) (by decide_cbv)))
+    (Inv.costP_of_cost (cost_call
+      (InitECandidate.Solver.Walk.hFind_cost (f := nm "key_to_nibbles") (B := 68719476754) (by decide_cbv))
+      (by intro _ _ _ _ h; cases h)))
     (fun _ _ _ _ _ => trivial) ?_
   refine Inv.costP_call (Pre := TwPre) tw_callee2 ?_ (fun _ _ _ _ h => by cases h)
   intro s _ _ vs hvs _

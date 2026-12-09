@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Dst.MeDefs
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Stor3.Sd
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # `move_ether` under `G`
@@ -76,7 +77,7 @@ theorem fe_m2 : findEnt meEnv eA11 (nm "modify_state_commit")
     ([lv (nm "recipient"), lv (nm "r")].map (aev meEnv.C eA11 chkFuel)) =
     some (nm "modify_state_commit", mscSig, mscCaps) := by decide_cbv
 
-def bGA : Nat := 617135823335240190965227
+def bGA : Nat := Band3.GetAcctFast.pGetAcct
 
 def bME : Nat :=
   1 + bGA + (1 + 0 + (0 + (9663676434 + (1 + 0 + (0 + ((1 + bMSC + 0) +
@@ -95,7 +96,7 @@ theorem me_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
       (fun _ s Γ => ReqOK mscCaps s Γ) bMSC := by rw [hCb, hHa]; exact msc_cost
   unfold meBody bME
   refine costP_dc_chk ha hE hT hsg' hcE fs_ega
-    (InitECandidate.Solver.Walk.hFind23_cost (f := nm "get_account") (B := bGA) (by decide_cbv)) ?_ Γ Θ
+    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
   intro Γ Θ
   unfold meLt
   refine costP_dc_chk ha hE hT hsg' hcE fs_elt
@@ -121,7 +122,7 @@ theorem me_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
     (fun Γ Θ => costP_call_chk ha hE hcE fe_m1 hmsc Γ Θ) ?_ Γ Θ
   intro Γ Θ
   refine costP_dc_chk ha hE hT hsg' hcE fs_egr
-    (InitECandidate.Solver.Walk.hFind23_cost (f := nm "get_account") (B := bGA) (by decide_cbv)) ?_ Γ Θ
+    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
   intro Γ Θ
   unfold meR
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := meCp2) eA9_eq

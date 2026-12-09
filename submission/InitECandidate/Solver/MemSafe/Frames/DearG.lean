@@ -11,6 +11,7 @@ import InitECandidate.Solver.MemSafe.Calls.All
 import InitECandidate.Solver.MemSafe.Cca.All
 import InitECandidate.Solver.MemSafe.Sc.EcoFinal
 import InitECandidate.Solver.MemSafe.FramesAsm
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-! # The `start_child` handlers under `G`, for the guest
 
@@ -54,7 +55,10 @@ theorem gcr_cost_guest {M : Nat} :
     (gcrCallees_guestR preHyps_g)
     ⟨fun h => Walk.cost_guest_costAH23 h, fun h => Walk.hFind23_cost h,
       condCost_weak (Dst.in_cost (σ := σ)) fun _ _ _ hG hJ => reqOK_jrs incCaps_g hG hJ,
-      sc_cost_guest preHyps_g⟩
+      sc_cost_guest preHyps_g,
+      Band3.GetAcctFast.account_deployable_cost,
+      Band3.GetAcctFast.is_account_alive_cost,
+      Band3.GetAcctFast.get_account_cost⟩
 
 theorem crCosts_g : Ops7.CrCosts σ bGcrG where
   gc := fun _ => gcr_cost_guest
@@ -63,7 +67,7 @@ theorem crCosts_g : Ops7.CrCosts σ bGcrG where
   sw := Walk.hFind23_cost (by decide_cbv)
   cca := (Walk.hFind23_cost (B := 3154393237001617801966) (by decide_cbv)).mono' (by decide)
   al := Walk.hFind23_cost (by decide_cbv)
-  ga := Walk.hFind23_cost (by decide_cbv)
+  ga := Band3.GetAcctFast.get_account_cost
   em := (Walk.hFind23_cost (B := 19327352863) (by decide_cbv)).mono' (by decide)
   emc := Walk.hFind23_cost (by decide_cbv)
   wo := Walk.hFind23_cost (by decide_cbv)

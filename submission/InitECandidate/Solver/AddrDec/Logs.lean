@@ -173,6 +173,53 @@ theorem bloom_cost3 : CalleeCost σ guestCtx (nm "logs_bloom") bloomPrice3 := by
   rw [hb]
   exact body_cost3 (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl))
 
+/-! ## `logs_bloom` over fast short-input `add_to_bloom` (`Keccak.bloom_callee_fast`) and `Copy.memzero_small` -/
+
+private abbrev addPriceFast : Nat := InitECandidate.Solver.Keccak.bloomPFast
+private abbrev zeroPriceFast : Nat := InitECandidate.Solver.Copy.smallCopy
+private abbrev innerPriceFast : Nat := (1 + addPriceFast) + 0
+private abbrev outerPriceFast : Nat := (1 + addPriceFast) + (2^63 * (innerPriceFast + 1) + 0)
+abbrev bloomPrice4 : Nat := (1 + zeroPriceFast) + (((2 ^ 35 + 8 + (8 - 1)) / 8 + 1) * (outerPriceFast + 1) + 0)
+
+private theorem invoke_short_fast (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
+    Cost σ guestCtx (invoke "add_to_bloom" [v "out", entry, cw n]) (1 + addPriceFast) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD InitECandidate.Solver.Keccak.bloom_callee_fast ?_
+  intro s _ _ vs he _
+  obtain ⟨a, b, c, rfl, _, _, hc⟩ :=
+    InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
+  rw [ev_cw] at hc
+  cases hc
+  refine ⟨BitVec.ofNat 64 n, rfl, ?_⟩
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  exact hn
+
+private theorem body_cost4 : Cost σ guestCtx body bloomPrice4 := by
+  have hz : Cost σ guestCtx (invoke "memzero" [v "out", cw 256]) (1 + zeroPriceFast) := by
+    apply Inv.cost_of_costP_true
+    refine Inv.costP_callD (InitECandidate.Solver.Copy.memzero_small (X := guestCtx) guestCtx_code) ?_
+    intro s _ _ vs hvs _
+    obtain ⟨v0, v1, rfl, _, h1⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_two_inv' hvs
+    rw [ev_cw] at h1
+    cases h1
+    exact ⟨BitVec.ofNat 64 256, rfl, by decide⟩
+  have hi : Cost σ guestCtx inner innerPriceFast :=
+    cost_seq (invoke_short_fast _ 32 (by decide)) (cost_assign _ _ _)
+  have ho : Cost σ guestCtx (ldBody (nm "log") (nm "p") (nm "i") 8 outerRest) outerPriceFast :=
+    cost_dec (cost_seq (invoke_short_fast _ 20 (by decide)) (cost_dec
+      (AcceptedInitializedLoopCost.cost_initialized_seq hi (stepsB_sound _ true inner (by rfl))
+        (cost_assign _ _ _))))
+  exact cost_seq hz (cost_dec (cost_dec (cost_dec (cost_seq
+    (cost_while_ldK (by decide) (by decide) ho (by rfl) (by rfl)) (cost_return _)))))
+
+theorem bloom_cost4 : CalleeCost σ guestCtx (nm "logs_bloom") bloomPrice4 := by
+  intro vs actual callee rs lookup
+  obtain ⟨ps, hc⟩ := AcceptedIvvhCalleeCore.lookupCode_some lookup
+  rw [guestCtx_code, installed_bloom] at hc
+  have hb : actual = body := (congrArg (fun e => e.2.1) (Option.some.inj hc)).symm
+  rw [hb]
+  exact body_cost4
+
 #print axioms bloom_cost3
 
 end InitECandidate.Solver.AddrDec

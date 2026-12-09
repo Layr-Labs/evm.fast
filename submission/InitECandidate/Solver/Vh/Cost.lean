@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Improvements.FourthCapturedSignedLoop
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 import InitECandidate.Solver.CallLd.Walk
@@ -69,11 +69,11 @@ theorem toInv {P : PanSemStateFiniteExact 64 σ → Prop} {p : ProgHOL 64} {B : 
 theorem hcA : CalleeCost σ guestCtx (nm "alloc") 2 :=
   calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)
 
-abbrev B1 : Nat := 9250046439828623994243707256016010
-abbrev B2 : Nat := 137438953509
+abbrev B1 : Nat := 3283521182652084440172
+abbrev B2 : Nat := 9663676430
 
-theorem hb1 : Cost σ guestCtx body1 B1 := InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
-theorem hb2 : Cost σ guestCtx body2 B2 := InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+theorem hb1 : Cost σ guestCtx body1 B1 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
+theorem hb2 : Cost σ guestCtx body2 B2 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
 
 theorem keep1 : ∀ s : PanSemStateFiniteExact 64 σ, LoopExit (evaluateHOLFiniteState s body1).1 →
     ev (evaluateHOLFiniteState s body1).2 (v "n") = ev s (v "n") :=

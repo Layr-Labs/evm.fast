@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Calls.HOc
 import InitECandidate.Solver.MemSafe.Calls.DelegateCall
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-! # `op_delegatecall` under `G`, paired (`HC`) -/
 
@@ -23,9 +24,9 @@ open InitECandidate.Solver
 variable {σ : Type}
 
 def dcGcB (Bgc : Nat) : Nat := 1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 + (1 + Bgc + bTailO))))
-def dcK3B (Bgc : Nat) : Nat := 1 + 617135823335591304542106 + (1 + 0 + (1 + 4 + ((1 + 0 + 0) +
+def dcK3B (Bgc : Nat) : Nat := 1 + Band3.GetAcctFast.pExtCodeOf + (1 + 0 + (1 + 4 + ((1 + 0 + 0) +
   (0 + ((1 + 19327352863 + 0) + (0 + dcGcB Bgc))))))
-def dcK2B (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + 617135823335644991633375 +
+def dcK2B (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + Band3.GetAcctFast.pCalcDelegCost +
   (max ((1 + 0 + 0) + ((1 + 180388626655 + 0) + 0)) 0 + dcK3B Bgc))
 def dcK1B (Bgc : Nat) : Nat :=
   1 + 42 + (1 + 44023414833 + (max 0 0 + (1 + 0 + ((1 + 0 + 0) + dcK2B Bgc))))
@@ -291,7 +292,7 @@ theorem hdc_k3 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   unfold dcK3B
   have hQ := postOK_qc (Γ0 := Γ0) (p0 := p0) (fs := fs) ha0
   unfold dcK3
-  refine hcq_eco (hcf := Walk.hFind23_cost (B := 617135823335591304542106) (by decide_cbv)) hCH.eco hfs ha0 hu (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
+  refine hcq_eco (hcf := Band3.GetAcctFast.ext_code_of_cost) hCH.eco hfs ha0 hu (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
   have hL1 := la_set (s := { st with locals := u0.locals }) hL (nm "code") (wv [C0, C1])
   have hk1' : KC [] d (setVarHOLFinite (nm "code") (wv [C0, C1]) { st with locals := u0.locals }) :=
     kcall_congr hk1 rfl rfl rfl rfl
@@ -443,7 +444,7 @@ theorem hdc_k2 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   swap
   · exact absurd rfl h'
   have hL1 : LocsAre t1.locals xs := by rw [hl1]; exact hL
-  refine hcq_dlg (hcf := Walk.hFind23_cost (B := 617135823335644991633375) (by decide_cbv)) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
+  refine hcq_dlg (hcf := Band3.GetAcctFast.calculate_delegation_cost_cost) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
     fun a b cc st hk2 hab hkE2 hk112 => ?_
   have hS2 : Slots e st.memory u0.memory := by
     intro k hk

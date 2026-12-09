@@ -18,32 +18,32 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_213 : cbd ptS213 = 274877907018 := by
+theorem cbk_213 : cbd ptS213 = 19327352860 := by
   unfold ptS213
   try simp only [callD, cbd, cbk_214, cbk_215]
   try decide_cbv
 
-theorem cbk_212 : cbd ptS212 = 5070602402296423411789907099723 := by
+theorem cbk_212 : cbd ptS212 = 356526731849145097327852126237 := by
   unfold ptS212
   try simp only [callD, cbd, cbk_213]
   try decide_cbv
 
-theorem cbk_211 : cbd ptS211 = 5070602402296423411789907099723 := by
+theorem cbk_211 : cbd ptS211 = 356526731849145097327852126237 := by
   unfold ptS211
   try simp only [callD, cbd, cbk_212]
   try decide_cbv
 
-theorem cbk_210 : cbd ptS210 = 5070602402296423411789907099723 := by
+theorem cbk_210 : cbd ptS210 = 356526731849145097327852126237 := by
   unfold ptS210
   try simp only [callD, cbd, cbk_211]
   try decide_cbv
 
-theorem cbk_209 : cbd ptS209 = 5070602402296423411789907099723 := by
+theorem cbk_209 : cbd ptS209 = 356526731849145097327852126237 := by
   unfold ptS209
   try simp only [callD, cbd, cbk_210]
   try decide_cbv
 
-theorem cbk_208 : cbd ptS208 = 5070602402296423411789907099723 := by
+theorem cbk_208 : cbd ptS208 = 356526731849145097327852126237 := by
   unfold ptS208
   try simp only [callD, cbd, cbk_209]
   try decide_cbv
@@ -58,22 +58,22 @@ theorem cbk_206 : cbd ptS206 = 0 := by
   try simp only [callD, cbd]
   try decide_cbv
 
-theorem cbk_205 : cbd ptS205 = 4191888082559 := by
+theorem cbk_205 : cbd ptS205 = 180388626655 := by
   unfold ptS205
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_204 : cbd ptS204 = 4191888082559 := by
+theorem cbk_204 : cbd ptS204 = 180388626655 := by
   unfold ptS204
   try simp only [callD, cbd, cbk_205]
   try decide_cbv
 
-theorem cbk_203 : cbd ptS203 = 4191888082559 := by
+theorem cbk_203 : cbd ptS203 = 180388626655 := by
   unfold ptS203
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_202 : cbd ptS202 = 4191888082559 := by
+theorem cbk_202 : cbd ptS202 = 180388626655 := by
   unfold ptS202
   try simp only [callD, cbd, cbk_203]
   try decide_cbv
