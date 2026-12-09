@@ -64,7 +64,7 @@ def bFO : Nat := 239807672958224171065
 def bD0 : Nat := AuthorizationBothProof.authorizationDepthPrice
 def bFS : Nat :=
   7381444645217894246234287742780
-def bH : Nat := 39614083470741462246123111557
+def bH : Nat := CompactChildEffects.restorePrice + 5
 
 set_option cbv.maxSteps 4000000000 in
 theorem handler_cost : Cost σ guestCtx d0Handler bH :=

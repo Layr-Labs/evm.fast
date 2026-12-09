@@ -87,52 +87,63 @@ theorem esizeL_map_simp : ∀ es : List (CrepExpHOL width),
 termination_by es => sizeOf es
 end
 
-theorem csize_simp : ∀ p : CrepProgHOL width, csize (crepSimpProgHOL p) ≤ csize p
+theorem csize3_simp : ∀ p : CrepProgHOL width,
+    (csize3 (crepSimpProgHOL p)).1 = (csize3 p).1 ∧
+    (csize3 (crepSimpProgHOL p)).2.1 ≤ (csize3 p).2.1 ∧
+    (csize3 (crepSimpProgHOL p)).2.2 ≤ (csize3 p).2.2
   | .dec _ e b => by
-      have := esize_simp e; have := csize_simp b
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      have he := esize_simp e; have ⟨h1, h2, h3⟩ := csize3_simp b
+      rw [crepSimpProgHOL]; simp only [csize3, h1]
+      cases (csize3 b).1 <;> simp <;> omega
   | .assign _ e => by
-      have := esize_simp e; rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esize_simp e; rw [crepSimpProgHOL]; simp [csize3]; omega
   | .store a v => by
       have := esize_simp a; have := esize_simp v
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .store32 a v => by
       have := esize_simp a; have := esize_simp v
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .storeByte a v => by
       have := esize_simp a; have := esize_simp v
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .storeGlob _ e => by
-      have := esize_simp e; rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esize_simp e; rw [crepSimpProgHOL]; simp [csize3]; omega
   | .seq a b => by
-      have := csize_simp a; have := csize_simp b
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      have ⟨ha1, ha2, ha3⟩ := csize3_simp a; have ⟨hb1, hb2, hb3⟩ := csize3_simp b
+      rw [crepSimpProgHOL]; simp only [csize3, ha1, hb1]
+      cases (csize3 a).1 <;> cases (csize3 b).1 <;> simp <;> omega
   | .ite e a b => by
-      have := esize_simp e; have := csize_simp a; have := csize_simp b
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esize_simp e
+      have ⟨ha1, ha2, ha3⟩ := csize3_simp a; have ⟨hb1, hb2, hb3⟩ := csize3_simp b
+      rw [crepSimpProgHOL]; simp only [csize3, ha1, hb1]
+      cases (csize3 a).1 <;> cases (csize3 b).1 <;> simp <;> omega
   | .while e b => by
-      have := esize_simp e; have := csize_simp b
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esize_simp e; have ⟨_, hb2, hb3⟩ := csize3_simp b
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .call none f args => by
       have := esizeL_map_simp args
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .call (some (r, none)) f args => by
       have := esizeL_map_simp args
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .call (some (r, some (x, h))) f args => by
-      have := esizeL_map_simp args; have := csize_simp h
-      rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esizeL_map_simp args; have ⟨_, hh2, hh3⟩ := csize3_simp h
+      rw [crepSimpProgHOL]; simp [csize3]; omega
   | .return es => by
-      have := esizeL_map_simp es; rw [crepSimpProgHOL]; simp only [csize]; omega
+      have := esizeL_map_simp es; rw [crepSimpProgHOL]; simp [csize3]; omega
   | .shMem _ _ e => by
-      have := esize_simp e; rw [crepSimpProgHOL]; simp only [csize]; omega
-  | .skip => by rw [crepSimpProgHOL] <;> simp
-  | .primitive _ _ _ => by rw [crepSimpProgHOL] <;> simp
-  | .break _ => by rw [crepSimpProgHOL] <;> simp
-  | .continue _ => by rw [crepSimpProgHOL] <;> simp
-  | .extCall _ _ _ _ _ => by rw [crepSimpProgHOL] <;> simp
-  | .raise _ => by rw [crepSimpProgHOL] <;> simp
-  | .tick => by rw [crepSimpProgHOL] <;> simp
+      have := esize_simp e; rw [crepSimpProgHOL]; simp [csize3]; omega
+  | .skip => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .primitive _ _ _ => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .break _ => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .continue _ => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .extCall _ _ _ _ _ => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .raise _ => by rw [crepSimpProgHOL] <;> simp [csize3]
+  | .tick => by rw [crepSimpProgHOL] <;> simp [csize3]
 termination_by p => sizeOf p
+
+theorem csize_simp (p : CrepProgHOL width) : csize (crepSimpProgHOL p) ≤ csize p := by
+  have ⟨_, h2, h3⟩ := csize3_simp p
+  simp only [csize]; omega
 
 end InitECandidate.Solver.Compiler.CrepToLoop

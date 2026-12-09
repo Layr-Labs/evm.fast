@@ -31,7 +31,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 2181039348202694891887916164171946605
+def bPmc : Nat := 385536656613883504542043413195229
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -58,10 +58,10 @@ private def deletionGuard : ExpHOL 64 → Bool
   | .cmp .less (.var .local i) (.var .local cap) => i == nm "i" && cap == nm "dcap"
   | _ => false
 
-/-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain). -/
-def alBodyPrice : Nat := (2 ^ 35 + 9) * (32778 + 1) + 0
+/-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain with stride 52). -/
+def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (32778 + 1) + 0
 
-def alLoopPrice : Nat := (2 ^ 64 + 1) * (alBodyPrice + 1)
+def alLoopPrice : Nat := (10485760 + 1) * (alBodyPrice + 1)
 
 /-- Identify the access-list key copy loop (`while i < nal { var acc2 = …; … }`). -/
 private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool

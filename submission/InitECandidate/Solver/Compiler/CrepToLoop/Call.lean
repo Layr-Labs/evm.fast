@@ -52,7 +52,6 @@ theorem call_bounded (S : Nat)
       PropertyAtB S prog { decClockCrepSemHOL v1 with locals := newlocals }) :
     PropertyAtB S (.call caltyp fname argexps) v1 := by
   intro hsz hcb res s1 t ctxt l he hne hs hm hg hc hl
-  have hcge := csize_call_ge caltyp fname argexps
   rw [evalCrepSemHOLProgExact_eq_evaluate_def] at he
   simp only at he
   cases hargs : argexps.mapM (evalCrepSemHOLExp v1) with
@@ -194,7 +193,7 @@ theorem call_bounded (S : Nat)
       have hst0 : st.clock = 0 := h1s.2.2.1 ▸ hz
       refine ⟨ck + 0, some .timeOut, { sA with clock := sA.clock + 0, locals := .ln }, ?_, h1s,
         h1m, h1g, ⟨hdf, hcodeF⟩, rfl, trivial,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := csize_call_ge_some none fname argexps .timeOut; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
       rw [hpre 0 _]
       simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq, hcallK 0, hst0,
         if_true]
@@ -228,6 +227,7 @@ theorem call_bounded (S : Nat)
         subst h2r
         have hkb : ck' + (S + 1) * st'.clock + 1 ≤ (S + 1) * v1.clock := by
           have hmp := mul_pred (S := S) hz
+          have hcr := csizeRes_le_csize prog (some r)
           simp only [decClockCrepSemHOL] at hb2
           omega
         have hopt := optimise_correct _ _ _ _ ⟨h2, by cases r <;> simp_all [resultToLoop],
@@ -259,7 +259,7 @@ theorem call_bounded (S : Nat)
         obtain ⟨ck', t1, h3, h3s, h3m, h3g, h3c, hkb⟩ :=
           key (.return retvs) st' heq (by simp) (by simp) (by simp)
         refine ⟨ck + ck', resultToLoop (some (.return retvs)), t1, ?_, h3s, h3m, h3g, h3c, rfl, ?_,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := csize_call_ge_some none fname argexps (.return retvs); (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
         · rw [hpre ck' _]
           simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq, h3]
           rfl
@@ -270,7 +270,7 @@ theorem call_bounded (S : Nat)
         obtain ⟨ck', t1, h3, h3s, h3m, h3g, h3c, hkb⟩ :=
           key (.exception eid) st' heq (by simp) (by simp) (by simp)
         refine ⟨ck + ck', resultToLoop (some (.exception eid)), t1, ?_, h3s, h3m, h3g, h3c, rfl, ?_,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := csize_call_ge_some none fname argexps (.exception eid); (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
         · rw [hpre ck' _]
           simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq, h3]
           rfl
@@ -284,13 +284,16 @@ theorem call_bounded (S : Nat)
         obtain ⟨ck', t1, h3, h3s, h3m, h3g, h3c, hkb⟩ :=
           key r st' heq hre (fun n h => hb n (by rw [h])) (fun n h => hcn n (by rw [h]))
         refine ⟨ck + ck', resultToLoop (some r), t1, ?_, h3s, h3m, h3g, h3c, rfl, ?_,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := csize_call_ge_some none fname argexps r; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
         · rw [hpre ck' _]
           simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq, h3]
           cases r <;> rfl
         · cases r <;> first | trivial | exact (hb _ rfl).elim | exact (hcn _ rfl).elim
   | some rh =>
     obtain ⟨rts, hdl⟩ := rh
+    have hcgeN := csize_call_some_ge (rts, hdl) fname argexps none
+    have hcgeS : ∀ r, esizeL argexps ≤ csizeRes (.call (some (rts, hdl)) fname argexps) (some r) :=
+      fun r => csize_call_some_ge (rts, hdl) fname argexps (some r)
     by_cases hnd : rts.Nodup
     · simp only [hnd, not_true_eq_false, if_false] at he
       let rn : List Nat := match rts.mapM ctxt.vars.lookup with
@@ -335,7 +338,7 @@ theorem call_bounded (S : Nat)
         have hst0 : st.clock = 0 := h1s.2.2.1 ▸ hz
         refine ⟨ck + 0, some .timeOut, { sA with clock := sA.clock + 0, locals := .ln }, ?_, h1s,
           h1m, h1g, ⟨hdf, hcodeF⟩, rfl, trivial,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := hcgeS .timeOut; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
         rw [hpre 0 _]
         simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
         rw [LoopSemStateFiniteExact.evaluate]
@@ -409,6 +412,7 @@ theorem call_bounded (S : Nat)
           subst h2r
           have hkb : ck' + (S + 1) * st'.clock + 1 ≤ (S + 1) * v1.clock := by
             have hmp := mul_pred (S := S) hz
+            have hcr := csizeRes_le_csize prog (some r)
             simp only [decClockCrepSemHOL] at hb2
             omega
           have hopt := optimise_correct _ _ _ _ ⟨h2,
@@ -492,7 +496,7 @@ theorem call_bounded (S : Nat)
             refine ⟨ck + ck', some (.exception (.word eid)), LoopSemStateFiniteExact.callEnv []
               (LoopSemStateFiniteExact.setVar (ctxt.vmax + 1) (.word eid)
                 { t1 with locals := sptInter sA.locals l }), ?_, h2s, h2m, h2g, h2c, rfl, trivial,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := hcgeS (.exception eid); (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
             rw [hpre (ck') _]
             simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
             rw [LoopSemStateFiniteExact.evaluate]
@@ -507,9 +511,11 @@ theorem call_bounded (S : Nat)
             rfl
           | some hq =>
             obtain ⟨eid', hp⟩ := hq
-            have hszh : csize hp ≤ S := by simp only [csize] at hsz; omega
-            have hch : csize (CrepProgHOL.call (some (rts, some (eid', hp))) fname argexps) =
-                esizeL argexps + csize hp + 3 := by simp [csize]
+            have hszh : csize hp ≤ S := by simp only [csize, csize3] at hsz ⊢; omega
+            have hchN : csizeRes (CrepProgHOL.call (some (rts, some (eid', hp))) fname argexps) none =
+                esizeL argexps + (csize3 hp).2.1 + 2 := rfl
+            have hchS : ∀ r, csizeRes (CrepProgHOL.call (some (rts, some (eid', hp))) fname argexps) (some r) =
+                esizeL argexps + (csize3 hp).2.2 := fun _ => rfl
             by_cases hee : eid = eid'
             · subst hee
               simp only [if_true] at he
@@ -580,7 +586,7 @@ theorem call_bounded (S : Nat)
                 refine ⟨ck + (ck' + (ck'' + 3)), none,
                   { t2 with locals := sptInter (sptInter t2.locals l) l }, ?_, h3s, h3m, h3g, h3c,
                   rfl, locals_rel_inter ctxt l _ _ (locals_rel_inter ctxt l _ _ h3l'),
-                  (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+                  (by simp only [csizeRes] at hb3; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
                 rw [hpre (ck' + (ck'' + 3)) _]
                 simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
                 rw [LoopSemStateFiniteExact.evaluate]
@@ -607,7 +613,7 @@ theorem call_bounded (S : Nat)
                     { Z with clock := Z.clock + (ck'' + 1 - 1) } = (res1, t2) := by
                   simpa using h3
                 refine ⟨ck + (ck' + (ck'' + 1)), res1, t2, ?_, h3s, h3m, h3g, h3c, h3r, h3l,
-                  (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+                  (by have := hchS r; simp only [csizeRes] at hb3; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
                 rw [hpre (ck' + (ck'' + 1)) _]
                 simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
                 rw [LoopSemStateFiniteExact.evaluate]
@@ -625,7 +631,7 @@ theorem call_bounded (S : Nat)
               refine ⟨ck + ck', some (.exception (.word eid)), LoopSemStateFiniteExact.callEnv []
                 (LoopSemStateFiniteExact.setVar (ctxt.vmax + 1) (.word eid)
                   { t1 with locals := sptInter sA.locals l }), ?_, h2s, h2m, h2g, h2c, rfl, trivial,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := hcgeS (.exception eid); (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
               rw [hpre (ck') _]
               simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
               rw [LoopSemStateFiniteExact.evaluate]
@@ -650,7 +656,7 @@ theorem call_bounded (S : Nat)
           obtain ⟨ck', t1, hrun, h2s, h2m, h2g, h2c, hkb⟩ :=
             keyR r st' heq hre (fun n h => hb n (by rw [h])) (fun n h => hcn n (by rw [h]))
           refine ⟨ck + ck', resultToLoop (some r), t1, ?_, h2s, h2m, h2g, h2c, rfl, ?_,
-          (by (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
+          (by have := hcgeS r; (try dsimp only [CrepSemHOLState.emptyLocals] at *); omega)⟩
           · rw [hpre ck' _]
             simp only [loopNestedSeqHOL, LoopSemStateFiniteExact.evaluate_seq]
             rw [LoopSemStateFiniteExact.evaluate]

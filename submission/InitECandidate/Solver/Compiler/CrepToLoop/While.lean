@@ -46,7 +46,7 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
     PropertyAtB S (.while e c) v1 := by
   intro hsz hcb res s1 t ctxt l he hne hs hm hg hc hl
   have hszW := hsz
-  simp only [csize] at hsz
+  simp only [csize, csize3] at hsz
   rw [evalCrepSemHOLProgExact_eq_evaluate_def] at he
   simp only at he
   cases hev : evalCrepSemHOLExp v1 e with
@@ -110,7 +110,7 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
     refine ⟨ck + 2, none, _, hloop.trans hexit, h1s, h1m, h1g, h1c, rfl, ?_, ?_⟩
     · exact locals_rel_inter ctxt l v1.locals _
         (locals_rel_insert_of ctxt l nl v1.locals _ st.locals hl h1l hlnl tmp htmp _)
-    · simp only [csize]; omega
+    · simp only [csizeRes, csize3]; omega
   · simp only [ne_eq, hw, not_false_eq_true, if_true] at he
     by_cases hz : v1.clock = 0
     · -- Timeout case
@@ -149,9 +149,11 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
         simp only [exitLoopCrepResult, Prod.mk.injEq] at he
         exact hne he.1.symm
       obtain ⟨ck', res1', t1, h2, h2s, h2m, h2g, h2c, h2r, h2l, hb2⟩ :=
-        ihb w ⟨hev, hw, hz⟩ (by omega) (CodeBoundedC.of_code rfl hcb) res' s1'
+        ihb w ⟨hev, hw, hz⟩ (by simp only [csize]; omega) (CodeBoundedC.of_code rfl hcb) res' s1'
           (LoopSemStateFiniteExact.setVar tmp (.word w) st) ctxt l
           hbodyS hne' h1s h1m h1g h1c (locals_rel_insert_of ctxt l nl v1.locals _ st.locals (locals_rel_inter ctxt l v1.locals t.locals hl) h1l hlnl tmp htmp _)
+      have hcrb := csizeRes_le_csize c res'
+      simp only [csize] at hcrb
       simp only [decClockCrepSemHOL] at hb2
       -- the loop entry, condition and body run from any clock extension
       have hentryK : ∀ k, LoopSemStateFiniteExact.cutRes l
@@ -202,7 +204,7 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
           rw [hbodyK, seq_continue_none h2k]; rfl
         refine ⟨ck + (ck' + ck''), res1, t2, (loop_step_continue (hentryK _) hb).trans h3,
           h3s, h3m, h3g, h3c, h3r, h3l, ?_⟩
-        simp only [csize] at hb3 ⊢; omega
+        omega
       | some r =>
         by_cases hr0 : r = .continue 0
         · subst hr0
@@ -225,7 +227,7 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
             rw [hbodyK, seq_continue_some h2k]; rfl
           refine ⟨ck + (ck' + ck''), res1, t2, (loop_step_continue (hentryK _) hb).trans h3,
             h3s, h3m, h3g, h3c, h3r, h3l, ?_⟩
-          simp only [csize] at hb3 ⊢; omega
+          omega
         by_cases hr1 : r = .break 0
         · subst hr1
           simp only [Prod.mk.injEq] at he
@@ -251,7 +253,7 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
             simp [LoopSemStateFiniteExact.decClock]
           refine ⟨ck + (ck' + 1), none, _, (loop_step_break (hentryK _) hb).trans hexit,
             h2s, h2m, h2g, h2c, rfl, locals_rel_inter ctxt l s1'.locals t1.locals h2l', ?_⟩
-          simp only [csize]; omega
+          simp only [csizeRes, csize3]; omega
         · have he' : (exitLoopCrepResult (some r), s1') = (res, s1) := by
             cases r with
             | «continue» n => cases n with
@@ -278,6 +280,6 @@ theorem while_bounded (S : Nat) (e : CrepExpHOL width) (c : CrepProgHOL width)
             h2c, ?_, localsResultRel_exitLoop ctxt l _ _ r h2l, ?_⟩
           · rw [h2r]
             exact resultToLoop_exitLoop r hr0 hr1
-          · simp only [csize]; omega
+          · cases exitLoopCrepResult (some r) <;> simp only [csizeRes, csize3] <;> omega
 
 end InitECandidate.Solver.Compiler.CrepToLoop

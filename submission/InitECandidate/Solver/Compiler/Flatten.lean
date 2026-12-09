@@ -74,7 +74,7 @@ theorem riscv_stackCall_target_bounded_24 {F : Type} (S : Nat)
     (hev : StackSemEvaluate.evaluate ((.call none (.inl start) none : HolProg 64),
       { s1 with clock := k }) = (res, s2))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
-    ∃ (N : Nat) (ms' : riscv_state), N ≤ 7 * ((2 * S + 3) * (k - 1 - s2.clock) + 4 * S) + 7 ∧
+    ∃ (N : Nat) (ms' : riscv_state), N ≤ 7 * ((S + 3) * (k - 1 - s2.clock) + 2 * S) + 7 ∧
       ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', s2.ffi) := by
   obtain ⟨ck, t3, hck, hlab, hffi, hclk⟩ :=
     stackCall_labHalt_bounded halt rel hpc hcb k res s2 hev o hres
@@ -82,9 +82,9 @@ theorem riscv_stackCall_target_bounded_24 {F : Type} (S : Nat)
     mc target p ms t code2 labs ta hrelT htie hni hL (k - 1 + ck) o t3 hlab
   refine ⟨N, ms', ?_, fun N' h => by rw [← hffi]; exact hrun N' h⟩
   have h1 : k - 1 + ck - t3.clock ≤ (k - 1 - s2.clock) + ck := by omega
-  have h2 : (2 * S + 3) * (k - 1 - s2.clock) =
-      (2 * S + 2) * (k - 1 - s2.clock) + (k - 1 - s2.clock) := by
-    rw [show 2 * S + 3 = (2 * S + 2) + 1 from rfl, Nat.add_mul, Nat.one_mul]
+  have h2 : (S + 3) * (k - 1 - s2.clock) =
+      (S + 2) * (k - 1 - s2.clock) + (k - 1 - s2.clock) := by
+    rw [show S + 3 = (S + 2) + 1 from rfl, Nat.add_mul, Nat.one_mul]
   omega
 
 /-! ## `stack_names` is lock-step -/
@@ -168,7 +168,7 @@ theorem riscv_fullMakeInit_target_bounded_24 {F : Type} (S : Nat)
       { FullMakeInitSemantics.s3 stackConf dataConf maxHeap sp offset code t saveRegs coracle with
         clock := k }) = (res, s2))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
-    ∃ (N : Nat) (ms' : riscv_state), N ≤ 7 * ((2 * S + 3) * (k - 1 - s2.clock) + 4 * S) + 7 ∧
+    ∃ (N : Nat) (ms' : riscv_state), N ≤ 7 * ((S + 3) * (k - 1 - s2.clock) + 2 * S) + 7 ∧
       ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', s2.ffi) :=
   riscv_stackCall_target_bounded_24 S mc target p ms t tcode labs ta hrelT htie hni hL
     MakeInit.haltAssumLemma (FullMakeInitSemantics.stateRel_s3 hA)

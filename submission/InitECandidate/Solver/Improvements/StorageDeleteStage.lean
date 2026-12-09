@@ -26,7 +26,7 @@ theorem cstage_delete (lo : Nat) {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C
     {args : List (ExpHOL 64)} {L : LocalsH → Prop} {C NR SW AW ND M VB k kl : BitVec 64}
     (hev : ∀ s : State σ, L s.locals → evs s args =
       some [.val (.word M), .val (.word k), .val (.word kl), .val (.word 0), .val (.word 0)])
-    (hKL : 2 * kl.toNat < 2 ^ 64)
+    (hKL : 2 * kl.toNat < 2 ^ 64) (hKL32 : kl.toNat ≤ 32)
     {Rv : Gam → Ptrs → Mem → ValueHOL 64 → Prop} :
     CH σ (GI a L (fun Γ q mm => IA a K C NR SW AW ND M VB Γ q mm ∧ lo ≤ q.hp))
       (.call (some (none, none)) (nm "mpt_set") args)
@@ -46,7 +46,7 @@ theorem cstage_delete (lo : Nat) {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C
       rw [← haC, ← haH]
       exact hh.1
     exact ⟨Γ, q, MemSafe.G_congr hF.hH rfl rfl rfl rfl hG, (AllocImpl.ptrsOf_congr rfl).trans hh.2.1,
-      argsOK_any5, M, k, kl, rfl, mrecF_of_hRec hh.2.1 hIA.2.2.1.1, hKL⟩
+      argsOK_any5, M, k, kl, rfl, mrecF_of_hRec hh.2.1 hIA.2.2.1.1, hKL, hKL32⟩
 
 end InitECandidate.Solver.MemSafe.Trie
 

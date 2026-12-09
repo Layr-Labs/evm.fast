@@ -25,7 +25,7 @@ theorem compCorrectSeqFirstNonNoneB {width : Nat} [NeZero width] {C F : Type}
     (firstNonNone : (WordSemStateFiniteExact.evaluate first source).1 ≠ none) :
     SimB ac S (.seq first second) source := by
   intro k f frame sourcePost target result bs bsPost n nPost compiled lens premises hsize hcode
-  simp only [wsize] at hsize
+  have hszFirst : wsize first ≤ S := by simp only [wsize, wsizePair] at hsize ⊢; omega
   rcases premises with ⟨execution, notError, related, conventions, flat,
     compilation, lengthBound, bitmapBound, bitmapPrefix, labels, maxBound⟩
   rcases firstCompile : compNative ac false first (bs, n) (k, f, frame) with
@@ -67,12 +67,13 @@ theorem compCorrectSeqFirstNonNoneB {width : Nat} [NeZero width] {C F : Type}
       ih.2 k f frame middle target (some value) bs middleBitmaps.1 n middleBitmaps.2
         firstCode lens ⟨firstRun, notError, related, firstConventions, firstFlat,
           firstCompile, lengthBound, bitmapBound, firstPrefix.trans bitmapPrefix,
-          firstLabels, firstMax⟩ (by omega) hcode
+          firstLabels, firstMax⟩ hszFirst hcode
     have targetNonNone : targetResult ≠ none := by
       intro eq
       subst targetResult
       simp [compCorrectResult] at conclusion
-    refine ⟨clock, targetPost, targetResult, ?_, conclusion, by simp only [wsize]; omega⟩
+    have hw := wsizeRes_seq_left first second (some value)
+    refine ⟨clock, targetPost, targetResult, ?_, conclusion, by omega⟩
     rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate, targetRun]
     cases targetResult with
     | none => exact False.elim (targetNonNone rfl)
@@ -88,7 +89,8 @@ theorem compCorrectSeqFirstNoneB {width : Nat} [NeZero width] {C F : Type}
     SimB ac S (.seq first second) source := by
   classical
   intro k f frame sourcePost target result bs bsPost n nPost compiled lens premises hsize hcode
-  simp only [wsize] at hsize
+  have hszFirst : wsize first ≤ S := by simp only [wsize, wsizePair] at hsize ⊢; omega
+  have hszSecond : wsize second ≤ S := by simp only [wsize, wsizePair] at hsize ⊢; omega
   rcases premises with ⟨execution, notError, related, conventions, flat,
     compilation, lengthBound, bitmapBound, bitmapPrefix, labels, maxBound⟩
   rcases firstCompile : compNative ac false first (bs, n) (k, f, frame) with
@@ -137,8 +139,8 @@ theorem compCorrectSeqFirstNoneB {width : Nat} [NeZero width] {C F : Type}
       ih.2 k f frame middle target none bs middleBitmaps.1 n middleBitmaps.2
         firstCode lens ⟨firstRun, by simp, related, firstConventions, firstFlat,
           firstCompile, lengthBound, bitmapBound, firstPrefix.trans bitmapPrefix,
-          firstLabels, firstMax⟩ (by omega) hcode
-    have secondClockLe := Nat.mul_le_mul_left (S + 1)
+          firstLabels, firstMax⟩ hszFirst hcode
+    have secondClockLe := Nat.mul_le_mul_left S
       (WordSemStateFiniteExact.evaluate_clock _ _ _ _ execution).1
     cases firstTargetResult with
     | some value =>
@@ -161,7 +163,9 @@ theorem compCorrectSeqFirstNoneB {width : Nat} [NeZero width] {C F : Type}
         | some value =>
           simp only [Option.map_some, ne_eq, Option.some.injEq]
           exact Ne.symm ((haltEqCompileResult value).2 dimension)
-      refine ⟨clock, targetMiddle, some (.halt (.word 2)), ?_, ?_, by simp only [wsize]; omega⟩
+      have hw1 : wsizeN first ≤ wsizeRes (.seq first second) result :=
+        Nat.le_trans (by simp only [wsizeN, wsizePair]; omega) (wsizeN_le_wsizeRes _ _)
+      refine ⟨clock, targetMiddle, some (.halt (.word 2)), ?_, ?_, by simp only [wsizeRes] at bound1; omega⟩
       · rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate, targetRun]
         rfl
       · unfold compCorrectResult
@@ -198,7 +202,7 @@ theorem compCorrectSeqFirstNoneB {width : Nat} [NeZero width] {C F : Type}
           result middleBitmaps.1 finalBitmaps.1 middleBitmaps.2 finalBitmaps.2
           secondCode lens ⟨execution, notError, firstConclusion, secondConventions,
             secondFlat, secondCompile, accounting.1, secondBitmapBound, secondPrefix,
-            secondLabels, secondMax⟩ (by omega) (codeBoundedW_evaluate S firstRun hcode)
+            secondLabels, secondMax⟩ hszSecond (codeBoundedW_evaluate S firstRun hcode)
       have extendedFirst := Flapjack.Compiler.Backend.StackProps.evaluateAddClock
         secondClock firstCode {target with clock := target.clock + clock}
         none targetMiddle ⟨targetRun, by simp⟩
@@ -212,8 +216,9 @@ theorem compCorrectSeqFirstNoneB {width : Nat} [NeZero width] {C F : Type}
         unfold compCorrectResult at conclusion ⊢
         rw [handlerEq] at conclusion
         exact conclusion
+      have hw2 := wsizeRes_seq_both first second result
       refine ⟨clock + secondClock, targetPost, targetResult, ?_, finalConclusion,
-        by simp only [wsize]; omega⟩
+        by simp only [wsizeRes] at bound1; omega⟩
       rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate]
       have clockEq : {target with clock := target.clock + (clock + secondClock)} =
           {{target with clock := target.clock + clock} with
@@ -368,7 +373,7 @@ theorem compCorrectIfB {width : Nat} [NeZero width] {C F : Type}
     · exact Or.inr member
     · exact Or.inl member
   have selectedSize : wsize (if value then first else second) ≤ S := by
-    simp only [wsize] at hsize
+    simp only [wsize, wsizePair] at hsize ⊢
     cases value <;> simp only [Bool.false_eq_true, if_false, if_true] <;> omega
   obtain ⟨extraClock,post,targetResult,targetRun,conclusion,bound⟩ :=
     selectedIH k f frame sourcePost loaded result
@@ -380,9 +385,11 @@ theorem compCorrectIfB {width : Nat} [NeZero width] {C F : Type}
       selectedSize hcode
   refine ⟨extraClock,post,targetResult,?_,conclusion,?_⟩
   swap
-  · have : wsize (if value then first else second) ≤ max (wsize first) (wsize second) := by
-      cases value <;> simp only [Bool.false_eq_true, if_false, if_true] <;> omega
-    simp only [wsize]
+  · have : wsizeRes (if value then first else second) result ≤
+        wsizeRes (.ite comparison register operand first second) result := by
+      cases value
+      · exact wsizeRes_ite_right comparison register operand first second result
+      · exact wsizeRes_ite_left comparison register operand first second result
     omega
   rw [routing q1 q2 (target.clock+extraClock),sameClock]
   exact targetRun
@@ -474,7 +481,7 @@ theorem enterBodyB {width : Nat} [NeZero width] {C F : Type}
       compiled = .loop compiledBody ∧
       StackSemEvaluate.evaluate (compiledBody,{target with clock := target.clock+ck}) = (targetResult,targetPost) ∧
       compCorrectResult ac k f frame cutSource bodyPost targetPost bodyResult targetResult lens ∧
-      ck + (S + 1) * bodyPost.clock ≤ (S + 1) * cutSource.clock + wsize body := by
+      ck + S * bodyPost.clock ≤ S * cutSource.clock + wsizeRes body bodyResult := by
   rcases bodyComp : compNative ac false body (bs,n) (k,f,frame) with ⟨compiledBody,next⟩
   simp only [compNative,bodyComp,Prod.mk.injEq] at compilation
   obtain ⟨rfl,nextEq⟩ := compilation
@@ -532,9 +539,9 @@ theorem enterRecursiveB {width : Nat} [NeZero width] {C F : Type}
         (result,targetPost) ∧
       compCorrectResult ac k f frame (WordSemStateFiniteExact.decClock bodyPost)
         finalSource targetPost finalResult result lens ∧
-      clock + (S + 1) * finalSource.clock ≤
-        (S + 1) * (WordSemStateFiniteExact.decClock bodyPost).clock +
-          wsize (.loop names body exitNames) := by
+      clock + S * finalSource.clock ≤
+        S * (WordSemStateFiniteExact.decClock bodyPost).clock +
+          wsizeRes (.loop names body exitNames) finalResult := by
   have recursiveIH := ih.1 cutSource bodyResult bodyPost ⟨cut,sourceBody.symm,continues,nonzero⟩
   have metadata := recursiveMetadata compiledBody target targetBody (bodyResult.map compileResult)
     bodyClock (n-(appListAppend bs).length) (appListAppend bsPost) targetRun bitmapBound bitmapPrefix labels
@@ -564,7 +571,7 @@ theorem compCorrectLoopB {width : Nat} [NeZero width] {C F : Type}
     SimB ac S (.loop names body exitNames) source := by
   classical
   intro k f frame finalSource target finalResult bs bsPost n nPost compiled lens premises hsize hcode
-  simp only [wsize] at hsize
+  have hszBody : wsize body ≤ S := by simpa only [wsize, wsizePair] using hsize
   rcases premises with ⟨sourceLoop,notError,related,conventions,flat,compilation,
     lengthBound,bitmapBound,bitmapPrefix,labels,maxBound⟩
   cases cut : WordSemStateFiniteExact.cutState (names,.ln) source with
@@ -580,17 +587,36 @@ theorem compCorrectLoopB {width : Nat} [NeZero width] {C F : Type}
       obtain ⟨l, rfl⟩ := WordSemStateFiniteExact.cutStateConst _ _ _ cut
       exact CodeBoundedW.of_eq rfl rfl hcode
     have cutClock := (WordSemStateFiniteExact.cutState_clock_termdep _ _ _ cut).1
-    have tailLe := Nat.mul_le_mul_left (S + 1) (loopTailClockB names exitNames body source cutSource
+    have tailLe := Nat.mul_le_mul_left S (loopTailClockB names exitNames body source cutSource
       bodyPost finalSource bodyResult finalResult cut sourceBody sourceLoop)
     obtain ⟨compiledBody,bodyClock,targetBody,targetResult,compiledEq,targetRun,bodyConclusion,
         bound1⟩ :=
       enterBodyB ac S names exitNames body source cutSource bodyPost target k f frame lens
         bs bsPost n nPost compiled bodyResult ih cut sourceBody bodyError related conventions
-        flat compilation lengthBound bitmapBound bitmapPrefix labels maxBound (by omega) cutCode
+        flat compilation lengthBound bitmapBound bitmapPrefix labels maxBound hszBody cutCode
     rw [cutClock] at bound1
-    have baseBound : bodyClock + (S + 1) * finalSource.clock ≤
-        (S + 1) * source.clock + wsize (.loop names body exitNames) := by
-      simp only [wsize]; omega
+    have hwLoop : wsizeRes body bodyResult ≤ wsizeRes (.loop names body exitNames) finalResult := by
+      cases hbr : bodyResult with
+      | none =>
+        simpa only [wsizeRes, wsizeN, wsizePair] using
+          wsizeN_le_wsizeRes (.loop names body exitNames) finalResult
+      | some v =>
+        cases v with
+        | exception loc val =>
+          have hloop := sourceLoop
+          rw [WordSemStateFiniteExact.evaluate, cut] at hloop
+          simp only [] at hloop
+          rw [WordSemStateFiniteExact.fix_clock_evaluate, sourceBody, hbr] at hloop
+          simp only [wordSemContLoop, Bool.false_eq_true, ↓reduceIte, wordSemExitLoop,
+            Prod.mk.injEq] at hloop
+          rw [← hloop.1]
+          simp only [wsizeRes, wsize, wsizePair, le_rfl]
+        | _ =>
+          simpa only [wsizeRes, wsizeN, wsizePair] using
+            wsizeN_le_wsizeRes (.loop names body exitNames) finalResult
+    have baseBound : bodyClock + S * finalSource.clock ≤
+        S * source.clock + wsizeRes (.loop names body exitNames) finalResult := by
+      omega
     subst compiled
     by_cases mismatch : bodyResult.map compileResult ≠ targetResult
     · have overflow := bodyOverflow ac k f frame names exitNames body source cutSource bodyPost
@@ -624,7 +650,7 @@ theorem compCorrectLoopB {width : Nat} [NeZero width] {C F : Type}
               k f frame lens bs bsPost n nPost bodyClock compiledBody bodyResult finalResult ih cut sourceBody
               continues zero (by simpa [wordSemSTOP] using tailRun) notError targetRun bodyConclusion
               conventions flat compilation lengthBound bitmapBound bitmapPrefix labels maxBound
-              (by simp only [wsize]; omega)
+              hsize
               (CodeBoundedW.of_eq (s := bodyPost) rfl rfl (codeBoundedW_evaluate S sourceBody cutCode))
           have targetNonzero : targetBody.clock ≠ 0 := by omega
           have actual := runLoopRecursive compiledBody {target with clock := target.clock+bodyClock}
@@ -634,10 +660,12 @@ theorem compCorrectLoopB {width : Nat} [NeZero width] {C F : Type}
             have bodyHandler := LoopHandler.evaluateContLoopHandler body cutSource bodyPost bodyResult sourceBody continues
             have initialHandler := cutHandler names source cutSource cut
             simpa [WordSemStateFiniteExact.decClock] using initialHandler.trans bodyHandler.symm
-          have predEq : (S + 1) * (bodyPost.clock - 1) + (S + 1) = (S + 1) * bodyPost.clock := by
+          have predEq : S * (bodyPost.clock - 1) + S = S * bodyPost.clock := by
             rw [← Nat.mul_succ]; congr 1; omega
-          simp only [WordSemStateFiniteExact.decClock, wsize] at bound2
-          refine ⟨bodyClock+recursiveClock,post,res,?_,?_,by simp only [wsize]; omega⟩
+          have hwBodyLe : wsizeRes body bodyResult ≤ S :=
+            Nat.le_trans (wsizeRes_le_wsize body bodyResult) hszBody
+          simp only [WordSemStateFiniteExact.decClock] at bound2
+          refine ⟨bodyClock+recursiveClock,post,res,?_,?_,by omega⟩
           · simpa [Nat.add_assoc] using actual
           · exact originRelation ac k f frame source (WordSemStateFiniteExact.decClock bodyPost)
               finalSource post lens finalResult res sourceHandler recursiveConclusion

@@ -76,17 +76,51 @@ theorem code_wgs : guestCode (nm "ws_get_storage") = some (params_wgs, wgsBody, 
 
 /-! ## The cost -/
 
-def bRoot : Nat := 3228253573208334242817
+def bRoot : Nat := rootP
 def bMemeq : Nat := 137438953508
-def wgsSufB : Nat := 3191359967894207275613
+def wgsSufTail : ProgHOL 64 :=
+  .decCall (nm "r") (.comb [.one, .one, .one]) (nm "trie_lookup") [lv (nm "node"), lv (nm "h")]
+    (.seq (callD (nm "heap_release") [lv (nm "mark")])
+      (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "r"))) (cw 0)) (.return zero4) .skip)
+        (.decCall (nm "it") sh4 (nm "rlp_decode_fully")
+          [.rfield 1 (lv (nm "r")), .rfield 2 (lv (nm "r"))]
+          (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "it"))) (cw 1)) (.return zero4) .skip)
+            (.seq (.ite (.cmp .lower (cw 32) (.rfield 2 (lv (nm "it"))))
+                (.raise (nm "StateErr") (cw 1)) .skip)
+              (.decCall (nm "v") sh4 (nm "u256_from_be")
+                [.rfield 1 (lv (nm "it")), .rfield 2 (lv (nm "it"))]
+                (.return (lv (nm "v")))))))))
+def wgsSufTailB : Nat :=
+  1 + InitECandidate.Solver.Rlp.tlP2 + (1 + 0 + (0 + (1 + 25838523259148 + (0 + (0 + (1 + 34359738381 + 0))))))
+def wgsSufB : Nat := 1 + 0 + (1 + 2 + ((1 + Keccak.smallPFast + 0) + wgsSufTailB))
 def wgsB : Nat := 1 + bRoot + (1 + bMemeq + (max 0 0 + (1 + Wit.wstB + wgsSufB)))
 
 /-- `ws_get_storage`'s signature (`Sigs1`). -/
 def wgsSig : Sig := ⟨[.any, .any], [], [], true⟩
 
 set_option cbv.maxSteps 4000000000 in
-theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB :=
-  CompactCostReplay.program_cost sufRows_sound (by decide_cbv)
+theorem wgsSufTail_cost : Cost σ guestCtx wgsSufTail wgsSufTailB :=
+  CompactCostReplay.program_cost sufTailRows_sound (by decide_cbv)
+
+theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB := by
+  refine Inv.cost_of_costP_true ?_
+  unfold wgsSuf wgsSufB
+  have hMark : CalleeCost σ guestCtx (nm "heap_mark") 0 :=
+    CompactCostReplay.accepted (f := nm "heap_mark") (B := 0) (by decide_cbv)
+  have hAlloc : CalleeCost σ guestCtx (nm "alloc") 2 :=
+    CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv)
+  refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hMark)
+    (fun _ _ _ _ _ _ => trivial) (funSpec_true _) (fun _ _ _ _ _ _ _ _ _ _ _ => ?_)
+  refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hAlloc)
+    (fun _ _ _ _ _ _ => trivial) (funSpec_true _) (fun _ _ _ _ _ _ _ _ _ _ _ => ?_)
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost wgsSufTail_cost)
+  refine Inv.costP_callD (Keccak.small_callee_fast (σ := σ)) ?_
+  rintro s _ _ vs' hvs' _
+  obtain ⟨v0, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+  obtain ⟨v1, r2, rfl, hv1, -⟩ := evs_cons_inv h1
+  rw [ev_cw] at hv1; cases hv1
+  exact ⟨BitVec.ofNat 64 32, rfl, by decide⟩
 
 /-- The signature used for the `ws_storage_trie` call (`wst_condCost` holds for any). -/
 def wstSigA : Sig := ⟨[.any], [], [], true⟩

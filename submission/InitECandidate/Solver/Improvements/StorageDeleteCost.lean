@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Band7.Ms8
+import InitECandidate.Solver.InsW.Ms8W
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -22,9 +23,9 @@ variable {σ : Type}
 def MsDeletePre (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
   ∃ m key klen : BitVec 64,
     vs = [.val (.word m), .val (.word key), .val (.word klen), .val (.word 0), .val (.word 0)] ∧
-    MemSafe.Trie.MRecF Γ s m ∧ 2 * klen.toNat < 2 ^ 64
+    MemSafe.Trie.MRecF Γ s m ∧ 2 * klen.toNat < 2 ^ 64 ∧ klen.toNat ≤ 32
 
-def msDeleteB : Nat := 1 + bMnk + (max (1 + Band2.dnB + 0) 0 + (0 + 0))
+def msDeleteB : Nat := 1 + InsW.bMnkSmall + (max (1 + Band2.dnB + 0) 0 + (0 + 0))
 
 theorem msDeleteCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
     (hK : CSumm σ guestCtx guestC H (nm "keccak256") (MemSafe.WaveHelpers.sigKeccak 32 false) []) :
@@ -33,10 +34,20 @@ theorem msDeleteCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, -, hbind⟩ := MemSafe.lookupCode_gen code_ms hl
   unfold msBody msDeleteB
-  refine Band.costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Tight.tFind_cost (f := nm "mpt_nibble_key") (B := bMnk) (by decide_cbv))) (fun _ _ _ _ _ _ => trivial)
+  refine Band.costP_decCall (Pre := InsW.MnkPre32)
+    InsW.mnk_cost_small ?_
     ((MemSafe.MptH.sumSpec_mpt_nibble_key hF hK).and ret_mpt_nibble_key) ?_
-  rintro s _ ⟨hloc, Γ, p, hG, hp, -, m, key, klen, rfl, hrec, hkl2⟩ vs' hvs'
+  · rintro s _ ⟨hloc, Γ, p, hG, hp, -, m, key, klen, rfl, hrec, hkl2, hkl32⟩ vs' hvs' callee'
+    have hm : s.locals.lookup (nm "m") = some (.val (.word m)) := by
+      rw [hloc]; exact (hbind 0 (by decide) (by simp)).1
+    have hkey : s.locals.lookup (nm "key") = some (.val (.word key)) := by
+      rw [hloc]; exact (hbind 1 (by decide) (by simp)).1
+    have hklen : s.locals.lookup (nm "klen") = some (.val (.word klen)) := by
+      rw [hloc]; exact (hbind 2 (by decide) (by simp)).1
+    rw [evs_cons (ev_lw hm) (evs_cons (ev_lw hkey) (evs_cons (ev_lw hklen) evs_nil))] at hvs'
+    cases hvs'
+    exact ⟨klen, rfl, hkl32⟩
+  rintro s _ ⟨hloc, Γ, p, hG, hp, -, m, key, klen, rfl, hrec, hkl2, hkl32⟩ vs' hvs'
     callee' v st ⟨hS, hRet⟩ _ _
   have hm : s.locals.lookup (nm "m") = some (.val (.word m)) := by
     rw [hloc]; exact (hbind 0 (by decide) (by simp)).1

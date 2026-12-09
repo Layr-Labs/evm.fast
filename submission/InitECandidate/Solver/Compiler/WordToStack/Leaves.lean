@@ -39,7 +39,7 @@ theorem compCorrectSkipB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.skip : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.skip : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -83,7 +83,7 @@ theorem compCorrectBreakB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.break label : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.break label : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -127,7 +127,7 @@ theorem compCorrectContinueB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.continue label : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.continue label : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -171,7 +171,7 @@ theorem compCorrectTickB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.tick : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.tick : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have related := premises.2.2.1
   have clocks : source.clock = target.clock := by
@@ -227,7 +227,7 @@ theorem compCorrectMustTerminateB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.mustTerminate body : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.mustTerminate body : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have related := premises.2.2.1
   unfold stateRel at related
@@ -266,7 +266,7 @@ theorem compCorrectAssignB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.assign name expression : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.assign name expression : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have flat := premises.2.2.2.2.1
   simp only [flatExpConventions, Bool.false_eq_true] at flat
@@ -292,7 +292,7 @@ theorem compCorrectStoreB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.store address value : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.store address value : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have flat := premises.2.2.2.2.1
   simp only [flatExpConventions, Bool.false_eq_true] at flat
@@ -332,7 +332,7 @@ theorem compCorrectFFIB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.ffi index ptr1 len1 ptr2 len2 names : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.ffi index ptr1 len1 ptr2 len2 names : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, -, compilation, -, -, -, -, -⟩ := premises
   obtain ⟨rfl, rfl, rfl, rfl, hc1, hc2⟩ :=
@@ -445,7 +445,7 @@ theorem compCorrectAllocB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize (.alloc dest names : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.alloc dest names : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, -, compilation, hbsn, hbsl, hpre, -,
     maxVar⟩ := premises
@@ -1284,7 +1284,6 @@ theorem compCorrectRaiseB {width : Nat} [NeZero width] {C F : Type}
     (source : WordSemStateFiniteExact width (Nat × C) F) :
     SimB ac S (.raise name) source := by
   intro k f frame sourcePost target result bs bsPost n nPost compiled lens premises _hsize _hcode
-  have hbound := boundOne S premises.1 (by simp [wsize])
   rcases premises with ⟨execution,notError,related,conventions,flat,compilation,
     lengthBound,bitmapBound,bitmapPrefix,labels,maxBound⟩
   have compiledEq := congrArg Prod.fst compilation
@@ -1296,6 +1295,7 @@ theorem compCorrectRaiseB {width : Nat} [NeZero width] {C F : Type}
   subst name
   obtain ⟨value,l1,l2,valueEq,jump,resultEq⟩ :=
     sourceRaiseSuccess 2 source sourcePost result execution notError
+  have hbound := boundOne S execution (by rw [resultEq]; simp [wsizeRes, wsize, wsizePair])
   obtain ⟨size,nonGc,gc,oldHandler,rest,sourceBound,suffix,postEq⟩ :=
     sourceHandlerFrame source sourcePost l1 l2 jump
   obtain ⟨offset,saved,postRelation,handler,offsetWidth,space,location,savedWord⟩ :=
@@ -1518,7 +1518,7 @@ theorem compCorrectShareInstB {width : Nat} [NeZero width] {C F : Type}
     (source : WordSemStateFiniteExact width (Nat × C) F) :
     SimB ac S (.shareInst op v exp) source := by
   intro k f frame sourcePost target result bs bsPost n nPost compiled lens premises _hsize _hcode
-  have hbound := boundOne S premises.1 (by simp [wsize])
+  have hbound := boundOne S premises.1 (by rw [wsizeRes_shareInst])
   obtain ⟨execution, notError, related, conventions, flat, compilation, -, -, -, -,
     maxBound⟩ := premises
   rcases flatExpConventionsShareInstExpSimp flat with ⟨ad, rfl⟩ | ⟨ad, offset, rfl⟩

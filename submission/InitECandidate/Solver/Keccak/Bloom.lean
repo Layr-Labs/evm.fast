@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Keccak.F
 import InitECandidate.Solver.Improvements.ReceiptBloomCall
+import InitECandidate.Solver.Copy.Zero
 
 /-!
 # Short `keccak256` and `add_to_bloom` over the constant-bound keccak prices
@@ -208,5 +209,161 @@ theorem bloom_callee : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun vs _
     rw [hloc]
     exact hc
   exact ab_body hsmall s hctx hnloc hgood
+
+/-! ## Fast `keccak256` and `add_to_bloom` using `Copy.memzero_small` and `Copy.memcpy_small` -/
+
+private theorem call_memzero_const (a : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
+    Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + Copy.smallCopy + 0) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD (Copy.memzero_small (X := guestCtx) guestCtx_code) ?_
+  intro s _ _ vs hvs _
+  obtain ⟨v0, v1, rfl, _, h1⟩ := evs_two_inv' hvs
+  rw [ev_cw] at h1
+  cases h1
+  exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hk⟩
+
+private theorem call_memcpy_const (a b : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
+    Cost σ guestCtx (callD (nm "memcpy") [a, b, cw k]) (1 + Copy.smallCopy + 0) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD (Copy.memcpy_small (X := guestCtx) guestCtx_code) ?_
+  intro s _ _ vs hvs _
+  obtain ⟨v0, v1, v2, rfl, _, _, h2⟩ := evs_three_inv' hvs
+  rw [ev_cw] at h2
+  cases h2
+  exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hk⟩
+
+abbrev smallOutFast : Nat := max 0 (1 + Copy.smallCopy + 0)
+abbrev smallTailFast : Nat :=
+  (1 + Copy.smallCopy + 0) + ((1 + Copy.smallCopy + 0) + (0 + (0 + ((1 + kaP + 0) + (smallOutFast + 0)))))
+abbrev smallPFast : Nat := (1 + Copy.smallCopy + 0) + (0 + smallTailFast)
+abbrev bloomPFast : Nat := 1 + 0 + (1 + 2 + ((1 + smallPFast + 0) + abTail))
+
+private theorem kOutIte_fast : Cost σ guestCtx kOutIte smallOutFast := by
+  unfold kOutIte smallOutFast
+  refine cost_ite ?_ (call_memcpy_const _ _ 32 (by decide))
+  exact cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_store _ _)))
+
+private theorem kTail_fast {n : BitVec 64} (hsmall : n.toNat ≤ 32) :
+    Inv.CostP σ guestCtx (fun s => s.locals.lookup (nm "rem") = some (.val (.word n))) kTail smallTailFast := by
+  unfold kTail smallTailFast
+  refine Inv.costP_seq (R := fun s => s.locals.lookup (nm "rem") = some (.val (.word n)))
+    (Inv.costP_of_cost (call_memzero_const _ 136 (by decide)))
+    (fun s _ hrem _ hr => by
+      have hk := keepsB_sound (σ := σ) (nm "rem") (callD (nm "memzero") [gv (nm "keccak_pad"), cw 136]) (by rfl) s (Or.inl hr)
+      rwa [hk]) ?_
+  have hmc : Inv.CostP σ guestCtx (fun s => s.locals.lookup (nm "rem") = some (.val (.word n)))
+      (callD (nm "memcpy") [gv (nm "keccak_pad"), .op .add [lv (nm "p"), lv (nm "i")], lv (nm "rem")])
+      (1 + Copy.smallCopy + 0) := by
+    refine Inv.costP_callD (Copy.memcpy_small (X := guestCtx) guestCtx_code) ?_
+    intro s _ hrem vs hvs _
+    obtain ⟨v0, v1, v2, rfl, _, _, h2⟩ := evs_three_inv' hvs
+    rw [ev_lv' hrem] at h2
+    cases h2
+    exact ⟨n, rfl, by omega⟩
+  have hrest : Cost σ guestCtx
+      (.seq (.storeByte (.op .add [gv (nm "keccak_pad"), lv (nm "rem")]) (cw 1))
+        (.seq (.storeByte (.op .add [gv (nm "keccak_pad"), cw 135])
+            (.op .or [.loadByte (.op .add [gv (nm "keccak_pad"), cw 135]), cw 128]))
+          (.seq (callD (nm "keccak_absorb_block") [lv (nm "stp"), gv (nm "keccak_pad")])
+            (.seq kOutIte (.return (cw 0))))))
+      (0 + (0 + ((1 + kaP + 0) + (smallOutFast + 0)))) :=
+    cost_seq (cost_storeByte _ _) (cost_seq (cost_storeByte _ _)
+      (cost_seq (cost_call ka_callee (by intro _ _ _ _ h; cases h))
+        (cost_seq kOutIte_fast (cost_return _))))
+  exact Inv.costP_seq (R := fun _ => True) hmc (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost hrest)
+
+theorem small_body_fast {n : BitVec 64} (hsmall : n.toNat ≤ 32) :
+    Inv.CostP σ guestCtx (LengthIs n) kBody smallPFast := by
+  unfold kBody smallPFast
+  refine Inv.costP_dec fun s _ hn v _ _ => ?_
+  refine Inv.CostP.pre (P := LengthIs n) ?_ ?_
+  · refine Inv.costP_seq (Ba := 1 + Copy.smallCopy + 0) (Bb := 0 + smallTailFast)
+      (Inv.costP_of_cost (call_memzero_const _ 200 (by decide)))
+      (length_kept (keepsB_sound _ _ (by rfl))) ?_
+    refine Inv.costP_dec fun s _ hn v hv _ => ?_
+    rw [ev_cw] at hv
+    cases hv
+    have hrem : Inv.CostP σ guestCtx (fun t => t = setVarHOLFinite (nm "i") (.val (.word 0#64)) s)
+        (.dec (nm "rem") .one (.op .sub [lv (nm "n"), lv (nm "i")]) kTail) smallTailFast := by
+      refine Inv.costP_dec fun t _ ht w hw _ => ?_
+      subst ht
+      have hn' : ev (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) (lv (nm "n")) = some (.val (.word n)) :=
+        ev_lv' (length_set (by decide) hn _)
+      have hi' : ev (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) (lv (nm "i")) = some (.val (.word 0#64)) :=
+        ev_lv' (lk_set_self _ _ _)
+      have hsub : ev (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) (.op .sub [lv (nm "n"), lv (nm "i")]) =
+          some (.val (.word (n - 0#64))) := ev_sub2 hn' hi'
+      rw [hsub] at hw
+      cases hw
+      refine (kTail_fast (n := n) hsmall).pre ?_
+      intro u _ hu
+      subst hu
+      simpa using lk_set_self (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) (nm "rem") (.val (.word (n - 0#64)))
+    refine Inv.costP_seq (Ba := 0) (R := fun t => t = setVarHOLFinite (nm "i") (.val (.word 0#64)) s) ?_ ?_ hrem
+    · intro t _ ht _
+      subst t
+      have hguard : ev (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) kCond =
+          some (.val (.word 0#64)) :=
+        block_guard_false (length_set (by decide) hn _) (lk_set_self _ _ _) hsmall
+      rw [evaluateHOLFiniteState_eq_evaluate_def]
+      simp only [ev] at hguard
+      simp [hguard]
+    · intro t _ ht _ _
+      subst t
+      have hguard : ev (setVarHOLFinite (nm "i") (.val (.word 0#64)) s) kCond =
+          some (.val (.word 0#64)) :=
+        block_guard_false (length_set (by decide) hn _) (lk_set_self _ _ _) hsmall
+      rw [evaluateHOLFiniteState_eq_evaluate_def]
+      simp only [ev] at hguard
+      simp [hguard]
+  · intro t _ ht
+    subst t
+    exact length_set (by decide) hn _
+
+theorem small_callee_fast : Inv.CalleeCostP σ guestCtx (nm "keccak256") (fun vs _ => ShortArg 1 vs) smallPFast := by
+  intro vs body callee rs hlookup s hctx ⟨hloc, n, hn, hsmall⟩ hgood
+  rw [guestCtx_code] at hlookup
+  obtain ⟨rfl, _, A, B, C, rfl, _, hshape, _, _, hb, _⟩ :=
+    Inv.lookupCode_three_full code_keccak256 (by decide) (by decide) (by decide) hlookup
+  obtain ⟨n', rfl⟩ := val_of_shapeEq_one hshape
+  simp only [argW, InitECandidate.Solver.MemSafe.wordOf,
+    List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hn
+  subst n'
+  exact small_body_fast hsmall s hctx (by unfold LengthIs; rw [hloc]; exact hb) hgood
+
+theorem ab_body_fast {n : BitVec 64} (hsmall : n.toNat ≤ 32) :
+    Inv.CostP σ guestCtx (LengthIs n) Aw.abBody bloomPFast := by
+  unfold Aw.abBody bloomPFast
+  refine bind_keeps_length (x := Aw.markN) (by decide)
+    (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (f := nm "heap_mark") (B := 0) (by rfl)) ?_
+  refine bind_keeps_length (x := Helpers.hN) (by decide)
+    (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (f := nm "alloc") (B := 2) (by rfl)) ?_
+  have hhash : Inv.CostP σ guestCtx (LengthIs n)
+      (callD (nm "keccak256") [lv Aw.entryN, lv Helpers.nN, lv Helpers.hN]) (1 + smallPFast + 0) := by
+    refine Inv.costP_callD small_callee_fast ?_
+    intro s _ hn vs hvs callee
+    obtain ⟨a, b, c, rfl, _, hb, _⟩ := evs_three_inv' hvs
+    have he : ev s (lv Helpers.nN) = some (.val (.word n)) := ev_lv' hn
+    rw [he] at hb
+    cases hb
+    exact ⟨n, rfl, hsmall⟩
+  have htail : Cost σ guestCtx
+      (.dec Aw.idxN .one (cw 0) (.seq (.while (.cmp .less (lv Aw.idxN) (cw 6)) Aw.abLoop)
+        (.seq (callD (nm "heap_release") [lv Aw.markN]) (.return (cw 0))))) abTail :=
+    loopInitK_cost (c := BitVec.ofNat 64 6) (k := 2) (by decide) (by decide)
+      (cost_guest_costAK (p := Aw.abLoop) (by decide_cbv)) (noContB_sound _ (by decide_cbv)) ab_steps
+      (cost_guest_costAK (by decide_cbv))
+  exact Inv.costP_seq (R := fun _ => True) hhash (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost htail)
+
+theorem bloom_callee_fast : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun vs _ => ShortArg 2 vs) bloomPFast := by
+  intro vs body callee rs hlookup s hctx ⟨hloc, n, hn, hsmall⟩ hgood
+  rw [guestCtx_code] at hlookup
+  obtain ⟨rfl, _, A, B, C, rfl, _, _, hshape, _, _, hc⟩ :=
+    Inv.lookupCode_three_full Aw.code_add_to_bloom (by decide) (by decide) (by decide) hlookup
+  obtain ⟨n', rfl⟩ := val_of_shapeEq_one hshape
+  simp only [argW, InitECandidate.Solver.MemSafe.wordOf, List.getElem?_cons_succ, List.getElem?_cons_zero,
+    Option.some.injEq] at hn
+  subst n'
+  exact ab_body_fast hsmall s hctx (by unfold LengthIs; rw [hloc]; exact hc) hgood
 
 end InitECandidate.Solver.Keccak

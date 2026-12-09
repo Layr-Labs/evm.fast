@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Divm.BnB
+import InitECandidate.Solver.Divm.BnBFast
 import InitECandidate.Solver.MemSafe.Bn2.Mod
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.FourthConditionalCallCost
@@ -56,7 +56,7 @@ def Aft (s : PanSemStateFiniteExact 64 σ) : Prop :=
 
 abbrev dlP : Nat := 18446744073709551617
 abbrev cpP : Nat := 137438953508
-abbrev bmPrice : Nat := 1 + dlP + (max ((1 + cpP + 0) + ((1 + cpP + 0) + 0)) 0 + ((1 + bnbExact + 0) + 0))
+abbrev bmPrice : Nat := 1 + dlP + (max ((1 + cpP + 0) + ((1 + cpP + 0) + 0)) 0 + ((1 + bnbExactFast + 0) + 0))
 
 theorem bm_costP : Inv.CostP σ guestCtx Ent InitECandidate.Solver.MemSafe.Bn2.modBody bmPrice := by
   unfold InitECandidate.Solver.MemSafe.Bn2.modBody
@@ -99,7 +99,7 @@ theorem bm_costP : Inv.CostP σ guestCtx Ent InitECandidate.Solver.MemSafe.Bn2.m
         exact ret_ne_none _ _ h3
     · intro hn; simp at hn
   · refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))
-    refine Inv.costP_callD bnb_callee ?_
+    refine Inv.costP_callD bnb_callee_fast ?_
     rintro t _ ⟨MM, N, hmm, hn, hNM, hMM⟩ vs hvs callee
     have hm' : ev t (lv (nm "mm")) = some (.val (.word MM)) := by rw [ev_lv]; exact hmm
     have hn' : ev t (lv (nm "n")) = some (.val (.word N)) := by rw [ev_lv]; exact hn

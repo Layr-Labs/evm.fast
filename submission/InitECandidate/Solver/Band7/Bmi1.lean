@@ -95,7 +95,7 @@ def NonEmpty (m0 : Mem) (A N : BitVec 64) : Prop :=
   ∀ j : BitVec 64, j.toNat < N.toNat → rd m0 (A + j * 16#64) ≠ 0 ∧ rd m0 (A + (j * 16#64 + 8#64)) ≠ 0
 
 def bRlpW : Nat := 36893488147419103236
-def bSet : Nat := 1 + msPriceAt InitECandidate.Solver.InsW.priceW + 0
+def bSet : Nat := 1 + InitECandidate.Solver.InsW.msPriceW + 0
 def bBody : Nat := 1 + bRlpW + (bSet + 0)
 
 theorem cc_rlp : CalleeCost σ guestCtx (nm "rlp_encode_word") bRlpW := Wire.calleeCost_guest (by rfl)
@@ -111,7 +111,7 @@ theorem c_set {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) (h
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun s _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_assign _ _ _))
   have hcc : CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "mpt_set") Band4.msSig
-      InitECandidate.Solver.InsW.MsPre8K (msPriceAt InitECandidate.Solver.InsW.priceW) :=
+      InitECandidate.Solver.InsW.MsPre8K InitECandidate.Solver.InsW.msPriceW :=
     InitECandidate.Solver.InsW.ms8_condCostW_R
   refine Inv.costP_callD (hcc.mono (le_refl _)) ?_
   intro s hs ⟨hL, Γ, q, he, hh, hsc, hE⟩ vs hvs callee

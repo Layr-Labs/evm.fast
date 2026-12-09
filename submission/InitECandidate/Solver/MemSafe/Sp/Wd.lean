@@ -127,7 +127,7 @@ theorem ch_tail {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) 
     omega
   -- var reqs = encode_execution_requests(...)
   refine ch_decCallAW ha haC hCb haH hfp hsp hgr hEer (by simp) hgwE
-    (hc := InitECandidate.Solver.Tight.tFind_cost (f := nm "encode_execution_requests") (B := cEer) (by decide_cbv))
+    (hc := Walk.hFind23_cost (f := nm "encode_execution_requests") (B := cEer) (by decide_cbv))
     (L1 := fun v => Trie.LV ((nm "reqs", v) :: phKvT H WR RH BH NWw))
     (E1 := fun v Γ q m g => EC a.p0 PL C H WR RH BH WD NW NW Γ q m g ∧ Aw.EerRet v) (L2 := fun _ => False)
     (fun _ _ _ _ h => h.i.2.1) (fun _ _ _ _ _ _ _ _ _ _ => trivial) ?_
@@ -147,8 +147,8 @@ theorem ch_tail {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) 
     have e1 : ev s (.rfield 1 (lv (nm "reqs"))) = some (Wv N) := ev_rfield er 1
     exact evs_cons e0 (evs_cons e1 (evs_cons (Trie.lv_ev hL hmemR) evs_nil))
   -- compute_requests_hash(reqs.0, reqs.1, rh)
-  refine ch_seq (chCrh <| pp_call ha hCrh hgwC (by simp [crhSig]) (fun h => by simp [crhSig] at h)
-    (E' := fun Γ q m g => EC a.p0 PL C H WR RH BH WD NW NW Γ q m g ∧ Aw.EerRet v) ?_ ?_) ?_
+  refine ch_seq (chCrhSmall (pp_call ha hCrh hgwC (by simp [crhSig]) (fun h => by simp [crhSig] at h)
+    (E' := fun Γ q m g => EC a.p0 PL C H WR RH BH WD NW NW Γ q m g ∧ Aw.EerRet v) ?_ ?_) ?_) ?_
   · intro s Γ q _ hL hh hE vs hvs
     obtain ⟨A, N, hv, hN⟩ := hE.2
     rw [hevsC s hL A N hv] at hvs
@@ -166,6 +166,11 @@ theorem ch_tail {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) 
     have := hE.1.oR
     have := hE.1.dR
     omega
+  · intro s _ ⟨hL, _, _, _, _, hE⟩ vs hvs
+    obtain ⟨A, N, hv, hN⟩ := hE.2
+    rw [hevsC s hL A N hv] at hvs
+    cases hvs
+    exact ⟨A, N, RH, rfl, hN⟩
   -- keccak256(bal, bal_n, bh)
   have hK : SumSpecA σ guestCtx a.Cb a.H (nm "keccak256") ⟨[.any, .any, .buf 32], [], [], false⟩ (fun _ _ _ => True)
       (fun _ s Γ x => CapPW [] s Γ x) (fun _ _ _ _ _ _ => True) := Trie.sa_cast hCb haH Ra.keccak_C

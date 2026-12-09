@@ -31,11 +31,11 @@ open InitECandidate.Solver.Compiler
 open Flapjack.Basis.Pure.MlString (MlString)
 
 /-- Crep-stage bound: maximum of `csize` over the baseline crep program. -/
-def crepS : Nat := 448
+def crepS : Nat := 61
 /-- Word-stage bound: maximum of `wsize` over the baseline post-`word_to_word` program. -/
-def wordS : Nat := 146
+def wordS : Nat := 4
 /-- Stack-stage bound: maximum of `psize` over the baseline `stack_remove` output. -/
-def stackS : Nat := 7312
+def stackS : Nat := 7313
 
 theorem three_le_crepS : 3 ≤ crepS := by decide
 theorem one_le_wordS : 1 ≤ wordS := by decide

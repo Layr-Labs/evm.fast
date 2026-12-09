@@ -36,7 +36,7 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
       WordSemStateFiniteExact.evaluate (.call none (some start) [0] none) s = (res, s1) ∧
       res ≠ some .error ∧ stateRel ac k 0 0 s t lens 0 → CodeBoundedW S s →
       ∃ (ck : Nat) (t1 : StackSemStateFiniteExact width C F) (res1 : Option (StackSemResult width)),
-        ck ≤ (S + 1) * (s.clock - s1.clock) + 1 ∧
+        ck ≤ S * (s.clock - s1.clock) ∧
         StackSemEvaluate.evaluate (.call none (.inl start) none, {t with clock := t.clock + ck}) =
           (res1, t1) ∧ (1 : BitVec width) ≠ 0 ∧ (2 : BitVec width) ≠ 0 ∧
         (open Classical in if res.map compileResult = res1 then s1.ffi = t1.ffi ∧ s1.clock = t1.clock
@@ -51,7 +51,7 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
         simp [compNative, callDestNative, seqStackFreeNative, Compiler.Backend.WordToStack.stackFree],
         by simp [appListAppend, appendAux], by simp [appListAppend, appendAux], by simp [appListAppend, appendAux],
         by simp [StackSem.getLabelsExact], by simp [maxVarHOL, maxList]; omega⟩
-      (by simp only [wsize]; omega) hcb
+      (by simp only [wsize, wsizePair]; omega) hcb
   have wide : 8 ≤ width := by
     unfold stateRel at related
     obtain ⟨_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,h,_⟩ := related
@@ -60,7 +60,7 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
   have twoLt : 2 < 2 ^ width :=
     calc 2 < 2 ^ 8 := by norm_num
       _ ≤ 2 ^ width := Nat.pow_le_pow_right (by norm_num) wide
-  refine ⟨ck, t1, res1, by simpa only [wsize] using bound,
+  refine ⟨ck, t1, res1, by simpa only [wsize, wsizePair, Nat.add_zero] using bound,
     (CompCall.evaluateSeqSkip _ _).symm.trans targetRun, ?_, ?_, ?_⟩
   · intro h
     have := congrArg BitVec.toNat h
@@ -96,7 +96,7 @@ variable {width : Nat} [NeZero width] {C F : Type}
 def EntrySimulationB (S : Nat) (s : WordSemStateFiniteExact width (Nat × C) F)
     (t : StackSemStateFiniteExact width C F) (start : Nat) : Prop :=
   ∀ k res s1, wordEntry s start k = (res, s1) → res ≠ some .error →
-    ∃ ck res1 t1, ck ≤ (S + 1) * (k - s1.clock) + 1 ∧ stackEntry t start (k + ck) = (res1, t1) ∧
+    ∃ ck res1 t1, ck ≤ S * (k - s1.clock) ∧ stackEntry t start (k + ck) = (res1, t1) ∧
       (res.map compileResult = res1 ∧ s1.ffi = t1.ffi ∧ s1.clock = t1.clock ∨
         res.map compileResult ≠ res1 ∧ res1 = some (.halt (.word 2)) ∧
           t1.ffi.ioEvents <+: s1.ffi.ioEvents ∧
@@ -115,10 +115,10 @@ theorem EntrySimulationB.toEntrySimulation {S : Nat} {s : WordSemStateFiniteExac
 /-- In the matching branch the stack entry run from clock `k + ck` consumes
 `(k - s1.clock) + ck ≤ (S + 2) * (k - s1.clock) + 1` ticks. -/
 theorem EntrySimulationB.consumed {S k ck : Nat} {s1 : WordSemStateFiniteExact width (Nat × C) F}
-    {t1 : StackSemStateFiniteExact width C F} (hck : ck ≤ (S + 1) * (k - s1.clock) + 1)
+    {t1 : StackSemStateFiniteExact width C F} (hck : ck ≤ S * (k - s1.clock))
     (hclk : s1.clock = t1.clock) (hle : s1.clock ≤ k) :
-    k + ck - t1.clock ≤ (S + 2) * (k - s1.clock) + 1 := by
-  rw [← hclk, show S + 2 = (S + 1) + 1 from rfl, Nat.add_mul, Nat.one_mul]
+    k + ck - t1.clock ≤ (S + 1) * (k - s1.clock) := by
+  rw [← hclk, Nat.add_mul, Nat.one_mul]
   omega
 
 /-- The bounded entry simulation from the whole state relation at frame `0`/`0`. -/
