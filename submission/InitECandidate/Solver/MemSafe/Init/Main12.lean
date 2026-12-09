@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Init.Main11
+import InitECandidate.Solver.Tight.Find
 
 /-!
 # Init: `main`'s conditional cost (I2)
@@ -37,6 +38,10 @@ theorem mainBody_eq : mainBody = mainBodyE := by
 theorem tbs (f : String) (h : (Shards.finalState.1.lookup (nm f)).isSome = true) :
     Cost σ guestCtx (ic f) (1 + tbN f + 0) := cost_tb f h
 
+private theorem tightInitCall {f : String} {B : Nat}
+    (price : Tight.tFind (nm f) = some B) : Cost σ guestCtx (ic f) (1 + B + 0) :=
+  cost_call (Tight.tFind_cost price) (by intro _ _ _ _ h; cases h)
+
 theorem tb_inits : ["mem_init", "sha256_init", "keccak_init", "ssz_init", "mpt_init", "u256_ws_init", "secp256k1_init",
     "bn254_init", "bls_precompiles_init", "ripemd160_init", "blake2_init", "header_init", "evm_init", "fork_init"].all
     (fun f => (Shards.finalState.1.lookup (nm f)).isSome) = true := by decide +kernel
@@ -55,7 +60,7 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_sha (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_keccak (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_ssz (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_mpt (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_mpt (tightInitCall (f := "mpt_init") (B := bMptInit) (by decide_cbv)) ?_
   refine step_init fs_u256 (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_secp (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_bn (tbs _ (tbi _ (by simp))) ?_
@@ -63,7 +68,7 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_rmd (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_b2 (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_hdr (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_evm (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_evm (tightInitCall (f := "evm_init") (B := bEvmInit) (by decide_cbv)) ?_
   refine step_init fs_fork (tbs _ (tbi _ (by simp))) ?_
   rw [pn13_nil, ← mainRest_eq]
   exact cost_rest hV

@@ -139,6 +139,59 @@ theorem slotBody_cost2 (hX : DomBounded X) (hc : CalleeCosts σ X) : Cost σ X s
   rw [heq] at hp
   exact hp
 
+open AcceptedBalEncodeCore in
+def listBound (B next : Nat) : Nat :=
+  (1 + cS) + (2 ^ 35 + 9) * (entryCost B + 1) + wrapCost + next
+
+open AcceptedBalEncodeCore in
+theorem listSec_cost2 (hX : DomBounded X) (hc : CalleeCosts σ X)
+    {off E : Nat} {l n lp e c hlE hlP f : MlS} {args : List (ExpHOL 64)}
+    {next : ProgHOL 64} {B C : Nat} (hf : AcceptedIvvhCalleeCore.CalleeBound σ X f B)
+    (hnext : Cost σ X next C) (hE : 1 ≤ E) (hE' : E ≤ 4096)
+    (hstep : stepsB bI true (entryBody bI bQ lp e c hlE E f args) = true)
+    (hkeep : keepsB lp (entryBody bI bQ lp e c hlE E f args) = true)
+    (hel : e ≠ lp) (hei : e ≠ bI) (hcl : c ≠ lp) (hci : c ≠ bI) (hce : c ≠ e) :
+    Cost σ X (listSec off E l n lp e c hlE hlP f args next) (listBound B C) := by
+  unfold listSec listBound
+  have hloop := entryLoop_cost2 (n := n) hX hc hf hstep hkeep hE hE' hel hei hcl hci hce
+  refine Cost.mono (B := (1 + cS) + (0 + (0 +
+    ((2 ^ 35 + 9) * (entryCost B + 1) + (wrapCost + C))))) ?_ ?_
+  · exact cost_dec (cost_dec (cost_dec (cost_seq (hc.sort_elems _ _ _ _ E hE hE')
+      (cost_seq (cost_assign _ _ _) (cost_seq (cost_assign _ _ _)
+        (cost_seq hloop (wrapS_cost hc hnext)))))))
+  · omega
+
+open AcceptedBalEncodeCore in
+def rankedListTail : Nat := listBound cP (listBound cW (listBound cB (1 + wrapCost)))
+
+open AcceptedBalEncodeCore in
+theorem balSec_cost2 (hX : DomBounded X) (hc : CalleeCosts σ X) :
+    Cost σ X balSec rankedListTail := by
+  have hcode : Cost σ X codeSec (listBound cB (1 + wrapCost)) :=
+    listSec_cost2 hX hc hc.rlp_encode_bytes (tailS_cost hc)
+      (by decide) (by decide) (by rfl) (by rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
+  have hnonce : Cost σ X nonceSec (listBound cW (listBound cB (1 + wrapCost))) :=
+    listSec_cost2 hX hc hc.rlp_encode_word hcode
+      (by decide) (by decide) (by rfl) (by rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
+  exact listSec_cost2 hX hc hc.rlp_put_u256 hnonce
+    (by decide) (by decide) (by rfl) (by rfl) (by decide) (by decide) (by decide) (by decide) (by decide)
+
+open AcceptedBalEncodeCore in
+def rankedKeysCost : Nat :=
+  1 + cHK + (0 + (q * (2 + cHH) + ((1 + cS) + (0 +
+    (0 + (q * (3 + cU + cP) + (wrapCost + rankedListTail)))))))
+
+open AcceptedBalEncodeCore in
+theorem keysSec_cost2 (hX : DomBounded X) (hc : CalleeCosts σ X) :
+    Cost σ X keysSec rankedKeysCost := by
+  unfold keysSec rankedKeysCost
+  exact cost_dec (cost_decCall hc.htab_keys (cost_dec
+    (cost_seq (cost_assign _ _ _) (cost_seq (filterLoop_cost hc)
+      (cost_seq (hc.sort_elems _ _ _ _ 32 (by decide) (by decide))
+        (cost_seq (cost_assign _ _ _) (cost_seq (cost_assign _ _ _)
+          (cost_seq (keysLoop_cost hc) (wrapS_cost hc (balSec_cost2 hX hc))))))))))
+
 #print axioms slotBody_cost2
+#print axioms keysSec_cost2
 
 end InitECandidate.Solver.Bnm

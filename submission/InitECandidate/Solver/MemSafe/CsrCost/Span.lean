@@ -87,4 +87,87 @@ theorem g_table_count_live_span {σ : Type} {s : PanSemStateFiniteExact 64 σ}
 
 #print axioms g_table_count_live_span
 
+/-- Node, order, and key arrays must all fit within the same live span. -/
+abbrev packedCap (keyLen : Nat) : Nat :=
+  (scratchEnd - heapBase) / (2 * (40 + (keyLen + 7) / 8 * 8))
+
+theorem array_extent {base : BitVec 64} {len lo hi : Nat}
+    (hbase : base.toNat % 8 = 0) (hlen : 8 ≤ len) (halign : len % 8 = 0)
+    (hhiAlign : hi % 8 = 0) (hnowrap : base.toNat + len ≤ 2 ^ 64)
+    (hspan : ∀ a : BitVec 64, InR a base len → a.toNat % 8 = 0 → lo ≤ a.toNat ∧ a.toNat < hi) :
+    lo ≤ base.toNat ∧ base.toNat + len ≤ hi := by
+  have hlo := (hspan base (by unfold InR; omega) hbase).1
+  let last := BitVec.ofNat 64 (base.toNat + len - 8)
+  have hlast : last.toNat = base.toNat + len - 8 := by
+    simp only [last, BitVec.toNat_ofNat]
+    exact Nat.mod_eq_of_lt (by omega)
+  have hlastIn : InR last base len := by unfold InR; rw [hlast]; omega
+  have hlastAlign : last.toNat % 8 = 0 := by rw [hlast]; omega
+  have hlastHi := (hspan last hlastIn hlastAlign).2
+  rw [hlast] at hlastHi
+  exact ⟨hlo, by omega⟩
+
+/-- Charge space for all three disjoint arrays before bounding the leaf count. -/
+theorem tableWF_count_of_packed_span {σ : Type} {s : State σ} {T : BitVec 64} {keyLen : Nat}
+    (h : TableWF s T) (hkey : (hdr s.memory T 0).toNat = keyLen) (hkeyPos : 0 < keyLen)
+    (hspan : ∀ a, TableRegion s.memory T a → a.toNat % 8 = 0 →
+      heapBase ≤ a.toNat ∧ a.toNat < scratchEnd) :
+    CNT s.memory T ≤ packedCap keyLen := by
+  rcases h with ⟨hsep, L, _, hextra⟩
+  rcases hsep with ⟨_, hn, ho, hk, hs, hks, _, hnb, hob, hkb, _, _, _, hno, hnk, hok⟩
+  let c := CAP s.memory T
+  let stride := (hdr s.memory T 8).toNat
+  change stride % 8 = 0 at hs
+  change (hdr s.memory T 0).toNat ≤ stride at hks
+  rw [hkey] at hks
+  have hstride : (keyLen + 7) / 8 * 8 ≤ stride := by omega
+  have hspos : 8 ≤ stride := by omega
+  have hkeyLen : 8 ≤ stride * (c + 1) :=
+    Nat.le_trans hspos (Nat.le_mul_of_pos_right stride (by omega))
+  have hiAligned : scratchEnd % 8 = 0 := by decide
+  have hnFit := array_extent hn (len := 32 * (c + 1)) (by omega)
+    (by omega) hiAligned hnb (fun a ha h8 => hspan a (Or.inr (Or.inl ha)) h8)
+  have hoFit := array_extent ho (len := 8 * (c + 1)) (by omega)
+    (by omega) hiAligned hob (fun a ha h8 => hspan a (Or.inr (Or.inr (Or.inl ha))) h8)
+  have hkFit := array_extent hk hkeyLen
+    (by rw [Nat.mul_mod, hs]; simp) hiAligned hkb
+    (fun a ha h8 => hspan a (Or.inr (Or.inr (Or.inr ha))) h8)
+  obtain ⟨hnlo, hnhi⟩ := hnFit
+  obtain ⟨holo, hohi⟩ := hoFit
+  obtain ⟨hklo, hkhi⟩ := hkFit
+  have hbytes : 32 * (c + 1) + 8 * (c + 1) + stride * (c + 1) ≤ scratchEnd - heapBase := by
+    unfold Disj at hno hnk hok
+    change _ + 32 * (c + 1) ≤ _ ∨ _ + 8 * (c + 1) ≤ _ at hno
+    change _ + 32 * (c + 1) ≤ _ ∨ _ + stride * (c + 1) ≤ _ at hnk
+    change _ + 8 * (c + 1) ≤ _ ∨ _ + stride * (c + 1) ≤ _ at hok
+    rcases hno with hno | hno <;> rcases hnk with hnk | hnk <;> rcases hok with hok | hok <;> omega
+  rcases hextra.free with ⟨fl, _, _, _, hcnt⟩
+  have hnx := hextra.nx_le
+  have hcount : 2 * CNT s.memory T ≤ c + 1 := by change NX s.memory T ≤ c + 1 at hnx; omega
+  have hkeys := Nat.mul_le_mul hstride hcount
+  have hbudget : 40 * (2 * CNT s.memory T) + ((keyLen + 7) / 8 * 8) * (2 * CNT s.memory T) ≤
+      scratchEnd - heapBase := by omega
+  unfold packedCap
+  apply (Nat.le_div_iff_mul_le (by omega)).2
+  calc
+    _ = (40 + (keyLen + 7) / 8 * 8) * (2 * CNT s.memory T) := by ac_rfl
+    _ ≤ _ := by rw [Nat.add_mul]; exact hbudget
+
+theorem g_table_count_packed_span {σ : Type} {s : State σ} {Γ : Gam} {o : Obj} {keyLen : Nat}
+    {H : Hooks σ} (hH : HtabEntries.HtabHooks H) (hG : G guestC H Γ s) (ho : o ∈ Γ)
+    (ht : Hooks.hkOf o.ty = .tab) (hkey : htKL o.ty = keyLen) (hkeyPos : 0 < keyLen)
+    (hkeyLt : keyLen < 2 ^ 64) :
+    CNT s.memory o.base ≤ packedCap keyLen := by
+  obtain ⟨p, hp, hord, hL, hfields, htags, hglobs, hw⟩ := hG
+  have tab := (hH.get Γ s o ht (hw o ho)).2.2
+  have hkl := tab.2.2.2
+  unfold Hooks.KLOK at hkl
+  rw [hkey] at hkl
+  have hlen : (hdr s.memory o.base 0).toNat = keyLen := by
+    rw [hkl, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hkeyLt]
+  exact tableWF_count_of_packed_span tab.1 hlen hkeyPos (arrIn_live_span hord hL tab.2.1)
+
+#print axioms tableWF_count_of_packed_span
+#print axioms g_table_count_packed_span
+
 end InitECandidate.Solver.MemSafe.CsrCost.Span

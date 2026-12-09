@@ -9,7 +9,8 @@ From an entry whose remaining key length `klen - level` is at most `64` (every `
 call with a key of at most `32` bytes: the nibble key has length `64` or `2 klen`, and the
 descent starts at level `0`), the insertion loop runs at most `insMbW LwMax + 1` iterations,
 `LwMax = 2 ^ 35 + 64` being the window size for the guest's bounded memory domain. The
-accepted all-states bound used `2 ^ 131`; with the windowed `phiW` and `rhoW` this one is about `2 ^ 71`.
+accepted all-states bound used `2 ^ 131`. The windowed `phiW` and `rhoW` count aligned
+addresses, putting the iteration bound near `2 ^ 65`.
 -/
 
 set_option autoImplicit false
@@ -40,20 +41,23 @@ theorem insMuW_le {lo : BitVec 64} {Lw : Nat} {s : PanSemStateFiniteExact 64 σ}
   split
   · have hA := hI.2 hgo
     have hphi := phiW_le lo Lw s.memory
-    have hR : rhoW lo Lw s.memory (wl s (nm "slot")) ≤ Lw + 1 := runLenG_le _ _ _ _
+    have hR : rhoW lo Lw s.memory (wl s (nm "slot")) ≤ windowWords Lw + 1 := runLenG_le _ _ _ _
     have h01 : (if Chi0 s then 0 else 1) ≤ 1 := by split <;> omega
-    have hchi := Nat.mul_le_mul_right (Lw + 2) h01
+    have hchi := Nat.mul_le_mul_right (windowWords Lw + 2) h01
     have hm := Nat.mul_le_mul_right (WtW Lw) (show (wl s (nm "klen") - wl s (nm "level")).toNat +
-      phiW lo Lw s.memory ≤ 64 + Lw by omega)
+      phiW lo Lw s.memory ≤ 64 + windowWords Lw by omega)
     omega
   · omega
 
 theorem insMbW_mono {L L' : Nat} (h : L ≤ L') : insMbW L ≤ insMbW L' := by
   unfold insMbW
-  have := Nat.mul_le_mul (show 64 + L ≤ 64 + L' by omega) (show WtW L ≤ WtW L' by unfold WtW; omega)
+  have hWords : windowWords L ≤ windowWords L' := by unfold windowWords; omega
+  have := Nat.mul_le_mul (show 64 + windowWords L ≤ 64 + windowWords L' by omega)
+    (show WtW L ≤ WtW L' by unfold WtW; omega)
   omega
 
 theorem insert_costW (hC : X.code.lookup = guestCode) (hX : DomBounded X)
+    (halign : ∀ a, X.memaddrs a → a.toNat % 8 = 0)
     {Bb : Nat} (hb : Cost σ X insLoopBody Bb)
     (heInv : CalleeEscFree σ X (nm "node_invalidate"))
     (heCpl : CalleeEscFree σ X (nm "common_prefix_length")) :
@@ -66,7 +70,7 @@ theorem insert_costW (hC : X.code.lookup = guestCode) (hX : DomBounded X)
   obtain ⟨rfl, -, hlen, hbind⟩ := MemSafe.lookupCode_gen code_mpt_insert_node hl
   have H := hdecI_of_hoare (σ := σ) (X := X) (c := goCond) (body := insLoopBody) InsIW
     (insMuW lo (L + 64)) (fun s => ¬ InsDoomedW lo (L + 64) X s) (fun _ h => h) (fun _ => rfl) (fun _ h hd => h hd)
-    (ins_decW hC hdom hL64)
+    (ins_decW hC hdom halign hL64)
   have hloop : CostP σ X InsIW (.while goCond insLoopBody)
       ((insMbW (L + 64) + 1) * (Bb + 1)) :=
     costP_while_doomed InsIW (insMuW lo (L + 64)) (insMbW (L + 64)) (InsDoomedW lo (L + 64) X)

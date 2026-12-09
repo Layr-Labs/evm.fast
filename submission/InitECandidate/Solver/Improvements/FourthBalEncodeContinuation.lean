@@ -12,6 +12,7 @@ set_option maxHeartbeats 0
 namespace FourthBalEncodeContinuation
 open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS)
+open InitECandidate.Solver
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedBalEncodeCore
 open AcceptedIvvhCalleeCore (lv cw)
@@ -24,8 +25,8 @@ def SlotsBound (s : PanSemStateFiniteExact 64 σ) : Prop :=
     (N.toNat < 2^63 → N.toNat ≤ slotLimit)
 def countE : ExpHOL 64 := .rfield 1 (AcceptedIvvhCalleeCore.lv bSlots)
 def afterSlots : ProgHOL 64 := wrapS bHl4 bP bQ keysSec
-def storageCost : Nat := slotLimit * (InitECandidate.Solver.Bnm.outerB2 + 1) + wrapCost + keysCost
-def boundedCost : Nat := 3 + cB + cK + slotLimit * (InitECandidate.Solver.Bnm.outerB2 + 1) + tailB
+def storageCost : Nat := slotLimit * (Bnm.outerB2 + 1) + (wrapCost + Bnm.rankedKeysCost)
+def boundedCost : Nat := 3 + cB + cK + storageCost
 
 theorem slotLimit_small : slotLimit < 2^63 := by decide
 theorem slot_keeps : keepsB bSlots slotBody = true := by rfl
@@ -44,7 +45,8 @@ theorem field_congr {s t : PanSemStateFiniteExact 64 σ}
 theorem storage_cost (hX : DomBounded X) (hc : CalleeCosts σ X) :
     AcceptedLoopRules.CostP σ X SlotsBound storSec storageCost := by
   intro s hs ⟨O, N, hslots, hN⟩ hg
-  have htail : Cost σ X afterSlots (wrapCost + keysCost) := wrapS_cost hc (keysSec_cost hc)
+  have htail : Cost σ X afterSlots (wrapCost + Bnm.rankedKeysCost) :=
+    wrapS_cost hc (Bnm.keysSec_cost2 hX hc)
   have hp := FourthCapturedSignedLoop.cost_initialized_seq
     (i := bI) (E := countE) (C := N) slotLimit_small hN
     (InitECandidate.Solver.Bnm.slotBody_cost2 hX hc) (stepsB_sound bI true slotBody slot_steps)
@@ -55,25 +57,21 @@ theorem storage_cost (hX : DomBounded X) (hc : CalleeCosts σ X) :
   change AcceptedLoopRules.CostP σ X (FourthCapturedSignedLoop.CountEq countE N)
     (.dec bI .one (AcceptedIvvhCalleeCore.cw 0)
       (.seq (.while (.cmp .less (AcceptedIvvhCalleeCore.lv bI) countE) slotBody) afterSlots))
-    (slotLimit * (InitECandidate.Solver.Bnm.outerB2 + 1) + (wrapCost + keysCost)) at hp
+    storageCost at hp
   have hq : AcceptedLoopRules.CostP σ X (FourthCapturedSignedLoop.CountEq countE N)
       (.dec bQ .one (.op .add [AcceptedIvvhCalleeCore.lv bP, AcceptedIvvhCalleeCore.cw 9])
         (.dec bI .one (AcceptedIvvhCalleeCore.cw 0)
           (.seq (.while (.cmp .less (AcceptedIvvhCalleeCore.lv bI) countE) slotBody) afterSlots)))
-      (slotLimit * (InitECandidate.Solver.Bnm.outerB2 + 1) + (wrapCost + keysCost)) := by
+      storageCost := by
     refine AcceptedLoopRules.costP_dec fun st hctx hP value he hshape => ?_
     have hn' : FourthCapturedSignedLoop.CountEq countE N
         (setVarHOLFinite bQ value st) := by
       exact (field_congr (by simp [setVarHOLFinite, FUPDATE, show bQ ≠ bSlots by decide])).trans hP
     exact hp.pre (fun t ht heq => by subst t; exact hn')
-  have heq : slotLimit * (InitECandidate.Solver.Bnm.outerB2 + 1) + (wrapCost + keysCost) = storageCost := by
-    unfold storageCost
-    omega
-  rw [heq] at hq
   exact hq s hs (count_eval hslots) hg
 
 theorem boundedCost_eq : boundedCost =
-    52728201692116100244515269660190 := by decide
+    6325392659864075321046738431578 := by decide
 
 #print axioms storage_cost
 end FourthBalEncodeContinuation

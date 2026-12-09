@@ -58,16 +58,16 @@ theorem cost472 : Cost σ guestCtx pcS47 c472 := by
     (fun _ => cost_ite h50 (CallLd.costS_sound tbC_sound _ _ lskip))
   exact cost_dec (cost_seq h49 (CallLd.costS_sound tbC_sound _ _ l55))
 
-theorem cost18D : Cost σ guestCtx pcS18 (((2 ^ 35 + 8 + 191) / 192 + 1) * (73786978494206929865 + 1)) := by
-  have hb : Cost σ guestCtx (plBody pcS21) 73786978494206929865 := cost19
+theorem cost18D : Cost σ guestCtx pcS18 (((2 ^ 35 + 8 + 191) / 192 + 1) * (pairIterPrice + 1)) := by
+  have hb : Cost σ guestCtx (plBody pcS21) pairIterPrice := cost19Tight
   exact cost_while_plD hb steps19 keeps19
 
 theorem cost162 : Cost σ guestCtx pcS16
-    (((2 ^ 35 + 8 + 191) / 192 + 1) * (73786978494206929865 + 1) + c472) :=
+    (((2 ^ 35 + 8 + 191) / 192 + 1) * (pairIterPrice + 1) + c472) :=
   cost_dec (cost_seq cost18D cost472)
 
 abbrev pcInner2 : Nat :=
-  ((2 ^ 35 + 8 + 191) / 192 + 1) * (73786978494206929865 + 1) + c472
+  ((2 ^ 35 + 8 + 191) / 192 + 1) * (pairIterPrice + 1) + c472
 
 theorem cost132 : Cost σ guestCtx pcS13 (73786976294838206470 + (73786976294838206470 + pcInner2)) :=
   cost_seq (CallLd.costS_sound tbC_sound _ _ (leafFe _))
