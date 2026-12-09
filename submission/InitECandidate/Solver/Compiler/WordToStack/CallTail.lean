@@ -54,8 +54,8 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤
-        (S + 1) * source.clock + wsize ((.call none dest args handler) : WordLangProgHOL (BitVec width)) := by
+      extraClock + S * sourcePost.clock ≤
+        S * source.clock + wsizeRes ((.call none dest args handler) : WordLangProgHOL (BitVec width)) result := by
   have hbound0 := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, flat, compilation, hbsn, hbsl, hpre,
     labels, maxVar⟩ := premises
@@ -375,7 +375,7 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
       refine ⟨ck, tpost, tres, ?_, ?_, ?_⟩
       rotate_right
       · simp only [WordSemStateFiniteExact.callEnv, WordSemStateFiniteExact.decClock] at hbndb
-        exact callBound1 hclk (bndCode.1 pLoc _ prog hpLoc) hbndb le_rfl
+        exact callBound1 hclk (Nat.le_trans (wsizeRes_le_wsize prog _) (bndCode.1 pLoc _ prog hpLoc)) hbndb le_rfl
       · rw [hreach ck, show t4.clock + ck - 1 = t4.clock - 1 + ck by omega,
           StackSemEvaluate.evaluate_seq (Prog.stackAlloc m) body,
           StackSemEvaluate.evaluate_stackAlloc, if_neg (by simp [r5]),

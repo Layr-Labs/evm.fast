@@ -32,18 +32,134 @@ open Flapjack.Compiler.Backend.WordToStack.Native
 
 set_option autoImplicit false
 
-/-- Allowance for additional stack clock used by the translation. -/
-def wsize {α : Type} : WordLangProgHOL α → Nat
-  | .mustTerminate p => wsize p + 1
-  | .call none _ _ none => 1
-  | .call (some (_, _, r, _, _)) _ _ none => wsize r + 1
-  | .call none _ _ (some (_, h, _, _)) => wsize h + 1
-  | .call (some (_, _, r, _, _)) _ _ (some (_, h, _, _)) => wsize r + wsize h + 1
-  | .seq a b => wsize a + wsize b
-  | .ite _ _ _ a b => max (wsize a) (wsize b)
-  | .loop _ b _ => wsize b + 1
-  | .raise _ | .shareInst _ _ _ => 1
-  | _ => 0
+/-- `(normal, any)` extra stack-clock allowance: `raise` exits with `.exception`, so a
+non-exception execution (`none`, `break`, `continue`, `result`, …) cannot run it; `shareInst`
+always charges 1. Single traversal so kernel evaluation is linear in AST size. -/
+def wsizePair {α : Type} : WordLangProgHOL α → Nat × Nat
+  | .mustTerminate p => wsizePair p
+  | .call none _ _ none => (0, 0)
+  | .call (some (_, _, r, _, _)) _ _ none => wsizePair r
+  | .call none _ _ (some (_, h, _, _)) => wsizePair h
+  | .call (some (_, _, r, _, _)) _ _ (some (_, h, _, _)) =>
+    let rp := wsizePair r
+    let hp := wsizePair h
+    (max rp.1 hp.1, max rp.2 hp.2)
+  | .seq a b =>
+    let ap := wsizePair a
+    let bp := wsizePair b
+    (ap.1 + bp.1, max ap.2 (ap.1 + bp.2))
+  | .ite _ _ _ a b =>
+    let ap := wsizePair a
+    let bp := wsizePair b
+    (max ap.1 bp.1, max ap.2 bp.2)
+  | .loop _ b _ => wsizePair b
+  | .raise _ => (0, 1)
+  | .shareInst _ _ _ => (1, 1)
+  | _ => (0, 0)
+
+/-- Non-exception allowance for additional stack clock used by the translation. -/
+def wsizeN {α : Type} (p : WordLangProgHOL α) : Nat := (wsizePair p).1
+
+/-- Worst-case allowance for additional stack clock used by the translation. -/
+def wsize {α : Type} (p : WordLangProgHOL α) : Nat := (wsizePair p).2
+
+theorem wsizeN_le_wsize {α : Type} : ∀ p : WordLangProgHOL α, wsizeN p ≤ wsize p
+  | .mustTerminate p => wsizeN_le_wsize p
+  | .call none _ _ none => le_rfl
+  | .call (some (_, _, r, _, _)) _ _ none => wsizeN_le_wsize r
+  | .call none _ _ (some (_, h, _, _)) => wsizeN_le_wsize h
+  | .call (some (_, _, r, _, _)) _ _ (some (_, h, _, _)) => by
+      have hr := wsizeN_le_wsize r; have hh := wsizeN_le_wsize h
+      simp only [wsizeN, wsize, wsizePair] at hr hh ⊢; omega
+  | .seq a b => by
+      have ha := wsizeN_le_wsize a; have hb := wsizeN_le_wsize b
+      simp only [wsizeN, wsize, wsizePair] at ha hb ⊢; omega
+  | .ite _ _ _ a b => by
+      have ha := wsizeN_le_wsize a; have hb := wsizeN_le_wsize b
+      simp only [wsizeN, wsize, wsizePair] at ha hb ⊢; omega
+  | .loop _ b _ => wsizeN_le_wsize b
+  | .raise _ => by simp [wsizeN, wsize, wsizePair]
+  | .shareInst _ _ _ => le_rfl
+  | .skip | .alloc _ _ | .storeConsts _ _ _ _ _ | .move _ _ | .inst _ | .assign _ _
+  | .get _ _ | .set _ _ | .opCurrHeap _ _ _ | .store _ _ | .tick | .return _ _
+  | .break _ | .continue _ | .locValue _ _ | .install _ _ _ _ _
+  | .codeBufferWrite _ _ | .dataBufferWrite _ _ | .ffi _ _ _ _ _ _ => le_rfl
+
+/-- Result-sensitive allowance: `wsize p` on `.exception`, `wsizeN p` otherwise. -/
+def wsizeRes {width : Nat} [NeZero width] (p : WordLangProgHOL (BitVec width))
+    (r : Option (WordSemResult width)) : Nat :=
+  match r with
+  | some (.exception _ _) => wsize p
+  | _ => wsizeN p
+
+theorem wsizeN_le_wsizeRes {width : Nat} [NeZero width] (p : WordLangProgHOL (BitVec width))
+    (r : Option (WordSemResult width)) : wsizeN p ≤ wsizeRes p r := by
+  cases r with
+  | none => exact le_rfl
+  | some v => cases v <;> simp only [wsizeRes] <;> first | exact le_rfl | exact wsizeN_le_wsize p
+
+theorem wsizeRes_le_wsize {width : Nat} [NeZero width] (p : WordLangProgHOL (BitVec width))
+    (r : Option (WordSemResult width)) : wsizeRes p r ≤ wsize p := by
+  cases r with
+  | none => exact wsizeN_le_wsize p
+  | some v => cases v <;> simp only [wsizeRes] <;> first | exact le_rfl | exact wsizeN_le_wsize p
+
+theorem wsizeRes_seq_left {width : Nat} [NeZero width] (a b : WordLangProgHOL (BitVec width))
+    (r : Option (WordSemResult width)) : wsizeRes a r ≤ wsizeRes (.seq a b) r := by
+  cases r with
+  | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+  | some v =>
+    cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_seq_both {width : Nat} [NeZero width] (a b : WordLangProgHOL (BitVec width))
+    (r : Option (WordSemResult width)) : wsizeN a + wsizeRes b r ≤ wsizeRes (.seq a b) r := by
+  cases r with
+  | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+  | some v =>
+    cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_ite_left {width : Nat} [NeZero width] (cmp : Cmp)
+    (r1 : Nat) (ri : WordRegImm (BitVec width))
+    (a b : WordLangProgHOL (BitVec width)) (res : Option (WordSemResult width)) :
+    wsizeRes a res ≤ wsizeRes (.ite cmp r1 ri a b) res := by
+  cases res with
+  | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+  | some v => cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_ite_right {width : Nat} [NeZero width] (cmp : Cmp)
+    (r1 : Nat) (ri : WordRegImm (BitVec width))
+    (a b : WordLangProgHOL (BitVec width)) (res : Option (WordSemResult width)) :
+    wsizeRes b res ≤ wsizeRes (.ite cmp r1 ri a b) res := by
+  cases res with
+  | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+  | some v => cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_call_ret {width : Nat} [NeZero width] (vals : List Nat) (names : WordLangCutsetsHOL)
+    (r : WordLangProgHOL (BitVec width)) (l1 l2 : Nat) (dest : Option Nat) (args : List Nat)
+    (h : Option (Nat × WordLangProgHOL (BitVec width) × Nat × Nat))
+    (res : Option (WordSemResult width)) :
+    wsizeRes r res ≤ wsizeRes (.call (some (vals, names, r, l1, l2)) dest args h) res := by
+  rcases h with _ | ⟨_, hc, _, _⟩
+  · rfl
+  · cases res with
+    | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+    | some v => cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_call_handler {width : Nat} [NeZero width] (vals : List Nat) (names : WordLangCutsetsHOL)
+    (r : WordLangProgHOL (BitVec width)) (l1 l2 : Nat) (dest : Option Nat) (args : List Nat)
+    (hv h1 h2 : Nat) (hc : WordLangProgHOL (BitVec width))
+    (res : Option (WordSemResult width)) :
+    wsizeRes hc res ≤ wsizeRes (.call (some (vals, names, r, l1, l2)) dest args (some (hv, hc, h1, h2))) res := by
+  cases res with
+  | none => simp only [wsizeRes, wsizeN, wsizePair]; omega
+  | some v => cases v <;> simp only [wsizeRes, wsizeN, wsize, wsizePair] <;> omega
+
+theorem wsizeRes_shareInst {width : Nat} [NeZero width] (op : WordMemOp) (v : Nat)
+    (e : WordLangExpHOL (BitVec width)) (res : Option (WordSemResult width)) :
+    wsizeRes (.shareInst op v e) res = 1 := by
+  cases res with
+  | none => rfl
+  | some x => cases x <;> rfl
 
 section
 variable {width : Nat} [NeZero width] {C F : Type}
@@ -92,7 +208,7 @@ def SimB (ac : AsmConfigExact width) (S : Nat) (program : WordLangProgHOL (BitVe
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + (S + 1) * sourcePost.clock ≤ (S + 1) * source.clock + wsize program
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes program result
 
 /-- The unbounded motive holds everywhere (Flapjack's `compCorrect`); used to feed the
 Flapjack helpers whose IH arguments are only used for source-side facts. -/
@@ -106,29 +222,29 @@ theorem simAll (ac : AsmConfigExact width) (program : WordLangProgHOL (BitVec wi
 theorem boundZero (S : Nat) {p : WordLangProgHOL (BitVec width)}
     {s s' : WordSemStateFiniteExact width (Nat × C) F} {r : Option (WordSemResult width)}
     (h : WordSemStateFiniteExact.evaluate p s = (r, s')) :
-    0 + (S + 1) * s'.clock ≤ (S + 1) * s.clock + wsize p := by
+    0 + S * s'.clock ≤ S * s.clock + wsizeRes p r := by
   have := (WordSemStateFiniteExact.evaluate_clock p s r s' h).1
-  have := Nat.mul_le_mul_left (S + 1) this
+  have := Nat.mul_le_mul_left S this
   omega
 
 /-- A one-tick simulation at an instruction carrying a unit allowance. -/
 theorem boundOne (S : Nat) {p : WordLangProgHOL (BitVec width)}
     {s s' : WordSemStateFiniteExact width (Nat × C) F} {r : Option (WordSemResult width)}
-    (h : WordSemStateFiniteExact.evaluate p s = (r, s')) (hp : 1 ≤ wsize p) :
-    1 + (S + 1) * s'.clock ≤ (S + 1) * s.clock + wsize p := by
+    (h : WordSemStateFiniteExact.evaluate p s = (r, s')) (hp : 1 ≤ wsizeRes p r) :
+    1 + S * s'.clock ≤ S * s.clock + wsizeRes p r := by
   have := (WordSemStateFiniteExact.evaluate_clock p s r s' h).1
-  have := Nat.mul_le_mul_left (S + 1) this
+  have := Nat.mul_le_mul_left S this
   omega
 
 /-- The potential form gives the `Δ` form. -/
-theorem bound_sub {S e a b w : Nat} (h : e + (S + 1) * b ≤ (S + 1) * a + w) :
-    e ≤ (S + 1) * (a - b) + w := by
+theorem bound_sub {S e a b w : Nat} (h : e + S * b ≤ S * a + w) :
+    e ≤ S * (a - b) + w := by
   rw [Nat.mul_sub]
   omega
 
-example (S a b c e1 e2 w1 w2 : Nat) (h1 : e1 + (S + 1) * b ≤ (S + 1) * a + w1)
-    (h2 : e2 + (S + 1) * c ≤ (S + 1) * b + w2) :
-    e1 + e2 + (S + 1) * c ≤ (S + 1) * a + (w1 + w2 + 1) := by
+example (S a b c e1 e2 w1 w2 : Nat) (h1 : e1 + S * b ≤ S * a + w1)
+    (h2 : e2 + S * c ≤ S * b + w2) :
+    e1 + e2 + S * c ≤ S * a + (w1 + w2) := by
   omega
 
 end

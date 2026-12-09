@@ -55,7 +55,7 @@ theorem flattenCallCorrect_bounded {width : Nat} [NeZero width] {C F : Type} {S 
             t.ffi = s.ffi ∧ t.clock = s.clock - 1)) →
     CodeBounded S s1 →
     ∃ (ck : Nat) (r2 : MachineResult) (t2 : Flapjack.Compiler.Backend.LabSem.State width C F),
-      ck ≤ (2 * S + 2) * (s1.clock - 1 - s2.clock) + 4 * S ∧
+      ck ≤ (S + 2) * (s1.clock - 1 - s2.clock) + 2 * S ∧
       evaluate { t1 with clock := t1.clock - 1 + ck } = (r2, t2) ∧
       (∀ f, res = some (.finalFFI f) → r2 = .halt (.ffiOutcome f)) ∧
       (∀ w, res = some (.halt w) → r2 =
@@ -84,7 +84,7 @@ theorem flattenCallCorrect_bounded {width : Nat} [NeZero width] {C F : Type} {S 
   obtain ⟨ck, t2, hck, h⟩ := flattenPropBAll S prog (StackSemStateOps.decClock s1) true
     (some x) s2 start (StackAlloc.nextLabHOL prog 2) [] [] { t1 with clock := t1.clock - 1 }
     ⟨e2, nerr, rel', caP, instP, by simp [hpc]⟩ (codeBounded_decClock hcb) hq
-  have hck' : ck ≤ (2 * S + 2) * (s1.clock - 1 - s2.clock) + 2 * S := by
+  have hck' : ck ≤ (S + 2) * (s1.clock - 1 - s2.clock) + S := by
     have e : (StackSemStateOps.decClock s1).clock = s1.clock - 1 := rfl
     unfold flatBound at hck
     rw [e] at hck
@@ -122,7 +122,7 @@ theorem flattenCallCorrect_bounded {width : Nat} [NeZero width] {C F : Type} {S 
       hcb2 hq2
     simp only [haltView, haltWordView, if_true] at h3
     have tclk' : t.clock = s2.clock := by simpa using tclk
-    have hck2' : ck' ≤ 2 * S := by
+    have hck2' : ck' ≤ S := by
       unfold flatBound at hck2
       rw [tclk', Nat.sub_self, Nat.mul_zero] at hck2
       omega
@@ -213,7 +213,7 @@ theorem stackRunsSim_bounded {width : Nat} [NeZero width] {C F : Type} {S start 
     (halt : haltAssum C F s1.code) (rel : stateRel s1 s2)
     (hpc : locToPc start 0 s2.code = some s2.pc) (hcb : CodeBounded S s1) :
     ∀ k r ev, stackRuns start s1 k = (r, ev) → r ≠ .RunError →
-      ∃ k', k' ≤ (2 * S + 2) * k + 4 * S ∧ labRuns s2 (k + k') = (r, ev) := by
+      ∃ k', k' ≤ (S + 2) * k + 2 * S ∧ labRuns s2 (k + k') = (r, ev) := by
   intro k r ev hk hr
   simp only [stackRuns] at hk
   rcases he : StackSemEvaluate.evaluate ((.call none (.inl start) none : HolProg width),
@@ -264,9 +264,9 @@ theorem stackRunsSim_bounded {width : Nat} [NeZero width] {C F : Type} {S start 
       (t1 := { s2 with clock := k }) (res := res) (s2 := s2')
       ⟨he, stateRelWithClock rel, by simpa using hpc, nerr, hres⟩ hcb
   refine ⟨ck, ?_, ?_⟩
-  · have : (2 * S + 2) * (k - 1 - s2'.clock) ≤ (2 * S + 2) * k :=
+  · have : (S + 2) * (k - 1 - s2'.clock) ≤ (S + 2) * k :=
       Nat.mul_le_mul_left _ (by omega)
-    have hck2 : ck ≤ (2 * S + 2) * (k - 1 - s2'.clock) + 4 * S := hck
+    have hck2 : ck ≤ (S + 2) * (k - 1 - s2'.clock) + 2 * S := hck
     omega
   simp only [labRuns]
   rw [show k + ck - 1 = k - 1 + ck by omega]
@@ -311,7 +311,7 @@ theorem stackCall_labHalt_bounded {width : Nat} [NeZero width] {C F : Type} {S s
       { s1 with clock := k }) = (res, s2))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
     ∃ (ck : Nat) (t3 : Flapjack.Compiler.Backend.LabSem.State width C F),
-      ck ≤ (2 * S + 2) * (k - 1 - s2.clock) + 4 * S ∧
+      ck ≤ (S + 2) * (k - 1 - s2.clock) + 2 * S ∧
       evaluate { t with clock := k - 1 + ck } = (.halt o, t3) ∧ t3.ffi = s2.ffi ∧
       s2.clock ≤ t3.clock := by
   have cases_ := stackEntryClass_complete hres

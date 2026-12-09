@@ -474,20 +474,20 @@ theorem CodeBoundedW.popEnv {s t : WordSemStateFiniteExact width C F}
 /-- Arithmetic of a call: callee witness `eb` (from clock `c - 1`) and continuation witness
 `ec`. -/
 theorem callBound {c b post eb ec wprog w2 w : Nat} (hc : c ≠ 0) (hp : wprog ≤ S)
-    (hb : eb + (S + 1) * b ≤ (S + 1) * (c - 1) + wprog)
-    (he : ec + (S + 1) * post ≤ (S + 1) * b + w2) (hw : w2 + 1 ≤ w) :
-    (eb + ec) + (S + 1) * post ≤ (S + 1) * c + w := by
-  have : (S + 1) * (c - 1) + (S + 1) = (S + 1) * c := by
+    (hb : eb + S * b ≤ S * (c - 1) + wprog)
+    (he : ec + S * post ≤ S * b + w2) (hw : w2 ≤ w) :
+    (eb + ec) + S * post ≤ S * c + w := by
+  have : S * (c - 1) + S = S * c := by
     rw [← Nat.mul_succ]; congr 1; omega
   omega
 
 /-- Arithmetic of a call whose only witness is the callee's, `post ≤ b`. -/
 theorem callBound1 {c b post eb wprog w : Nat} (hc : c ≠ 0) (hp : wprog ≤ S)
-    (hb : eb + (S + 1) * b ≤ (S + 1) * (c - 1) + wprog) (hpost : post ≤ b) :
-    eb + (S + 1) * post ≤ (S + 1) * c + w := by
-  have : (S + 1) * (c - 1) + (S + 1) = (S + 1) * c := by
+    (hb : eb + S * b ≤ S * (c - 1) + wprog) (hpost : post ≤ b) :
+    eb + S * post ≤ S * c + w := by
+  have : S * (c - 1) + S = S * c := by
     rw [← Nat.mul_succ]; congr 1; omega
-  have := Nat.mul_le_mul_left (S + 1) hpost
+  have := Nat.mul_le_mul_left S hpost
   omega
 
 end

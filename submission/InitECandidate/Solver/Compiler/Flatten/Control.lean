@@ -103,9 +103,9 @@ theorem flattenCorrectIfB (S : Nat) (s1 : StackSemStateFiniteExact width C F) (c
   rintro t res s2 n l cs bs t1 ⟨ev, nerr, rel, ca, inst, labs⟩ hcb hsz
   have hsz1 : psize c1 ≤ S := by simp only [psize] at hsz; omega
   have hsz2 : psize c2 ≤ S := by simp only [psize] at hsz; omega
-  have hp1 : 2 + 2 * psize c1 ≤ 2 * psize (.ite cmp reg ri c1 c2 : HolProg width) := by
+  have hp1 : 2 + psize c1 ≤ psize (.ite cmp reg ri c1 c2 : HolProg width) := by
     simp only [psize]; omega
-  have hp2 : 2 + 2 * psize c2 ≤ 2 * psize (.ite cmp reg ri c1 c2 : HolProg width) := by
+  have hp2 : 2 + psize c2 ≤ psize (.ite cmp reg ri c1 c2 : HolProg width) := by
     simp only [psize]; omega
   rw [StackSemEvaluate.evaluate_ite] at ev
   simp only [StackProps.callArgs] at ca
@@ -383,7 +383,7 @@ theorem flattenCorrectLoopB (S : Nat) (s1 : StackSemStateFiniteExact width C F)
     FlattenPropB S (.loop body) s1 := by
   rintro t r s2 n l cs bs t1 ⟨ev, nerr, rel, ca, inst, labs⟩ hcb hsz
   have hszb : psize body ≤ S := by simp only [psize] at hsz; omega
-  have hpb : 0 + 2 * psize body ≤ 2 * psize (.loop body : HolProg width) := by
+  have hpb : 0 + psize body ≤ psize (.loop body : HolProg width) := by
     simp only [psize]; omega
   rw [StackSemEvaluate.evaluate_loop, StackSemEvaluateClock.fixClockEvaluate] at ev
   simp only [StackProps.callArgs] at ca

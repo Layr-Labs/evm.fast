@@ -25,7 +25,7 @@ open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 30000002`. -/
-def bPmcP : Nat := 3899794055570870870635365626588962925
+def bPmcP : Nat := 37587068461947579154204951289426557
 
 /-- Walk-table overrides of table entries. -/
 def ovP : List (MlS × Nat) := [(nm "ext_code_of", 617135823335591304542106)]

@@ -274,34 +274,34 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
   | .dec _ _ _, h | .seq _ _, h | .ite _ _ _, h | .while _ _, h | .call _ _ _, h => by
       simp [IsLeaf] at h
   | .skip, _ | .break _, _ | .continue _, _ | .tick, _ => by
-      simp [compileHOLExact, straight, slc, csize]
-  | .raise _, _ => by simp [compileHOLExact, straight, slc, csize]
+      simp [compileHOLExact, straight, slc, csize, csize3]
+  | .raise _, _ => by simp [compileHOLExact, straight, slc, csize, csize3]
   | .primitive ds o as, _ => by
       simp only [compileHOLExact]
-      split <;> simp [straight, slc, csize]
+      split <;> simp [straight, slc, csize, csize3]
   | .extCall f a b c d, _ => by
       simp only [compileHOLExact]
-      split <;> simp [straight, slc, csize]
+      split <;> simp [straight, slc, csize, csize3]
   | .assign n e, _ => by
       simp only [compileHOLExact]
       split
-      · simp [straight, slc, csize]
+      · simp [straight, slc, csize, csize3]
       · rcases hA : compileExpHOLExact ct (ct.vmax + 1) l e with ⟨c, v, m, o⟩
         have := compileExp_straight ct (ct.vmax + 1) l e
         rw [hA] at this; simp only at this
         simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
           List.sum_append, this.1]
-        simp [straight, slc, csize] <;> omega
+        simp [straight, slc, csize, csize3] <;> omega
   | .shMem op n e, _ => by
       simp only [compileHOLExact]
       split
-      · simp [straight, slc, csize]
+      · simp [straight, slc, csize, csize3]
       · rcases hA : compileExpHOLExact ct (ct.vmax + 1) l e with ⟨c, v, m, o⟩
         have := compileExp_straight ct (ct.vmax + 1) l e
         rw [hA] at this; simp only at this
         simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
           List.sum_append, this.1]
-        simp [straight, slc, csize] <;> omega
+        simp [straight, slc, csize, csize3] <;> omega
   | .storeGlob a e, _ => by
       simp only [compileHOLExact]
       rcases hA : compileExpHOLExact ct (ct.vmax + 1) l e with ⟨c, v, m, o⟩
@@ -309,7 +309,7 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
       rw [hA] at this; simp only at this
       simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
         List.sum_append, this.1]
-      simp [straight, slc, csize] <;> omega
+      simp [straight, slc, csize, csize3] <;> omega
   | .return es, _ => by
       simp only [compileHOLExact]
       rcases hA : compileExpsHOLExact ct (ct.vmax + 1) l es with ⟨c, vs, m, o⟩
@@ -318,7 +318,7 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
       have hz := zipWith_assign_straight (width := width) (fun x => x) (genTemps m vs.length) vs
       simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
         List.sum_append, this.1]
-      simp [straight, slc, csize, hz] <;> omega
+      simp [straight, slc, csize, csize3, hz] <;> omega
   | .store a v, _ => by
       simp only [compileHOLExact]
       rcases hA : compileExpHOLExact ct (ct.vmax + 1) l a with ⟨c, x, m, o⟩
@@ -328,7 +328,7 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
       rw [hA] at ha; rw [hB] at hb; simp only at ha hb
       simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
         List.sum_append, ha.1, hb.1]
-      simp [straight, slc, csize] <;> omega
+      simp [straight, slc, csize, csize3] <;> omega
   | .store32 a v, _ => by
       simp only [compileHOLExact]
       rcases hA : compileExpHOLExact ct (ct.vmax + 1) l a with ⟨c, x, m, o⟩
@@ -338,7 +338,7 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
       rw [hA] at ha; rw [hB] at hb; simp only at ha hb
       simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
         List.sum_append, ha.1, hb.1]
-      simp [straight, slc, csize] <;> omega
+      simp [straight, slc, csize, csize3] <;> omega
   | .storeByte a v, _ => by
       simp only [compileHOLExact]
       rcases hA : compileExpHOLExact ct (ct.vmax + 1) l a with ⟨c, x, m, o⟩
@@ -348,7 +348,7 @@ theorem compile_leaf_straight (ct : CrepToLoopContextExact) (l : NumSet) :
       rw [hA] at ha; rw [hB] at hb; simp only at ha hb
       simp only [straight_nestedSeq, slc_nestedSeq, List.all_append, List.map_append,
         List.sum_append, ha.1, hb.1]
-      simp [straight, slc, csize] <;> omega
+      simp [straight, slc, csize, csize3] <;> omega
 
 end CompileStraight
 

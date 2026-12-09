@@ -91,7 +91,7 @@ theorem riscv_stackChain_target_bounded_24_baseline {F : Type}
       { s with clock := k }) = (res, post))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
     ∃ (N : Nat) (ms' : riscv_state),
-      N ≤ 7 * ((2 * stackS + 3) * (2 * (k - post.clock) + 1) + 4 * stackS) + 7 ∧
+      N ≤ 7 * ((stackS + 3) * (2 * (k - post.clock) + 1) + 2 * stackS) + 7 ∧
       ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', post.ffi) :=
   StackPasses.riscv_stackChain_target_bounded_24_w2s stackS hfm hA Stack.stack_noA
     Stack.stack_okP (Stack.constOracle_okP cfg _) Flat.code2_psize

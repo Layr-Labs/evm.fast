@@ -145,11 +145,12 @@ theorem codeRelEvaluateCallCorrect_bounded (S : Nat) (hS : 3 ≤ S)
     codeBoundedC_simp S s (fun f ns p hl => hbody f ns p (hsc ▸ hl))
   obtain ⟨ck, res1, t1, hrun, hstate', _, _, _, hres, _, hb⟩ :=
     crepToLoop_ncompile_correct_bounded S (.call none start []) (crepSimpMapcsHOL s) res
-      (crepSimpMapcsHOL s') t nctxt .ln (by simp [csize, esizeL]; omega) hcb
+      (crepSimpMapcsHOL s') t nctxt .ln (by simp [csize, csize3, esizeL]) hcb
       ⟨hsimp, hne, hstate, hmem, hglob, hcodeRel, hlocals⟩
   rw [compileHOLExact_call_none_nil, LoopSemStateFiniteExact.evaluate_Seq_Skip] at hrun
   refine ⟨ck, res1, t1, hrun, hstate', hres, ?_⟩
-  simpa [crepSimpMapcsHOL, csize, esizeL] using hb
+  simp only [crepSimpMapcsHOL, csize, csize3, esizeL] at hb
+  omega
 
 /-- The crep result classification of `crep_sem_is_wrapper`. -/
 def crepEntryClassB : Option (CrepResultHOLExact width) → CrepToLoopSemanticsRunRes HolOutcome

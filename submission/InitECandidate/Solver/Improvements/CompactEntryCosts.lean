@@ -32,7 +32,7 @@ def bDS : Nat := 3684109561598764693163469701540
 def bMA : Nat := 180388626655
 def bINC : Nat := 3684110178734588028891139455485
 def bCF : Nat := 3684110181888981266023753759974
-def bSR : Nat := 39614083470741462246123111552
+def bSR : Nat := 193690813375245713856
 
 theorem cc_ds : CalleeCost σ guestCtx (nm "destroy_storage") bDS :=
   InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)

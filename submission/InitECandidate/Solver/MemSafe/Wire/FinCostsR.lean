@@ -39,11 +39,8 @@ theorem finCosts_guestR {σ : Type} :
       fun s _ ⟨hloc, Γ, p, hG, hp, ha, hJ, hL⟩ =>
         ⟨hloc, Γ, p, hG, hp, ha, Frames.reqOK_jrs Frames.setCaps_g hG hJ, hL⟩))
     (by decide +kernel)
-  rb := by
-    have h := Frames.rb_condCost (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
+  rb := Frames.rb_condCost (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
       (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
-    rw [show (2 : Nat) ^ 59 = 576460752303423488 from rfl] at h
-    exact h
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
   sd := calleeCost_guest (by decide_cbv)

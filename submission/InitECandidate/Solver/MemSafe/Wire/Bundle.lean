@@ -29,7 +29,7 @@ open InitECandidate.Solver.MemSafe.Frames
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
 /-- `state_restore`'s table cost. -/
-abbrev srBGuest : Nat := 39614083470741462246123111552
+abbrev srBGuest : Nat := 193690813375245713856
 
 /-- **The `run_frames` bundle for `guestHooksJL`**, from the summaries and conditional costs of
 `op_dispatch` and `finish_child`. -/

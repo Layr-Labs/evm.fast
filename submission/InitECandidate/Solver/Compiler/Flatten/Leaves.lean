@@ -26,8 +26,14 @@ set_option autoImplicit false
 section
 variable {width : Nat} [NeZero width] {C F : Type}
 
-/-- A witness of at most `2` is within the bound of any program. -/
-theorem le_flatBound_leaf {S Δ ck : Nat} {p : HolProg width} (h : ck ≤ 2) (hp : 1 ≤ psize p) :
+/-- A witness of at most `1` is within the bound of any program with `1 ≤ psize`. -/
+theorem le_flatBound_leaf {S Δ ck : Nat} {p : HolProg width} (h : ck ≤ 1) (hp : 1 ≤ psize p) :
+    ck ≤ flatBound S Δ p := by
+  unfold flatBound
+  omega
+
+/-- A witness of at most `2` is within the bound of any program with `2 ≤ psize`. -/
+theorem le_flatBound_leaf2 {S Δ ck : Nat} {p : HolProg width} (h : ck ≤ 2) (hp : 2 ≤ psize p) :
     ck ≤ flatBound S Δ p := by
   unfold flatBound
   omega

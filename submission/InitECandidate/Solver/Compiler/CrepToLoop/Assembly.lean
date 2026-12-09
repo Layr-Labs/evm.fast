@@ -99,7 +99,9 @@ theorem crepToLoop_ncompile_correct_bounded (S : Nat) :
   intro v v1 res s1 t ctxt l hsz hcb ⟨he, hne, hs, hm, hg, hc, hl⟩
   obtain ⟨ck, res1, t1, h1, h2, h3, h4, h5, h6, h7, hb⟩ :=
     propertyAtB_all S v v1 hsz hcb res s1 t ctxt l he hne hs hm hg hc hl
-  exact ⟨ck, res1, t1, h1, h2, h3, h4, h5, h6, h7, bound_sub hb⟩
+  have hcr := csizeRes_le_csize v res
+  exact ⟨ck, res1, t1, h1, h2, h3, h4, h5, h6, h7,
+    Nat.le_trans (bound_sub hb) (Nat.add_le_add_left hcr _)⟩
 
 /-- The same run, measured as loop clock consumed:
 `(t.clock + ck) - t1.clock ≤ (S + 2) * (v1.clock - s1.clock) + csize v`. -/

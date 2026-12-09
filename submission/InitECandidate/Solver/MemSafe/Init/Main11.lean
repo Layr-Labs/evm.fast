@@ -56,6 +56,6 @@ theorem step_mem {B : Nat} (hc : Cost σ guestCtx (.call (some (none, none)) (nm
   exact ⟨[], hR (by simp [Good]) v rfl hP⟩
 
 def bPre (Bv : Nat) : Nat :=
-  ((1 + tbN "mem_init" + 0) + ((1 + tbN "sha256_init" + 0) + ((1 + tbN "keccak_init" + 0) + ((1 + tbN "ssz_init" + 0) + ((1 + tbN "mpt_init" + 0) + ((1 + tbN "u256_ws_init" + 0) + ((1 + tbN "secp256k1_init" + 0) + ((1 + tbN "bn254_init" + 0) + ((1 + tbN "bls_precompiles_init" + 0) + ((1 + tbN "ripemd160_init" + 0) + ((1 + tbN "blake2_init" + 0) + ((1 + tbN "header_init" + 0) + ((1 + tbN "evm_init" + 0) + ((1 + tbN "fork_init" + 0) + bRest Bv))))))))))))))
+  ((1 + tbN "mem_init" + 0) + ((1 + tbN "sha256_init" + 0) + ((1 + tbN "keccak_init" + 0) + ((1 + tbN "ssz_init" + 0) + ((1 + 6308786473758422467395 + 0) + ((1 + tbN "u256_ws_init" + 0) + ((1 + tbN "secp256k1_init" + 0) + ((1 + tbN "bn254_init" + 0) + ((1 + tbN "bls_precompiles_init" + 0) + ((1 + tbN "ripemd160_init" + 0) + ((1 + tbN "blake2_init" + 0) + ((1 + tbN "header_init" + 0) + ((1 + 3172839980972248138190 + 0) + ((1 + tbN "fork_init" + 0) + bRest Bv))))))))))))))
 
 end InitECandidate.Solver.MemSafe.Init

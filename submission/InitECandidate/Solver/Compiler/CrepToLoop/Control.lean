@@ -31,7 +31,12 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
     PropertyAtB S (.seq first second) source := by
   intro hsz hcb result sourceFinal target context live hEval hNotError hState hMem hGlobals
     hCode hLocals
-  simp only [csize] at hsz
+  have hszFirst : csize first ≤ S := by
+    simp only [csize, csize3] at hsz ⊢
+    cases ha : (csize3 first).1
+    · cases hb : (csize3 second).1 <;> simp [ha, hb] at hsz ⊢ <;> omega
+    · have ha0 := csize3_exits_normal first ha
+      simp [ha, ha0] at hsz ⊢; omega
   rw [evalCrepSemHOLProgExact_seq_holShape] at hEval
   cases hFirst : evalCrepSemHOLProgExact source first with
   | mk firstResult firstState =>
@@ -39,10 +44,20 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
     cases firstResult with
     | none =>
       simp only at hEval
+      have haFalse : (csize3 first).1 = false := by
+        cases ha : (csize3 first).1 with
+        | false => rfl
+        | true => exact absurd rfl (evalCrep_ne_none_of_exits first source none firstState hFirst ha)
+      have hszSecond : csize second ≤ S := by
+        simp only [csize, csize3, haFalse] at hsz ⊢
+        cases hb : (csize3 second).1
+        · simp [hb] at hsz ⊢; omega
+        · have hb0 := csize3_exits_normal second hb
+          simp [hb, hb0] at hsz ⊢; omega
       obtain ⟨firstExtra, firstTargetResult, firstTargetFinal,
         hFirstRun, hFirstState, hFirstMem, hFirstGlobals, hFirstCode,
         hFirstResult, hFirstLocals, hFirstBound⟩ :=
-        ihFirst (by omega) hcb none firstState target context live hFirst (by simp)
+        ihFirst hszFirst hcb none firstState target context live hFirst (by simp)
           hState hMem hGlobals hCode hLocals
       have hFirstTargetNone : firstTargetResult = none := by
         simpa [resultToLoop] using hFirstResult
@@ -50,7 +65,7 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
       obtain ⟨secondExtra, finalTargetResult, finalTarget,
         hSecondRun, hSecondState, hSecondMem, hSecondGlobals, hSecondCode,
         hSecondResult, hSecondLocals, hSecondBound⟩ :=
-        (ihSecond none firstState hFirst.symm rfl) (by omega)
+        (ihSecond none firstState hFirst.symm rfl) hszSecond
           (CodeBoundedC.of_eval hFirst hcb)
           result sourceFinal firstTargetFinal context live hEval hNotError
           hFirstState hFirstMem hFirstGlobals hFirstCode hFirstLocals
@@ -69,7 +84,17 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
         hSecondResult, hSecondLocals, ?_⟩
       · rw [compileHOLExact, LoopSemStateFiniteExact.evaluate_seq, hFirstRunLift]
         exact hSecondRun
-      · simp only [csize]; omega
+      · cases result with
+        | none =>
+          have hbFalse : (csize3 second).1 = false := by
+            cases hb : (csize3 second).1 with
+            | false => rfl
+            | true => exact absurd rfl (evalCrep_ne_none_of_exits second firstState none sourceFinal hEval hb)
+          simp only [csizeRes, csize3, haFalse, hbFalse, Bool.false_eq_true, ↓reduceIte] at hFirstBound hSecondBound ⊢
+          omega
+        | some _ =>
+          simp only [csizeRes, csize3, haFalse, Bool.false_eq_true, ↓reduceIte] at hFirstBound hSecondBound ⊢
+          omega
     | some firstValue =>
       have hFirstPair : (some firstValue, firstState) = (result, sourceFinal) := by
         simpa using hEval
@@ -82,7 +107,7 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
       obtain ⟨extra, targetResult, targetFinal,
         hRun, hFinalState, hFinalMem, hFinalGlobals, hFinalCode,
         hResultMap, hFinalLocals, hBound⟩ :=
-        ihFirst (by omega) hcb (some firstValue) firstState target context live hFirst
+        ihFirst hszFirst hcb (some firstValue) firstState target context live hFirst
           hFirstNotError hState hMem hGlobals hCode hLocals
       have hFinalState' : crepToLoopStateRelExact sourceFinal targetFinal :=
         hFinalEq ▸ hFinalState
@@ -105,7 +130,9 @@ theorem seq_bounded (S : Nat) (first second : CrepProgHOL width)
         cases targetResult with
         | none => exact False.elim (hTargetSome rfl)
         | some value => rfl
-      · rw [← hFinalEq]; simp only [csize]; omega
+      · rw [← hFinalEq, ← hResultEq]
+        simp only [csizeRes, csize3] at hBound ⊢
+        cases (csize3 first).1 <;> simp <;> omega
 
 /-- Bounded `If` case. -/
 theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
@@ -114,7 +141,6 @@ theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
       PropertyAtB S (if w ≠ 0 then c1 else c2) v1) :
     PropertyAtB S (.ite e c1 c2) v1 := by
   intro hsz hcb res s1 t ctxt l he hne hs hm hg hc hl
-  simp only [csize] at hsz
   rw [evalCrepSemHOLProgExact_eq_evaluate_def] at he
   simp only at he
   cases hev : evalCrepSemHOLExp v1 e with
@@ -125,8 +151,19 @@ theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
   cases x with
   | word w =>
   simp only [hev] at he
-  have hbr : csize (if w ≠ 0 then c1 else c2) ≤ csize c1 + csize c2 := by
-    split <;> omega
+  have hbr : csize (if w ≠ 0 then c1 else c2) ≤ S := by
+    simp only [csize, csize3] at hsz
+    split
+    · simp only [csize]
+      cases ha : (csize3 c1).1
+      · cases hb : (csize3 c2).1 <;> simp [ha, hb] at hsz ⊢ <;> omega
+      · have ha0 := csize3_exits_normal c1 ha
+        cases hb : (csize3 c2).1 <;> simp [ha, hb, ha0] at hsz ⊢ <;> omega
+    · simp only [csize]
+      cases hb : (csize3 c2).1
+      · cases ha : (csize3 c1).1 <;> simp [ha, hb] at hsz ⊢ <;> omega
+      · have hb0 := csize3_exits_normal c2 hb
+        cases ha : (csize3 c1).1 <;> simp [ha, hb, hb0] at hsz ⊢ <;> omega
   rcases hC : compileExpHOLExact ctxt (ctxt.vmax + 1) l e with ⟨np, le, tmp, nl⟩
   obtain ⟨ck, st, h1, h1v, h1s, h1m, h1g, h1c, h1l, hck⟩ :=
     compExp_bounded v1 e (.word w) t ctxt (ctxt.vmax + 1) l np le tmp nl
@@ -147,7 +184,7 @@ theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
       rw [if_neg (by omega)]
       exact hn3'
   obtain ⟨ck', res1, t1, h2, h2s, h2m, h2g, h2c, h2r, h2l, hb2⟩ :=
-    ih w hev (by omega) hcb res s1 (LoopSemStateFiniteExact.setVar tmp (.word w) st) ctxt l
+    ih w hev hbr hcb res s1 (LoopSemStateFiniteExact.setVar tmp (.word w) st) ctxt l
       he hne h1s h1m h1g h1c hl'
   have hcomp : compileHOLExact ctxt l (.ite e c1 c2) =
       loopNestedSeqHOL (np ++
@@ -221,7 +258,21 @@ theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
         show sptLookup n (sptInter t1.locals l) = _
         rw [sptLookup_sptInter, if_pos hnl]
         exact hn3
-    · simp only [csize]; omega
+    · by_cases hw : w ≠ 0
+      · rw [if_pos hw] at he hb2
+        have haFalse : (csize3 c1).1 = false := by
+          cases ha : (csize3 c1).1 with
+          | false => rfl
+          | true => exact absurd rfl (evalCrep_ne_none_of_exits c1 v1 none s1 he ha)
+        simp only [csizeRes, csize3, haFalse] at hb2 ⊢
+        cases (csize3 c2).1 <;> simp <;> omega
+      · rw [if_neg hw] at he hb2
+        have hbFalse : (csize3 c2).1 = false := by
+          cases hb : (csize3 c2).1 with
+          | false => rfl
+          | true => exact absurd rfl (evalCrep_ne_none_of_exits c2 v1 none s1 he hb)
+        simp only [csizeRes, csize3, hbFalse] at hb2 ⊢
+        cases (csize3 c1).1 <;> simp <;> omega
   | some r =>
     obtain ⟨x, hx⟩ : ∃ x, res1 = some x := by
       cases r <;> simp only [resultToLoop] at h2r <;> exact ⟨_, h2r⟩
@@ -229,7 +280,9 @@ theorem if_bounded (S : Nat) (e : CrepExpHOL width) (c1 c2 : CrepProgHOL width)
     · rw [LoopSemStateFiniteExact.evaluate_nested_seq_append_none np _ _ _ (h1k ck'), htail,
         h2', hx]
       rfl
-    · simp only [csize]; omega
+    · by_cases hw : w ≠ 0
+      · rw [if_pos hw] at hb2; simp only [csizeRes, csize3] at hb2 ⊢; omega
+      · rw [if_neg hw] at hb2; simp only [csizeRes, csize3] at hb2 ⊢; omega
 
 /-- Bounded `Dec` case. -/
 theorem dec_bounded (S : Nat) (name : Nat) (e : CrepExpHOL width) (body : CrepProgHOL width)
@@ -238,7 +291,12 @@ theorem dec_bounded (S : Nat) (name : Nat) (e : CrepExpHOL width) (body : CrepPr
       PropertyAtB S body { v1 with locals := v1.locals.updateEq (name, value) }) :
     PropertyAtB S (.dec name e body) v1 := by
   intro hsz hcb res s1 t ctxt l he hne hs hm hg hc hl
-  simp only [csize] at hsz
+  have hszBody : csize body ≤ S := by
+    simp only [csize, csize3] at hsz ⊢
+    cases hb : (csize3 body).1
+    · simp [hb] at hsz ⊢; omega
+    · have hb0 := csize3_exits_normal body hb
+      simp [hb, hb0] at hsz ⊢; omega
   rw [evalCrepSemHOLProgExact_dec_holShape] at he
   cases hev : evalCrepSemHOLExp v1 e with
   | none =>
@@ -452,6 +510,15 @@ theorem dec_bounded (S : Nat) (name : Nat) (e : CrepExpHOL width) (body : CrepPr
           simpa [crepToLoopCodeRelExact, bodyCtxt] using hFinalCodeBody
         · have hsb : sourceBody.clock = v1.clock := rfl
           rw [hs1clock]; rw [hsb] at hBodyBound
-          simp only [csize]; omega
+          rw [← hResult]
+          cases bodyResult with
+          | none =>
+            have hbFalse : (csize3 body).1 = false := by
+              cases hb : (csize3 body).1 with
+              | false => rfl
+              | true => exact absurd rfl (evalCrep_ne_none_of_exits body sourceBody none bodyState hBodyEval hb)
+            simp only [csizeRes, csize3, hbFalse, Bool.false_eq_true, ↓reduceIte] at hBodyBound ⊢; omega
+          | some _ =>
+            simp only [csizeRes, csize3] at hBodyBound ⊢; omega
 
 end InitECandidate.Solver.Compiler.CrepToLoop

@@ -103,7 +103,7 @@ theorem flattenCorrect_bounded {width : Nat} [NeZero width] {C F : Type} (S : Na
       (∀ k ∈ cs ++ bs ++ [0], (locToPc n k t1.code).isSome) →
       CodeBounded S s1 → psize prog ≤ S →
       ∃ (ck : Nat) (t2 : Flapjack.Compiler.Backend.LabSem.State width C F),
-      ck ≤ (2 * S + 2) * (s1.clock - s2.clock) + 2 * psize prog ∧
+      ck ≤ (S + 2) * (s1.clock - s2.clock) + psize prog ∧
       match haltView r with
       | some res =>
         evaluate { t1 with clock := t1.clock + ck } = (res, t2) ∧ t2.ffi = s2.ffi ∧

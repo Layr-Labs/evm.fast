@@ -20,7 +20,7 @@ open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
 
-def bPmcLit : Nat := 2181039348202694891887916164171946605
+def bPmcLit : Nat := 21136408454018973219490467151885949
 
 theorem bPmc_eq : bPmc = bPmcLit := by
   unfold bPmc bPmcLit

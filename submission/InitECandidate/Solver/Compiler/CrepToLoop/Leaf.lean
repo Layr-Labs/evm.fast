@@ -87,11 +87,12 @@ theorem compExps_bounded (es : List (CrepExpHOL width)) (s : CrepSemHOLState wid
   simp only at hc
   omega
 
-/-- A program whose compiled code is always straight with at most `csize p` ticks satisfies
+/-- A program whose compiled code is always straight with at most `csizeRes p res` ticks satisfies
 the bounded motive with Flapjack's own witness. -/
 theorem propertyAtB_of_straight (S : Nat) (p : CrepProgHOL width) (s : CrepSemHOLState width σ)
     (hstr : ∀ ctxt l, straight (compileHOLExact ctxt l p) = true ∧
-      slc (compileHOLExact ctxt l p) ≤ csize p) :
+      slc (compileHOLExact ctxt l p) ≤ csize p)
+    (hres : ∀ res s1, evalCrepSemHOLProgExact s p = (res, s1) → csize p ≤ csizeRes p res) :
     PropertyAtB S p s := by
   intro _ _ res s1 t ctxt l he hne hs hm hg hc hl
   obtain ⟨ck, r1, t1, hrun, hs1, hm1, hg1, hc1, hr1, hl1⟩ :=
@@ -106,11 +107,20 @@ theorem propertyAtB_of_straight (S : Nat) (p : CrepProgHOL width) (s : CrepSemHO
   have hmono : s1.clock ≤ s.clock := by
     have := evalCrepSemHOLProgExact_clock_le s p
     rw [he] at this; exact this
+  have hcr := hres res s1 he
   exact pot_of_le hmono (by omega)
 
 /-- The 14 leaf statements satisfy the bounded motive. -/
 theorem propertyAtB_leaf (S : Nat) (p : CrepProgHOL width) (s : CrepSemHOLState width σ)
     (hp : IsLeaf p) : PropertyAtB S p s :=
-  propertyAtB_of_straight S p s (fun ctxt l => compile_leaf_straight ctxt l p hp)
+  propertyAtB_of_straight S p s (fun ctxt l => compile_leaf_straight ctxt l p hp) (by
+    intro res s1 he
+    cases p with
+    | dec _ _ _ | seq _ _ | ite _ _ _ | «while» _ _ | call _ _ _ => simp [IsLeaf] at hp
+    | «return» es =>
+      cases res with
+      | none => exact absurd rfl (evalCrep_ne_none_of_exits (.return es) s none s1 he rfl)
+      | some _ => simp only [csize, csizeRes, csize3]; omega
+    | _ => cases res <;> simp only [csize, csizeRes, csize3] <;> omega)
 
 end InitECandidate.Solver.Compiler.CrepToLoop

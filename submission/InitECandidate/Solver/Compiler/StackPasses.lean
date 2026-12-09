@@ -274,7 +274,7 @@ theorem riscv_stackChain_target_bounded_24 {F : Type} (S : Nat) (X : List Nat)
       { s with clock := k }) = (res, post))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
     ∃ (N : Nat) (ms' : riscv_state),
-      N ≤ 7 * ((2 * S + 3) * (2 * (k - post.clock) + 1) + 4 * S) + 7 ∧
+      N ≤ 7 * ((S + 3) * (2 * (k - post.clock) + 1) + 2 * S) + 7 ∧
       ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', post.ffi) := by
   have hne : res ≠ some .error := by
     rcases Flatten.stackEntryClass_complete hres with ⟨w, rfl, -⟩ | ⟨e, rfl, -⟩ | ⟨rfl, -⟩ <;>
@@ -289,8 +289,8 @@ theorem riscv_stackChain_target_bounded_24 {F : Type} (S : Nat) (X : List Nat)
     rcases res with _ | ⟨v | v | n | n | w | _ | e | _⟩ <;> simp [Remove.extraR]
   have h1 : k + e + 1 - 1 - post3.clock ≤ 2 * (k - post.clock) + 1 := by
     omega
-  have h2 : (2 * S + 3) * (k + e + 1 - 1 - post3.clock) ≤
-      (2 * S + 3) * (2 * (k - post.clock) + 1) := Nat.mul_le_mul_left _ h1
+  have h2 : (S + 3) * (k + e + 1 - 1 - post3.clock) ≤
+      (S + 3) * (2 * (k - post.clock) + 1) := Nat.mul_le_mul_left _ h1
   omega
 
 /-- The `word_to_stack` constant-store stub satisfies `noA` (it is excluded from `okP` by
@@ -336,7 +336,7 @@ theorem riscv_stackChain_target_bounded_24_w2s {F : Type} (S : Nat)
       { s with clock := k }) = (res, post))
     (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
     ∃ (N : Nat) (ms' : riscv_state),
-      N ≤ 7 * ((2 * S + 3) * (2 * (k - post.clock) + 1) + 4 * S) + 7 ∧
+      N ≤ 7 * ((S + 3) * (2 * (k - post.clock) + 1) + 2 * S) + 7 ∧
       ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', post.ffi) :=
   riscv_stackChain_target_bounded_24 S [storeConstsStubLocation] hfm hA hnoA
     (fun np hm hx => hok np hm (by simpa using hx)) hokO initGlobals_not_storeConstsStub hcode
