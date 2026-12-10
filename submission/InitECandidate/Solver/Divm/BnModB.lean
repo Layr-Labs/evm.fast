@@ -2,6 +2,7 @@ import InitECandidate.Solver.Divm.BnBFast
 import InitECandidate.Solver.MemSafe.Bn2.Mod
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.FourthConditionalCallCost
+import InitECandidate.Solver.Improvements.BoundedCountdown
 
 /-!
 # `bn_mod(u, m, v, n, …)` with `m ≤ 512`
@@ -54,15 +55,41 @@ def Aft (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ MM N : BitVec 64, s.locals.lookup (nm "mm") = some (.val (.word MM)) ∧
     s.locals.lookup (nm "n") = some (.val (.word N)) ∧ N.toNat ≤ MM.toNat ∧ MM.toNat ≤ 512
 
-abbrev dlP : Nat := 18446744073709551617
+/-- `digits_len(p, n)` with `n ≤ 512`: runs at most `512` iterations. -/
+def PreDl512 (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
+  ∃ M : BitVec 64, vs[1]? = some (.val (.word M)) ∧ M.toNat ≤ 512
+
+theorem dl_callee_512 : Inv.CalleeCostP σ guestCtx (nm "digits_len") PreDl512 512 := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, rfl, -, -, -, hB⟩ :=
+    lookupCode_two InitECandidate.Solver.MemSafe.Helpers.code_digits_len (by decide) hl
+  refine Inv.CostP.mono (P := fun s => wordOf s (nm "n") ≤ 512)
+    (Inv.costP_seq (R := fun _ => True)
+      (BoundedCountdown.loop_cost (cap := 512) (nonzero_lower_zero _)
+        (stepsB_sound _ false _ (by decide_cbv))
+        (Cost.mono (B' := 0) (cost_seq (cost_ite (cost_return _) cost_skip) (cost_assign _ _ _)) (by decide)))
+      (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))) (by decide) |>.pre ?_
+  rintro s _ ⟨hloc, M, hM, hM5⟩
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hM
+  subst hM
+  simp only [wordOf, hloc, hB]
+  exact hM5
+
+abbrev dlP : Nat := 512
 abbrev cpP : Nat := 137438953508
 abbrev bmPrice : Nat := 1 + dlP + (max ((1 + cpP + 0) + ((1 + cpP + 0) + 0)) 0 + ((1 + bnbExactFast + 0) + 0))
 
 theorem bm_costP : Inv.CostP σ guestCtx Ent InitECandidate.Solver.MemSafe.Bn2.modBody bmPrice := by
   unfold InitECandidate.Solver.MemSafe.Bn2.modBody
-  refine FourthConditionalCallCost.costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)))
-    (fun _ _ _ _ _ _ => trivial) (funSpec_digits_len guestCtx_code) ?_
+  refine FourthConditionalCallCost.costP_decCall (Pre := PreDl512)
+    dl_callee_512
+    (fun s _ ⟨U, M, hu, hm, hM⟩ vs hvs _ => by
+      obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs
+      obtain ⟨a1, r1, rfl, e1, -⟩ := evs_cons_inv h1
+      rw [ev_lv, hm] at e1; cases e1
+      exact ⟨M, rfl, hM⟩)
+    (funSpec_digits_len guestCtx_code) ?_
   rintro s _ ⟨U, M, hu, hm, hM⟩ vs hvs callee v st hR _ _
   obtain ⟨w, rfl, hw⟩ := B16.dl_ret hvs (by rw [ev_lv]; exact hu) (by rw [ev_lv]; exact hm) hR
   set t0 := setVarHOLFinite (nm "mm") (.val (.word w)) { st with locals := s.locals }

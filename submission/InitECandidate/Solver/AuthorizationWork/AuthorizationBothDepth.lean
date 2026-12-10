@@ -3,6 +3,7 @@ import InitECandidate.Solver.AuthorizationWork.AuthorizationBothBody
 import InitECandidate.Solver.MemSafe.D0.Wire
 import InitECandidate.Solver.MemSafe.Entry.Pi
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Band3.GetAcctFast2
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -22,12 +23,12 @@ variable {σ : Type}
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))
 local notation "gwJ" => [Hooks.gJn]
 
-/-- `d0Rest` (`prepare_dispatch` …) over the walk table (`Walk.costFinH`); was `4.54 × 10^42` over the accepted table. -/
-private abbrev restPrice : Nat := 2468543293416642382612689
+/-- `d0Rest` (`prepare_dispatch` …) over `Band3.GetAcctFast2.prepare_dispatch_cost` (`2.93 × 10^17`, down from `2.47 × 10^24`). -/
+private abbrev restPrice : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast2.pPrepareDispatch
 
 def authorizationDepthPrice : Nat := (1 + authorizationDelegationPrice + 1) + restPrice
 
-example : authorizationDepthPrice = 5219509459172503228555391620588 := by
+example : authorizationDepthPrice = 35981859220872930237021317650 := by
   decide +kernel
 
 private theorem authorizationBranch_cost {tE : Nat} (hTE : TeHook σ tE)
@@ -81,7 +82,11 @@ theorem authorizationDepthBody_cost {tE : Nat} (hTE : TeHook σ tE)
     have hu2 := kp_locals hH hu1 (setVarHOLFinite (nm "te") (.val (.word T)) u1).locals
     unfold authorizationDepthPrice
     refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-      (Inv.costP_of_cost (InitECandidate.Solver.Walk.cost_guest_costAH (by decide_cbv)))
+      (Inv.costP_of_cost (by
+        unfold d0Rest restPrice
+        exact (cost_seq cost_skip (cost_seq (cost_call (Bh := 0)
+          InitECandidate.Solver.Band3.GetAcctFast2.prepare_dispatch_cost
+          (by intro _ _ _ _ h; cases h)) (cost_seq cost_skip (cost_return _)))).mono (by omega)))
     have hbranch : Inv.CostP σ guestCtx
         (fun t => t = setVarHOLFinite (nm "te") (.val (.word T)) u1)
         d0A (1 + authorizationDelegationPrice + 1) := authorizationBranch_cost hTE hRA hSC hu2

@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Band7.Ms8
+import InitECandidate.Solver.Band2.DeleteNodeFast
 import InitECandidate.Solver.InsW.Ms8W
 
 set_option autoImplicit false
@@ -25,7 +26,7 @@ def MsDeletePre (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
     vs = [.val (.word m), .val (.word key), .val (.word klen), .val (.word 0), .val (.word 0)] ∧
     MemSafe.Trie.MRecF Γ s m ∧ 2 * klen.toNat < 2 ^ 64 ∧ klen.toNat ≤ 32
 
-def msDeleteB : Nat := 1 + InsW.bMnkSmall + (max (1 + Band2.dnB + 0) 0 + (0 + 0))
+def msDeleteB : Nat := 1 + InsW.bMnkSmall + (max (1 + Band2.DeleteNodeFast.dnBFast + 0) 0 + (0 + 0))
 
 theorem msDeleteCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
     (hK : CSumm σ guestCtx guestC H (nm "keccak256") (MemSafe.WaveHelpers.sigKeccak 32 false) []) :
@@ -96,7 +97,7 @@ theorem msDeleteCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _)))
   · -- delete
-    refine Inv.costP_call (Bh := 0) Band2.mpt_delete_node_costP ?_ (by intro _ _ _ _ h; cases h)
+    refine Inv.costP_call (Bh := 0) Band2.DeleteNodeFast.mpt_delete_node_costP_fast ?_ (by intro _ _ _ _ h; cases h)
     rintro u _ ⟨hu, cw', hc, hc0⟩ vs2 hvs2 callee2
     have hl_root : u.locals.lookup (nm "root") = some (.val (.word (rd st.memory m))) := by
       rw [hu]; exact lk_set_self _ _ _

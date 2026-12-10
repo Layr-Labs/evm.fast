@@ -24,30 +24,91 @@ open InitECandidate.Solver.MemSafe.Eb
 variable {σ : Type}
 
 /-- One log of the inner loop, after its strided load (`Edd.lean`: `extract_deposit_data` with the
-memory-domain price of `is_zero_bytes`). -/
-abbrev bG16 : Nat := 1477468750256
+memory-domain price of `is_zero_bytes` and `CopyS` prices for `memcpy`/`memeq`). -/
+abbrev bG16 : Nat := 455266533624
 
 theorem cost_g16 : Cost σ guestCtx gprS16 bG16 := cost_g16E
 
-/-- The log loop `while j < nl { var log = lds 1 (lp + j * 8); ... }` loads a strided mapped word in
-every completed iteration (`AddrDec.cost_while_ld`). -/
-theorem cost_g14 : Cost σ guestCtx gprS14 ((2 ^ 35 + 9) * (bG16 + 1)) := by
+/-- Stride-divided memory-domain bound for `while c { var x = lds 1 (base + i * k); rest }`. -/
+private theorem cost_while_ld_div {c : ExpHOL 64} {x base i : MlS} {k : Nat} {rest : ProgHOL 64} {B : Nat}
+    (hk1 : 1 ≤ k) (hk2 : k ≤ 4096)
+    (hb : Cost σ guestCtx (InitECandidate.Solver.AddrDec.ldBody x base i k rest) B)
+    (hsteps : stepsB i true (InitECandidate.Solver.AddrDec.ldBody x base i k rest) = true)
+    (hkeeps : keepsB base (InitECandidate.Solver.AddrDec.ldBody x base i k rest) = true) :
+    Cost σ guestCtx (.while c (InitECandidate.Solver.AddrDec.ldBody x base i k rest)) (((2 ^ 35 + 8) / k + 2) * (B + 1)) := by
+  obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded
+  have hLs : L + alignSlack 64 ≤ 2 ^ 64 := by unfold addrStepMax at hL; omega
+  have hsl : alignSlack 64 = 8 := by decide
+  have hkN : (BitVec.ofNat 64 k).toNat = k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  let Lw := L + alignSlack 64
+  let addr := InitECandidate.Solver.AddrDec.strideAddr (σ := σ) base i k
+  let μ : PanSemStateFiniteExact 64 σ → Nat := fun s =>
+    match addr s with
+    | some w => if (w - lo).toNat < Lw then (Lw - 1 - (w - lo).toNat) / k + 1 else 0
+    | none => 0
+  have hkp : 0 < k := by omega
+  have hLw : Lw ≤ 2 ^ 35 + 8 := by simp only [Lw]; rw [hsl]; omega
+  refine Inv.cost_of_costP_true (Inv.CostP.mono (Inv.costP_while (I := fun _ => True) μ ((2 ^ 35 + 8) / k + 1)
+    (fun _ h => h) (fun _ => rfl) (Inv.costP_of_cost hb) (fun _ _ _ _ _ => trivial) ?_ ?_) (le_refl _))
+  · intro s _ _ _
+    simp only [μ]; split
+    · rename_i w _; split
+      · rename_i hlt
+        have : (Lw - 1 - (w - lo).toNat) / k ≤ (2 ^ 35 + 8) / k := Nat.div_le_div_right (by omega)
+        omega
+      · exact Nat.zero_le _
+    · exact Nat.zero_le _
+  · intro m s hs ⟨_, _, hm⟩ _ hcomp
+    obtain ⟨R, I, hR, hI, hmem⟩ := InitECandidate.Solver.AddrDec.ld_hit hcomp
+    have hw0 : addr s = some (R + I * BitVec.ofNat 64 k) := by
+      unfold addr InitECandidate.Solver.AddrDec.strideAddr wordLocal; rw [hR, hI]
+    have hoff := hit_offset hdom hLs (Or.inl (hs.2.1 ▸ hmem))
+    have hI' := stepsB_sound (σ := σ) i true _ hsteps s I hI hcomp
+    have hR' := keepsB_sound (σ := σ) base _ hkeeps s
+      (by rcases hcomp with h | h <;> simp [LoopExit, h])
+    have hw1 : addr (evaluateHOLFiniteState s (InitECandidate.Solver.AddrDec.ldBody x base i k rest)).2 =
+        some ((R + I * BitVec.ofNat 64 k) + BitVec.ofNat 64 k) := by
+      unfold addr InitECandidate.Solver.AddrDec.strideAddr wordLocal
+      rw [hR', hR, hI']; simp only [stepFun, if_true]
+      congr 1; rw [BitVec.add_mul, BitVec.add_assoc]; congr 2; simp
+    rw [← hm]; simp only [μ, hw0, hw1]; rw [if_pos hoff]
+    set w := R + I * BitVec.ofNat 64 k
+    have e : w + BitVec.ofNat 64 k - lo = (w - lo) + BitVec.ofNat 64 k := by bv_omega
+    have hadd_lt : (w - lo).toNat + k < 2 ^ 64 := by unfold addrStepMax at hL; omega
+    have htoNat : (w + BitVec.ofNat 64 k - lo).toNat = (w - lo).toNat + k := by
+      rw [e, BitVec.toNat_add, hkN, Nat.mod_eq_of_lt hadd_lt]
+    split
+    · rename_i hlt
+      rw [htoNat] at hlt ⊢
+      have hge : k ≤ Lw - 1 - (w - lo).toNat := by omega
+      have hsub : Lw - 1 - ((w - lo).toNat + k) = (Lw - 1 - (w - lo).toNat) - k := by omega
+      rw [hsub]
+      have h1 : ((Lw - 1 - (w - lo).toNat) - k + k) / k =
+          ((Lw - 1 - (w - lo).toNat) - k) / k + 1 := Nat.add_div_right _ hkp
+      rw [Nat.sub_add_cancel hge] at h1
+      omega
+    · exact Nat.succ_pos _
+
+/-- The log loop `while j < nl { var log = lds 1 (lp + j * 8); ... }` loads a stride-8 mapped word in
+every completed iteration (`cost_while_ld_div`). -/
+theorem cost_g14 : Cost σ guestCtx gprS14 (((2 ^ 35 + 8) / 8 + 2) * (bG16 + 1)) := by
   unfold gprS14 gprS15
-  exact InitECandidate.Solver.AddrDec.cost_while_ld (x := nm "log") (base := nm "lp") (i := nm "j") (k := 8)
+  exact cost_while_ld_div (x := nm "log") (base := nm "lp") (i := nm "j") (k := 8)
     (by decide) (by decide) (cost_dec cost_g16) (by decide_cbv) (by decide_cbv)
 
-/-- The bound of the two nested loops (`gprS8`): the receipt loop has the same strided-load shape. -/
-abbrev bGprLoop : Nat := (2 ^ 35 + 9) * (((2 ^ 35 + 9) * (bG16 + 1) + 0) + 1)
+/-- The bound of the two nested loops (`gprS8`): the receipt loop has the same stride-8 load shape. -/
+abbrev bGprLoop : Nat := ((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16 + 1) + 0) + 1)
 
 theorem g9_steps : stepsB (nm "i") true gprS9 = true := by decide_cbv
 theorem g9_keeps : keepsB (nm "rp") gprS9 = true := by decide_cbv
 
-theorem cost_g10 : Cost σ guestCtx gprS10 ((2 ^ 35 + 9) * (bG16 + 1) + 0) := by
+theorem cost_g10 : Cost σ guestCtx gprS10 (((2 ^ 35 + 8) / 8 + 2) * (bG16 + 1) + 0) := by
   unfold gprS10 gprS11 gprS12 gprS13
   exact cost_dec (cost_dec (cost_dec (cost_seq cost_g14 (cost_assign _ _ _))))
 
-theorem cost_gprS8 : Cost σ guestCtx gprS8 ((2 ^ 35 + 9) * (((2 ^ 35 + 9) * (bG16 + 1) + 0) + 1)) :=
-  InitECandidate.Solver.AddrDec.cost_while_ld (c := .cmp .less (lv (nm "i")) (lv (nm "nr")))
+theorem cost_gprS8 : Cost σ guestCtx gprS8 (((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16 + 1) + 0) + 1)) :=
+  cost_while_ld_div (c := .cmp .less (lv (nm "i")) (lv (nm "nr")))
     (x := nm "logs") (base := nm "rp") (i := nm "i") (k := 8) (rest := gprS10)
     (by decide) (by decide) (cost_dec cost_g10) g9_steps g9_keeps
 

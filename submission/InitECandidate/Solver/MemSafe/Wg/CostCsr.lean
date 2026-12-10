@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Wg.CostWd
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # Wg: the cost of `process_checked_system_transaction`
@@ -21,10 +22,10 @@ open InitECandidate.Solver.MemSafe.Eb
 
 variable {σ : Type}
 
-def cExt : Nat := 2110638251499532848252762412098410
+def cExt : Nat := InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf
 
 theorem cc_cExt : CalleeCost σ guestCtx (nm "ext_code_of") cExt :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  InitECandidate.Solver.Band3.GetAcctFast.ext_code_of_cost
 
 /-- The conditional cost of `process_checked_system_transaction` (precondition `CsrPreW`). -/
 def HypCsrCostW (σ : Type) (B : Nat) : Prop := CondCostC σ (nm "process_checked_system_transaction") 1 CsrPreW B

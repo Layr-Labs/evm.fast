@@ -29,7 +29,7 @@ private theorem cbd_call :
 
 private theorem pmc_cost :
     CondCost σ guestCtx guestC (HR σ) (nm "process_message_call") (sg1 [])
-      (Entry.PmPre (2 ^ 24 + 2)) (tbl (nm "process_message_call")) := by
+      (AuthorizationBothEntry2.PmPreC (2 ^ 24 + 2)) (tbl (nm "process_message_call")) := by
   rw [tbl_pmc, bPmc]
   exact Inv.CalleeCostP.mono
     (AuthorizationBothFinal.pmc_condCost_final (σ := σ) (M := 2 ^ 24 + 2) (by decide))
@@ -64,7 +64,7 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
       ptRun_loc hrun callee (s.clock - 1)
     have hfo' : FoPre (2 ^ 24 + 2) wm (Γ ++ [⟨wm, tMSGh, 176⟩]) (callEntryStateHOLFinite s callee) :=
       fopre_loc callee (s.clock - 1) hfo
-    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, wm, rfl, hfo'⟩
+    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, wm, rfl, hfo', htc⟩
   intro s hs hpa vs hvs callee v st ⟨hRs, hgl⟩ hst hsh
   obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pa_adopt_m K hoa hoak hb32 htg hp120 hd96 (K.h40 mg (by simp [MsL])) le_rfl hpa
   obtain ⟨x, rfl, hx⟩ := evs_single hvs

@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Improvements.BlsDispatchCost
 import InitECandidate.Solver.MemSafe.Frames.DearG
 import InitECandidate.Solver.MemSafe.Stor3.SdCost
+import InitECandidate.Solver.Band3.OpSstoreFast
 
 /-! # `op_dispatch` with the `start_child` handlers priced under `G`
 
@@ -102,7 +103,7 @@ theorem sd_code : ∃ rs, guestCode (nm "op_selfdestruct") =
 open DearG in
 /-- The dispatch price with the six `start_child` handlers under `G`. -/
 abbrev bOpG : Nat :=
-  odCostFactor * (1 + max boundR (max Band3.oslB (max Band3.ossB (max bCreateG (max bCreate2G
+  odCostFactor * (1 + max boundR (max Band3.oslB (max Band3.ossBFast (max bCreateG (max bCreate2G
     (max bCallG (max bCallcodeG (max bStaticG (max bDelegateG Stor3.bSdG)))))))))
 
 open DearG in
@@ -113,11 +114,11 @@ theorem dispatch_costG {σ : Type} {M : Nat} (hM : M < 2 ^ 64) :
   have staged := Dn.staged_of_tv (σ := σ) Dn.vty_tVAL Dn.nval_tVAL
   have hGSO := St2.gsoSumm_of_wgs (Dn.csumm_wgs_Fin staged Dn.cfg_hWSz Dn.cfg_hWS4)
   have hsl := Band3.osl_condCost (σ := σ) (M := M) Dn.cfg_hGT
-  have hss := Band3.oss_condCost (σ := σ) (M := M) Dn.cfg_hGT hGSO
+  have hss := Band3.oss_condCost_fast (σ := σ) (M := M) Dn.cfg_hGT hGSO
   let Pf : List (ValueHOL 64) → State σ → Prop := fun _ s =>
     ∃ Γ p, G guestC Hooks.guestHooksR Γ s ∧ ptrsOf s = some p ∧ PreOpX guestC tEV tCK GP GR M [] s Γ
   have hf : ∀ f ∈ odNames, Inv.CalleeCostP σ guestCtx f Pf (max boundR (max Band3.oslB
-      (max Band3.ossB (max bCreateG (max bCreate2G (max bCallG (max bCallcodeG
+      (max Band3.ossBFast (max bCreateG (max bCreate2G (max bCallG (max bCallcodeG
         (max bStaticG (max bDelegateG Stor3.bSdG))))))))) := by
     intro f hf
     simp only [odNames, List.mem_cons] at hf

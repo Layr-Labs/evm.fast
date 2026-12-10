@@ -33,7 +33,7 @@ theorem cbk_223 : cbd ptS223 = 18 := by
   try simp only [callD, cbd, cbk_224]
   decide +kernel
 
-theorem cbk_222 : cbd ptS222 = 3248354680517010991343015561060 := by
+theorem cbk_222 : cbd ptS222 = 17745767798908588656518 := by
   unfold ptS222
   try simp only [callD, cbd, cbk_223]
   decide +kernel

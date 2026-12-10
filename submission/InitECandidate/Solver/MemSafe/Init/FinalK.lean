@@ -9,8 +9,8 @@ set_option maxHeartbeats 0
 namespace InitECandidate.Solver.MemSafe.Init
 open InitE
 
-abbrev preciseK : Nat := 46772377951868054651033284152545515228127696
-abbrev kLit : Nat := 46772377951868054651033284152545515228127696
+abbrev preciseK : Nat := 580395938527748331440208794161287683714816
+abbrev kLit : Nat := 580395938527748331440208794161287683714816
 
 theorem preciseK_eq : Final.totalBoundSrc bMain = preciseK := by decide +kernel
 

@@ -35,12 +35,12 @@ theorem pm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
 
 theorem pcm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_create_message") (sg1 [])
-      (PmPre M) (AuthorizationBothEntry2.pcmB M bOp) :=
+      (PmPreT M) (AuthorizationBothEntry2.pcmB M bOp) :=
   AuthorizationBothEntry2.pcm_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
 theorem pmc_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message_call") (sg1 [])
-      (PmPre M) (AuthorizationBothEntry2.pmcB M bOp) :=
+      (PmPreC M) (AuthorizationBothEntry2.pmcB M bOp) :=
   AuthorizationBothEntry2.pmc_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
 /-- **`process_message`'s post on a return, with no hypotheses** (`PmR`: `MarkV` for the returned `child`, `G`,

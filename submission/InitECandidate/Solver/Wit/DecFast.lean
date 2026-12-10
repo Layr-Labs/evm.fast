@@ -2,8 +2,12 @@ import InitECandidate.Solver.Band.Dec
 import InitECandidate.Solver.Rlp.Amort
 import InitECandidate.Solver.Rlp.Hdr
 import InitECandidate.Solver.Rlp.Itu
+import InitECandidate.Solver.Rlp.HdrFast
+import InitECandidate.Solver.Rlp.LcFast
+import InitECandidate.Solver.Wit.NdbFast
+import InitECandidate.Solver.Wit.MuFast
 import InitECandidate.Solver.Copy.Memeq
-import InitECandidate.Solver.Walk.HP23B
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.CompactCostReplay
 
 /-!
@@ -47,35 +51,34 @@ def Hspan : Nat := heapEnd - heapBase
 
 /-! ## Helper rules -/
 
-private theorem acc_batch :
-    let t := Shards.finalState.1
-    t.lookup (nm "rlp_fail") = some 0 ∧
-    t.lookup (nm "mpt_fail") = some 0 ∧
-    t.lookup (nm "alloc") = some 2 ∧
-    t.lookup (nm "scratch_alloc") = some 2 ∧
-    t.lookup (nm "scratch_mark") = some 0 ∧
-    t.lookup (nm "scratch_release") = some 0 ∧
-    t.lookup (nm "node_new_ext") = some 3 ∧
-    t.lookup (nm "node_new_leaf") = some 3 ∧
-    t.lookup (nm "node_new_hashed") = some 3 := by decide_cbv
+private def h23List : List (MlS × Nat) :=
+  [(nm "rlp_fail", 0), (nm "mpt_fail", 0), (nm "alloc", 2),
+   (nm "scratch_alloc", 2), (nm "scratch_mark", 0), (nm "scratch_release", 0),
+   (nm "node_new_ext", 3), (nm "node_new_leaf", 3), (nm "node_new_hashed", 3),
+   (nm "nodedb_lookup", 44023414833)]
 
-private theorem cRlpFail : CalleeCost σ guestCtx (nm "rlp_fail") 0 := CompactCostReplay.accepted acc_batch.1
-private theorem cMptFail : CalleeCost σ guestCtx (nm "mpt_fail") 0 := CompactCostReplay.accepted acc_batch.2.1
-private theorem cAlloc : CalleeCost σ guestCtx (nm "alloc") 2 := CompactCostReplay.accepted acc_batch.2.2.1
-private theorem cScrAlloc : CalleeCost σ guestCtx (nm "scratch_alloc") 2 := CompactCostReplay.accepted acc_batch.2.2.2.1
-private theorem cScrMark : CalleeCost σ guestCtx (nm "scratch_mark") 0 := CompactCostReplay.accepted acc_batch.2.2.2.2.1
-private theorem cScrRel : CalleeCost σ guestCtx (nm "scratch_release") 0 := CompactCostReplay.accepted acc_batch.2.2.2.2.2.1
-private theorem cNodeExt : CalleeCost σ guestCtx (nm "node_new_ext") 3 := CompactCostReplay.accepted acc_batch.2.2.2.2.2.2.1
-private theorem cNodeLeaf : CalleeCost σ guestCtx (nm "node_new_leaf") 3 := CompactCostReplay.accepted acc_batch.2.2.2.2.2.2.2.1
-private theorem cNodeHash : CalleeCost σ guestCtx (nm "node_new_hashed") 3 := CompactCostReplay.accepted acc_batch.2.2.2.2.2.2.2.2
-private theorem cHdr : CalleeCost σ guestCtx (nm "rlp_item_header") 32 := Rlp.hdr_callee
-private theorem cItu : CalleeCost σ guestCtx (nm "rlp_item_total_unchecked") 22 := Rlp.itu_callee
-private theorem cCompact : CalleeCost σ guestCtx (nm "compact_to_nibbles") 68719476759 :=
-  calleeCost_of_tbl (Walk.HChunk.hd18_sound (σ := σ)).1 rfl
-private theorem cNodeBr : CalleeCost σ guestCtx (nm "node_new_branch") 9663676433 :=
-  calleeCost_of_tbl (Walk.HChunk.hd23B_sound (σ := σ)).1 rfl
-private theorem cNdbLookup : CalleeCost σ guestCtx (nm "nodedb_lookup") 44023414833 :=
-  calleeCost_of_tbl (Walk.HChunk.hd23B_sound (σ := σ)).1 rfl
+private theorem h23List_all :
+    h23List.all (fun p => Walk.hFind23 p.1 == some p.2) = true := by decide_cbv
+
+private theorem h23_mem {f : MlS} {B : Nat} (h : (f, B) ∈ h23List) : CalleeCost σ guestCtx f B :=
+  Walk.hFind23_cost (beq_iff_eq.mp (List.all_eq_true.mp h23List_all (f, B) h))
+
+private theorem cRlpFail : CalleeCost σ guestCtx (nm "rlp_fail") 0 := h23_mem (by decide)
+private theorem cMptFail : CalleeCost σ guestCtx (nm "mpt_fail") 0 := h23_mem (by decide)
+private theorem cAlloc : CalleeCost σ guestCtx (nm "alloc") 2 := h23_mem (by decide)
+private theorem cScrAlloc : CalleeCost σ guestCtx (nm "scratch_alloc") 2 := h23_mem (by decide)
+private theorem cScrMark : CalleeCost σ guestCtx (nm "scratch_mark") 0 := h23_mem (by decide)
+private theorem cScrRel : CalleeCost σ guestCtx (nm "scratch_release") 0 := h23_mem (by decide)
+private theorem cNodeExt : CalleeCost σ guestCtx (nm "node_new_ext") 3 := h23_mem (by decide)
+private theorem cNodeLeaf : CalleeCost σ guestCtx (nm "node_new_leaf") 3 := h23_mem (by decide)
+private theorem cNodeHash : CalleeCost σ guestCtx (nm "node_new_hashed") 3 := h23_mem (by decide)
+private theorem cHdr : CalleeCost σ guestCtx (nm "rlp_item_header") Rlp.HdrFast.hdrPFast :=
+  Rlp.HdrFast.hdr_callee_fast
+private theorem cItu : CalleeCost σ guestCtx (nm "rlp_item_total_unchecked") Rlp.HdrFast.ituPFast :=
+  Rlp.HdrFast.itu_callee_fast
+private theorem cNodeBr : CalleeCost σ guestCtx (nm "node_new_branch") Rlp.HdrFast.bNodeBrFast :=
+  Rlp.HdrFast.node_new_branch_fast
+private theorem cNdbLookup : CalleeCost σ guestCtx (nm "nodedb_lookup") 44023414833 := h23_mem (by decide)
 private theorem cMemeq : CalleeCost σ guestCtx (nm "memeq") 9663676429 := InitECandidate.Solver.CopyS.memeq_costT
 private theorem cMemcpy : CalleeCost σ guestCtx (nm "memcpy") 9663676429 := InitECandidate.Solver.CopyS.memcpy_costT
 
@@ -155,60 +158,187 @@ theorem notLower_true_le {a b : BitVec 64} (h : wordCmpHOL .notLower a b = true)
 
 /-! ## 1. `rlp_list_count(P, L)` under `L.toNat ≤ Hspan` -/
 
-def bLcHspan : Nat := (2 * lcK 32 2 0 0 + 1) * Hspan + lcK 32 2 0 0 + 1
+def bLcHspan : Nat := Rlp.LcFast.bLcFast
 
 def LenHspan (vs : List (ValueHOL 64)) (_ : State σ) : Prop :=
   ∃ P L : BitVec 64, vs = [.val (.word P), .val (.word L)] ∧ L.toNat ≤ Hspan
 
-theorem lc_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_count") LenHspan bLcHspan := by
-  intro vs body callee rs hl
-  rw [guestCtx_code] at hl
-  obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two code_rlp_list_count (by decide) hl
-  unfold countBody
-  refine Inv.costP_dec fun s _ ⟨hloc, P, L, hvs, hL⟩ v hv _ => ?_
-  simp only [List.cons.injEq, and_true] at hvs
-  obtain ⟨rfl, rfl⟩ := hvs
-  rw [ev_cw] at hv; cases hv
-  refine Inv.costP_dec fun s' _ hs' v hv _ => ?_
-  subst hs'
-  rw [ev_cw] at hv; cases hv
-  refine Inv.costP_seq (Bb := 0) (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (cost_return _))
-  intro t ht hteq hgood
-  subst hteq
-  have hI : LcI (setVarHOLFinite (nm "off") (.val (.word (BitVec.ofNat 64 0)))
-      (setVarHOLFinite (nm "count") (.val (.word (BitVec.ofNat 64 0))) s)) := by
-    refine ⟨⟨BitVec.ofNat 64 0, lk_set_self _ _ _, by simp⟩, BitVec.ofNat 64 0, ?_⟩
-    rw [lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _
-  have hPhi : lcPhi guestCtx.memaddrs (setVarHOLFinite (nm "off") (.val (.word (BitVec.ofNat 64 0)))
-      (setVarHOLFinite (nm "count") (.val (.word (BitVec.ofNat 64 0))) s)) ≤ Hspan := by
-    unfold lcPhi
-    have hlen : (setVarHOLFinite (nm "off") (.val (.word (BitVec.ofNat 64 0)))
-        (setVarHOLFinite (nm "count") (.val (.word (BitVec.ofNat 64 0))) s)).locals.lookup (nm "len") =
-        some (.val (.word L)) := by
-      rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hB
-    rw [wl_of hlen, wl_of (lk_set_self _ _ _)]
-    have := cnt_le_n guestCtx.memaddrs
-      (wl (setVarHOLFinite (nm "off") (.val (.word (BitVec.ofNat 64 0)))
-        (setVarHOLFinite (nm "count") (.val (.word (BitVec.ofNat 64 0))) s)) (nm "p") + BitVec.ofNat 64 0)
-      (L.toNat - (BitVec.ofNat 64 0).toNat)
-    have h0 : (BitVec.ofNat 64 0).toNat = 0 := rfl
-    omega
-  set s0 := setVarHOLFinite (nm "off") (.val (.word (BitVec.ofNat 64 0)))
-    (setVarHOLFinite (nm "count") (.val (.word (BitVec.ofNat 64 0))) s)
-  have haux := costP_while_pot_aux (X := guestCtx) (I := LcI) (c := countCond) (body := countLoopBody)
-    (lcPhi guestCtx.memaddrs) (lcK 32 2 0 0) (fun _ h => h) (fun _ => rfl)
-    (lc_step guestCtx_code cHdr cScrAlloc cScrMark cScrRel)
-    (lcPhi guestCtx.memaddrs s0 + 1) s0 ht hI (Nat.lt_succ_self _) hgood
-  have hmul := Nat.mul_le_mul_left (2 * lcK 32 2 0 0 + 1) hPhi
-  have hle : (2 * lcK 32 2 0 0 + 1) * lcPhi guestCtx.memaddrs s0 + lcK 32 2 0 0 + 1 ≤ bLcHspan := by
-    unfold bLcHspan; exact Nat.add_le_add_right (Nat.add_le_add_right hmul _) _
-  exact Nat.le_trans haux (Nat.add_le_add_left hle _)
+theorem lc_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_count") LenHspan bLcHspan :=
+  fun vs body callee rs hl s hs ⟨hloc, P, L, hvs, hL⟩ hg =>
+    Rlp.LcFast.lc_callee_hspan_fast vs body callee rs hl s hs ⟨hloc, P, L, hvs, hL⟩ hg
 
-/-! ## 2. `rlp_item(P, L)` and `rlp_decode_fully(P, L)` under `L.toNat ≤ Hspan` -/
+/-! ## 2. `rlp_item(P, L)` (with result-dependent string cost `15`) and `rlp_decode_fully(P, L)` -/
 
+/-- Result-dependent conditional callee cost. -/
+def CalleeCostR (σ : Type) (X : Ctx 64) (f : MlS)
+    (Pre : List (ValueHOL 64) → PanSemStateFiniteExact 64 σ → Prop)
+    (B_res : Option (PanSemResultExact 64) → Nat) : Prop :=
+  ∀ vs body callee rs, lookupCodeHOLFinite X.code.lookup f vs = some (body, callee, rs) →
+    ∀ s : PanSemStateFiniteExact 64 σ, InCtx s X → s.locals = callee → Pre vs s →
+      Good (evaluateHOLFiniteState s body).1 →
+      s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_res (evaluateHOLFiniteState s body).1
+
+def bRiStr : Nat := 1 + max 0 (max 2 (1 + (1 + Rlp.rrlP + 2)))
 def bRiHspan : Nat := 1 + max 0 (max 2 (max (1 + (1 + Rlp.rrlP + 2))
   (max (1 + (1 + bLcHspan)) (1 + (1 + Rlp.rrlP + (1 + (1 + (1 + bLcHspan + 0))))))))
+
+def isRiStrRes : Option (PanSemResultExact 64) → Bool
+  | some (.returned (.rStruct (.val (.word w) :: _))) => w == 0
+  | _ => false
+
+def bRiOfRes (r : Option (PanSemResultExact 64)) : Nat :=
+  if isRiStrRes r then bRiStr else bRiHspan
+
+private theorem bRiStr_le_hspan : bRiStr ≤ bRiHspan := by unfold bRiStr bRiHspan; omega
+
+/-- If `a` returns a string (`w = 0`) and never falls through, then `if c { a }; k` has result-dependent cost. -/
+private theorem ri_brSeqR {P R : State σ → Prop} {c : ExpHOL 64} {a k : ProgHOL 64} {Ba : Nat}
+    (hret : Hoare σ guestCtx (fun s => P s ∧ CondTrue s c) a (fun r _ => r ≠ none))
+    (ha : Inv.CostP σ guestCtx (fun s => P s ∧ CondTrue s c) a Ba)
+    (haLe : Ba ≤ bRiStr - 1)
+    (hR : ∀ s, P s → ev s c = some (.val (.word 0)) → R s)
+    (hk : ∀ s, InCtx s guestCtx → R s → Good (evaluateHOLFiniteState s k).1 →
+      s.clock ≤ (evaluateHOLFiniteState s k).2.clock + (bRiOfRes (evaluateHOLFiniteState s k).1 - 1)) :
+    ∀ s, InCtx s guestCtx → P s → Good (evaluateHOLFiniteState s (.seq (.ite c a .skip) k)).1 →
+      s.clock ≤ (evaluateHOLFiniteState s (.seq (.ite c a .skip) k)).2.clock +
+        (bRiOfRes (evaluateHOLFiniteState s (.seq (.ite c a .skip) k)).1 - 1) := by
+  intro s hs hP hgood
+  revert hgood
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq (.ite c a .skip) k)]
+  dsimp only
+  cases hi : evaluateHOLFiniteState s (.ite c a .skip) with
+  | mk r1 t1 =>
+    dsimp only
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.ite c a .skip)] at hi
+    dsimp only at hi
+    split at hi
+    · rename_i w hce
+      by_cases hw : w = 0
+      · subst hw
+        rw [if_pos rfl, evaluateHOLFiniteState_skip] at hi
+        simp only [Prod.mk.injEq] at hi
+        obtain ⟨rfl, rfl⟩ := hi
+        dsimp only; intro hg
+        exact hk s hs (hR s hP hce) hg
+      · rw [if_neg hw] at hi
+        have hcond : CondTrue s c := ⟨w, hce, hw⟩
+        cases r1 with
+        | none =>
+          intro _
+          have hne := hret s hs ⟨hP, hcond⟩ (by rw [hi]; trivial)
+          rw [hi] at hne; exact absurd rfl hne
+        | some r =>
+          intro hg
+          have h1 := ha s hs ⟨hP, hcond⟩ (by rw [hi]; exact hg)
+          rw [hi] at h1; dsimp only at h1 ⊢
+          have hle : Ba ≤ bRiOfRes (some r) - 1 := by
+            unfold bRiOfRes; split
+            · exact haLe
+            · have := bRiStr_le_hspan; omega
+          omega
+    · simp only [Prod.mk.injEq] at hi
+      obtain ⟨rfl, rfl⟩ := hi; intro _; dsimp only; omega
+
+/-- Helper: `failIf c n; k` with result-dependent bound `B_res`. -/
+private theorem ri_failIf_seqR {P R : State σ → Prop} {c : ExpHOL 64} {n : Nat} {k : ProgHOL 64}
+    (hf : FunRet σ guestCtx (nm "rlp_fail") (fun _ _ => False))
+    (hR : ∀ s, P s → ev s c = some (.val (.word 0)) → R s)
+    (hk : ∀ s, InCtx s guestCtx → R s → Good (evaluateHOLFiniteState s k).1 →
+      s.clock ≤ (evaluateHOLFiniteState s k).2.clock + (bRiOfRes (evaluateHOLFiniteState s k).1 - 1)) :
+    ∀ s, InCtx s guestCtx → P s → Good (evaluateHOLFiniteState s (.seq (failIf c n) k)).1 →
+      s.clock ≤ (evaluateHOLFiniteState s (.seq (failIf c n) k)).2.clock +
+        bRiOfRes (evaluateHOLFiniteState s (.seq (failIf c n) k)).1 := by
+  have hc : Cost σ guestCtx (failIf c n) 1 := by
+    unfold failIf
+    exact (cost_ite (cost_call (Bh := 0) cRlpFail
+      (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+  intro s hs hP hgood
+  revert hgood
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq (failIf c n) k)]
+  dsimp only
+  cases h1 : evaluateHOLFiniteState s (failIf c n) with
+  | mk r1 t1 =>
+    dsimp only
+    cases r1 with
+    | none =>
+      intro hg
+      have hc1 : s.clock ≤ t1.clock + 1 := by
+        have := (hc s hs (by rw [h1]; simp [Good])).1; rw [h1] at this; exact this
+      have hguard := hoare_guard (c := c) (args := [cw n]) hf s hs hP (by change Tracked (evaluateHOLFiniteState s (failIf c n)).1; rw [h1]; trivial)
+      change (evaluateHOLFiniteState s (failIf c n)).1 = none ∧
+        P (evaluateHOLFiniteState s (failIf c n)).2 ∧
+        ev (evaluateHOLFiniteState s (failIf c n)).2 c = _ at hguard
+      rw [h1] at hguard
+      dsimp only at hguard
+      have hR1 : R t1 := hR t1 hguard.2.1 hguard.2.2
+      have hctx1 : InCtx t1 guestCtx := by
+        have := inCtx_eval hs (failIf c n); rw [h1] at this; exact this
+      have hc2 := hk t1 hctx1 hR1 hg
+      have hpos : 1 ≤ bRiOfRes (evaluateHOLFiniteState t1 k).1 := by
+        unfold bRiOfRes bRiStr bRiHspan; split <;> omega
+      dsimp only at hc2 ⊢; omega
+    | some r =>
+      intro hg
+      have hc1 : s.clock ≤ t1.clock + 1 := by
+        have := (hc s hs (by rw [h1]; exact hg)).1; rw [h1] at this; exact this
+      have hpos : 1 ≤ bRiOfRes (some r) := by
+        unfold bRiOfRes bRiStr bRiHspan; split <;> omega
+      dsimp only; omega
+
+/-- Every returning execution of `riShortList` or `riLongListRet` returns field 0 = `1` (so `isRiStrRes = false`). -/
+private theorem not_isRiStr_of_list {s : State σ} {p : ProgHOL 64}
+    (h : Hoare σ guestCtx (fun t => t = s) p (fun r _ => ∀ v, r = some (.returned v) → isRiStrRes (some (.returned v)) = false))
+    (_ : Good (evaluateHOLFiniteState s p).1) (hs : InCtx s guestCtx) :
+    isRiStrRes (evaluateHOLFiniteState s p).1 = false := by
+  cases hr : (evaluateHOLFiniteState s p).1 with
+  | none => rfl
+  | some r =>
+    cases r with
+    | returned v =>
+      have hp := h s hs rfl (by rw [hr]; trivial)
+      exact hp v hr
+    | _ => rfl
+
+private theorem hoare_failIf_noRet {P : State σ → Prop} {c : ExpHOL 64} {n : Nat} :
+    Hoare σ guestCtx P (failIf c n) (fun r _ => ∀ v, r ≠ some (.returned v)) := by
+  unfold failIf
+  exact hoare_ite (hoare_callD (funSpec_of_funRet (funRet_rlp_fail guestCtx_code))
+      fun _ _ _ _ _ _ w _ hR _ => (hR w rfl).elim)
+    (hoare_skip fun _ _ _ _ hw => by cases hw)
+
+private theorem hoare_listRet_notStr (e1 e2 e3 : ExpHOL 64) {P : State σ → Prop} :
+    Hoare σ guestCtx P (.return (.rstruct [cw 1, e1, e2, e3]))
+      (fun r _ => ∀ v, r = some (.returned v) → isRiStrRes (some (.returned v)) = false) := by
+  refine hoare_return fun _ _ _ v' hv' v hv => ?_
+  simp only [Option.some.injEq, PanSemResultExact.returned.injEq] at hv; subst hv
+  obtain ⟨vs, rfl, hvs⟩ := ev_rstruct_inv hv'
+  obtain ⟨v0, r0, rfl, hv0, -⟩ := evs_cons_inv hvs
+  rw [ev_cw] at hv0; cases hv0
+  rfl
+
+private theorem hoare_riListTail_notStr {P : State σ → Prop} :
+    Hoare σ guestCtx P
+      (.seq (.ite (.cmp .notLower (cw 247) (lv (nm "b"))) riShortList .skip)
+        (.dec (nm "ll") .one (.op .sub [lv (nm "b"), cw 247]) (riLongTail riLongListRet)))
+      (fun r _ => ∀ v, r = some (.returned v) → isRiStrRes (some (.returned v)) = false) := by
+  refine hoare_seq (R := fun r _ => ∀ v, r = some (.returned v) → isRiStrRes (some (.returned v)) = false)
+    ?_ (fun _ _ _ _ _ h => h) ?_
+  · refine hoare_ite ?_ (hoare_skip fun _ _ _ _ hv => by cases hv)
+    unfold riShortList
+    refine hoare_dec fun _ _ _ _ _ _ => hoare_seq hoare_failIf_noRet
+      (fun _ _ _ _ _ h v hv => absurd hv (h v))
+      (hoare_seq (R := fun r _ => ∀ v, r ≠ some (.returned v))
+        (hoare_callD (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ _ hw => by cases hw)
+        (fun _ _ _ _ _ h v hv => absurd hv (h v)) (hoare_listRet_notStr _ _ _))
+  · refine hoare_dec fun _ _ _ _ _ _ => ?_
+    unfold riLongTail riLongListRet
+    refine hoare_seq hoare_failIf_noRet (fun _ _ _ _ _ h v hv => absurd hv (h v)) ?_
+    refine hoare_decCall (funRet_true _) fun _ _ _ _ _ _ _ _ => ?_
+    refine hoare_seq hoare_failIf_noRet (fun _ _ _ _ _ h v hv => absurd hv (h v)) ?_
+    refine hoare_seq hoare_failIf_noRet (fun _ _ _ _ _ h v hv => absurd hv (h v)) ?_
+    refine hoare_seq (R := fun r _ => ∀ v, r ≠ some (.returned v))
+      (hoare_callD (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ _ hw => by cases hw)
+      (fun _ _ _ _ _ h v hv => absurd hv (h v)) (hoare_listRet_notStr _ _ _)
 
 private theorem riLongTail_str_cost {k : Nat} {B : BitVec 64} (hB : (B - BitVec.ofNat 64 k).toNat ≤ 8) :
     Inv.CostP σ guestCtx (fun t => t.locals.lookup (nm "b") = some (.val (.word B)))
@@ -237,167 +367,270 @@ private theorem riLongTail_str_cost {k : Nat} {B : BitVec 64} (hB : (B - BitVec.
           (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
       exact (Inv.costP_of_cost (cost_seq (hfail _ _) (cost_seq (hfail _ _) (cost_return _)))).mono (by omega)
 
-theorem ri_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_item") LenHspan bRiHspan := by
-  intro vs body callee rs hl
+theorem ri_callee_hspanR : CalleeCostR σ guestCtx (nm "rlp_item") LenHspan bRiOfRes := by
+  intro vs body callee rs hl s0 hs0 hloc ⟨P, L, hvs, hL⟩ hgood
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two code_rlp_item (by decide) hl
-  unfold riBody bRiHspan
-  refine Inv.CostP.pre (P := fun s => ∃ P L : BitVec 64,
-      s.locals.lookup (nm "p") = some (.val (.word P)) ∧
-      s.locals.lookup (nm "len") = some (.val (.word L)) ∧ L.toNat ≤ Hspan) ?_ ?_
-  swap
-  · rintro s _ ⟨hloc, P, L, hvs, hL⟩
-    simp only [List.cons.injEq, and_true] at hvs
-    obtain ⟨rfl, rfl⟩ := hvs
-    exact ⟨P, L, by rw [hloc]; exact hA, by rw [hloc]; exact hB, hL⟩
-  refine Inv.costP_exists fun P => Inv.costP_exists fun L => ?_
-  -- Guard `if len == 0 { rlp_fail(1) }`
-  refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
+  simp only [List.cons.injEq, and_true] at hvs
+  obtain ⟨rfl, rfl⟩ := hvs
+  unfold riBody at hgood ⊢
+  refine ri_failIf_seqR (P := fun s => s.locals.lookup (nm "p") = some (.val (.word P)) ∧
+      s.locals.lookup (nm "len") = some (.val (.word L)) ∧ L.toNat ≤ Hspan)
     (R := fun s => s.locals.lookup (nm "p") = some (.val (.word P)) ∧
-      s.locals.lookup (nm "len") = some (.val (.word L)) ∧ 1 ≤ L.toNat ∧ L.toNat ≤ Hspan) ?_ ?_
-  · intro s ⟨hp, hl', hL⟩ hc0
+      s.locals.lookup (nm "len") = some (.val (.word L)) ∧ 1 ≤ L.toNat ∧ L.toNat ≤ Hspan)
+    (funRet_rlp_fail guestCtx_code) ?_ ?_ s0 hs0
+    ⟨by rw [hloc]; exact hA, by rw [hloc]; exact hB, hL⟩ hgood
+  · intro s ⟨hp, hl', hL'⟩ hc0
     obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
     rw [ev_lw hl'] at ha; rw [ev_cw] at hb; cases ha; cases hb
     have hL0 := equal_false hab
     have : L.toNat ≠ 0 := fun h => hL0 (BitVec.eq_of_toNat_eq (by simpa using h))
-    exact ⟨hp, hl', by omega, hL⟩
-  -- `var b = ldb p`
-  refine Inv.costP_dec fun s _ ⟨hp, hl', hL1, hL⟩ v hv _ => ?_
-  obtain ⟨_, -, byte, -, rfl⟩ := Inv.ev_loadByte_inv hv
-  have h256 : (BitVec.ofNat 64 byte.toNat).toNat < 256 := by
-    have := byte.toNat_lt; simp only [BitVec.toNat_ofNat]; omega
-  generalize BitVec.ofNat 64 byte.toNat = Bb at h256
-  let S0 : State σ → Prop := fun t => t.locals.lookup (nm "b") = some (.val (.word Bb)) ∧
-    t.locals.lookup (nm "len") = some (.val (.word L)) ∧ t.locals.lookup (nm "p") = some (.val (.word P))
-  refine Inv.CostP.pre (P := S0) ?_ (fun t _ ht => by
-    subst ht
-    exact ⟨lk_set_self _ _ _, by rw [lk_set_ne _ _ (by decide)]; exact hl',
-      by rw [lk_set_ne _ _ (by decide)]; exact hp⟩)
-  -- Branch 1: `if b <+ 128 { return ... }`
-  refine costP_brSeq (R := S0)
-    (Rlp.endsRet_sound _ _ (by decide_cbv))
-    (Inv.costP_of_cost (cost_return _)) (fun t ht _ => ht) ?_
-  -- Branch 2: `if 183 >=+ b { riShort }`
-  have hShort : Cost σ guestCtx riShort 2 := by
-    unfold riShort failIf
-    have hf : ∀ c m, Cost σ guestCtx (.ite c (callD (nm "rlp_fail") [cw m]) .skip) 1 := fun c m =>
-      (cost_ite (cost_call (Bh := 0) cRlpFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
-    exact (cost_dec (cost_seq (hf _ _) (cost_seq (cost_ite (hf _ _) cost_skip) (cost_return _)))).mono (by omega)
-  refine costP_brSeq (R := fun t => S0 t ∧ 183 < Bb.toNat)
-    (Rlp.endsRet_sound _ _ (by decide_cbv))
-    (Inv.costP_of_cost hShort) ?_ ?_
-  · intro t ht hc0
-    obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-    rw [ev_cw] at ha; rw [ev_lw ht.1] at hb; cases ha; cases hb
-    exact ⟨ht, by have := notLower_false_lt hab; simpa using this⟩
-  -- Branch 3: `if 191 >=+ b { var ll = b - 183; riLongTail riLongStrRet }`
-  refine costP_brSeq (R := fun t => S0 t ∧ 191 < Bb.toNat)
-    (Rlp.endsRet_sound _ _ (by decide_cbv)) ?_ ?_ ?_
-  · intro t ht ⟨⟨hS, h183⟩, w, hw, hw0⟩
-    obtain ⟨a, b, ha, hb, hab⟩ := cmp_true hw hw0
-    rw [ev_cw] at ha; rw [ev_lw hS.1] at hb; cases ha; cases hb
-    have h191 : Bb.toNat ≤ 191 := by have := notLower_true_le hab; simpa using this
-    exact riLongTail_str_cost (k := 183) (B := Bb)
-      (by rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp; omega) t ht hS.1
-  · intro t ⟨hS, _⟩ hc0
-    obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-    rw [ev_cw] at ha; rw [ev_lw hS.1] at hb; cases ha; cases hb
-    exact ⟨hS, by have := notLower_false_lt hab; simpa using this⟩
-  -- Branch 4: `if 247 >=+ b { riShortList }`
-  refine costP_brSeq (R := fun t => S0 t ∧ 247 < Bb.toNat)
-    (Rlp.endsRet_sound _ _ (by decide_cbv)) ?_ ?_ ?_
-  · -- `riShortList`
-    unfold riShortList
-    refine Inv.costP_dec fun t _ ⟨⟨hS, h191⟩, w, hw, hw0⟩ vn hvn _ => ?_
-    rw [ev_sub2 (ev_lw hS.1) (ev_cw t 192)] at hvn; cases hvn
-    set N := Bb - BitVec.ofNat 64 192
-    refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
-      (R := fun u => u.locals.lookup (nm "n") = some (.val (.word N)) ∧ N.toNat ≤ Hspan) ?_ ?_
-    · intro u hu hc0
-      subst hu
-      obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-      have hl1 : (setVarHOLFinite (nm "n") (.val (.word N)) t).locals.lookup (nm "len") = some (.val (.word L)) := by
-        rw [lk_set_ne _ _ (by decide)]; exact hS.2.1
-      rw [ev_sub2 (ev_lw hl1) (ev_cw _ 1)] at ha; rw [ev_lw (lk_set_self _ _ _)] at hb
-      cases ha; cases hb
-      have hle := lower_false_le hab
-      have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
-        rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
-      exact ⟨lk_set_self _ _ _, by omega⟩
-    · refine (Inv.costP_seq (R := fun _ => True)
-        (Inv.costP_callD lc_callee_hspan ?_) (fun _ _ _ _ _ => trivial)
-        (Inv.costP_of_cost (cost_return _))).mono (by omega)
-      intro u _ ⟨hn, hN⟩ vs' hvs' _
-      obtain ⟨a1, r1, rfl, ha1, h1⟩ := evs_cons_inv hvs'
-      obtain ⟨a2, r2, rfl, ha2, h2⟩ := evs_cons_inv h1
-      rw [evs_nil] at h2; cases h2
-      obtain ⟨x1, y1, -, -, rfl⟩ := Inv.ev_add2_inv ha1
-      rw [ev_lw hn] at ha2; cases ha2
-      exact ⟨x1 + y1, N, rfl, hN⟩
-  · intro t ⟨hS, _⟩ hc0
-    obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-    rw [ev_cw] at ha; rw [ev_lw hS.1] at hb; cases ha; cases hb
-    exact ⟨hS, by have := notLower_false_lt hab; simpa using this⟩
-  -- Branch 5: `var ll = b - 247; riLongTail riLongListRet`
-  · refine Inv.costP_dec fun t _ ⟨hS, h247⟩ vll hvll _ => ?_
-    rw [ev_sub2 (ev_lw hS.1) (ev_cw t 247)] at hvll; cases hvll
-    set Ll := Bb - BitVec.ofNat 64 247
-    have hLl8 : Ll.toNat ≤ 8 := by
-      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp; omega
-    unfold riLongTail
-    refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
-      (R := fun u => u.locals.lookup (nm "ll") = some (.val (.word Ll)) ∧
-        u.locals.lookup (nm "len") = some (.val (.word L)) ∧ Ll.toNat ≤ L.toNat - 1) ?_ ?_
-    · intro u hu hc0
-      subst hu
-      have hl1 : (setVarHOLFinite (nm "ll") (.val (.word Ll)) t).locals.lookup (nm "len") = some (.val (.word L)) := by
-        rw [lk_set_ne _ _ (by decide)]; exact hS.2.1
-      obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-      rw [ev_sub2 (ev_lw hl1) (ev_cw _ 1)] at ha; rw [ev_lw (lk_set_self _ _ _)] at hb
-      cases ha; cases hb
-      have hle := lower_false_le hab
-      have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
-        rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
-      exact ⟨lk_set_self _ _ _, hl1, by omega⟩
-    · refine Band.costP_decCall (Pre := Rlp.RrlPre) Rlp.rrl_callee ?_ (funSpec_true _) ?_
-      · rintro u _ ⟨hll, -, -⟩ vs' hvs' _
-        obtain ⟨a1, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
-        obtain ⟨a2, r2, rfl, h2, -⟩ := evs_cons_inv h1
-        rw [ev_lw hll] at h2; cases h2
-        exact ⟨_, rfl, hLl8⟩
-      · intro u _ ⟨hll, hlen, hLlL⟩ _ _ _ vn st _ _ _
-        let u1 := setVarHOLFinite (nm "n") vn { st with locals := u.locals }
-        have hn1 : u1.locals.lookup (nm "n") = some vn := lk_set_self _ _ _
-        have hll1 : u1.locals.lookup (nm "ll") = some (.val (.word Ll)) := by
-          rw [lk_set_ne _ _ (by decide)]; exact hll
-        have hlen1 : u1.locals.lookup (nm "len") = some (.val (.word L)) := by
-          rw [lk_set_ne _ _ (by decide)]; exact hlen
-        refine costP_failIf_seq (funRet_rlp_fail guestCtx_code) (R := fun w => w = u1)
-          (fun w hw _ => hw) ?_
-        refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
-          (R := fun w => ∃ N : BitVec 64, w.locals.lookup (nm "n") = some (.val (.word N)) ∧ N.toNat ≤ Hspan) ?_ ?_
-        · intro w hw hc0
-          subst hw
+    exact ⟨hp, hl', by omega, hL'⟩
+  · intro s hs ⟨hp, hl', hL1, hL'⟩ hg
+    revert hg
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.dec (nm "b") .one (.loadByte (lv (nm "p"))) _)]
+    dsimp only
+    split
+    · intro _; dsimp only; omega
+    · rename_i v hv
+      split
+      · rename_i hsh
+        intro hg
+        obtain ⟨_, -, byte, -, rfl⟩ := Inv.ev_loadByte_inv (show ev s (.loadByte (lv (nm "p"))) = some v from hv)
+        have h256 : (BitVec.ofNat 64 byte.toNat).toNat < 256 := by
+          have := byte.toNat_lt; simp only [BitVec.toNat_ofNat]; omega
+        generalize BitVec.ofNat 64 byte.toNat = Bb at h256 hg
+        let S0 : State σ → Prop := fun t => t.locals.lookup (nm "b") = some (.val (.word Bb)) ∧
+          t.locals.lookup (nm "len") = some (.val (.word L)) ∧ t.locals.lookup (nm "p") = some (.val (.word P))
+        have hS0 : S0 (setVarHOLFinite (nm "b") (.val (.word Bb)) s) :=
+          ⟨lk_set_self _ _ _, by rw [lk_set_ne _ _ (by decide)]; exact hl',
+            by rw [lk_set_ne _ _ (by decide)]; exact hp⟩
+        have hctx : InCtx (setVarHOLFinite (nm "b") (.val (.word Bb)) s) guestCtx := hs
+        have hShort : Cost σ guestCtx riShort 2 := by
+          unfold riShort failIf
+          have hf : ∀ c m, Cost σ guestCtx (.ite c (callD (nm "rlp_fail") [cw m]) .skip) 1 := fun c m =>
+            (cost_ite (cost_call (Bh := 0) cRlpFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+          exact (cost_dec (cost_seq (hf _ _) (cost_seq (cost_ite (hf _ _) cost_skip) (cost_return _)))).mono (by omega)
+        refine ri_brSeqR (P := S0) (R := S0)
+          (Rlp.endsRet_sound _ _ (by decide_cbv))
+          (Inv.costP_of_cost (cost_return _)) (by unfold bRiStr; omega) (fun t ht _ => ht) ?_
+          (setVarHOLFinite (nm "b") (.val (.word Bb)) s) hctx hS0 hg
+        refine ri_brSeqR (R := fun t => S0 t ∧ 183 < Bb.toNat)
+          (Rlp.endsRet_sound _ _ (by decide_cbv))
+          (Inv.costP_of_cost hShort) (by unfold bRiStr; omega) ?_ ?_
+        · intro t ht hc0
           obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
-          rw [ev_sub2 (ev_sub2 (ev_lw hlen1) (ev_cw _ 1)) (ev_lw hll1)] at ha
-          rw [ev_lv, hn1] at hb; cases ha; cases hb
-          have hle := lower_false_le hab
-          have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
-            rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
-          have hsub : (L - BitVec.ofNat 64 1 - Ll).toNat = L.toNat - 1 - Ll.toNat := by
-            rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega), hLm1]
-          exact ⟨b, hn1, by omega⟩
-        · unfold riLongListRet
-          refine Inv.costP_seq (R := fun _ => True)
-            (Inv.costP_callD lc_callee_hspan ?_) (fun _ _ _ _ _ => trivial)
-            (Inv.costP_of_cost (cost_return _))
-          intro w _ ⟨N, hn, hN⟩ vs' hvs' _
-          obtain ⟨a1, r1, rfl, ha1, h1⟩ := evs_cons_inv hvs'
-          obtain ⟨a2, r2, rfl, ha2, h2⟩ := evs_cons_inv h1
-          rw [evs_nil] at h2; cases h2
-          obtain ⟨x1, y1, z1, -, -, -, rfl⟩ := Inv.ev_add3_inv ha1
-          rw [ev_lw hn] at ha2; cases ha2
-          exact ⟨x1 + (y1 + z1), N, rfl, hN⟩
+          rw [ev_cw] at ha; rw [ev_lw ht.1] at hb; cases ha; cases hb
+          exact ⟨ht, by have := notLower_false_lt hab; simpa using this⟩
+        refine ri_brSeqR (R := fun t => S0 t ∧ 191 < Bb.toNat) (Ba := 1 + (1 + Rlp.rrlP + 2))
+          (Rlp.endsRet_sound _ _ (by decide_cbv)) ?_ (by unfold bRiStr; omega) ?_ ?_
+        · intro t ht ⟨⟨hS, h183⟩, w, hw, hw0⟩
+          obtain ⟨a, b, ha, hb, hab⟩ := cmp_true hw hw0
+          rw [ev_cw] at ha; rw [ev_lw hS.1] at hb; cases ha; cases hb
+          have h191 : Bb.toNat ≤ 191 := by have := notLower_true_le hab; simpa using this
+          exact riLongTail_str_cost (k := 183) (B := Bb)
+            (by rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp; omega) t ht hS.1
+        · intro t ⟨hS, _⟩ hc0
+          obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+          rw [ev_cw] at ha; rw [ev_lw hS.1] at hb; cases ha; cases hb
+          exact ⟨hS, by have := notLower_false_lt hab; simpa using this⟩
+        · -- Branches 4 & 5 (`b > 191`): NEVER return string (`isRiStrRes = false`), so `bRiOfRes = bRiHspan`!
+          intro t ht ⟨hS, h191⟩ hg'
+          have hns := not_isRiStr_of_list (hoare_pre hoare_riListTail_notStr (fun _ _ _ => trivial)) hg' ht
+          unfold bRiOfRes
+          rw [hns]
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          have h45 : Inv.CostP σ guestCtx (fun u => S0 u ∧ 191 < Bb.toNat)
+              (.seq (.ite (.cmp .notLower (cw 247) (lv (nm "b"))) riShortList .skip)
+                (.dec (nm "ll") .one (.op .sub [lv (nm "b"), cw 247]) (riLongTail riLongListRet)))
+              (max (1 + (1 + bLcHspan)) (1 + (1 + Rlp.rrlP + (1 + (1 + (1 + bLcHspan + 0)))))) := by
+            refine costP_brSeq (R := fun u => S0 u ∧ 247 < Bb.toNat)
+              (Rlp.endsRet_sound _ _ (by decide_cbv)) ?_ ?_ ?_
+            · unfold riShortList
+              refine Inv.costP_dec fun u _ ⟨⟨hSu, _⟩, _⟩ vn hvn _ => ?_
+              rw [ev_sub2 (ev_lw hSu.1) (ev_cw u 192)] at hvn; cases hvn
+              set N := Bb - BitVec.ofNat 64 192
+              refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
+                (R := fun w => w.locals.lookup (nm "n") = some (.val (.word N)) ∧ N.toNat ≤ Hspan) ?_ ?_
+              · intro w hw hc0
+                subst hw
+                obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+                have hl1 : (setVarHOLFinite (nm "n") (.val (.word N)) u).locals.lookup (nm "len") = some (.val (.word L)) := by
+                  rw [lk_set_ne _ _ (by decide)]; exact hSu.2.1
+                rw [ev_sub2 (ev_lw hl1) (ev_cw _ 1)] at ha; rw [ev_lw (lk_set_self _ _ _)] at hb
+                cases ha; cases hb
+                have hle := lower_false_le hab
+                have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
+                  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
+                exact ⟨lk_set_self _ _ _, by omega⟩
+              · refine (Inv.costP_seq (R := fun _ => True)
+                  (Inv.costP_callD lc_callee_hspan ?_) (fun _ _ _ _ _ => trivial)
+                  (Inv.costP_of_cost (cost_return _))).mono (by omega)
+                intro w _ ⟨hn, hN⟩ vs' hvs' _
+                obtain ⟨a1, r1, rfl, ha1, h1⟩ := evs_cons_inv hvs'
+                obtain ⟨a2, r2, rfl, ha2, h2⟩ := evs_cons_inv h1
+                rw [evs_nil] at h2; cases h2
+                obtain ⟨x1, y1, -, -, rfl⟩ := Inv.ev_add2_inv ha1
+                rw [ev_lw hn] at ha2; cases ha2
+                exact ⟨x1 + y1, N, rfl, hN⟩
+            · intro u ⟨hSu, _⟩ hc0
+              obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+              rw [ev_cw] at ha; rw [ev_lw hSu.1] at hb; cases ha; cases hb
+              exact ⟨hSu, by have := notLower_false_lt hab; simpa using this⟩
+            · refine Inv.costP_dec fun u _ ⟨hSu, h247⟩ vll hvll _ => ?_
+              rw [ev_sub2 (ev_lw hSu.1) (ev_cw u 247)] at hvll; cases hvll
+              set Ll := Bb - BitVec.ofNat 64 247
+              have hLl8 : Ll.toNat ≤ 8 := by
+                rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp; omega
+              unfold riLongTail
+              refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
+                (R := fun w => w.locals.lookup (nm "ll") = some (.val (.word Ll)) ∧
+                  w.locals.lookup (nm "len") = some (.val (.word L)) ∧ Ll.toNat ≤ L.toNat - 1) ?_ ?_
+              · intro w hw hc0
+                subst hw
+                have hl1 : (setVarHOLFinite (nm "ll") (.val (.word Ll)) u).locals.lookup (nm "len") = some (.val (.word L)) := by
+                  rw [lk_set_ne _ _ (by decide)]; exact hSu.2.1
+                obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+                rw [ev_sub2 (ev_lw hl1) (ev_cw _ 1)] at ha; rw [ev_lw (lk_set_self _ _ _)] at hb
+                cases ha; cases hb
+                have hle := lower_false_le hab
+                have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
+                  rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
+                exact ⟨lk_set_self _ _ _, hl1, by omega⟩
+              · refine Band.costP_decCall (Pre := Rlp.RrlPre) Rlp.rrl_callee ?_ (funSpec_true _) ?_
+                · rintro w _ ⟨hll, -, -⟩ vs' hvs' _
+                  obtain ⟨a1, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+                  obtain ⟨a2, r2, rfl, h2, -⟩ := evs_cons_inv h1
+                  rw [ev_lw hll] at h2; cases h2
+                  exact ⟨_, rfl, hLl8⟩
+                · intro w _ ⟨hll, hlen, hLlL⟩ _ _ _ vn st _ _ _
+                  let u1 := setVarHOLFinite (nm "n") vn { st with locals := w.locals }
+                  have hn1 : u1.locals.lookup (nm "n") = some vn := lk_set_self _ _ _
+                  have hll1 : u1.locals.lookup (nm "ll") = some (.val (.word Ll)) := by
+                    rw [lk_set_ne _ _ (by decide)]; exact hll
+                  have hlen1 : u1.locals.lookup (nm "len") = some (.val (.word L)) := by
+                    rw [lk_set_ne _ _ (by decide)]; exact hlen
+                  refine costP_failIf_seq (funRet_rlp_fail guestCtx_code) (R := fun z => z = u1)
+                    (fun z hz _ => hz) ?_
+                  refine costP_failIf_seq (funRet_rlp_fail guestCtx_code)
+                    (R := fun z => ∃ N : BitVec 64, z.locals.lookup (nm "n") = some (.val (.word N)) ∧ N.toNat ≤ Hspan) ?_ ?_
+                  · intro z hz hc0
+                    subst hz
+                    obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+                    rw [ev_sub2 (ev_sub2 (ev_lw hlen1) (ev_cw _ 1)) (ev_lw hll1)] at ha
+                    rw [ev_lv, hn1] at hb; cases ha; cases hb
+                    have hle := lower_false_le hab
+                    have hLm1 : (L - BitVec.ofNat 64 1).toNat = L.toNat - 1 := by
+                      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)]; simp
+                    have hsub : (L - BitVec.ofNat 64 1 - Ll).toNat = L.toNat - 1 - Ll.toNat := by
+                      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; omega), hLm1]
+                    exact ⟨b, hn1, by omega⟩
+                  · unfold riLongListRet
+                    refine Inv.costP_seq (R := fun _ => True)
+                      (Inv.costP_callD lc_callee_hspan ?_) (fun _ _ _ _ _ => trivial)
+                      (Inv.costP_of_cost (cost_return _))
+                    intro z _ ⟨N, hn, hN⟩ vs' hvs' _
+                    obtain ⟨a1, r1, rfl, ha1, h1⟩ := evs_cons_inv hvs'
+                    obtain ⟨a2, r2, rfl, ha2, h2⟩ := evs_cons_inv h1
+                    rw [evs_nil] at h2; cases h2
+                    obtain ⟨x1, y1, z1, -, -, -, rfl⟩ := Inv.ev_add3_inv ha1
+                    rw [ev_lw hn] at ha2; cases ha2
+                    exact ⟨x1 + (y1 + z1), N, rfl, hN⟩
+          have hc45 := h45 t ht ⟨hS, h191⟩ hg'
+          have hle : max (1 + (1 + bLcHspan)) (1 + (1 + Rlp.rrlP + (1 + (1 + (1 + bLcHspan + 0))))) ≤ bRiHspan - 1 := by
+            unfold bRiHspan; omega
+          omega
+      · intro _; dsimp only; omega
+
+/-- Result-dependent `decCall` rule: caller supplies continuation bound `Bk v` per return value `v`. -/
+theorem costP_decCallR {P : State σ → Prop} {rn : MlS} {sh : ShapeHOL} {f : MlS}
+    {args : List (ExpHOL 64)} {k : ProgHOL 64}
+    {Pre : List (ValueHOL 64) → State σ → Prop} {Bf : Option (PanSemResultExact 64) → Nat}
+    {R : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop}
+    {Bk : ValueHOL 64 → Nat} {B : Nat}
+    (hf : CalleeCostR σ guestCtx f Pre Bf)
+    (hpre : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs →
+      ∀ callee, Pre vs (callEntryStateHOLFinite s callee))
+    (hspec : FunSpec σ guestCtx f R)
+    (hk : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs → ∀ callee v st,
+      R vs (callEntryStateHOLFinite s callee) (.returned v) st → InCtx st guestCtx →
+      shapeEqHOL (shapeOfHOLExact v) sh = true →
+      Inv.CostP σ guestCtx (fun t => t = setVarHOLFinite rn v { st with locals := s.locals }) k (Bk v))
+    (hRet : ∀ v, 1 + Bf (some (.returned v)) + Bk v ≤ B)
+    (hOther : ∀ r, (∀ v, r ≠ some (.returned v)) → 1 + Bf r ≤ B) :
+    Inv.CostP σ guestCtx P (.decCall rn sh f args k) B := by
+  intro s hs hP hgood
+  revert hgood
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.decCall rn sh f args k)]
+  dsimp only
+  split
+  · intro _; dsimp only; omega
+  · rename_i vs hevs
+    rw [hs.1]
+    split
+    · intro _; dsimp only; omega
+    · rename_i body callee rs hlkX
+      split
+      · intro hg; exact absurd rfl hg.1
+      · rename_i hclk0
+        set st0 := callEntryStateHOLFinite s callee with hst0
+        have hst0_ctx : InCtx st0 guestCtx := hs
+        have hst0_clk : st0.clock + 1 = s.clock := by
+          simp only [hst0, callEntryStateHOLFinite]; omega
+        have hpre0 : Pre vs st0 := hpre s hs hP vs hevs callee
+        cases hr : evaluateHOLFiniteState st0 body with
+        | mk res st1 =>
+          dsimp only
+          cases res with
+          | none =>
+            dsimp only; intro hg
+            have hc1 := hf vs body callee rs hlkX st0 hst0_ctx rfl hpre0 (by rw [hr]; simp [Good])
+            rw [hr] at hc1; have ho := hOther none (fun _ h => by cases h); dsimp only at hc1 ⊢; omega
+          | some r =>
+            cases r with
+            | returned v =>
+              dsimp only
+              split
+              · rename_i hsh
+                intro hg
+                have hc1 := hf vs body callee rs hlkX st0 hst0_ctx rfl hpre0 (by rw [hr]; simp [Good])
+                rw [hr] at hc1
+                have hst1_ctx : InCtx st1 guestCtx := by
+                  have := inCtx_eval hst0_ctx body; rw [hr] at this; exact this
+                have hR : R vs st0 (.returned v) st1 := by
+                  have := hspec vs body callee rs hlkX st0 hst0_ctx rfl (.returned v) (by rw [hr])
+                  rw [hr] at this; exact this
+                have hsh' : shapeEqHOL (shapeOfHOLExact v) sh = true :=
+                  ((Bool.and_eq_true _ _).mp hsh).1
+                have hc2 := hk s hs hP vs hevs callee v st1 hR hst1_ctx hsh'
+                  (setVarHOLFinite rn v { st1 with locals := s.locals }) hst1_ctx rfl hg
+                have hle := hRet v
+                simp only [setVarHOLFinite] at hc2 ⊢
+                dsimp only at hc1 hc2 ⊢; omega
+              · intro hg
+                have hc1 := hf vs body callee rs hlkX st0 hst0_ctx rfl hpre0 (by rw [hr]; simp [Good])
+                rw [hr] at hc1; have hle := hRet v; dsimp only at hc1 ⊢; omega
+            | «break» | «continue» | error =>
+              dsimp only; intro hg; exact absurd rfl hg.2
+            | timeOut =>
+              dsimp only; intro hg; exact absurd rfl hg.1
+            | exception e ev' =>
+              dsimp only; intro hg
+              have hc1 := hf vs body callee rs hlkX st0 hst0_ctx rfl hpre0 (by rw [hr]; exact hg)
+              rw [hr] at hc1; have ho := hOther (some (.exception e ev')) (fun _ h => by cases h)
+              simp only [emptyLocalsHOLFinite] at ⊢; dsimp only at hc1 ⊢; omega
+            | finalFfi e =>
+              dsimp only; intro hg
+              have hc1 := hf vs body callee rs hlkX st0 hst0_ctx rfl hpre0 (by rw [hr]; exact hg)
+              rw [hr] at hc1; have ho := hOther (some (.finalFfi e)) (fun _ h => by cases h)
+              simp only [emptyLocalsHOLFinite] at ⊢; dsimp only at hc1 ⊢; omega
+
+theorem ri_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_item") LenHspan bRiHspan := by
+  intro vs body callee rs hl s hs ⟨hloc, hpre⟩ hg
+  have h1 := ri_callee_hspanR vs body callee rs hl s hs hloc hpre hg
+  have hle : bRiOfRes (evaluateHOLFiniteState s body).1 ≤ bRiHspan := by
+    unfold bRiOfRes; split; exact bRiStr_le_hspan; exact le_rfl
+  omega
 
 def bRdfHspan : Nat := 1 + bRiHspan + (1 + 0)
 
@@ -426,7 +659,7 @@ def SlPreOrd (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ P N : BitVec 64, vs = [.val (.word P), .val (.word N)] ∧ heapBase ≤ P.toNat ∧
     ∃ p : Ptrs, ptrsOf s = some p ∧ p.Ordered ∧ P.toNat + N.toNat ≤ p.hp
 
-def bSlHspan : Nat := 1 + bLcHspan + (1 + 2 + ((Hspan + 1) * ((1 + 22 + 0) + 1) + 0))
+def bSlHspan : Nat := 1 + bLcHspan + (1 + 2 + ((Hspan + 1) * ((1 + Rlp.HdrFast.ituPFast + 0) + 1) + 0))
 
 theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") SlPreOrd bSlHspan := by
   intro vs body callee rs hl
@@ -463,7 +696,7 @@ theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") 
       t.locals.lookup (nm "count") = some (.val (.word C)) ∧
       ∃ I : BitVec 64, t.locals.lookup (nm "i") = some (.val (.word I)) ∧ I.toNat ≤ C.toNat
     let mu : State σ → Nat := fun t => C.toNat - (wl t (nm "i")).toNat
-    have hBodyCost : Cost σ guestCtx slLoopBody (1 + 22 + 0) := by
+    have hBodyCost : Cost σ guestCtx slLoopBody (1 + Rlp.HdrFast.ituPFast + 0) := by
       unfold slLoopBody
       exact (cost_decCall cItu
         (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _)
@@ -527,11 +760,49 @@ theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") 
 def DecPreSOrd (H : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   DecPreS H vs s ∧ MemSafe.AllocOK s
 
-def bCompact : Nat := 68719476759
-def bNodeBr : Nat := 9663676433
-def bDsExt : Nat := 1 + bRiHspan + (1 + (1 + bCompact + (max (1 + bRiHspan + (1 + (1 + 3 + 0))) 0 + (1 + (1 + 2 + 0)))))
+def bCompact : Nat := Rlp.HdrFast.bCompactHspan
+def bNodeBr : Nat := Rlp.HdrFast.bNodeBrFast
+def bDsExtCont : Nat := 1 + (1 + bCompact + (max (1 + bRiHspan + (1 + (1 + 3 + 0))) 0 + (1 + (1 + 2 + 0))))
+def bDsExt : Nat := max (1 + bRiHspan + 1) (1 + bRiStr + bDsExtCont)
 def bDsBr : Nat := 1 + (1 + bNodeBr + (1 + 2 + 0))
-def bDsHspan : Nat := (1 + bRdfHspan + 1) + (1 + (1 + bSlHspan + (max bDsExt 0 + bDsBr)))
+def bDsHspan : Nat := (1 + bRdfHspan + 1) + (1 + (1 + bSlHspan + max bDsExt bDsBr))
+
+private theorem endsRet_dsExt : Rlp.endsRet dsExt = true := by decide_cbv
+
+private theorem cost_dsBr : Cost σ guestCtx dsBr bDsBr := by
+  have hGuard : ∀ c k, Cost σ guestCtx (.ite c (callD (nm "mpt_fail") [cw k]) .skip) 1 := fun c k =>
+    (cost_ite (cost_call (Bh := 0) cMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+  unfold dsBr dsBrRec stk bDsBr
+  refine Cost.mono (cost_seq (hGuard _ _)
+    (cost_decCall cNodeBr
+      (cost_decCall cScrAlloc
+        (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+          (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+            (cost_seq (cost_store _ _) (cost_return _))))))))))) ?_
+  change 1 + (1 + bNodeBr + (1 + 2 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + 0))))))))) ≤ 1 + (1 + bNodeBr + (1 + 2 + 0))
+  omega
+
+private theorem cost_dsExtTail : Cost σ guestCtx
+    (.seq (.ite (.cmp .equal (.rfield 1 (lv (nm "cn"))) (cw 0)) (callD (nm "mpt_fail") [cw 7]) .skip)
+      (.decCall (nm "rec") .one (nm "scratch_alloc") [cw 88] dsExtRec)) (1 + (1 + 2 + 0)) := by
+  have hGuard : ∀ c k, Cost σ guestCtx (.ite c (callD (nm "mpt_fail") [cw k]) .skip) 1 := fun c k =>
+    (cost_ite (cost_call (Bh := 0) cMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+  unfold dsExtRec stk
+  refine Cost.mono (cost_seq (hGuard _ _)
+    (cost_decCall cScrAlloc
+      (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+        (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+          (cost_return _))))))))) ?_
+  omega
+
+private theorem cost_dsLeaf : Cost σ guestCtx dsLeaf (1 + (1 + 3 + 0)) := by
+  have hGuard : ∀ c k, Cost σ guestCtx (.ite c (callD (nm "mpt_fail") [cw k]) .skip) 1 := fun c k =>
+    (cost_ite (cost_call (Bh := 0) cMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+  unfold dsLeaf stk
+  refine Cost.mono (cost_seq (hGuard _ _)
+    (cost_decCall cNodeLeaf
+      (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_return _))))) ?_
+  omega
 
 theorem ds_callee_hspan (H : Nat) :
     Inv.CalleeCostP σ guestCtx (nm "_decode_step") (DecPreSOrd H) bDsHspan := by
@@ -650,17 +921,9 @@ theorem ds_callee_hspan (H : Nat) :
     have hsl1 : s1.locals.lookup (nm "sl") = some (wv [Ar, K]) := by
       rw [lk_set_ne _ _ (by decide), lk_set_self]
     have hps1 : ptrsOf s1 = some ps := (Band.ptrsOf_glob rfl).trans hps
-    have hDsBrCost : Cost σ guestCtx dsBr bDsBr := by
-      unfold dsBr dsBrRec stk bDsBr bNodeBr
-      exact (cost_seq (hGuard _ _)
-        (cost_decCall cNodeBr
-          (cost_decCall cScrAlloc
-            (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-              (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-                (cost_seq (cost_store _ _) (cost_return _))))))))))).mono (by omega)
-    refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-      (Inv.costP_of_cost hDsBrCost)
-    refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+    refine costP_brSeq (R := fun _ => True)
+      (Rlp.endsRet_sound _ _ endsRet_dsExt) ?_ (fun _ _ _ => trivial)
+      (Inv.costP_of_cost cost_dsBr)
     -- `if sl.1 == 2 { dsExt }`
     intro u hu ⟨hu1, hc⟩
     subst hu1
@@ -671,11 +934,11 @@ theorem ds_callee_hspan (H : Nat) :
       have := hord.1; have := hAr1 (by omega); omega
     have hpsh : ps.hp ≤ heapEnd := hordps.2.1
     have hHle : H ≤ heapEnd := by have := hmps.1; omega
-    -- Now bound `dsExt` at `s1`!
+    -- Now bound `dsExt` at `s1` using `ri_callee_hspanR` (`pi.0 == 0` → `bRiStr = 15`, else raises via `mpt_fail(4)`)!
     refine (?_ : Inv.CostP σ guestCtx (fun w => w = s1) dsExt bDsExt) s1 hu rfl
-    unfold dsExt bDsExt
-    -- `pi = rlp_item(arr[0].p, arr[0].n)`
-    refine Band.costP_decCall ri_callee_hspan ?_ (freshFoot_rlp_item guestCtx_code) ?_
+    unfold dsExt
+    refine costP_decCallR ri_callee_hspanR (Bk := fun v => if isRiStrRes (some (.returned v)) then bDsExtCont else 1)
+      ?_ (freshFoot_rlp_item guestCtx_code) ?_ ?_ ?_
     · rintro w _ rfl vs1 hvs1 _
       obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs1
       obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
@@ -696,6 +959,9 @@ theorem ds_callee_hspan (H : Nat) :
       | [π0, π1, π2, π3], _ =>
       have hπ : π2.toNat ≤ (rd st.memory (Ar + BitVec.ofNat 64 (16 * 0 + 8))).toNat :=
         hRi x1 _ π0 π1 π2 π3 rfl rfl
+      have hπH : π2.toNat ≤ Hspan := by
+        obtain ⟨h0a, h0b⟩ := hslen 0 (by decide)
+        unfold Hspan; omega
       have hπ60 : π2.toNat < 2 ^ 60 := by
         obtain ⟨h0a, h0b⟩ := hslen 0 (by decide)
         unfold heapEnd at hHle; omega
@@ -705,70 +971,95 @@ theorem ds_callee_hspan (H : Nat) :
         rw [lk_set_ne _ _ (by decide)]; exact harr1
       have hp1' : ptrsOf t1 = some p1 := (Band.ptrsOf_glob rfl).trans hp1
       unfold dsPi
-      refine Inv.costP_seq (R := fun w => w = t1) (Inv.costP_of_cost (hGuard _ _))
-        (hoare_post (hoare_guard (funRet_mpt_fail guestCtx_code)) fun _ _ _ _ ⟨_, h, _⟩ _ => h) ?_
-      -- `cn = compact_to_nibbles(pi.1, pi.2)`
-      refine Band.costP_decCall (Pre := fun _ _ => True)
-        (Inv.calleeCostP_of_calleeCost cCompact)
-        (fun _ _ _ _ _ _ => trivial) (freshFoot_compact_to_nibbles guestCtx_code) ?_
-      rintro w _ rfl vs2 hvs2 _ vcn st2 hR2 _ _
-      obtain ⟨y1, r1, rfl, -, hr1⟩ := evs_cons_inv hvs2
-      obtain ⟨y2, r2, rfl, hy2, hr2⟩ := evs_cons_inv hr1
-      rw [evs_nil] at hr2; cases hr2
-      rw [ev_rfield_w hpi1 rfl] at hy2; cases hy2
-      obtain ⟨p2, hp2, hord2, hm2, hf2, -⟩ := hR2 _ rfl p1 hp1' hord1 ⟨y1, π2, rfl, hπ60⟩
-      -- `arr[1].n` is still unchanged because `Ar + 24 ∈ [heapBase, ps.hp)` is allocated in `ps`!
-      have hAr24_eq : st2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
-        have ha_alloc_ps : ps.Allocated (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat := by
-          left
-          have e : (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat = Ar.toNat + 24 :=
-            toNat_add_lt (by unfold heapEnd at hpsh; omega)
-          rw [e]; omega
-        have ha_alloc_p1 : p1.Allocated (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat := by
-          obtain ⟨m1, m2, m3⟩ := hm1
-          rcases ha_alloc_ps with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
-          · exact Or.inl ⟨h1, by omega⟩
-          · exact Or.inr (Or.inl ⟨h1, by omega⟩)
-          · exact Or.inr (Or.inr ⟨by omega, h2⟩)
-        have e2 : st2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st1.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
-          by_contra hne; exact hf2 _ hne ha_alloc_p1
-        have e1 : st1.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
-          by_contra hne; exact hf1 _ hne ha_alloc_ps
-        exact e2.trans e1
-      set t2 := setVarHOLFinite (nm "cn") vcn { st2 with locals := t1.locals }
-      have harr_t2 : t2.locals.lookup (nm "arr") = some (.val (.word Ar)) := by
-        rw [lk_set_ne _ _ (by decide)]; exact harr_t1
-      unfold dsCn
-      have hTail : Cost σ guestCtx (.seq (.ite (.cmp .equal (.rfield 1 (lv (nm "cn"))) (cw 0))
-          (callD (nm "mpt_fail") [cw 7]) .skip)
-          (.decCall (nm "rec") .one (nm "scratch_alloc") [cw 88] dsExtRec)) (1 + (1 + 2 + 0)) := by
-        unfold dsExtRec stk
-        exact (cost_seq (hGuard _ _)
-          (cost_decCall cScrAlloc
-            (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-              (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-                (cost_return _))))))))).mono (by omega)
-      refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-        (Inv.costP_of_cost hTail)
-      refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
-      refine Band.costP_decCall ri_callee_hspan ?_ (funSpec_true _) ?_
-      · rintro w _ ⟨rfl, -⟩ vs3 hvs3 _
-        obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs3
-        obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
+      by_cases hπ0 : π0 = 0
+      · subst hπ0
+        have his : isRiStrRes (some (.returned (wv [0, π1, π2, π3]))) = true := rfl
+        rw [if_pos his]
+        unfold bDsExtCont
+        refine Inv.costP_seq (R := fun w => w = t1) (Inv.costP_of_cost (hGuard _ _))
+          (hoare_post (hoare_guard (funRet_mpt_fail guestCtx_code)) fun _ _ _ _ ⟨_, h, _⟩ _ => h) ?_
+        -- `cn = compact_to_nibbles(pi.1, pi.2)` with `π2.toNat ≤ Hspan`!
+        refine Band.costP_decCall Rlp.HdrFast.compact_callee_hspan ?_
+          (freshFoot_compact_to_nibbles guestCtx_code) ?_
+        · rintro w _ rfl vs2 hvs2 _
+          obtain ⟨y1, r1, rfl, -, hr1⟩ := evs_cons_inv hvs2
+          obtain ⟨y2, r2, rfl, hy2, hr2⟩ := evs_cons_inv hr1
+          rw [evs_nil] at hr2; cases hr2
+          rw [ev_rfield_w hpi1 rfl] at hy2; cases hy2
+          exact ⟨π2, rfl, hπH⟩
+        rintro w _ rfl vs2 hvs2 _ vcn st2 hR2 _ _
+        obtain ⟨y1, r1, rfl, -, hr1⟩ := evs_cons_inv hvs2
+        obtain ⟨y2, r2, rfl, hy2, hr2⟩ := evs_cons_inv hr1
         rw [evs_nil] at hr2; cases hr2
-        obtain ⟨w1, -, -, rfl⟩ := ev_load_one hx1
-        rw [ev_ldArr8 harr_t2 1 (by decide) _ hx2]
-        obtain ⟨h1a, h1b⟩ := hslen 1 (by decide)
-        have hrd : rd t2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = rd st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) :=
-          rd_eq_of hAr24_eq
-        rw [hrd]
-        exact ⟨rd t2.memory w1, rd st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)), rfl,
-          by unfold Hspan; omega⟩
-      · intro _ _ _ _ _ _ _ _ _ _ _
-        unfold dsLeaf stk
-        exact (Inv.costP_of_cost (cost_seq (hGuard _ _)
-          (cost_decCall cNodeLeaf
-            (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_return _)))))).mono (by omega)
+        rw [ev_rfield_w hpi1 rfl] at hy2; cases hy2
+        obtain ⟨p2, hp2, hord2, hm2, hf2, -⟩ := hR2 _ rfl p1 hp1' hord1 ⟨y1, π2, rfl, hπ60⟩
+        -- `arr[1].n` is still unchanged because `Ar + 24 ∈ [heapBase, ps.hp)` is allocated in `ps`!
+        have hAr24_eq : st2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
+          have ha_alloc_ps : ps.Allocated (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat := by
+            left
+            have e : (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat = Ar.toNat + 24 :=
+              toNat_add_lt (by unfold heapEnd at hpsh; omega)
+            rw [e]; omega
+          have ha_alloc_p1 : p1.Allocated (Ar + BitVec.ofNat 64 (16 * 1 + 8)).toNat := by
+            obtain ⟨m1, m2, m3⟩ := hm1
+            rcases ha_alloc_ps with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
+            · exact Or.inl ⟨h1, by omega⟩
+            · exact Or.inr (Or.inl ⟨h1, by omega⟩)
+            · exact Or.inr (Or.inr ⟨by omega, h2⟩)
+          have e2 : st2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st1.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
+            by_contra hne; exact hf2 _ hne ha_alloc_p1
+          have e1 : st1.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) := by
+            by_contra hne; exact hf1 _ hne ha_alloc_ps
+          exact e2.trans e1
+        set t2 := setVarHOLFinite (nm "cn") vcn { st2 with locals := t1.locals }
+        have harr_t2 : t2.locals.lookup (nm "arr") = some (.val (.word Ar)) := by
+          rw [lk_set_ne _ _ (by decide)]; exact harr_t1
+        unfold dsCn
+        refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+          (Inv.costP_of_cost cost_dsExtTail)
+        refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+        refine Band.costP_decCall ri_callee_hspan ?_ (funSpec_true _) ?_
+        · rintro w _ ⟨rfl, -⟩ vs3 hvs3 _
+          obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs3
+          obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
+          rw [evs_nil] at hr2; cases hr2
+          obtain ⟨w1, -, -, rfl⟩ := ev_load_one hx1
+          rw [ev_ldArr8 harr_t2 1 (by decide) _ hx2]
+          obtain ⟨h1a, h1b⟩ := hslen 1 (by decide)
+          have hrd : rd t2.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) = rd st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)) :=
+            rd_eq_of hAr24_eq
+          rw [hrd]
+          exact ⟨rd t2.memory w1, rd st.memory (Ar + BitVec.ofNat 64 (16 * 1 + 8)), rfl,
+            by unfold Hspan; omega⟩
+        · intro _ _ _ _ _ _ _ _ _ _ _
+          exact Inv.costP_of_cost cost_dsLeaf
+      · -- `π0 ≠ 0`: `if pi.0 != 0 { mpt_fail(4) }` IMMEDIATELY RAISES (cost `1`), skipping `compact_to_nibbles`!
+        have his : isRiStrRes (some (.returned (wv [π0, π1, π2, π3]))) = false := by
+          change (π0 == 0) = false; exact beq_false_of_ne hπ0
+        rw [if_neg (by simp [his])]
+        refine (costP_brSeq (R := fun _ => False) (B1 := 1) (B2 := 0)
+          (hoare_callD (funSpec_of_funRet (funRet_mpt_fail guestCtx_code))
+            fun _ _ _ _ _ _ w _ hR _ => (hR w rfl).elim)
+          (Inv.costP_of_cost ((cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)).mono (by omega)))
+          ?_ (fun _ _ h => False.elim h)).mono (by omega)
+        rintro w rfl hc0
+        obtain ⟨a, b, ha, hb, hab⟩ := cmp_false hc0
+        rw [ev_rfield_w hpi1 rfl] at ha; rw [ev_cw] at hb; cases ha; cases hb
+        simp only [wordCmpHOL, Bool.not_eq_false', beq_iff_eq] at hab
+        exact hπ0 hab
+    · intro v
+      unfold bRiOfRes bDsExt
+      split <;> omega
+    · intro r hr
+      unfold bRiOfRes bDsExt
+      have hne : isRiStrRes r = false := by
+        cases r with
+        | none => rfl
+        | some r' =>
+          cases r' with
+          | returned v => exact absurd rfl (hr v)
+          | _ => rfl
+      rw [hne]; simp only [Bool.false_eq_true, ↓reduceIte]; omega
 
 /-! ## 5. `_resolve_step` under `ResPreOrd` -/
 
@@ -776,274 +1067,524 @@ def ResPreOrd (W : BitVec 64 → Nat → MemSafe.Mem → Prop) (H : Nat) (vs : L
     (s : State σ) : Prop :=
   ResPre W H vs s ∧ MemSafe.AllocOK s
 
-def bNdbLookup23 : Nat := 44023414833
-def bRsHspan : Nat := (1 + bRiHspan + 1) + (max (max 0 0 + (max 1 0 + (1 + bNdbLookup23 + (max (1 + 3 + 0) 0 + 0)))) 0 + 0)
+def bNdbLookup23 : Nat := Wit.NdbFast.bNdbLookupFast
+def bRsTailStr : Nat := max (max 0 0 + (max 1 0 + (1 + bNdbLookup23 + (max (1 + 3 + 0) 0 + 0)))) 0 + 0
+def bRsHspan : Nat := max (1 + bRiHspan + 1) (1 + bRiStr + bRsTailStr)
 
-theorem rs_callee_hspan {W : BitVec 64 → Nat → MemSafe.Mem → Prop} (H : Nat) :
-    Inv.CalleeCostP σ guestCtx (nm "_resolve_step") (ResPreOrd W H) bRsHspan := by
+/-- Generic result-dependent rule for `rn = f(args) catch eid(ev) { hprog }; tail`,
+where `hprog` never returns normally (`r ≠ none`), also threading a `FunSpec` postcondition to `tail`. -/
+private theorem costP_callCatchR {P : State σ → Prop} {rn eid ev : MlS} {f : MlS}
+    {args : List (ExpHOL 64)} {hprog tail : ProgHOL 64}
+    {Pre : List (ValueHOL 64) → State σ → Prop} {Bf : Option (PanSemResultExact 64) → Nat}
+    {R : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop}
+    {Bk : ValueHOL 64 → Nat} {Bh B : Nat}
+    (hf : CalleeCostR σ guestCtx f Pre Bf)
+    (hspec : FunSpec σ guestCtx f R)
+    (hpre : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs →
+      ∀ callee, Pre vs (callEntryStateHOLFinite s callee))
+    (hTail : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs → ∀ callee v st,
+      R vs (callEntryStateHOLFinite s callee) (.returned v) st →
+      isValidValueHOLFinite s .local rn v = true →
+      Inv.CostP σ guestCtx (fun u => u = setVarHOLFinite rn v { st with locals := s.locals }) tail (Bk v))
+    (hHandler : Cost σ guestCtx hprog Bh)
+    (hHandlerNoNorm : Hoare σ guestCtx (fun _ => True) hprog (fun r _ => r ≠ none))
+    (hRet : ∀ v, 1 + Bf (some (.returned v)) + Bk v ≤ B)
+    (hExc : ∀ id val, 1 + Bf (some (.exception id val)) + Bh ≤ B)
+    (hOther : ∀ r, (∀ v, r ≠ some (.returned v)) → 1 + Bf r ≤ B) :
+    Inv.CostP σ guestCtx P (.seq (.call (some (some (.local, rn), some (eid, ev, hprog))) f args) tail) B := by
+  intro s hs hP hgood
+  revert hgood
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq (.call _ f args) tail)]
+  dsimp only
+  cases hcall : evaluateHOLFiniteState s (.call (some (some (.local, rn), some (eid, ev, hprog))) f args) with
+  | mk r1 t1 =>
+    dsimp only
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.call _ f args)] at hcall
+    dsimp only at hcall
+    split at hcall
+    · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+      intro _; dsimp only; omega
+    · rename_i vs hevs
+      rw [hs.1] at hcall
+      split at hcall
+      · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+        intro _; dsimp only; omega
+      · rename_i bdy cl rs' hlkX
+        split at hcall
+        · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+          intro hg; exact absurd rfl hg.1
+        · rename_i hclk0
+          set st0 := callEntryStateHOLFinite s cl with hst0
+          have hst0_ctx : InCtx st0 guestCtx := hs
+          have hst0_clk : st0.clock + 1 = s.clock := by
+            simp only [hst0, callEntryStateHOLFinite]; omega
+          have hpre0 : Pre vs st0 := hpre s hs hP vs hevs cl
+          cases hb : evaluateHOLFiniteState st0 bdy with
+          | mk rb st1 =>
+            rw [hb] at hcall
+            cases rb with
+            | none =>
+              simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+              dsimp only; intro hg; exact absurd rfl hg.2
+            | some r =>
+              cases r with
+              | returned v =>
+                dsimp only at hcall
+                split at hcall
+                · split at hcall
+                  · rename_i hval
+                    simp only [setKvarHOLFinite, Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                    dsimp only; intro hg
+                    have hc1 := hf vs bdy cl rs' hlkX st0 hst0_ctx rfl hpre0 (by rw [hb]; simp [Good])
+                    rw [hb] at hc1
+                    have hR : R vs st0 (.returned v) st1 := by
+                      have := hspec vs bdy cl rs' hlkX st0 hst0_ctx rfl (.returned v) (by rw [hb])
+                      rw [hb] at this; exact this
+                    have hst1_ctx : InCtx st1 guestCtx := by
+                      have := inCtx_eval hst0_ctx bdy; rw [hb] at this; exact this
+                    have ht1_ctx : InCtx (setVarHOLFinite rn v { st1 with locals := s.locals }) guestCtx := hst1_ctx
+                    have hc2 := hTail s hs hP vs hevs cl v st1 hR hval _ ht1_ctx rfl hg
+                    have hle := hRet v
+                    simp only [setVarHOLFinite] at hc2 ⊢
+                    dsimp only at hc1 hc2 ⊢; omega
+                  · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                    dsimp only; intro hg; exact absurd rfl hg.2
+                · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                  dsimp only; intro hg; exact absurd rfl hg.2
+              | exception eid' ev' =>
+                dsimp only at hcall
+                split at hcall
+                · split at hcall
+                  · split at hcall
+                    · have hc1 := hf vs bdy cl rs' hlkX st0 hst0_ctx rfl hpre0 (by rw [hb]; simp [Good])
+                      rw [hb] at hc1
+                      have hst1_ctx : InCtx st1 guestCtx := by
+                        have := inCtx_eval hst0_ctx bdy; rw [hb] at this; exact this
+                      set u1 := setVarHOLFinite ev ev' { st1 with locals := s.locals }
+                      cases hh : evaluateHOLFiniteState u1 hprog with
+                      | mk rh th =>
+                        rw [hh] at hcall; simp only [Prod.mk.injEq] at hcall
+                        obtain ⟨rfl, rfl⟩ := hcall
+                        cases rh with
+                        | none =>
+                          intro _
+                          have hne := hHandlerNoNorm u1 hst1_ctx trivial (by rw [hh]; trivial)
+                          rw [hh] at hne; exact absurd rfl hne
+                        | some r' =>
+                          dsimp only; intro hg
+                          have hc2 := (hHandler u1 hst1_ctx (by rw [hh]; exact hg)).1
+                          rw [hh] at hc2
+                          have hle := hExc eid' ev'
+                          simp only [u1, setVarHOLFinite] at hc2 ⊢
+                          dsimp only at hc1 hc2 ⊢; omega
+                    · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                      dsimp only; intro hg; exact absurd rfl hg.2
+                  · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                    dsimp only; intro hg; exact absurd rfl hg.2
+                · simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                  dsimp only; intro hg
+                  have hc1 := hf vs bdy cl rs' hlkX st0 hst0_ctx rfl hpre0 (by rw [hb]; exact hg)
+                  rw [hb] at hc1
+                  have hle := hExc eid' ev'
+                  simp only [emptyLocalsHOLFinite] at ⊢; dsimp only at hc1 ⊢; omega
+              | «break» | «continue» | error =>
+                simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                dsimp only; intro hg; exact absurd rfl hg.2
+              | timeOut =>
+                simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                dsimp only; intro hg; exact absurd rfl hg.1
+              | finalFfi e =>
+                simp only [Prod.mk.injEq] at hcall; obtain ⟨rfl, rfl⟩ := hcall
+                dsimp only; intro hg
+                have hc1 := hf vs bdy cl rs' hlkX st0 hst0_ctx rfl hpre0 (by rw [hb]; exact hg)
+                rw [hb] at hc1
+                have ho := hOther (some (.finalFfi e)) (fun _ h => by cases h)
+                simp only [emptyLocalsHOLFinite] at ⊢; dsimp only at hc1 ⊢; omega
+
+theorem rs_callee_hspan (H : Nat) :
+    Inv.CalleeCostP σ guestCtx (nm "_resolve_step") (ResPreOrd NdbW H) bRsHspan := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, Cc, rfl, -, -, -, hA, hB, hCc⟩ :=
     lookupCode_three code_resolve_step (by decide) (by decide) (by decide) hl
-  unfold rsBody bRsHspan
+  unfold rsBody
   have hMptFail : CalleeCost σ guestCtx (nm "mpt_fail") 0 := cMptFail
-  refine Inv.costP_dec fun s _ ⟨hloc, ⟨db, P, N, hvs, hPb, hPN, p0, hp0, hHp, _⟩, ⟨p1, hp1, hord⟩⟩ _ _ _ => ?_
+  refine Inv.costP_dec fun s _ ⟨hloc, ⟨db, P, N, hvs, hPb, hPN, p0, hp0, hHp, hWm⟩, ⟨p1, hp1, hord⟩⟩ vit hvit _ => ?_
   rw [hp0] at hp1; cases hp1
   simp only [List.cons.injEq, and_true] at hvs
-  obtain ⟨-, rfl, rfl⟩ := hvs
-  refine Inv.costP_dec fun s1 _ hs1 _ _ _ => ?_
+  obtain ⟨rfl, rfl, rfl⟩ := hvs
+  rw [ev_rstruct (evs_cons (ev_cw _ 0) (evs_cons (ev_cw _ 0) (evs_cons (ev_cw _ 0)
+    (evs_cons (ev_cw _ 0) evs_nil))))] at hvit
+  cases hvit
+  refine Inv.costP_dec fun s1 _ hs1 ve _ _ => ?_
   subst hs1
   have hphe : p0.hp ≤ heapEnd := hord.2.1
-  have hTail : Cost σ guestCtx (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "it"))) (cw 0)) rsStr .skip)
-      (.return (.rstruct [cw 1, lv (nm "p"), lv (nm "n"), cw 0])))
-      (max (max 0 0 + (max 1 0 + (1 + bNdbLookup23 + (max (1 + 3 + 0) 0 + 0)))) 0 + 0) := by
-    unfold rsStr rsNode
-    have hG : Cost σ guestCtx (.ite (.cmp .notEqual (.rfield 2 (lv (nm "it"))) (cw 32))
-        (callD (nm "mpt_fail") [cw 10]) .skip) (max 1 0) :=
-      (cost_ite (cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
-    exact (cost_seq (cost_ite (cost_seq (cost_ite (cost_return _) cost_skip)
-      (cost_seq hG (cost_decCall cNdbLookup
-        (cost_seq (cost_ite (cost_decCall cNodeHash
-          (cost_return _)) cost_skip) (cost_return _))))) cost_skip) (cost_return _)).mono (by unfold bNdbLookup23; omega)
-  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost hTail)
+  have hHle : H ≤ heapEnd := Nat.le_trans hHp hphe
+  have hdb2 : (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)).locals.lookup (nm "db") = some (.val (.word db)) := by
+    rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hA
+  have hit2 : (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)).locals.lookup (nm "it") =
+      some (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) := by
+    rw [lk_set_ne _ _ (by decide), lk_set_self]
+  have hp2 : ptrsOf (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)) = some p0 :=
+    (Band.ptrsOf_glob rfl).trans hp0
+  have hHandlerCost : Cost σ guestCtx (callD (nm "mpt_fail") [cw 3]) 1 :=
+    (cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)).mono (by omega)
+  have hHandlerNoNorm : Hoare σ guestCtx (fun _ => True) (callD (nm "mpt_fail") [cw 3]) (fun r _ => r ≠ none) :=
+    hoare_callD (funSpec_of_funRet (funRet_mpt_fail guestCtx_code)) fun _ _ _ _ _ _ w _ hR _ => (hR w rfl).elim
   unfold rsCall
-  refine Inv.costP_call (Bh := 1) ri_callee_hspan ?_ ?_
-  · rintro t _ ht vs' hvs' _
-    have hp2 : t.locals.lookup (nm "p") = some (.val (.word P)) := by
-      rw [ht, lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hB
-    have hn2 : t.locals.lookup (nm "n") = some (.val (.word N)) := by
-      rw [ht, lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hCc
-    rw [evs_cons (ev_lw hp2) (evs_cons (ev_lw hn2) evs_nil)] at hvs'; cases hvs'
+  refine costP_callCatchR ri_callee_hspanR (freshFoot_rlp_item guestCtx_code)
+    (Bk := fun v => if isRiStrRes (some (.returned v)) then bRsTailStr else 0)
+    ?_ ?_ hHandlerCost hHandlerNoNorm ?_ ?_ ?_
+  · rintro t _ rfl vs' hvs' _
+    have hp2' : (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)).locals.lookup (nm "p") = some (.val (.word P)) := by
+      rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hB
+    have hn2' : (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)).locals.lookup (nm "n") = some (.val (.word N)) := by
+      rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), hloc]; exact hCc
+    rw [evs_cons (ev_lw hp2') (evs_cons (ev_lw hn2') evs_nil)] at hvs'; cases hvs'
     exact ⟨P, N, rfl, by unfold Hspan; omega⟩
-  · intro r hid hv hp hinfo
-    simp only [Option.some.injEq, Prod.mk.injEq] at hinfo
-    obtain ⟨-, -, -, rfl⟩ := hinfo
-    exact (cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)).mono (by omega)
+  · rintro t _ rfl vs' hvs' callee' v st hR hval
+    obtain ⟨-, -, -, -, hfresh, -⟩ := hR _ rfl p0 ((Band.ptrsOf_glob rfl).trans hp2) hord trivial
+    have hWm_st : NdbW db H st.memory := by
+      refine wFrame_ndbW db H s.memory st.memory hWm fun a ha1 ha2 => ?_
+      by_contra hne
+      exact hfresh a hne (Or.inl ⟨ha1, by omega⟩)
+    have hsh := shape_valid hit2 hval
+    simp only [shapeOf_rStruct, List.map, shapeOf_val] at hsh
+    obtain ⟨ws, hwl, rfl⟩ := eq_wv_of_shapeEq' (k := 4) hsh
+    match ws, hwl with
+    | [i0, i1, i2, i3], _ =>
+    set u0 := setVarHOLFinite (nm "it") (wv [i0, i1, i2, i3]) { st with locals := (setVarHOLFinite (nm "e") ve (setVarHOLFinite (nm "it") (.rStruct [.val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0)), .val (.word (BitVec.ofNat 64 0))]) s)).locals }
+    have hu0_db : u0.locals.lookup (nm "db") = some (.val (.word db)) := by
+      rw [lk_set_ne _ _ (by decide)]; exact hdb2
+    have hu0_mem : u0.memory = st.memory := rfl
+    have hu0_it : u0.locals.lookup (nm "it") = some (wv [i0, i1, i2, i3]) := lk_set_self _ _ _
+    by_cases his : isRiStrRes (some (.returned (wv [i0, i1, i2, i3]))) = true
+    · rw [if_pos his]
+      have hG : Cost σ guestCtx (.ite (.cmp .notEqual (.rfield 2 (lv (nm "it"))) (cw 32))
+          (callD (nm "mpt_fail") [cw 10]) .skip) (max 1 0) :=
+        (cost_ite (cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
+      refine (Inv.costP_seq (Ba := bRsTailStr) (Bb := 0) (R := fun _ => True)
+        (Inv.costP_ite (Ba := bRsTailStr) (Bb := 0) ?_ (Inv.costP_of_cost cost_skip))
+        (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))).mono (by unfold bRsTailStr; omega)
+      unfold rsStr rsNode bRsTailStr
+      refine (Inv.costP_seq (Ba := max 0 0) (Bb := max 1 0 + (1 + bNdbLookup23 + (max (1 + 3 + 0) 0 + 0))) (R := fun u => u = u0)
+        (Inv.costP_of_cost (cost_ite (cost_return _) cost_skip)) ?_ ?_).mono (by omega)
+      · exact hoare_ite (hoare_return fun _ _ _ _ _ h => by cases h) (hoare_skip fun _ _ ⟨⟨h, _⟩, _⟩ _ => h)
+      refine (Inv.costP_seq (Ba := max 1 0) (Bb := 1 + bNdbLookup23 + (max (1 + 3 + 0) 0 + 0)) (R := fun u => u = u0)
+        (Inv.costP_of_cost hG) ?_ ?_).mono (by omega)
+      · exact hoare_post (hoare_guard (funRet_mpt_fail guestCtx_code)) fun _ _ _ _ ⟨_, h, _⟩ _ => h
+      refine (Band.costP_decCall (Bk := max (1 + 3 + 0) 0 + 0) (Wit.NdbFast.nodedb_lookup_callee_ndbW hHle) ?_ (funSpec_true _) ?_).mono (by unfold bNdbLookup23; omega)
+      · rintro u _ rfl vs2 hvs2 _
+        obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs2
+        obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
+        rw [evs_nil] at hr2; cases hr2
+        rw [ev_lv, hu0_db] at hx1; cases hx1
+        rw [ev_rfield_w hu0_it rfl] at hx2; cases hx2
+        exact ⟨db, i1, rfl, by change NdbW db H u0.memory; rw [hu0_mem]; exact hWm_st⟩
+      · intro _ _ _ _ _ _ _ _ _ _ _
+        exact (Inv.costP_of_cost (cost_seq (cost_ite (cost_decCall cNodeHash (cost_return _)) cost_skip) (cost_return _))).mono (by omega)
+    · rw [if_neg his]
+      refine (Inv.costP_seq (R := fun _ => True)
+        (Inv.costP_ite (Ba := 0) ?_ (Inv.costP_of_cost cost_skip))
+        (fun _ _ _ _ _ => trivial)
+        (Inv.costP_of_cost (cost_return _))).mono (by omega)
+      intro u _ ⟨hu, w, hw, hw0⟩
+      subst hu
+      exfalso
+      obtain ⟨a, b, ha, hb', hab⟩ := cmp_true hw hw0
+      rw [ev_cw] at hb'; cases hb'
+      have ha0 : a = 0 := by simp only [wordCmpHOL, beq_iff_eq] at hab; exact hab
+      subst ha0
+      rw [ev_rfield_w hu0_it rfl] at ha; cases ha
+      exact his rfl
+  · intro v; unfold bRiOfRes bRsHspan; split <;> omega
+  · intro _ _; unfold bRiOfRes bRsHspan; simp only [isRiStrRes, Bool.false_eq_true, ↓reduceIte]; omega
+  · intro r hr; unfold bRiOfRes bRsHspan
+    have hne : isRiStrRes r = false := by
+      cases r with
+      | none => rfl
+      | some r' =>
+        cases r' with
+        | returned v => exact absurd rfl (hr v)
+        | _ => rfl
+    rw [hne]; simp only [Bool.false_eq_true, ↓reduceIte]; omega
 
-/-! ## 6. `wdLoopBody` under `WI`, taking `max` over the 3 modes -/
+/-! ## 6. Per-mode bounds `wdM1`, `wdM2`, `wdM0` for `MuFast.wd_loop_costP_weighted` -/
 
-def wdBbFast : Nat := max (1 + bDsHspan) (max (1 + bRsHspan) (1 + bRiHspan + 3))
+def wdC1 : Nat := 1 + bDsHspan
+def wdC2 : Nat := 1 + bRsHspan
+def wdC0 : Nat := 1 + bRiHspan + 3
+def wdBbFast : Nat := max wdC1 (max wdC2 wdC0)
 
-theorem wdLoopBody_costP_fast {DB : BitVec 64} {H sp0 : Nat} :
-    Inv.CostP σ guestCtx (WI NdbW DB H sp0) wdLoopBody wdBbFast := by
+theorem wdM1_costP_fast {DB : BitVec 64} {H sp0 : Nat} :
+    Inv.CostP σ guestCtx (fun s => WI NdbW DB H sp0 s ∧ wl s (nm "mode") = 1) wdM1 wdC1 := by
+  unfold wdM1 wdM1K wdC1
+  refine (Band.costP_decCall (Bk := 0) (ds_callee_hspan H) ?_ (funSpec_true _) ?_).mono (by omega)
+  · rintro s _ ⟨⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩, hMo_wl⟩ vs' hvs' _
+    have hMo : Mo = 1 := by rw [wl_of hloc.2.2.2.1] at hMo_wl; exact hMo_wl
+    subst hMo
+    obtain ⟨hcn, hcp⟩ := hloc.2.2.2.2.2.1 rfl
+    rw [evs_cons (ev_lw hloc.1) (evs_cons (ev_lw hcp) (evs_cons (ev_lw hcn) evs_nil))] at hvs'
+    cases hvs'
+    obtain ⟨-, -, -, hord, -, hHU, hUhp, -, -, hm1, -⟩ := hcore
+    obtain ⟨hSb, hSN⟩ := hm1 rfl
+    exact ⟨⟨_, S, N, rfl, hSb, hSN, p, (Band.ptrsOf_glob rfl).trans hp, by omega⟩,
+      ⟨p, (Band.ptrsOf_glob rfl).trans hp, hord⟩⟩
+  · intro _ _ _ _ _ _ _ _ _ _ _
+    exact (Inv.costP_of_cost (cost_ite (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))
+      (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _) (cost_seq (cost_ite (cost_assign _ _ _)
+        (cost_assign _ _ _)) (cost_assign _ _ _)))))).mono (by omega)
+
+theorem wdM2_costP_fast {DB : BitVec 64} {H sp0 : Nat} :
+    Inv.CostP σ guestCtx (fun s => WI NdbW DB H sp0 s ∧ wl s (nm "mode") = 2) wdM2 wdC2 := by
+  unfold wdM2 wdM2K wdC2
+  refine Inv.costP_dec fun s _ ⟨⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩, hMo_wl⟩ va hva _ => ?_
+  have hMo : Mo = 2 := by rw [wl_of hloc.2.2.2.1] at hMo_wl; exact hMo_wl
+  subst hMo
+  have hS := hloc.2.2.2.2.1 rfl
+  obtain ⟨-, -, hWm, hord, -, hHU, hUhp, hch, -, -, hm2⟩ := hcore
+  obtain ⟨hT0, hS1, hS2⟩ := hm2 rfl
+  obtain ⟨-, -, hrec, -⟩ := wChain_unfold hch hT0
+  rw [ev_ld hloc.2.1 24 _ hva]
+  set A := rd s.memory (T + BitVec.ofNat 64 24) with hA
+  have hslen : heapBase ≤ (rd s.memory (A + S * BitVec.ofNat 64 16)).toNat ∧
+      (rd s.memory (A + S * BitVec.ofNat 64 16)).toNat +
+        (rd s.memory (A + (S * BitVec.ofNat 64 16 + BitVec.ofNat 64 8))).toNat ≤ H := by
+    have hA' : rd s.memory (T + 24) = A := by rw [hA]; rfl
+    by_cases hk1 : rd s.memory (T + 8) = 1
+    · have hS' := hS1 hk1; subst hS'
+      have e := (hrec.2.1 hk1).2 1 (by decide)
+      rw [hA'] at e
+      rw [slot_addr (by decide), slot_addr0 (by decide)]; simpa using e
+    · have hS' := hS2 hk1
+      obtain ⟨-, -, hi16, hsl17⟩ := hrec.2.2 hk1
+      rw [hA'] at hsl17; rw [← hS'] at hi16
+      rw [slot_addr (by omega), slot_addr0 (by omega)]
+      exact hsl17 _ (by omega)
+  refine (Band.costP_decCall (Bk := 0) (rs_callee_hspan H) ?_ (funSpec_true _) ?_).mono (by omega)
+  · rintro t _ rfl vs' hvs' _
+    obtain ⟨vdb, r1, rfl, hv1, hr1⟩ := evs_cons_inv hvs'
+    obtain ⟨vb, r2, rfl, hv2, hr2⟩ := evs_cons_inv hr1
+    obtain ⟨vn, r3, rfl, hv3, hr3⟩ := evs_cons_inv hr2
+    rw [evs_nil] at hr3; cases hr3
+    rw [ev_lv, lk_set_ne _ _ (by decide), hloc.1] at hv1; cases hv1
+    have harr : (setVarHOLFinite (nm "arr") (.val (.word A)) s).locals.lookup (nm "arr") = some (.val (.word A)) :=
+      lk_set_self _ _ _
+    have hslv : (setVarHOLFinite (nm "arr") (.val (.word A)) s).locals.lookup (nm "slot") = some (.val (.word S)) := by
+      rw [lk_set_ne _ _ (by decide)]; exact hS
+    obtain ⟨wa, hwa, -, rfl⟩ := ev_load_one hv3
+    rw [ev_add3 (ev_lw harr) (ev_mul2 (ev_lw hslv) (ev_cw _ 16)) (ev_cw _ 8)] at hwa; cases hwa
+    obtain ⟨wb, hwb, -, rfl⟩ := ev_load_one hv2
+    rw [ev_add2 (ev_lw harr) (ev_mul2 (ev_lw hslv) (ev_cw _ 16))] at hwb; cases hwb
+    change ResPreOrd NdbW H [.val (.word DB), .val (s.memory _), .val (s.memory _)] _
+    rw [Spec.Mpt.mem_word s.memory, Spec.Mpt.mem_word s.memory]
+    exact ⟨⟨DB, _, _, rfl, hslen.1, hslen.2, p, (Band.ptrsOf_glob rfl).trans hp, by omega, hWm⟩,
+      ⟨p, (Band.ptrsOf_glob rfl).trans hp, hord⟩⟩
+  · intro _ _ _ _ _ _ _ _ _ _ _
+    exact (Inv.costP_of_cost (cost_ite (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _)
+      (cost_assign _ _ _))) (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _)
+        (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))))).mono (by omega)
+
+theorem wdM0_costP_fast {DB : BitVec 64} {H sp0 : Nat} :
+    ∀ s : State σ, InCtx s guestCtx → WI NdbW DB H sp0 s →
+      wl s (nm "mode") ≠ 1 → wl s (nm "mode") ≠ 2 →
+      Inv.CostP σ guestCtx (fun t => t = s) wdM0 (MuFast.m0StepB wdC0 s) := by
   have hMptFail : CalleeCost σ guestCtx (nm "mpt_fail") 0 := cMptFail
   have hExtNode : CalleeCost σ guestCtx (nm "node_new_ext") 3 := cNodeExt
   have hGuard : ∀ c k, Cost σ guestCtx (.ite c (callD (nm "mpt_fail") [cw k]) .skip) 1 := fun c k =>
     (cost_ite (cost_call (Bh := 0) hMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)
-  unfold wdLoopBody wdBbFast
-  refine costP_ite_max ?_ ?_ (Nat.le_max_left _ _) (Nat.le_max_right _ _)
-  · -- Mode 1: `wdM1` calls `_decode_step(db, cur_p, cur_n)`
-    unfold wdM1 wdM1K
-    refine (Band.costP_decCall (Bk := 0) (ds_callee_hspan H) ?_ (funSpec_true _) ?_).mono (by omega)
-    · rintro s _ ⟨⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩, hc1⟩ vs' hvs' _
-      have hMo : Mo = 1 := by have := eq_of_then (ev_lw hloc.2.2.2.1) hc1; simpa using this
-      subst hMo
-      obtain ⟨hcn, hcp⟩ := hloc.2.2.2.2.2.1 rfl
-      rw [evs_cons (ev_lw hloc.1) (evs_cons (ev_lw hcp) (evs_cons (ev_lw hcn) evs_nil))] at hvs'
-      cases hvs'
-      obtain ⟨-, -, -, hord, -, hHU, hUhp, -, -, hm1, -⟩ := hcore
-      obtain ⟨hSb, hSN⟩ := hm1 rfl
-      exact ⟨⟨_, S, N, rfl, hSb, hSN, p, (Band.ptrsOf_glob rfl).trans hp, by omega⟩,
-        ⟨p, (Band.ptrsOf_glob rfl).trans hp, hord⟩⟩
-    · intro _ _ _ _ _ _ _ _ _ _ _
-      exact (Inv.costP_of_cost (cost_ite (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))
-        (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _) (cost_seq (cost_ite (cost_assign _ _ _)
-          (cost_assign _ _ _)) (cost_assign _ _ _)))))).mono (by omega)
-  · refine costP_ite_max ?_ ?_ (Nat.le_max_left _ _) (Nat.le_max_right _ _)
-    · -- Mode 2: `wdM2` calls `_resolve_step(db, arr[slot].p, arr[slot].n)`
-      unfold wdM2 wdM2K
-      refine Inv.costP_dec fun s _ ⟨⟨⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩, _⟩, hc2⟩ va hva _ => ?_
-      have hMo : Mo = 2 := by have := eq_of_then (ev_lw hloc.2.2.2.1) hc2; simpa using this
-      subst hMo
-      have hS := hloc.2.2.2.2.1 rfl
-      obtain ⟨-, -, hWm, hord, -, hHU, hUhp, hch, -, -, hm2⟩ := hcore
-      obtain ⟨hT0, hS1, hS2⟩ := hm2 rfl
-      obtain ⟨-, -, hrec, -⟩ := wChain_unfold hch hT0
-      rw [ev_ld hloc.2.1 24 _ hva]
-      set A := rd s.memory (T + BitVec.ofNat 64 24) with hA
-      have hslen : heapBase ≤ (rd s.memory (A + S * BitVec.ofNat 64 16)).toNat ∧
-          (rd s.memory (A + S * BitVec.ofNat 64 16)).toNat +
-            (rd s.memory (A + (S * BitVec.ofNat 64 16 + BitVec.ofNat 64 8))).toNat ≤ H := by
-        have hA' : rd s.memory (T + 24) = A := by rw [hA]; rfl
-        by_cases hk1 : rd s.memory (T + 8) = 1
-        · have hS' := hS1 hk1; subst hS'
-          have e := (hrec.2.1 hk1).2 1 (by decide)
-          rw [hA'] at e
-          rw [slot_addr (by decide), slot_addr0 (by decide)]; simpa using e
-        · have hS' := hS2 hk1
-          obtain ⟨-, -, hi16, hsl17⟩ := hrec.2.2 hk1
-          rw [hA'] at hsl17; rw [← hS'] at hi16
-          rw [slot_addr (by omega), slot_addr0 (by omega)]
-          exact hsl17 _ (by omega)
-      refine (Band.costP_decCall (Bk := 0) (rs_callee_hspan (W := NdbW) H) ?_ (funSpec_true _) ?_).mono (by omega)
-      · rintro t _ rfl vs' hvs' _
-        obtain ⟨vdb, r1, rfl, hv1, hr1⟩ := evs_cons_inv hvs'
-        obtain ⟨vb, r2, rfl, hv2, hr2⟩ := evs_cons_inv hr1
-        obtain ⟨vn, r3, rfl, hv3, hr3⟩ := evs_cons_inv hr2
-        rw [evs_nil] at hr3; cases hr3
-        rw [ev_lv, lk_set_ne _ _ (by decide), hloc.1] at hv1; cases hv1
-        have harr : (setVarHOLFinite (nm "arr") (.val (.word A)) s).locals.lookup (nm "arr") = some (.val (.word A)) :=
-          lk_set_self _ _ _
-        have hslv : (setVarHOLFinite (nm "arr") (.val (.word A)) s).locals.lookup (nm "slot") = some (.val (.word S)) := by
-          rw [lk_set_ne _ _ (by decide)]; exact hS
-        obtain ⟨wa, hwa, -, rfl⟩ := ev_load_one hv3
-        rw [ev_add3 (ev_lw harr) (ev_mul2 (ev_lw hslv) (ev_cw _ 16)) (ev_cw _ 8)] at hwa; cases hwa
-        obtain ⟨wb, hwb, -, rfl⟩ := ev_load_one hv2
-        rw [ev_add2 (ev_lw harr) (ev_mul2 (ev_lw hslv) (ev_cw _ 16))] at hwb; cases hwb
-        change ResPreOrd NdbW H [.val (.word DB), .val (s.memory _), .val (s.memory _)] _
-        rw [Spec.Mpt.mem_word s.memory, Spec.Mpt.mem_word s.memory]
-        exact ⟨⟨DB, _, _, rfl, hslen.1, hslen.2, p, (Band.ptrsOf_glob rfl).trans hp, by omega, hWm⟩,
-          ⟨p, (Band.ptrsOf_glob rfl).trans hp, hord⟩⟩
-      · intro _ _ _ _ _ _ _ _ _ _ _
-        exact (Inv.costP_of_cost (cost_ite (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _)
-          (cost_assign _ _ _))) (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _)
-            (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))))).mono (by omega)
-    · -- Mode 0: `wdM0` — only heavy call is `rlp_item(arr2[16])` inside `wdBrPop`!
-      unfold wdM0
-      refine costP_ite_max (Inv.costP_of_cost (cost_assign _ _ _)) ?_ (by omega) le_rfl
-      intro s hs ⟨⟨⟨⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩, hc1⟩, hc2⟩, hcT⟩
-      have hMo1 : Mo ≠ 1 := by have := ne_of_else (ev_lw hloc.2.2.2.1) hc1; simpa using this
-      have hMo2 : Mo ≠ 2 := by have := ne_of_else (ev_lw hloc.2.2.2.1) hc2; simpa using this
-      have hT : T ≠ 0 := by have := ne_of_else (ev_lw hloc.2.1) hcT; simpa using this
-      obtain ⟨hsp0, hHb, hWm, hord, hsp, hHU, hUhp, hch, hres0, -, -⟩ := hcore
-      obtain ⟨hhp, hesp⟩ := lt_heapEnd_sp hord
-      obtain ⟨h1, h2, hrec, -⟩ := wChain_unfold hch hT
-      have hT88 : T.toNat + 88 < 2 ^ 64 := by simp only [scratchEnd] at hsp0; omega
-      refine (?_ : Inv.CostP σ guestCtx (fun u => u = s) _ _) s hs rfl
-      refine Inv.costP_dec fun u _ hu vh hvh _ => ?_
-      subst u
-      rw [ev_ld hloc.2.1 80 _ hvh]
-      set HS := rd s.memory (T + BitVec.ofNat 64 80)
-      let F : State σ → Prop := fun t => Agree s t ∧ t.globals = s.globals ∧
-        t.locals.lookup (nm "hash") = some (.val (.word HS))
-      have hF : MemFreeP F := fun _ _ h => h
-      unfold wdPopK
-      refine Inv.CostP.pre (P := fun t => F t ∧ PopInv s.memory T sp0 U t.memory) ?_
-        (fun t _ ht => by subst ht; exact ⟨⟨agree_set (by decide) _ (fun _ _ => rfl), rfl,
-          lk_set_self _ _ _⟩, popInv_refl _ _ _ _⟩)
-      refine (Inv.costP_seq (Ba := 0) (Bb := 1 + bRiHspan + 3) (R := fun t => F t ∧ PopInv s.memory T sp0 U t.memory)
-        (Inv.costP_of_cost (cost_ite (cost_store _ _) cost_skip)) ?_ ?_).mono (by omega)
-      · refine hoare_post (hoare_ite (hoare_pre (hoare_store_low hF hT88 (fun t ht A hA => ?_)
-          (fun t ht => wordE_lw ht.2.2)) fun _ _ h => h.1)
-          (hoare_skip fun _ _ h => ⟨rfl, h.1⟩)) (fun _ _ _ _ h _ => h.2)
-        rw [ev_add_cw ((ht.1 _ (by decide)).trans hloc.2.2.1)] at hA; cases hA
-        rcases hres0 hMo1 hMo2 with e | ⟨e1, e2⟩
-        · subst e
-          have : (0 + BitVec.ofNat 64 24 : BitVec 64).toNat = 24 := rfl
-          rw [this]
-          have hE24 : (24 : Nat) < heapEnd := by decide
-          have hB24 : (24 : Nat) < heapBase := by decide
-          exact ⟨by omega, Or.inl hB24⟩
-        · rw [toNat_add_lt (by omega)]; exact ⟨by omega, Or.inr (by omega)⟩
-      · have hExtCost : Cost σ guestCtx wdExt (1 + (1 + (1 + 3 + 0))) := by
+  intro s hs ⟨p, T, R, Mo, S, N, G, U, hp, hloc, hcore⟩ hMo1_wl hMo2_wl
+  have hMo1 : Mo ≠ 1 := by rw [wl_of hloc.2.2.2.1] at hMo1_wl; exact hMo1_wl
+  have hMo2 : Mo ≠ 2 := by rw [wl_of hloc.2.2.2.1] at hMo2_wl; exact hMo2_wl
+  unfold MuFast.m0StepB
+  rw [wl_of hloc.2.1]
+  by_cases hT0 : T = 0
+  · -- `top == 0`: `wdM0` executes `go = 0` (0 ticks!)
+    rw [if_pos hT0]
+    unfold wdM0
+    refine costP_ite_max (Inv.costP_of_cost (cost_assign _ _ _)) ?_ le_rfl le_rfl
+    intro u _ ⟨hu, hc⟩; subst hu
+    exfalso; exact (ne_of_else (ev_lw hloc.2.1) hc) (by simpa using hT0)
+  · rw [if_neg hT0]
+    unfold wdM0
+    refine costP_ite_max (Inv.costP_of_cost (cost_assign _ _ _)) ?_ (Nat.zero_le _) le_rfl
+    intro u hu ⟨hu_eq, _⟩; subst u
+    obtain ⟨hsp0, hHb, hWm, hord, hsp, hHU, hUhp, hch, hres0, -, -⟩ := hcore
+    obtain ⟨hhp, hesp⟩ := lt_heapEnd_sp hord
+    obtain ⟨h1, h2, hrec, -⟩ := wChain_unfold hch hT0
+    have hT88 : T.toNat + 88 < 2 ^ 64 := by simp only [scratchEnd] at hsp0; omega
+    refine (?_ : Inv.CostP σ guestCtx (fun u => u = s) _ _) s hu rfl
+    refine Inv.costP_dec fun u _ hu vh hvh _ => ?_
+    subst u
+    rw [ev_ld hloc.2.1 80 _ hvh]
+    set HS := rd s.memory (T + BitVec.ofNat 64 80)
+    let F : State σ → Prop := fun t => Agree s t ∧ t.globals = s.globals ∧
+      t.locals.lookup (nm "hash") = some (.val (.word HS))
+    have hF : MemFreeP F := fun _ _ h => h
+    unfold wdPopK
+    refine Inv.CostP.pre (P := fun t => F t ∧ PopInv s.memory T sp0 U t.memory) ?_
+      (fun t _ ht => by subst ht; exact ⟨⟨agree_set (by decide) _ (fun _ _ => rfl), rfl,
+        lk_set_self _ _ _⟩, popInv_refl _ _ _ _⟩)
+    refine (Inv.costP_seq (Ba := 0)
+      (Bb := if rd s.memory (T + 8) = 1 then wdC0 else if (rd s.memory (T + 32)).toNat < 15 then 0 else wdC0)
+      (R := fun t => F t ∧ PopInv s.memory T sp0 U t.memory)
+      (Inv.costP_of_cost (cost_ite (cost_store _ _) cost_skip)) ?_ ?_).mono (by omega)
+    · refine hoare_post (hoare_ite (hoare_pre (hoare_store_low hF hT88 (fun t ht A hA => ?_)
+        (fun t ht => wordE_lw ht.2.2)) fun _ _ h => h.1)
+        (hoare_skip fun _ _ h => ⟨rfl, h.1⟩)) (fun _ _ _ _ h _ => h.2)
+      rw [ev_add_cw ((ht.1 _ (by decide)).trans hloc.2.2.1)] at hA; cases hA
+      rcases hres0 hMo1 hMo2 with e | ⟨e1, e2⟩
+      · subst e
+        have : (0 + BitVec.ofNat 64 24 : BitVec 64).toNat = 24 := rfl
+        rw [this]
+        have hE24 : (24 : Nat) < heapEnd := by decide
+        have hB24 : (24 : Nat) < heapBase := by decide
+        exact ⟨by omega, Or.inl hB24⟩
+      · rw [toNat_add_lt (by omega)]; exact ⟨by omega, Or.inr (by omega)⟩
+    · by_cases hk1 : rd s.memory (T + 8) = 1
+      · -- Extension frame: `wdExt` costs `6 ≤ wdC0`!
+        rw [if_pos hk1]
+        have hExtCost : Cost σ guestCtx wdExt (1 + (1 + (1 + 3 + 0))) := by
           unfold wdExt wdExtCk wdExtK
           exact (cost_seq (hGuard _ _) (cost_dec (cost_seq (hGuard _ _)
             (cost_decCall hExtNode (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
               (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))))))).mono (by omega)
-        refine costP_ite_max (Inv.costP_of_cost hExtCost) ?_ (by unfold bRiHspan; omega) le_rfl
-        -- `wdBranch` with `rd s.memory (T + 8) ≠ 1`
-        intro t ht ⟨⟨⟨hA, hg, _⟩, hP⟩, hck⟩
-        have hk1 := ld_else ((hA _ (by decide)).trans hloc.2.1) hck
-        rw [rd_eq_of (hP.2 (BitVec.ofNat 64 8) (by decide))] at hk1
-        have hkind : rd s.memory (T + 8) ≠ 1 := by simpa using hk1
-        obtain ⟨b1, b2, hI16, hsl17⟩ := hrec.2.2 hkind
-        set BR := rd s.memory (T + 16)
-        set ARR := rd s.memory (T + 24)
-        set I := rd s.memory (T + 32)
-        set V := ARR.toNat + 272
-        have hVT : V ≤ T.toNat := by omega
-        refine (?_ : Inv.CostP σ guestCtx (fun u => u = t) wdBranch (1 + bRiHspan + 3)) t ht rfl
-        unfold wdBranch
-        refine Inv.costP_dec fun u _ hu vbr hvbr _ => ?_
-        subst hu
-        have hbr : vbr = .val (.word BR) := by
-          rw [ev_ld ((hA _ (by decide)).trans hloc.2.1) 16 _ hvbr,
-            rd_eq_of (hP.2 (BitVec.ofNat 64 16) (by decide))]; rfl
-        subst hbr
-        refine Inv.costP_dec fun u1 _ hu1 vi hvi _ => ?_
-        subst hu1
-        have hi : vi = .val (.word I) := by
-          have := ev_ld (s := setVarHOLFinite (nm "br") (.val (.word BR)) u)
-            (by rw [lk_set_ne _ _ (by decide)]; exact (hA _ (by decide)).trans hloc.2.1) 32 _ hvi
-          rw [this, show (setVarHOLFinite (nm "br") (.val (.word BR)) u).memory = u.memory from rfl,
-            rd_eq_of (hP.2 (BitVec.ofNat 64 32) (by decide))]; rfl
-        subst hi
-        set u2 := setVarHOLFinite (nm "i") (.val (.word I)) (setVarHOLFinite (nm "br") (.val (.word BR)) u)
-        let F1 : State σ → Prop := fun w => Agree s w ∧ w.globals = s.globals ∧
-          w.locals.lookup (nm "br") = some (.val (.word BR)) ∧ w.locals.lookup (nm "i") = some (.val (.word I))
-        have hF1 : MemFreeP F1 := fun _ _ h => h
-        have htopF1 : ∀ w, F1 w → w.locals.lookup (nm "top") = some (.val (.word T)) :=
-          fun w hw => (hw.1 _ (by decide)).trans hloc.2.1
-        unfold wdBrI
-        refine Inv.CostP.pre (P := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory) ?_
-          (fun w _ hw => by
-            subst hw
-            exact ⟨⟨agree_set (by decide) _ (agree_set (by decide) _ hA), hg,
-              by rw [lk_set_ne _ _ (by decide), lk_set_self], lk_set_self _ _ _⟩,
-              popInv_monoV hP (by omega)⟩)
-        -- 1. child slot store (0 ticks, preserves `F1 ∧ PopInv`)
-        refine (Inv.costP_seq (Ba := 0) (Bb := 1 + bRiHspan + 3) (R := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory)
-          (Inv.costP_of_cost (cost_store _ _)) ?_ ?_).mono (by omega)
-        · refine hoare_post (hoare_store_low hF1 hT88 (fun w hw A' hA' => ?_)
-            (fun w hw => wordE_lw ((hw.1 _ (by decide)).trans hloc.2.2.1))) (fun _ _ _ _ h _ => h.2)
-          rw [ev_add3 (ev_lw hw.2.2.1) (ev_cw _ 32) (ev_mul2 (ev_lw hw.2.2.2) (ev_cw _ 8))] at hA'
-          cases hA'
-          have e : (BR + (BitVec.ofNat 64 32 + I * BitVec.ofNat 64 8)).toNat = BR.toNat + 32 + 8 * I.toNat := by
-            rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_mul]; simp only [BitVec.toNat_ofNat]; omega
-          rw [e]; exact ⟨by omega, Or.inr (by omega)⟩
-        -- 2. occupancy count store (0 ticks, preserves `F1 ∧ PopInv`)
-        refine (Inv.costP_seq (Ba := 0) (Bb := 1 + bRiHspan + 3) (R := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory)
-          (Inv.costP_of_cost (cost_ite (cost_store _ _) cost_skip)) ?_ ?_).mono (by omega)
-        · refine hoare_post (hoare_ite (hoare_pre (hoare_store_rec hF1 hT88 (by decide) (by decide) hVT
-            htopF1 (fun w _ => wordE_op w _ _)) fun _ _ h => h.1)
-            (hoare_skip fun _ _ h => ⟨rfl, h.1⟩)) (fun _ _ _ _ h _ => h.2)
-        -- 3. `i = i + 1` (0 ticks, preserves `top = T` and `PopInv`)
-        refine (Inv.costP_seq (Ba := 0) (Bb := 1 + bRiHspan + 3) (R := fun w => w.locals.lookup (nm "top") = some (.val (.word T)) ∧
-            PopInv s.memory T sp0 V w.memory)
-          (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_).mono (by omega)
-        · refine hoare_assign fun w _ ⟨hw1, hPw⟩ _ _ _ _ => ⟨?_, hPw⟩
-          rw [lk_set_ne _ _ (by decide)]; exact htopF1 w hw1
-        -- 4. `if i < 16 { wdAdv } else { wdBrPop }`
-        refine costP_ite_max (Inv.costP_of_cost (cost_seq (cost_store _ _)
-          (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))) ?_ (by omega) le_rfl
-        -- `wdBrPop`: `arr2 = ld (top + 24); bv = rlp_item(arr2[16].p, arr2[16].n); ...`
-        unfold wdBrPop wdOccK wdBrFin
-        refine Inv.costP_dec fun w _ ⟨⟨htopw, hPw⟩, _⟩ va hva _ => ?_
-        have hva' : va = .val (.word ARR) := by
-          rw [ev_ld htopw 24 _ hva, rd_eq_of (hPw.2 (BitVec.ofNat 64 24) (by decide))]; rfl
-        subst hva'
-        refine (Band.costP_decCall (Bk := 1) ri_callee_hspan ?_ (funSpec_true _) ?_).mono (by omega)
-        · rintro w1 _ rfl vs' hvs' _
-          obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs'
-          obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
-          rw [evs_nil] at hr2; cases hr2
-          obtain ⟨w0, -, -, rfl⟩ := ev_load_one hx1
-          obtain ⟨w8, hw8, -, rfl⟩ := ev_load_one hx2
-          rw [ev_add3 (ev_lw (lk_set_self _ _ _)) (ev_mul2 (ev_cw _ 16) (ev_cw _ 16)) (ev_cw _ 8)] at hw8; cases hw8
-          have h264_addr : ARR + (BitVec.ofNat 64 16 * BitVec.ofNat 64 16 + BitVec.ofNat 64 8) =
-              ARR + BitVec.ofNat 64 264 := by congr 1
-          change LenHspan [.val (w.memory w0), .val (w.memory _)] _
-          rw [h264_addr, Spec.Mpt.mem_word w.memory, Spec.Mpt.mem_word w.memory]
-          have h264_eq : w.memory (ARR + BitVec.ofNat 64 264) = s.memory (ARR + BitVec.ofNat 64 264) := by
-            have hAb : heapBase ≤ ARR.toNat := Nat.le_trans hHb hrec.1
-            have hV64 : ARR.toNat + 272 < 2 ^ 64 := by unfold heapEnd at hhp; omega
-            have e : (ARR + BitVec.ofNat 64 264).toNat = ARR.toNat + 264 := toNat_add_lt (by omega)
-            exact benign_eq hPw.1 (Or.inr ⟨by omega, by omega⟩)
-          rw [rd_eq_of h264_eq]
-          obtain ⟨h16a, h16b⟩ := hsl17 16 (by decide)
-          have hHle : H ≤ heapEnd := by omega
-          exact ⟨rd w.memory w0, rd s.memory (ARR + BitVec.ofNat 64 264), rfl,
-            by unfold Hspan; change heapBase ≤ _ at h16a; change _ + (rd s.memory (ARR + BitVec.ofNat 64 264)).toNat ≤ H at h16b; omega⟩
-        · intro _ _ _ _ _ _ _ _ _ _ _
-          exact (Inv.costP_of_cost (cost_dec (cost_seq
-            (cost_ite (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-              (cost_ite (cost_assign _ _ _) cost_skip))) cost_skip)
-            (cost_seq (hGuard _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-              (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))))))).mono (by omega)
+        refine costP_ite_max (Inv.costP_of_cost hExtCost) ?_ (by unfold wdC0 bRiHspan; omega) le_rfl
+        intro t _ ⟨⟨⟨hA, _, _⟩, hP⟩, hck⟩
+        exfalso
+        have hk1' := ld_else ((hA _ (by decide)).trans hloc.2.1) hck
+        rw [rd_eq_of (hP.2 (BitVec.ofNat 64 8) (by decide))] at hk1'
+        exact hk1' (by simpa using hk1)
+      · -- Branch frame (`rd s.memory (T + 8) ≠ 1`): `wdExt` branch is unreachable!
+        rw [if_neg hk1]
+        refine costP_ite_max ?_ ?_ le_rfl le_rfl
+        · intro t _ ⟨⟨⟨hA, _, _⟩, hP⟩, hck⟩
+          exfalso
+          have hk1' := ld_then ((hA _ (by decide)).trans hloc.2.1) hck
+          rw [rd_eq_of (hP.2 (BitVec.ofNat 64 8) (by decide))] at hk1'
+          exact hk1 (by simpa using hk1')
+        · intro t ht ⟨⟨⟨hA, hg, _⟩, hP⟩, _⟩
+          obtain ⟨b1, b2, hI16, hsl17⟩ := hrec.2.2 hk1
+          set BR := rd s.memory (T + 16)
+          set ARR := rd s.memory (T + 24)
+          set I := rd s.memory (T + 32)
+          set V := ARR.toNat + 272
+          have hVT : V ≤ T.toNat := by omega
+          refine (?_ : Inv.CostP σ guestCtx (fun u => u = t) wdBranch
+            (if I.toNat < 15 then 0 else wdC0)) t ht rfl
+          unfold wdBranch
+          refine Inv.costP_dec fun u _ hu vbr hvbr _ => ?_
+          subst hu
+          have hbr : vbr = .val (.word BR) := by
+            rw [ev_ld ((hA _ (by decide)).trans hloc.2.1) 16 _ hvbr,
+              rd_eq_of (hP.2 (BitVec.ofNat 64 16) (by decide))]; rfl
+          subst hbr
+          refine Inv.costP_dec fun u1 _ hu1 vi hvi _ => ?_
+          subst hu1
+          have hi : vi = .val (.word I) := by
+            have := ev_ld (s := setVarHOLFinite (nm "br") (.val (.word BR)) u)
+              (by rw [lk_set_ne _ _ (by decide)]; exact (hA _ (by decide)).trans hloc.2.1) 32 _ hvi
+            rw [this, show (setVarHOLFinite (nm "br") (.val (.word BR)) u).memory = u.memory from rfl,
+              rd_eq_of (hP.2 (BitVec.ofNat 64 32) (by decide))]; rfl
+          subst hi
+          set u2 := setVarHOLFinite (nm "i") (.val (.word I)) (setVarHOLFinite (nm "br") (.val (.word BR)) u)
+          let F1 : State σ → Prop := fun w => Agree s w ∧ w.globals = s.globals ∧
+            w.locals.lookup (nm "br") = some (.val (.word BR)) ∧ w.locals.lookup (nm "i") = some (.val (.word I))
+          have hF1 : MemFreeP F1 := fun _ _ h => h
+          have htopF1 : ∀ w, F1 w → w.locals.lookup (nm "top") = some (.val (.word T)) :=
+            fun w hw => (hw.1 _ (by decide)).trans hloc.2.1
+          unfold wdBrI
+          refine Inv.CostP.pre (P := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory) ?_
+            (fun w _ hw => by
+              subst hw
+              exact ⟨⟨agree_set (by decide) _ (agree_set (by decide) _ hA), hg,
+                by rw [lk_set_ne _ _ (by decide), lk_set_self], lk_set_self _ _ _⟩,
+                popInv_monoV hP (by omega)⟩)
+          -- 1. child slot store (0 ticks)
+          refine (Inv.costP_seq (Ba := 0) (Bb := if I.toNat < 15 then 0 else wdC0)
+            (R := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory)
+            (Inv.costP_of_cost (cost_store _ _)) ?_ ?_).mono (by omega)
+          · refine hoare_post (hoare_store_low hF1 hT88 (fun w hw A' hA' => ?_)
+              (fun w hw => wordE_lw ((hw.1 _ (by decide)).trans hloc.2.2.1))) (fun _ _ _ _ h _ => h.2)
+            rw [ev_add3 (ev_lw hw.2.2.1) (ev_cw _ 32) (ev_mul2 (ev_lw hw.2.2.2) (ev_cw _ 8))] at hA'
+            cases hA'
+            have e : (BR + (BitVec.ofNat 64 32 + I * BitVec.ofNat 64 8)).toNat = BR.toNat + 32 + 8 * I.toNat := by
+              rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_mul]; simp only [BitVec.toNat_ofNat]; omega
+            rw [e]; exact ⟨by omega, Or.inr (by omega)⟩
+          -- 2. occupancy count store (0 ticks)
+          refine (Inv.costP_seq (Ba := 0) (Bb := if I.toNat < 15 then 0 else wdC0)
+            (R := fun w => F1 w ∧ PopInv s.memory T sp0 V w.memory)
+            (Inv.costP_of_cost (cost_ite (cost_store _ _) cost_skip)) ?_ ?_).mono (by omega)
+          · refine hoare_post (hoare_ite (hoare_pre (hoare_store_rec hF1 hT88 (by decide) (by decide) hVT
+              htopF1 (fun w _ => wordE_op w _ _)) fun _ _ h => h.1)
+              (hoare_skip fun _ _ h => ⟨rfl, h.1⟩)) (fun _ _ _ _ h _ => h.2)
+          -- 3. `i = i + 1` (0 ticks, preserves `top = T`, `PopInv`, and sets `i = I + 1`)
+          refine (Inv.costP_seq (Ba := 0) (Bb := if I.toNat < 15 then 0 else wdC0)
+            (R := fun w => w.locals.lookup (nm "top") = some (.val (.word T)) ∧
+              w.locals.lookup (nm "i") = some (.val (.word (I + BitVec.ofNat 64 1))) ∧
+              PopInv s.memory T sp0 V w.memory)
+            (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_).mono (by omega)
+          · refine hoare_assign fun w _ ⟨hw1, hPw⟩ v' hv' _ _ => ?_
+            rw [ev_add2 (ev_lw hw1.2.2.2) (ev_cw _ 1)] at hv'; cases hv'
+            exact ⟨by rw [lk_set_ne _ _ (by decide)]; exact htopF1 w hw1, lk_set_self _ _ _, hPw⟩
+          -- 4. `if i < 16 { wdAdv } else { wdBrPop }`
+          by_cases hI15 : I.toNat < 15
+          · -- `I.toNat < 15` → `(I + 1).toNat < 16` → `wdBrPop` is unreachable, total cost = 0!
+            rw [if_pos hI15]
+            refine costP_ite_max (Inv.costP_of_cost (cost_seq (cost_store _ _)
+              (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))) ?_ le_rfl le_rfl
+            intro w _ ⟨⟨_, hiw, _⟩, hc0⟩
+            exfalso
+            obtain ⟨a, b, ha, hb', hab⟩ := cmp_false hc0
+            rw [ev_lw hiw] at ha; rw [ev_cw] at hb'; cases ha; cases hb'
+            have hIeq : I = BitVec.ofNat 64 I.toNat := by simp
+            rw [hIeq] at hab
+            have key : ∀ n, n < 15 → wordCmpHOL .less (BitVec.ofNat 64 n + BitVec.ofNat 64 1)
+                (BitVec.ofNat 64 16) = true := by decide
+            rw [key I.toNat hI15] at hab; cases hab
+          · -- `I.toNat ≥ 15`: `wdBrPop` costs `≤ wdC0 = 1 + bRiHspan + 3`
+            rw [if_neg hI15]
+            refine costP_ite_max (Inv.costP_of_cost (cost_seq (cost_store _ _)
+              (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))) ?_ (by omega) le_rfl
+            unfold wdBrPop wdOccK wdBrFin wdC0
+            refine Inv.costP_dec fun w _ ⟨⟨htopw, _, hPw⟩, _⟩ va hva _ => ?_
+            have hva' : va = .val (.word ARR) := by
+              rw [ev_ld htopw 24 _ hva, rd_eq_of (hPw.2 (BitVec.ofNat 64 24) (by decide))]; rfl
+            subst hva'
+            refine (Band.costP_decCall (Bk := 1) ri_callee_hspan ?_ (funSpec_true _) ?_).mono (by omega)
+            · rintro w1 _ rfl vs' hvs' _
+              obtain ⟨x1, r1, rfl, hx1, hr1⟩ := evs_cons_inv hvs'
+              obtain ⟨x2, r2, rfl, hx2, hr2⟩ := evs_cons_inv hr1
+              rw [evs_nil] at hr2; cases hr2
+              obtain ⟨w0, -, -, rfl⟩ := ev_load_one hx1
+              obtain ⟨w8, hw8, -, rfl⟩ := ev_load_one hx2
+              rw [ev_add3 (ev_lw (lk_set_self _ _ _)) (ev_mul2 (ev_cw _ 16) (ev_cw _ 16)) (ev_cw _ 8)] at hw8; cases hw8
+              have h264_addr : ARR + (BitVec.ofNat 64 16 * BitVec.ofNat 64 16 + BitVec.ofNat 64 8) =
+                  ARR + BitVec.ofNat 64 264 := by congr 1
+              change LenHspan [.val (w.memory w0), .val (w.memory _)] _
+              rw [h264_addr, Spec.Mpt.mem_word w.memory, Spec.Mpt.mem_word w.memory]
+              have h264_eq : w.memory (ARR + BitVec.ofNat 64 264) = s.memory (ARR + BitVec.ofNat 64 264) := by
+                have hAb : heapBase ≤ ARR.toNat := Nat.le_trans hHb hrec.1
+                have hV64 : ARR.toNat + 272 < 2 ^ 64 := by unfold heapEnd at hhp; omega
+                have e : (ARR + BitVec.ofNat 64 264).toNat = ARR.toNat + 264 := toNat_add_lt (by omega)
+                exact benign_eq hPw.1 (Or.inr ⟨by omega, by omega⟩)
+              rw [rd_eq_of h264_eq]
+              obtain ⟨h16a, h16b⟩ := hsl17 16 (by decide)
+              have hHle : H ≤ heapEnd := by omega
+              exact ⟨rd w.memory w0, rd s.memory (ARR + BitVec.ofNat 64 264), rfl,
+                by unfold Hspan; change heapBase ≤ _ at h16a; change _ + (rd s.memory (ARR + BitVec.ofNat 64 264)).toNat ≤ H at h16b; omega⟩
+            · intro _ _ _ _ _ _ _ _ _ _ _
+              exact (Inv.costP_of_cost (cost_dec (cost_seq
+                (cost_ite (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+                  (cost_ite (cost_assign _ _ _) cost_skip))) cost_skip)
+                (cost_seq (hGuard _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+                  (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))))))).mono (by omega)
 
 /-! ## 7. The loop, `_decode_witness_node_body`, `_decode_witness_node_mpt`, `_decode_witness_node`, `decode_witness_to_mpt` -/
 
-def decBGFast : Nat := (scratchEnd - heapEnd + 3 + 1) * (wdBbFast + 1) + 0
+def decBGFast : Nat :=
+  ((scratchEnd - heapEnd) / 88) * MuFast.wdRecW wdC1 wdC2 wdC0 +
+    (wdC1 + 1) + 1 + max wdC1 (max wdC2 wdC0) + 1 + 0
 
 theorem decRoot_fast :
     Inv.CalleeCostP σ guestCtx (nm "_decode_witness_node_body") (DecPre NdbW) decBGFast := by
@@ -1088,22 +1629,62 @@ theorem decRoot_fast :
   subst hs6; rw [ev_cw] at hv6; cases hv6
   refine Inv.costP_seq (Bb := 0) (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_return _))
-  refine Inv.CostP.pre (Inv.costP_while (I := WI NdbW db H p.sp) (wdMu p.sp) (scratchEnd - heapEnd + 3)
-    (fun _ h => h) (fun _ => rfl)
-    (Inv.CostP.pre wdLoopBody_costP_fast (fun _ _ h => h.1))
-    (fun t ht ⟨hI, hc⟩ hg hr => (wd_step guestCtx_code wFrame_ndbW (hdsF H) (hrsF H) hriF
-      (k := wdMu p.sp t) t ht ⟨hI, hc, rfl⟩ hg hr).1)
-    (fun t _ hI hc => wdMu_le hI hc)
-    (fun k t ht h hg hr => (wd_step guestCtx_code wFrame_ndbW (hdsF H) (hrsF H) hriF
-      (k := k) t ht h hg hr).2)) fun t _ ht => ?_
-  subst ht
+  intro t ht hteq hgood
+  subst hteq
   have hsp0 := hord.2.2.2.2.1
-  refine ⟨p, 0, 0, 1, q, n, 1, H, (Band.ptrsOf_glob rfl).trans hp, ?_, hsp0, hHb, hWm, hord, le_rfl,
-    le_rfl, hHp, wChain_zero _ _ _ _ _, fun h => absurd rfl h, fun _ => ⟨hqb, hqn⟩,
-    fun h => absurd h (by decide)⟩
-  refine ⟨?_, ?_, ?_, ?_, fun h => absurd h (by decide), fun _ => ⟨?_, ?_⟩, ?_⟩
-  all_goals simp (disch := decide) only [lk_set_ne, lk_set_self]
-  all_goals first | rfl | (rw [hloc]; exact hA)
+  have hloc0 : WLoc db 0 0 1 q n 1
+      (setVarHOLFinite (nm "go") (.val (.word (BitVec.ofNat 64 1)))
+        (setVarHOLFinite (nm "slot") (.val (.word (BitVec.ofNat 64 0)))
+          (setVarHOLFinite (nm "mode") (.val (.word (BitVec.ofNat 64 1)))
+            (setVarHOLFinite (nm "cur_n") (.val (.word n))
+              (setVarHOLFinite (nm "cur_p") (.val (.word q))
+                (setVarHOLFinite (nm "result") (.val (.word (BitVec.ofNat 64 0)))
+                  (setVarHOLFinite (nm "top") (.val (.word (BitVec.ofNat 64 0))) s))))))).locals := by
+    refine ⟨?_, ?_, ?_, ?_, fun h => absurd h (by decide), fun _ => ⟨?_, ?_⟩, ?_⟩
+    all_goals simp (disch := decide) only [lk_set_ne, lk_set_self]
+    all_goals first | rfl | (rw [hloc]; exact hA)
+  have hp0' : ptrsOf
+      (setVarHOLFinite (nm "go") (.val (.word (BitVec.ofNat 64 1)))
+        (setVarHOLFinite (nm "slot") (.val (.word (BitVec.ofNat 64 0)))
+          (setVarHOLFinite (nm "mode") (.val (.word (BitVec.ofNat 64 1)))
+            (setVarHOLFinite (nm "cur_n") (.val (.word n))
+              (setVarHOLFinite (nm "cur_p") (.val (.word q))
+                (setVarHOLFinite (nm "result") (.val (.word (BitVec.ofNat 64 0)))
+                  (setVarHOLFinite (nm "top") (.val (.word (BitVec.ofNat 64 0))) s))))))) = some p :=
+    (Band.ptrsOf_glob rfl).trans hp
+  have hWI0 : WI NdbW db H p.sp
+      (setVarHOLFinite (nm "go") (.val (.word (BitVec.ofNat 64 1)))
+        (setVarHOLFinite (nm "slot") (.val (.word (BitVec.ofNat 64 0)))
+          (setVarHOLFinite (nm "mode") (.val (.word (BitVec.ofNat 64 1)))
+            (setVarHOLFinite (nm "cur_n") (.val (.word n))
+              (setVarHOLFinite (nm "cur_p") (.val (.word q))
+                (setVarHOLFinite (nm "result") (.val (.word (BitVec.ofNat 64 0)))
+                  (setVarHOLFinite (nm "top") (.val (.word (BitVec.ofNat 64 0))) s))))))) :=
+    ⟨p, 0, 0, 1, q, n, 1, H, hp0', hloc0, hsp0, hHb, hWm, hord, le_rfl,
+      le_rfl, hHp, wChain_zero _ _ _ _ _, fun h => absurd rfl h, fun _ => ⟨hqb, hqn⟩,
+      fun h => absurd h (by decide)⟩
+  have hloop := MuFast.wd_loop_costP_weighted wFrame_ndbW (hdsF H) (hrsF H) hriF
+    (C1 := wdC1) (C2 := wdC2) (C0 := wdC0)
+    wdM1_costP_fast wdM2_costP_fast wdM0_costP_fast _ ht hWI0 hgood
+  have hphi0 : MuFast.wdPhi wdC1 wdC2 wdC0 p.sp
+      (setVarHOLFinite (nm "go") (.val (.word (BitVec.ofNat 64 1)))
+        (setVarHOLFinite (nm "slot") (.val (.word (BitVec.ofNat 64 0)))
+          (setVarHOLFinite (nm "mode") (.val (.word (BitVec.ofNat 64 1)))
+            (setVarHOLFinite (nm "cur_n") (.val (.word n))
+              (setVarHOLFinite (nm "cur_p") (.val (.word q))
+                (setVarHOLFinite (nm "result") (.val (.word (BitVec.ofNat 64 0)))
+                  (setVarHOLFinite (nm "top") (.val (.word (BitVec.ofNat 64 0))) s))))))) ≤
+      ((scratchEnd - heapEnd) / 88) * MuFast.wdRecW wdC1 wdC2 wdC0 + (wdC1 + 1) + 1 := by
+    rw [MuFast.wdPhi_of hp0' hloc0 (by decide), MuFast.wdModeW_1']
+    have hw0 : wPot s.memory p.sp p.sp 0 = 0 := by unfold wPot; simp
+    change ((p.sp - heapEnd) / 88) * MuFast.wdRecW wdC1 wdC2 wdC0 +
+      wPot s.memory p.sp p.sp 0 * MuFast.wdUnit wdC1 wdC2 wdC0 + (wdC1 + 1) + 1 ≤ _
+    rw [hw0, Nat.zero_mul, Nat.add_zero]
+    have hdiv : (p.sp - heapEnd) / 88 ≤ (scratchEnd - heapEnd) / 88 :=
+      Nat.div_le_div_right (by omega)
+    have hmul := Nat.mul_le_mul_right (MuFast.wdRecW wdC1 wdC2 wdC0) hdiv
+    omega
+  omega
 
 def dwnmBFast : Nat := 1 + decBGFast + (1 + 0 + 0 + 0) + 0
 
@@ -1186,7 +1767,7 @@ theorem dwn_costP_fast :
 
 def bMemeq23 : Nat := 9663676429
 def dwtmBFast : Nat :=
-  1 + bMemeq23 + (max 0 0 + (1 + bNdbLookup23 + (max (1 + 0 + 0) 0 +
+  1 + bMemeq23 + (max 0 0 + (1 + 44023414833 + (max (1 + 0 + 0) 0 +
     (1 + dwnBFast + (max (1 + 2 + ((1 + bMemeq23 + 0) + 0)) 0 + 0)))))
 
 theorem dwtm_costP_fast :

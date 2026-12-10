@@ -74,7 +74,7 @@ theorem node_hash7_costP : Inv.CalleeCostP σ guestCtx (nm "node_hash") NhPre7 n
   · intro u _ _ _ _ _ _ _ _ _ _
     exact Inv.costP_of_cost (cost_decCall
       (MemSafe.Wire.calleeCost_guest (f := nm "alloc") (B := 2) rfl)
-      (cost_seq (cost_call TrieReference.hashCost
+      (cost_seq (cost_call InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
         (by intro _ _ _ _ h; cases h)) (cost_seq (cost_store _ _) (cost_return _))))
 
 def MrPre7 (vs : List (ValueHOL 64)) (s : State σ) : Prop :=

@@ -8,6 +8,7 @@ import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.BalR.RemoveK
 import InitECandidate.Solver.MemSafe.Bal.RemoveChange
 import InitECandidate.Solver.MemSafe.Bn.Code
+import InitECandidate.Solver.Band3.GetAcctFast2
 import InitECandidate.Solver.Walk.HFind23
 
 set_option autoImplicit false
@@ -174,7 +175,7 @@ abbrev bEq : Nat :=
 
 /-- The account-loop body: `htab_item`, then the found-account update. -/
 abbrev bL1 : Nat :=
-  1 + 0 + (max (1 + 617135823335108120720725 + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) 0 + 0)
+  1 + 0 + (max (1 + Band3.GetAcctFast2.pIdxStartAcct + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) 0 + 0)
 
 set_option cbv.maxSteps 4000000000 in
 theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := by
@@ -183,10 +184,9 @@ theorem cost_l1 : Cost σ guestCtx ubL1Body bL1 := by
     exact cost_seq (cost_ite (cost_seq (cost_assign _ _ _) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))) cost_skip)
       (cost_decCall (hFind23_cost (f := nm "u256_eq") (B := 0) (by decide_cbv)) cost_ubEq)
   have hthen : Cost σ guestCtx ubThen
-      (1 + 617135823335108120720725 + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) := by
+      (1 + Band3.GetAcctFast2.pIdxStartAcct + (max (0 + (0 + 0)) 0 + (1 + 0 + bEq))) := by
     unfold ubThen
-    exact cost_dec (cost_dec (cost_decCall (hFind23_cost (f := nm "idx_start_account")
-      (B := 617135823335108120720725) (by decide_cbv))
+    exact cost_dec (cost_dec (cost_decCall Band3.GetAcctFast2.idx_start_account_cost
       (cost_dec (cost_dec (cost_dec (cost_dec (cost_dec (cost_dec hpost))))))))
   unfold ubL1Body
   exact cost_decCall (hFind23_cost (f := nm "htab_item") (B := 0) (by decide_cbv))
