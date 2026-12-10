@@ -204,8 +204,7 @@ theorem body_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
 
 theorem prefixB_eq : prefixB = FourthBalEncodeContinuation.boundedCost := by
   unfold prefixB markB keysB FourthBalEncodeContinuation.boundedCost
-    FourthBalEncodeContinuation.storageCost AcceptedBalEncodeCore.tailB AcceptedBalEncodeCore.keysCost AcceptedBalEncodeCore.wrapCost
-  decide
+  omega
 
 #print axioms keys_stage_cost
 #print axioms load_stage_cost

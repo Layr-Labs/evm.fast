@@ -79,7 +79,7 @@ theorem tbD_sound {σ : Type} : TblSound σ guestCtx tbD := by
 
 
 
-abbrev ppPrice : Nat := 13224287730271443416226605580
+abbrev ppPrice : Nat := 19593879511418791878077196
 
 
 theorem ppS5_c : CallLd.costS tbD ppS5 = some 0 := by decide_cbv
@@ -103,22 +103,22 @@ theorem ppS9_c : CallLd.costS tbD ppS9 = some 73786976294838206472 := by
 theorem ppS7_c : CallLd.costS tbD ppS7 = some 73786976294838206472 := by
   rw [ppS7]; simp only [CallLd.costS, ppS8_c, ppS9_c]; all_goals decide_cbv
 
-theorem ppS6_c : CallLd.costS tbD ppS6 = some 13224287711824699342517053960 := by
+theorem ppS6_c : CallLd.costS tbD ppS6 = some 19593861064674718168525576 := by
   rw [ppS6]; simp only [CallLd.costS, ppS7_c]; all_goals decide_cbv
 
-theorem ppS4_c : CallLd.costS tbD ppS4 = some 13224287711824699342517053960 := by
+theorem ppS4_c : CallLd.costS tbD ppS4 = some 19593861064674718168525576 := by
   rw [ppS4]; simp only [CallLd.costS, ppS5_c, ppS6_c]; all_goals decide_cbv
 
-theorem ppS3_c : CallLd.costS tbD ppS3 = some 13224287711824699342517053961 := by
+theorem ppS3_c : CallLd.costS tbD ppS3 = some 19593861064674718168525577 := by
   rw [ppS3]; simp only [CallLd.costS, ppS4_c]; all_goals decide_cbv
 
-theorem ppS2_c : CallLd.costS tbD ppS2 = some 13224287730271443416226605580 := by
+theorem ppS2_c : CallLd.costS tbD ppS2 = some 19593879511418791878077196 := by
   rw [ppS2]; simp only [CallLd.costS, ppS3_c]; all_goals decide_cbv
 
-theorem ppS1_c : CallLd.costS tbD ppS1 = some 13224287730271443416226605580 := by
+theorem ppS1_c : CallLd.costS tbD ppS1 = some 19593879511418791878077196 := by
   rw [ppS1]; simp only [CallLd.costS, ppS2_c]; all_goals decide_cbv
 
-theorem ppS0_c : CallLd.costS tbD ppS0 = some 13224287730271443416226605580 := by
+theorem ppS0_c : CallLd.costS tbD ppS0 = some 19593879511418791878077196 := by
   rw [ppS0]; simp only [CallLd.costS, ppS1_c]; all_goals decide_cbv
 
 theorem pp_walk : CallLd.costS tbD ppBody = some ppPrice := ppS0_c

@@ -39,22 +39,24 @@ variable {σ : Type}
 def sh4 : ShapeHOL := .comb [.one, .one, .one, .one]
 def zero4 : ExpHOL 64 := .rstruct [cw 0, cw 0, cw 0, cw 0]
 
-/-- The all-states suffix after `ws_storage_trie`. -/
+/-- The storage-read suffix after the fixed-size Keccak call. -/
+private def wgsSufTail : ProgHOL 64 :=
+  .decCall (nm "r") (.comb [.one, .one, .one]) (nm "trie_lookup") [lv (nm "node"), lv (nm "h")]
+    (.seq (callD (nm "heap_release") [lv (nm "mark")])
+      (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "r"))) (cw 0)) (.return zero4) .skip)
+        (.decCall (nm "it") sh4 (nm "rlp_decode_fully")
+          [.rfield 1 (lv (nm "r")), .rfield 2 (lv (nm "r"))]
+          (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "it"))) (cw 1)) (.return zero4) .skip)
+            (.seq (.ite (.cmp .lower (cw 32) (.rfield 2 (lv (nm "it"))))
+                (.raise (nm "StateErr") (cw 1)) .skip)
+              (.decCall (nm "v") sh4 (nm "u256_from_be")
+                [.rfield 1 (lv (nm "it")), .rfield 2 (lv (nm "it"))]
+                (.return (lv (nm "v")))))))))
+
 def wgsSuf : ProgHOL 64 :=
   .decCall (nm "mark") .one (nm "heap_mark") []
     (.decCall (nm "h") .one (nm "alloc") [cw 32]
-      (.seq (callD (nm "keccak256") [lv (nm "key"), cw 32, lv (nm "h")])
-        (.decCall (nm "r") (.comb [.one, .one, .one]) (nm "trie_lookup") [lv (nm "node"), lv (nm "h")]
-          (.seq (callD (nm "heap_release") [lv (nm "mark")])
-            (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "r"))) (cw 0)) (.return zero4) .skip)
-              (.decCall (nm "it") sh4 (nm "rlp_decode_fully")
-                [.rfield 1 (lv (nm "r")), .rfield 2 (lv (nm "r"))]
-                (.seq (.ite (.cmp .equal (.rfield 0 (lv (nm "it"))) (cw 1)) (.return zero4) .skip)
-                  (.seq (.ite (.cmp .lower (cw 32) (.rfield 2 (lv (nm "it"))))
-                      (.raise (nm "StateErr") (cw 1)) .skip)
-                    (.decCall (nm "v") sh4 (nm "u256_from_be")
-                      [.rfield 1 (lv (nm "it")), .rfield 2 (lv (nm "it"))]
-                      (.return (lv (nm "v")))))))))))) 
+      (.seq (callD (nm "keccak256") [lv (nm "key"), cw 32, lv (nm "h")]) wgsSufTail))
 
 def wgsBody : ProgHOL 64 :=
   .decCall (nm "root") .one (nm "ws_storage_root_of") [lv (nm "addr")]
@@ -76,17 +78,21 @@ theorem code_wgs : guestCode (nm "ws_get_storage") = some (params_wgs, wgsBody, 
 
 /-! ## The cost -/
 
-def bRoot : Nat := 3228253573208334242817
+def bRoot : Nat := rootP
 def bMemeq : Nat := 137438953508
-def wgsSufB : Nat := 3191359967894207275613
+def wgsSufB : Nat := 36966731014996044394
 def wgsB : Nat := 1 + bRoot + (1 + bMemeq + (max 0 0 + (1 + Wit.wstB + wgsSufB)))
 
 /-- `ws_get_storage`'s signature (`Sigs1`). -/
 def wgsSig : Sig := ⟨[.any, .any], [], [], true⟩
 
 set_option cbv.maxSteps 4000000000 in
-theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB :=
-  CompactCostReplay.program_cost sufRows_sound (by decide_cbv)
+theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB := by
+  have htail : Cost σ guestCtx wgsSufTail 36966731014996041919 :=
+    CompactCostReplay.program_cost sufRows_sound (by decide_cbv)
+  unfold wgsSuf wgsSufB
+  exact cost_decCall heapMarkCost (cost_decCall allocCost
+    (cost_seq (KeccakSmallTight.call_cost (n := 32) (by decide)) htail))
 
 /-- The signature used for the `ws_storage_trie` call (`wst_condCost` holds for any). -/
 def wstSigA : Sig := ⟨[.any], [], [], true⟩

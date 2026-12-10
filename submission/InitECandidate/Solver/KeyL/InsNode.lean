@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.Helpers.GuestCtx
 import InitECandidate.Solver.KeyL.Ins
 import InitECandidate.Solver.KeyL.Loop
 import InitECandidate.Solver.InsW.Cost
@@ -50,7 +51,7 @@ theorem insert_costK {Bb : Nat}
   obtain ⟨rfl, -, hlen, hbind⟩ := MemSafe.lookupCode_gen code_mpt_insert_node hl
   have H := hdecI_of_hoare (σ := σ) (X := guestCtx) (c := goCond) (body := insLoopBody) InsIW
     (insMuW lo (L + 64)) (fun s => ¬ InsDoomedW lo (L + 64) guestCtx s) (fun _ h => h) (fun _ => rfl) (fun _ h hd => h hd)
-    (ins_decW guestCtx_code hdom hL64)
+    (ins_decW guestCtx_code hdom MemSafe.Helpers.alignedDom_guestCtx hL64)
   have hloop : CostP σ guestCtx InsIW (.while goCond insLoopBody)
       ((insMbW (L + 64) + 1) * (Bb + 1)) :=
     costP_while_doomedP InsIW (insMuW lo (L + 64)) (insMbW (L + 64)) (InsDoomedW lo (L + 64) guestCtx)

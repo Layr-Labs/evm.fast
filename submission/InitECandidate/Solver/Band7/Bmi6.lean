@@ -17,12 +17,12 @@ variable {σ : Type}
 def bBmi : Nat :=
   1438522451382135635847806735114485
 
-theorem bTop_eq : bTop = bBmi := by decide +kernel
+theorem bTop_le : bTop ≤ bBmi := by decide +kernel
 
 /-- **`build_mpt_indexed`'s conditional cost, literal bound**. -/
 theorem hypBmiCost_lit :
     MemSafe.Eb.HypBmiCost σ 1438522451382135635847806735114485 :=
-  Inv.CalleeCostP.mono bmi_condCost7 (by rw [bTop_eq]; exact le_refl _)
+  Inv.CalleeCostP.mono bmi_condCost7 bTop_le
 
 end InitECandidate.Solver.Band7
 

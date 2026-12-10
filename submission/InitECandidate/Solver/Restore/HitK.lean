@@ -1,4 +1,6 @@
 import InitECandidate.Solver.Restore.Hit
+import InitECandidate.Solver.Walk.HtabSet3
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # `state_restore`'s journal loop, bounded by the memory domain divided by the stride
@@ -76,18 +78,31 @@ theorem cost_while_hitA_decK {c : ExpHOL 64} {body : ProgHOL 64} {B k : Nat}
 
 abbrev restoreP3 : Nat := ((2 ^ 35 + 8) / 32 + 2) * (0 + max (1 + setP + 0) (1 + delP + 0) + 1) + 0
 
-theorem restore_cost3 : CalleeCost σ guestCtx (nm "state_restore") restoreP3 := by
+private theorem restore_cost_of {Bset Bdel : Nat}
+    (hset : CalleeCost σ guestCtx (nm "htab_set") Bset)
+    (hdel : CalleeCost σ guestCtx (nm "htab_del") Bdel) :
+    CalleeCost σ guestCtx (nm "state_restore")
+      (((2 ^ 35 + 8) / 32 + 2) * (0 + max (1 + Bset + 0) (1 + Bdel + 0) + 1) + 0) := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, -⟩ := lookupCode_one code_state_restore hl
-  have hset : CalleeCost σ guestCtx (nm "htab_set") setP := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
-  have hdel : CalleeCost σ guestCtx (nm "htab_del") delP := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
-  have hb : Cost σ guestCtx restoreLoopBody (0 + max (1 + setP + 0) (1 + delP + 0)) :=
+  have hb : Cost σ guestCtx restoreLoopBody (0 + max (1 + Bset + 0) (1 + Bdel + 0)) :=
     cost_seq (cost_assign _ _ _) (cost_dec (cost_dec (cost_dec (cost_ite
       (cost_call (Bh := 0) hset (by intro _ _ _ _ h; cases h))
       (cost_call (Bh := 0) hdel (by intro _ _ _ _ h; cases h))))))
   exact cost_seq (cost_while_hitA_decK (c := restoreCond) rAddr (k := 32) (by decide) (by decide) hb
     (fun _ => rfl) restore_acc) (cost_return _)
+
+theorem restore_cost3 : CalleeCost σ guestCtx (nm "state_restore") restoreP3 :=
+  restore_cost_of (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+    (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv))
+
+abbrev restoreWalkPrice : Nat := 193690813375245713856
+
+theorem restore_walk_cost : CalleeCost σ guestCtx (nm "state_restore") restoreWalkPrice := by
+  have hdel : CalleeCost σ guestCtx (nm "htab_del") 44023414832 :=
+    Walk.hFind23_cost (by decide_cbv)
+  exact (restore_cost_of Walk.hs_cost3 hdel).mono' (by decide +kernel)
 
 end InitECandidate.Solver.Restore
 

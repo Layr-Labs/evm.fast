@@ -627,4 +627,23 @@ theorem htab_truncate_costP_wf (hC : X.code.lookup = guestCode) {Bdel : Nat}
     (fun s T h => cnt_le_of_wf h)
   exact this.mono (by rw [show 2 ^ 59 - 1 + 1 = 2 ^ 59 from rfl])
 
+/-- A live leaf uses two slots in the table's allocation count, including
+the one-slot offset of the next unused node. -/
+theorem cnt_le_of_wf_capacity {s : PanSemStateFiniteExact 64 σ} {T : BitVec 64} (h : TableWF s T) :
+    cntOf s.memory T ≤ 2 ^ 31 := by
+  obtain ⟨_, _, _, extra⟩ := h
+  obtain ⟨free, _, _, _, hfree⟩ := extra.free
+  have hnext := extra.nx_le
+  have hcap := extra.bnd.2.2
+  show CNT s.memory T ≤ 2 ^ 31
+  omega
+
+theorem htab_truncate_costP_capacity (hC : X.code.lookup = guestCode) {Bdel : Nat}
+    (hdelc : CalleeCost σ X (nm "htab_del") Bdel) :
+    CalleeCostP σ X (nm "htab_truncate")
+      (fun vs s => ∃ T n, vs = [.val (.word T), .val (.word n)] ∧ TableWF s T)
+      ((2 ^ 31 + 1) * (Bdel + 2)) :=
+  htab_truncate_costP_bound hC hdelc tableWF_memOnly (delSpec_tableWF hC)
+    (fun _ _ h => cnt_le_of_wf_capacity h)
+
 end InitECandidate.Solver.Spec.Inv

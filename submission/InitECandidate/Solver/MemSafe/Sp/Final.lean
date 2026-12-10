@@ -90,14 +90,31 @@ theorem hypPhCost {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) : HypPhCost σ (b
     (E2 := fun _ _ _ _ => True) hmid rfl rfl
   exact hcost s hs ⟨hL0, Γ, p, ext_refl _, hh, rfl, hI⟩ hgood
 
-set_option maxHeartbeats 0 in
-theorem bPh_eq (Bbmi : Nat) : bPh Bbmi = 7145929707877013556047485951034341578054 + 2 * Bbmi := by
-  unfold bPh bPreE bMidE bWd2E bTailE bLoopPh cMz cKec cBrl cEer cCrh
+/-- Normalize the two trie-builder charges with symbolic prices. This keeps the
+request and withdrawal price computations out of the arithmetic tactic. -/
+private theorem payloadCost_affine (memzero keccak blockRlp requestsRlp requestsHash withdrawals bmi : Nat) :
+    let firstPart (mid : Nat) :=
+      (1 + 2 + ((1 + memzero + 0) + (0 + (0 + (1 + 2 + (1 + 2 + (0 + ((1 + keccak + 0) + (0 + (0 + (0 +
+      (1 + 2 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (1 + 2 + ((1 + memzero + 0) + (0
+      + (0 + (1 + 2 + (0 + (0 + (0 + (0 + (1 + 2 + (0 + (1 + 2 + (0 + (0 +
+      mid)))))))))))))))))))))))))))))))))))))
+    let middle (bmi tail : Nat) := 1 + blockRlp + (max 0 0 + ((1 + bmi + 0) + tail))
+    let tail (bmi : Nat) :=
+      (1 + 2 + 0) + (withdrawals +
+        ((1 + bmi + 0) + (1 + requestsRlp + ((1 + requestsHash + 0) + ((1 + keccak + 0) + 0)))))
+    firstPart (middle bmi (tail bmi)) = firstPart (middle 0 (tail 0)) + 2 * bmi := by
+  dsimp only
   omega
+
+theorem bPh_eq (Bbmi : Nat) : bPh Bbmi = 5072607034453742817742252532090 + 2 * Bbmi := by
+  have hBase : bPh 0 = 5072607034453742817742252532090 := rfl
+  have hAffine : bPh Bbmi = bPh 0 + 2 * Bbmi :=
+    payloadCost_affine cMz cKec cBrl cEer cCrh bLoopPh Bbmi
+  exact hAffine.trans (congrArg (fun base => base + 2 * Bbmi) hBase)
 
 /-- **`HypPhCost`**, with the bound in closed form: a literal plus two calls of `build_mpt_indexed`. -/
 theorem hypPhCost_lit {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) :
-    HypPhCost σ (7145929707877013556047485951034341578054 + 2 * Bbmi) := by
+    HypPhCost σ (5072607034453742817742252532090 + 2 * Bbmi) := by
   rw [← bPh_eq]; exact hypPhCost hBmiC
 
 end InitECandidate.Solver.MemSafe.Sp
