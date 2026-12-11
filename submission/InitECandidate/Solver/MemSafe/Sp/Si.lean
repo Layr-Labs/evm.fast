@@ -2,6 +2,7 @@ import InitECandidate.Solver.MemSafe.Wg.CostBase
 import InitECandidate.Solver.MemSafe.Ini.SiFinal
 import InitECandidate.Solver.MemSafe.Ra.AttHyp
 import InitECandidate.Solver.Band.Dec
+import InitECandidate.Solver.Wit.DecFast
 
 /-!
 # Sp: the cost of `state_init` (`HypSiCost`)
@@ -116,12 +117,12 @@ def siK : ProgHOL 64 := .seq (.store (.op .add [gv (nm "ws"), cw 24]) (lv (nm "r
 theorem costFin_siK : costFin siK = some 113 := by decide_cbv
 
 /-- The bound, as the walk produces it. -/
-def bSiE : Nat := (1 + 2 + 0) + (0 + (0 + (0 + (1 + Band.dwtmB + 113))))
+def bSiE : Nat := (1 + 2 + 0) + (0 + (0 + (0 + (1 + Wit.DecFast.dwtmBFast + 113))))
 
 /-- **The cost of `state_init`.** -/
-def bSi : Nat := 11381469170888033585959941188879
+def bSi : Nat := bSiE
 
-theorem bSiE_le : bSiE ≤ bSi := by decide
+theorem bSiE_le : bSiE ≤ bSi := le_refl _
 
 theorem hypSiCost : HypSiCost σ bSi := by
   have hX := (Rec.foldOK_guestR (σ := σ)).hX
@@ -153,7 +154,7 @@ theorem hypSiCost : HypSiCost σ bSi := by
       (hoare_post (hoare_si_store (k := 8) (by omega) (hev _ _ hB)) fun _ _ _ _ h _ => h.2) ?_
     refine Inv.costP_seq (R := SiJ db s) (Inv.costP_of_cost (cost_store _ _))
       (hoare_post (hoare_si_store (k := 16) (by omega) (hev _ _ hC)) fun _ _ _ _ h _ => h.2) ?_
-    refine Band.costP_decCall Band.dwtm_costP ?_ (funSpec_true _) ?_
+    refine Band.costP_decCall Wit.DecFast.dwtm_costP_fast ?_ (funSpec_true _) ?_
     · intro t _ ht vs' hvs' callee'
       obtain ⟨v1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs'
       obtain ⟨v2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1

@@ -82,7 +82,7 @@ theorem cw_pu_call {E : PtE σ} {En : Env} {S : FS} {wm wt vmw T N n aaw akw : B
   unfold pucS26
   have hcost : Inv.CalleeCostP σ guestCtx (nm "process_message_call")
       (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧ ArgsOK guestC Γ p (sg1 []).params vs ∧
-        Entry.PmPre (30000002) vs s Γ) (tblP (nm "process_message_call")) := by
+        AuthorizationBothEntry2.PmPreC (30000002) vs s Γ) (tblP (nm "process_message_call")) := by
     rw [tblP_pmc, bPmcP]
     exact Inv.CalleeCostP.mono
       (AuthorizationBothFinal.pmc_condCost_final (σ := σ) (M := 30000002) (by norm_num))
@@ -102,7 +102,7 @@ theorem cw_pu_call {E : PtE σ} {En : Env} {S : FS} {wm wt vmw T N n aaw akw : B
       ptRun_loc hrun callee (s.clock - 1)
     have hfo' : FoPre (30000002) wm (Γ ++ [⟨wm, tMSGh, 176⟩]) (callEntryStateHOLFinite s callee) :=
       fopre_loc callee (s.clock - 1) hfo
-    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, wm, rfl, hfo'⟩
+    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, wm, rfl, hfo', htc⟩
   intro s hs hpa vs hvs callee v st ⟨hRs, hgl⟩ hst hsh
   obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pu_adopt_m K.fb K.pp K.m8 K.m16 K.m24 K.m32 K.m40 K.m96
     K.m120 K.m152 K.m160 K.ote K.oaa K.oak K.base.ovm K.base.bT K.base.hN K.hn K.base.hT0 (M := 30000002) (by norm_num) hpa

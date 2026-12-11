@@ -42,15 +42,17 @@ theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultEx
     have tableEntry (f : MlS) (present : (Shards.finalState.1.lookup f).isSome = true)
         (regular : f ≠ nm "encode_receipt") (regular2 : f ≠ nm "recover_sender_with_chain_id")
         (regular3 : f ≠ nm "encode_transaction")
-        (regular4 : f ≠ nm "check_transaction") (regular5 : f ≠ nm "calculate_blob_gas_price") :
+        (regular4 : f ≠ nm "check_transaction") (regular5 : f ≠ nm "calculate_blob_gas_price")
+        (regular6 : f ≠ nm "increment_nonce") (regular7 : f ≠ nm "set_account_balance")
+        (regular8 : f ≠ nm "create_ether") :
         InitECandidate.Solver.Walk.tblH23 f = some (tbl f) := by
       obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
       simp only [InitECandidate.Solver.Walk.tblH23, tbl, lookup, if_neg regular, if_neg regular2, if_neg regular3,
-        if_neg regular4, if_neg regular5]
+        if_neg regular4, if_neg regular5, if_neg regular6, if_neg regular7, if_neg regular8]
       cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
-    have getCost := tableEntry (nm "get_account") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have getCost := tableEntry (nm "get_account") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     refine Or.inr ?_
     simp only [ptS107, ptS187, ptS192, ptS193, ptS195, ptS194, ptS196, ptS197, ptS198, ptS199,
       ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Walk.costFinH23, Wg.costFin, costA, cbd,

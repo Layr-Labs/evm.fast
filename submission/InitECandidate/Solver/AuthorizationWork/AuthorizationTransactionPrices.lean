@@ -9,12 +9,12 @@ open InitECandidate.Solver.MemSafe
 
 theorem regular :
     AuthorizationBothEntry2.pmcB (2 ^ 24 + 2) AuthorizationBothFinal.bOp ≤
-      27330456671098690394802106014558 := by
+      334944464960606108492705433121 := by
   decide +kernel
 
 theorem system :
     AuthorizationBothEntry2.pmcB 30000002 AuthorizationBothFinal.bOp ≤
-      41853367582446815172701158901982 := by
+      570568588729289577961714015009 := by
   decide +kernel
 
 #print axioms regular

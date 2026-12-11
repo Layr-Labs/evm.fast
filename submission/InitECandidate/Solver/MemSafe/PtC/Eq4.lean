@@ -55,18 +55,18 @@ theorem cbk_171 : cbd ptS171 = 56864122310736716533982208 := by
   try simp only [callD, cbd, cbk_176]
   try decide_cbv
 
-theorem cbk_170 : cbd ptS170 = 103488878070043986746455699301002 := by
+theorem cbk_170 : cbd ptS170 = 248548337012237052864112408502 := by
   unfold ptS170
   try simp only [callD, cbd, tbl_inc, cbk_172]
   try decide_cbv
 
-theorem cbk_169 : cbd ptS169 = 103488934934166297483172233283210 := by
+theorem cbk_169 : cbd ptS169 = 248605201134547789580646390710 := by
   conv_lhs => rw [ptS169, cbd, cbk_171, cbk_170]
 
-theorem cbk_168 : cbd ptS168 = 103488934934166297483172233283210 := by
+theorem cbk_168 : cbd ptS168 = 248605201134547789580646390710 := by
   rw [ptS168, cbd, cbk_169]
 
-theorem cbk_167 : cbd ptS167 = 103488934934166297483172233283210 := by
+theorem cbk_167 : cbd ptS167 = 248605201134547789580646390710 := by
   have storeCost : cbd (.store (lv (nm "rl")) (lv (nm "stable_logs"))) = 0 := by decide_cbv
   rw [ptS167, cbd, storeCost, cbk_168, Nat.zero_add]
 

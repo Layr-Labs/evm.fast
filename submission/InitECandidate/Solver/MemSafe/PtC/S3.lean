@@ -26,12 +26,16 @@ theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (
     (regular3 : f ≠ nm "encode_transaction" := by decide)
     (regular4 : f ≠ nm "check_transaction" := by decide)
     (regular5 : f ≠ nm "calculate_blob_gas_price" := by decide)
+    (regular6 : f ≠ nm "increment_nonce" := by decide)
+    (regular7 : f ≠ nm "set_account_balance" := by decide)
+    (regular8 : f ≠ nm "create_ether" := by decide)
     (present : (Shards.finalState.1.lookup f).isSome = true := by decide +kernel) :
     CostLeaf (.call (some (dst, none)) f args) := by
   obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
   refine Or.inr ?_
   simp only [InitECandidate.Solver.Walk.costFinH23, costA, cbd, tbl, InitECandidate.Solver.Walk.tblH23, lookup,
-    if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5, Option.map_some]
+    if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5,
+    if_neg regular6, if_neg regular7, if_neg regular8, Option.map_some]
   cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
 
 theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
@@ -219,14 +223,25 @@ theorem cpt_c3D {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     CW' (PA E En S) ptS32 (cbd ptS32) QT := by
   have C8 := C.1
   unfold ptS32
-  refine cw_seqN (hc := regularCallCost (f := nm "increment_nonce")) (hn_callC tab_increment_nonce
+  refine cw_seqC ⟨?_, hn_callC tab_increment_nonce
     (callOK_lvbufs csOK_tbl_jr_sk ⟨by decide, by decide⟩ (by decide) (by intro g hg; simpa using hg) incnonce_fin rfl
       (by par_tac) (by
         intro i n' h
         rcases i with _ | i <;> simp at h
         subst h
         exact ⟨nm "sender", w, rfl, C8.2.1, C8.2.2.2⟩)
-      (fun g ty h => (C8.1.gl g ty h).1))) ?_
+      (fun g ty h => (C8.1.gl g ty h).1))⟩ ?_
+  · rw [show cbd (callD (nm "increment_nonce") [lv (nm "sender")]) = 1 + InitECandidate.Solver.Dst.bIN + 0 by
+      simp [callD, cbd, tbl_in]]
+    refine Inv.costP_callD (InitECandidate.Solver.Dst.in_cost (σ := σ)) fun s _ hpa vs hvs callee => ?_
+    obtain ⟨⟨D, Γ, p, hr, hD, hL⟩, hlk⟩ := hpa
+    rw [evs_cons (ev_lv_eq (hlk _ _ C8.2.1)) evs_nil] at hvs
+    cases hvs
+    have hre := ptRun_loc hr callee (s.clock - 1)
+    have hG := ptRun_G hre
+    have hp := ptRun_ptrs hre
+    have hb : BufOK guestC Γ p w.toNat 20 := fun a ⟨h1, h2, h3⟩ => (hL _ C8.2.2.2).1 a ⟨h1, h2, by omega⟩
+    exact ⟨Γ, p, hG, hp, Entry2.argsOK_sgB hb, Frames.reqOK_jrs Frames.incCaps_g hG (ptRun_jr hre)⟩
   unfold ptS33
   refine cw_decF (locIns_resIns hQT _) (C8.1.un _ (by decide)) ?_
   unfold ptS34
@@ -238,14 +253,27 @@ theorem cpt_c3D {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     (callOK_any csOK_nil (by simp) rfl u256sub_fin (fun s _ vs hvs => by rw [evs_length hvs]; rfl)
       (fun g ty h => (C8.1.gl g ty h).1)) (C8.1.un _ (by decide))) ?_
   unfold ptS36
-  refine cw_seqN (hc := regularCallCost (f := nm "set_account_balance")) (hn_callC tab_set_account_balance
+  refine cw_seqC ⟨?_, hn_callC tab_set_account_balance
     (callOK_lvbufs csOK_tbl_jr_sk ⟨by decide, by decide⟩ (by decide) (by intro g hg; simpa using hg) setbal_fin rfl
       (by par_tac) (by
         intro i n' h
         rcases i with _ | _ | i <;> simp at h
         subst h
         exact ⟨nm "sender", w, rfl, C8.2.1, C8.2.2.2⟩)
-      (fun g ty h => (C8.1.gl g ty h).1))) ?_
+      (fun g ty h => (C8.1.gl g ty h).1))⟩ ?_
+  · rw [show cbd (callD (nm "set_account_balance") [lv (nm "sender"), lv (nm "bal")]) =
+        1 + InitECandidate.Solver.Dst.bSAB + 0 by simp [callD, cbd, tbl_sab]]
+    refine Inv.costP_callD (InitECandidate.Solver.Dst.sab_cost (σ := σ)) fun s _ hpa vs hvs callee => ?_
+    obtain ⟨⟨D, Γ, p, hr, hD, hL⟩, hlk⟩ := hpa
+    obtain ⟨v1, v2, rfl, h1, _⟩ := evs2 hvs
+    have h1' : v1 = .val (.word w) := evI_lv (hlk _ _ C8.2.1) v1 h1
+    subst h1'
+    have hre := ptRun_loc hr callee (s.clock - 1)
+    have hG := ptRun_G hre
+    have hp := ptRun_ptrs hre
+    have hb : BufOK guestC Γ p w.toNat 20 := fun a ⟨h1, h2, h3⟩ => (hL _ C8.2.2.2).1 a ⟨h1, h2, by omega⟩
+    exact ⟨Γ, p, hG, hp, WaveHelpers.argsOK_2 ⟨w, rfl, hb⟩ trivial,
+      Frames.reqOK_jrs Wg.csok_ce.gl hG (ptRun_jr hre)⟩
   unfold ptS37
   refine cw_seqN hn_skip ?_
   exact hk C

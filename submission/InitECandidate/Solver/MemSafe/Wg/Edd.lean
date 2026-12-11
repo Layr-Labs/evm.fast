@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Wg.Code
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Pair.Izb
+import InitECandidate.Solver.Copy.Memeq
 import InitECandidate.Solver.Improvements.CompactCostReplay
 
 /-!
@@ -27,7 +28,7 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
 private def eddRows : TblState :=
-  ([(nm "is_zero_bytes", InitECandidate.Solver.Pair.izbPrice), (nm "memcpy", 137438953508),
+  ([(nm "is_zero_bytes", InitECandidate.Solver.Pair.izbPrice), (nm "memcpy", 9663676429),
     (nm "ld_be64", 1), (nm "heap_mark", 0), (nm "heap_release", 0)], [], [])
 
 private theorem eddRows_sound {σ : Type} : StateSound σ guestCtx eddRows :=
@@ -36,10 +37,10 @@ private theorem eddRows_sound {σ : Type} : StateSound σ guestCtx eddRows :=
     (CompactCostReplay.accepted (f := nm "heap_release") (B := 0) (by decide_cbv)))
     (CompactCostReplay.accepted (f := nm "heap_mark") (B := 0) (by decide_cbv)))
     (CompactCostReplay.accepted (f := nm "ld_be64") (B := 1) (by decide_cbv)))
-    (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)))
+    InitECandidate.Solver.CopyS.memcpy_costT)
     InitECandidate.Solver.Pair.izb_cost
 
-abbrev eddPrice : Nat := 1065151889725
+abbrev eddPrice : Nat := 426275504330
 
 theorem edd_cost {σ : Type} : CalleeCost σ guestCtx (nm "extract_deposit_data") eddPrice :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_extract_deposit_data) eddRows_sound
@@ -47,18 +48,18 @@ theorem edd_cost {σ : Type} : CalleeCost σ guestCtx (nm "extract_deposit_data"
     (by decide_cbv)
 
 private def g16Rows : TblState :=
-  ([(nm "extract_deposit_data", eddPrice), (nm "memeq", 137438953508), (nm "memcpy", 137438953508),
+  ([(nm "extract_deposit_data", eddPrice), (nm "memeq", 9663676429), (nm "memcpy", 9663676429),
     (nm "alloc", 2)], [], [])
 
 private theorem g16Rows_sound {σ : Type} : StateSound σ guestCtx g16Rows :=
   overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty
     (CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv)))
-    (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)))
-    (InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)))
+    InitECandidate.Solver.CopyS.memcpy_costT)
+    InitECandidate.Solver.CopyS.memeq_costT)
     edd_cost
 
 /-- One log of the inner loop of `process_general_purpose_requests` at the new price. -/
-theorem cost_g16E {σ : Type} : Cost σ guestCtx gprS16 1477468750256 :=
+theorem cost_g16E {σ : Type} : Cost σ guestCtx gprS16 455266533624 :=
   CompactCostReplay.program_cost g16Rows_sound (by decide_cbv)
 
 end InitECandidate.Solver.MemSafe.Wg

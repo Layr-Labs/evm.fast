@@ -134,9 +134,12 @@ theorem cw_decNew {E : PtE σ}
       (addF S (Fct.fbuf w N :: Fct.prop (w.toNat % 8 = 0 ∧ heapBase ≤ w.toNat ∧ w.toNat + N ≤ heapEnd) ::
         ZC.map (fun o => Fct.memw (w + BitVec.ofNat 64 o) 0)))) k (cbd k) QT)
     (hfc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn .one f [] k) (cbd (.decCall rn .one f [] k)) QT :=
-  cw_decCallW (E := E) hQT (hrule := fun _ _ hq hk' => hdecNew hq hf hfin hN8 hN0 hNb ZC hZ hGl hk') (hf := hfc) (hneR := hneR) (hk := hk)
+  cw_decCallW (E := E) hQT (hrule := fun _ _ hq hk' => hdecNew hq hf hfin hN8 hN0 hNb ZC hZ hGl hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hk := hk)
 
 theorem cw_decNewP {E : PtE σ}
     {En : Env}
@@ -161,9 +164,12 @@ theorem cw_decNewP {E : PtE σ}
         (ZC.map (fun o => Fct.memw (w + BitVec.ofNat 64 o) 0) ++
           PB.map (fun b => Fct.prop (b.1.toNat + b.2 ≤ w.toNat)))))) k (cbd k) QT)
     (hfc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn .one f [] k) (cbd (.decCall rn .one f [] k)) QT :=
-  cw_decCallW (E := E) hQT (hrule := fun _ _ hq hk' => hdecNewP hq hf hfin hN8 hN0 hNb ZC hZ hGl PB hPB hk') (hf := hfc) (hneR := hneR) (hk := hk)
+  cw_decCallW (E := E) hQT (hrule := fun _ _ hq hk' => hdecNewP hq hf hfin hN8 hN0 hNb ZC hZ hGl PB hPB hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hk := hk)
 
 theorem cw_decHtabNew {E : PtE σ}
     {En : Env}
@@ -200,9 +206,12 @@ theorem cw_decAny {E : PtE σ}
       CW' (PA E (En.set rn v) S) k (cbd k) QT)
     (hfc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
     (hszc : ∀ c : Flapjack.Pancake.PanLang.StructContextExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c sh ≤ 32 := by first | exact sz_one | exact sz_comb 2 (by norm_num) | exact sz_comb 3 (by norm_num) | exact sz_comb 4 (by norm_num) | exact sz_comb 5 (by norm_num))
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT :=
-  cw_decCallV (E := E) hQT (hrule := fun _ _ hq hk' => hdecAny hq hf hps hgw hfin hlen hGl hk') (hf := hfc) (hneR := hneR) (hsz := hszc) (hk := hk)
+  cw_decCallV (E := E) hQT (hrule := fun _ _ hq hk' => hdecAny hq hf hps hgw hfin hlen hGl hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hsz := hszc) (hk := hk)
 
 theorem cw_decNoNF {E : PtE σ}
     {En : Env}
@@ -221,9 +230,12 @@ theorem cw_decNoNF {E : PtE σ}
     (hk : ∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true → CW' (PA E (En.set rn v) S) k (cbd k) QT)
     (hfc : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
     (hszc : ∀ c : Flapjack.Pancake.PanLang.StructContextExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c sh ≤ 32 := by first | exact sz_one | exact sz_comb 2 (by norm_num) | exact sz_comb 3 (by norm_num) | exact sz_comb 4 (by norm_num) | exact sz_comb 5 (by norm_num))
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT :=
-  cw_decCallV (E := E) hQT (hrule := fun _ _ hq hk' => hdecNoNF hq hf h hk') (hf := hfc) (hneR := hneR) (hsz := hszc) (hk := hk)
+  cw_decCallV (E := E) hQT (hrule := fun _ _ hq hk' => hdecNoNF hq hf h hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hsz := hszc) (hk := hk)
 
 theorem cw_decAnyU {f : MlS}
     {sg : Sig}
@@ -247,9 +259,12 @@ theorem cw_decAnyU {f : MlS}
         | exact ⟨.val (.word 0), (shapeEqHOL_eq_true _ _).mpr (shapeOf_val _)⟩
         | exact ⟨wv [0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0], shEq_wv _ _ rfl⟩
         | exact ⟨wv [0, 0, 0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0, 0, 0], shEq_wv _ _ rfl⟩)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT :=
-  cw_decCallU (E := E) hQT hrn (hrule := fun _ _ hq hk' => hdecAnyU hq hf hps hgw hfin hlen hGl hrn hk') (hf := hfc) (hneR := hneR) (hsz := hszc) (hex := hexc) (hk := hk)
+  cw_decCallU (E := E) hQT hrn (hrule := fun _ _ hq hk' => hdecAnyU hq hf hps hgw hfin hlen hGl hrn hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hsz := hszc) (hex := hexc) (hk := hk)
 
 theorem cw_decNoNFU {f : MlS}
     {sg : Sig}
@@ -270,9 +285,12 @@ theorem cw_decNoNFU {f : MlS}
         | exact ⟨.val (.word 0), (shapeEqHOL_eq_true _ _).mpr (shapeOf_val _)⟩
         | exact ⟨wv [0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0], shEq_wv _ _ rfl⟩
         | exact ⟨wv [0, 0, 0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0, 0, 0], shEq_wv _ _ rfl⟩)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT :=
-  cw_decCallU (E := E) hQT hrn (hrule := fun _ _ hq hk' => hdecNoNFU hq hf h hrn hk') (hf := hfc) (hneR := hneR) (hsz := hszc) (hex := hexc) (hk := hk)
+  cw_decCallU (E := E) hQT hrn (hrule := fun _ _ hq hk' => hdecNoNFU hq hf h hrn hk') (hf := hfc) (hneR := hneR) (hneIN := hneIN) (hneSAB := hneSAB) (hneCE := hneCE) (hsz := hszc) (hex := hexc) (hk := hk)
 
 theorem cw_dec_min {rb eg : BitVec 64}
     {k : ProgHOL 64}

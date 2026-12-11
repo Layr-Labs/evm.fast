@@ -23,7 +23,7 @@ theorem hpc_23 : costS2 tbP hpS23 = some 184615014693121166425218 := by
   simp only [costS2]
   all_goals decide_cbv
 
-theorem hpc_22 : costS2 tbP hpS22 = some 6343323605321654219931601174929563 := by
+theorem hpc_22 : costS2 tbP hpS22 = some 396457725597987472367086750169350 := by
   rw [hpS22]
   simp only [costS2, hpc_23]
   all_goals decide_cbv
@@ -33,7 +33,7 @@ theorem hpc_32 : costS2 tbP hpS32 = some 5534023223487255020362 := by
   simp only [costS2]
   all_goals decide_cbv
 
-theorem hpc_31 : costS2 tbP hpS31 = some 190147590131264284093552487570851 := by
+theorem hpc_31 : costS2 tbP hpS31 = some 5942112201113611293292234802838 := by
   rw [hpS31]
   simp only [costS2, hpc_32]
   all_goals decide_cbv
@@ -78,152 +78,152 @@ theorem hpc_33 : costS2 tbP hpS33 = some 553863490823712086734281 := by
   simp only [costS2, hpc_34]
   all_goals decide_cbv
 
-theorem hpc_30 : costS2 tbP hpS30 = some 190147590685127774917264574305132 := by
+theorem hpc_30 : costS2 tbP hpS30 = some 5942112754977102117004321537119 := by
   rw [hpS30]
   simp only [costS2, hpc_31, hpc_33]
   all_goals decide_cbv
 
-theorem hpc_29 : costS2 tbP hpS29 = some 190147590685127774917264574305132 := by
+theorem hpc_29 : costS2 tbP hpS29 = some 5942112754977102117004321537119 := by
   rw [hpS29]
   simp only [costS2, hpc_30]
   all_goals decide_cbv
 
-theorem hpc_28 : costS2 tbP hpS28 = some 190147590685127774917264574305135 := by
+theorem hpc_28 : costS2 tbP hpS28 = some 5942112754977102117004321537122 := by
   rw [hpS28]
   simp only [costS2, hpc_29]
   all_goals decide_cbv
 
-theorem hpc_27 : costS2 tbP hpS27 = some 190147590685127774917264574305135 := by
+theorem hpc_27 : costS2 tbP hpS27 = some 5942112754977102117004321537122 := by
   rw [hpS27]
   simp only [costS2, hpc_28]
   all_goals decide_cbv
 
-theorem hpc_26 : costS2 tbP hpS26 = some 190147590685127774917264574305135 := by
+theorem hpc_26 : costS2 tbP hpS26 = some 5942112754977102117004321537122 := by
   rw [hpS26]
   simp only [costS2, hpc_27]
   all_goals decide_cbv
 
-theorem hpc_25 : costS2 tbP hpS25 = some 190147590685127774917264574305136 := by
+theorem hpc_25 : costS2 tbP hpS25 = some 5942112754977102117004321537123 := by
   rw [hpS25]
   simp only [costS2, hpc_26]
   all_goals decide_cbv
 
-theorem hpc_24 : costS2 tbP hpS24 = some 190147590869742789610110862823329 := by
+theorem hpc_24 : costS2 tbP hpS24 = some 5942112939592116809850610055316 := by
   rw [hpS24]
   simp only [costS2, hpc_25]
   all_goals decide_cbv
 
-theorem hpc_21 : costS2 tbP hpS21 = some 6533471196191397009541712037752892 := by
+theorem hpc_21 : costS2 tbP hpS21 = some 402399838537579589176937360224666 := by
   rw [hpS21]
   simp only [costS2, hpc_22, hpc_24]
   all_goals decide_cbv
 
-theorem hpc_20 : costS2 tbP hpS20 = some 6533471196191397009541712037752892 := by
+theorem hpc_20 : costS2 tbP hpS20 = some 402399838537579589176937360224666 := by
   rw [hpS20]
   simp only [costS2, hpc_21]
   all_goals decide_cbv
 
-theorem hpc_19 : costS2 tbP hpS19 = some 6533471196191397009541712037752895 := by
+theorem hpc_19 : costS2 tbP hpS19 = some 402399838537579589176937360224669 := by
   rw [hpS19]
   simp only [costS2, hpc_20]
   all_goals decide_cbv
 
-theorem hpc_18 : costS2 tbP hpS18 = some 6533471196191397009541712037752896 := by
+theorem hpc_18 : costS2 tbP hpS18 = some 402399838537579589176937360224670 := by
   rw [hpS18]
   simp only [costS2, hpc_19]
   all_goals decide_cbv
 
-theorem hpc_17 : costS2 tbP hpS17 = some 6533471196191397009541712037752896 := by
+theorem hpc_17 : costS2 tbP hpS17 = some 402399838537579589176937360224670 := by
   rw [hpS17]
   simp only [costS2, hpc_18]
   all_goals decide_cbv
 
-theorem hpc_16 : costS2 tbP hpS16 = some 6533471196191397009541712037752896 := by
+theorem hpc_16 : costS2 tbP hpS16 = some 402399838537579589176937360224670 := by
   rw [hpS16]
   simp only [costS2, hpc_17]
   all_goals decide_cbv
 
-theorem hpc_15 : costS2 tbP hpS15 = some 6533471196191397009541849476706405 := by
+theorem hpc_15 : costS2 tbP hpS15 = some 402399838537579589177074799178179 := by
   rw [hpS15]
   simp only [costS2, hpc_16]
   all_goals decide_cbv
 
-theorem hpc_14 : costS2 tbP hpS14 = some 6533471196191397009541986915659914 := by
+theorem hpc_14 : costS2 tbP hpS14 = some 402399838537579589177212238131688 := by
   rw [hpS14]
   simp only [costS2, hpc_15]
   all_goals decide_cbv
 
-theorem hpc_13 : costS2 tbP hpS13 = some 6533471196194164021153455665263081 := by
+theorem hpc_13 : costS2 tbP hpS13 = some 402399838540346600788680987734855 := by
   rw [hpS13]
   simp only [costS2, hpc_14]
   all_goals decide_cbv
 
-theorem hpc_12 : costS2 tbP hpS12 = some 6533471196194164021153730543170100 := by
+theorem hpc_12 : costS2 tbP hpS12 = some 402399838540346600788955865641874 := by
   rw [hpS12]
   simp only [costS2, hpc_13]
   all_goals decide_cbv
 
-theorem hpc_11 : costS2 tbP hpS11 = some 6533471196194164021154005421077119 := by
+theorem hpc_11 : costS2 tbP hpS11 = some 402399838540346600789230743548893 := by
   rw [hpS11]
   simp only [costS2, hpc_12]
   all_goals decide_cbv
 
-theorem hpc_10 : costS2 tbP hpS10 = some 6533471196194164021154280298984138 := by
+theorem hpc_10 : costS2 tbP hpS10 = some 402399838540346600789505621455912 := by
   rw [hpS10]
   simp only [costS2, hpc_11]
   all_goals decide_cbv
 
-theorem hpc_9 : costS2 tbP hpS9 = some 6533471196194164021154555176891157 := by
+theorem hpc_9 : costS2 tbP hpS9 = some 402399838540346600789780499362931 := by
   rw [hpS9]
   simp only [costS2, hpc_10]
   all_goals decide_cbv
 
-theorem hpc_8 : costS2 tbP hpS8 = some 6533471196194164021154692615844666 := by
+theorem hpc_8 : costS2 tbP hpS8 = some 402399838540346600789917938316440 := by
   rw [hpS8]
   simp only [costS2, hpc_9]
   all_goals decide_cbv
 
-theorem hpc_7 : costS2 tbP hpS7 = some 6533471196196931032766298804401337 := by
+theorem hpc_7 : costS2 tbP hpS7 = some 402399838543113612401524126873111 := by
   rw [hpS7]
   simp only [costS2, hpc_8]
   all_goals decide_cbv
 
-theorem hpc_6 : costS2 tbP hpS6 = some 6533471196196931032766436243354846 := by
+theorem hpc_6 : costS2 tbP hpS6 = some 402399838543113612401661565826620 := by
   rw [hpS6]
   simp only [costS2, hpc_7]
   all_goals decide_cbv
 
-theorem hpc_5 : costS2 tbP hpS5 = some 6533471196196931032766573682308355 := by
+theorem hpc_5 : costS2 tbP hpS5 = some 402399838543113612401799004780129 := by
   rw [hpS5]
   simp only [costS2, hpc_6]
   all_goals decide_cbv
 
-theorem hpc_4 : costS2 tbP hpS4 = some 6533471196199698044378179870865026 := by
+theorem hpc_4 : costS2 tbP hpS4 = some 402399838545880624013405193336800 := by
   rw [hpS4]
   simp only [costS2, hpc_5]
   all_goals decide_cbv
 
-theorem hpc_3 : costS2 tbP hpS3 = some 6533471196199698044378317309818535 := by
+theorem hpc_3 : costS2 tbP hpS3 = some 402399838545880624013542632290309 := by
   rw [hpS3]
   simp only [costS2, hpc_4]
   all_goals decide_cbv
 
-theorem hpc_2 : costS2 tbP hpS2 = some 6533471196199698044378317309818538 := by
+theorem hpc_2 : costS2 tbP hpS2 = some 402399838545880624013542632290312 := by
   rw [hpS2]
   simp only [costS2, hpc_3]
   all_goals decide_cbv
 
-theorem hpc_1 : costS2 tbP hpS1 = some 6533471196199698044378317309818539 := by
+theorem hpc_1 : costS2 tbP hpS1 = some 402399838545880624013542632290313 := by
   rw [hpS1]
   simp only [costS2, hpc_2]
   all_goals decide_cbv
 
-theorem hpc_0 : costS2 tbP hpS0 = some 6533471196199698044378317309818539 := by
+theorem hpc_0 : costS2 tbP hpS0 = some 402399838545880624013542632290313 := by
   rw [hpS0]
   simp only [costS2, hpc_1]
   all_goals decide_cbv
 
-abbrev hpPrice : Nat := 6533471196199698044378317309818539
+abbrev hpPrice : Nat := 402399838545880624013542632290313
 
 theorem hp_cost {σ : Type} : CalleeCost σ guestCtx (nm "htr_payload") hpPrice := by
   intro vs actual callee rs lookup

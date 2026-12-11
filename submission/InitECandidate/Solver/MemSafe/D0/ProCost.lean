@@ -33,7 +33,7 @@ variable {σ : Type}
 open AcceptedCostOverrideRules in
 /-- The prologue's unconditional callee prices (`BlsCompactFrame`'s table without `move_ether`). -/
 def prT : TblState :=
-  ([(nm "run_precompile", 1091991908932346401529049), (nm "precompile_index", 18446744073709551618),
+  ([(nm "run_precompile", 14056418985815950548529), (nm "precompile_index", 18446744073709551618),
     (nm "emit_transfer_log", 824633721090), (nm "memeq", 137438953508), (nm "u256_is_zero", 0), (nm "frame_exception", 2)], [], [])
 
 open AcceptedCostOverrideRules in
@@ -62,7 +62,7 @@ theorem meCaps_g : ∀ c ∈ Dst.meCaps, c.g ≠ anyG →
     (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
 
 def bXfer : Nat := max (1 + 0 + max ((1 + Dst.bME + 0) + 962072674600) 0) 0
-def bPro : Nat := 0 + (bXfer + 1092010355676420111080669)
+def bPro : Nat := 0 + (bXfer + 14074865729889660100149)
 
 section
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))

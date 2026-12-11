@@ -1,6 +1,6 @@
 import InitECandidate.Solver.CallLd.ReqList
 import InitECandidate.Solver.CallLd.FrameHit
-import InitECandidate.Solver.BalR.Remove
+import InitECandidate.Solver.BalR.RemoveK
 import InitECandidate.Solver.Band6.Loop
 import InitECandidate.Solver.AddrDec.Rule
 
@@ -9,7 +9,7 @@ import InitECandidate.Solver.AddrDec.Rule
 
 When `kind` holds `j < 5`, a completed iteration called `htr_j(…, roots + i·32)`, which returned, so it hit
 `roots + i·32` (`FrameHit.frame_spec`); the iteration keeps `roots` and `kind` and steps `i` by one, so
-`BalR.costP_while_addrI` bounds the loop by `2^35 + 8` iterations. Otherwise no conditional fires and an iteration
+`BalR.costP_while_addrIK` bounds the loop by `⌈(2^35 + 8) / 32⌉ + 1` iterations. Otherwise no conditional fires and an iteration
 costs only its counter step (`Band6.costP_while_inc_less`, `2^64 + 1` iterations).
 -/
 
@@ -102,15 +102,15 @@ theorem steps_i : Steps σ iN (stepFun true) rlLoop := stepsB_sound iN true rlLo
 
 def lc : ExpHOL 64 := .cmp .less (lv iN) (lv nN)
 
-def bHit : Nat := (2 ^ 35 + 9) * (bIter + 1)
+def bHit : Nat := ((2 ^ 35 + 8 + (32 - 1)) / 32 + 1) * (bIter + 1)
 
 theorem hit_while (o : Nat) (ho : o < 5) :
     Inv.CostP σ guestCtx (KP (kw o)) (.while lc rlLoop) bHit := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded
   have hsl : alignSlack 64 = 8 := by decide
   have hLs : L + alignSlack 64 ≤ 2 ^ 64 := by unfold addrStepMax at hL; omega
-  refine (BalR.costP_while_addrI (AddrDec.strideAddr rootsN iN 32) lo (L + alignSlack 64) 32
-    (by unfold addrStepMax at hL; omega) (fun s h => h) ((loop_costP _).pre fun _ _ h => h.1)
+  refine (BalR.costP_while_addrIK (AddrDec.strideAddr rootsN iN 32) lo (L + alignSlack 64) 32 32
+    (by decide) (by unfold addrStepMax at hL; omega) (fun s h => h) ((loop_costP _).pre fun _ _ h => h.1)
     (fun _ => rfl) ?_).mono ?_
   · intro t ht hI _ hcomp
     have hx : LoopExit (evaluateHOLFiniteState t rlLoop).1 := by
@@ -144,7 +144,7 @@ theorem miss_while (o : Option (ValueHOL 64)) (hne : ∀ j, j < 5 → o ≠ kw j
 theorem while_cost2 : Cost σ guestCtx (.while lc rlLoop) bHit := by
   have key : ∀ o, Inv.CostP σ guestCtx (KP o) (.while lc rlLoop) bHit := by
     intro o
-    have hb : (2 ^ 64 + 1) * (0 + 1) ≤ bHit := by unfold bHit bIter bCons; omega
+    have hb : (2 ^ 64 + 1) * (0 + 1) ≤ bHit := by decide +kernel
     by_cases e0 : o = kw 0
     · subst e0; exact hit_while 0 (by omega)
     by_cases e1 : o = kw 1
@@ -178,9 +178,9 @@ def st3 : TblState := overrideCost sszLit (nm "htr_request_list") rlPrice2
 
 theorem st3_sound : StateSound σ guestCtx st3 := overrideCost_sound sszLit_sound rl_cost2
 
-theorem rq_price2 : CompactCostReplay.price st3 rqBody = some 1901475902231456716420529279622291 := by decide_cbv
+theorem rq_price2 : CompactCostReplay.price st3 rqBody = some 59421123112941689717870265737051 := by decide_cbv
 
-theorem rq_cost2 : CalleeCost σ guestCtx (nm "htr_requests") 1901475902231456716420529279622291 := by
+theorem rq_cost2 : CalleeCost σ guestCtx (nm "htr_requests") 59421123112941689717870265737051 := by
   intro vs actual callee rs lookup
   obtain ⟨ps, h⟩ := InitECandidate.Solver.SourceCost.lookupCode_some lookup
   rw [guestCtx_code, code_htr_requests] at h

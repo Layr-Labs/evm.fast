@@ -1,14 +1,13 @@
 import InitECandidate.Solver.CallLd.Walk
 import InitECandidate.Solver.CallLd.FrameHit
-import InitECandidate.Solver.Bnm.Rule
+import InitECandidate.Solver.Bnm.StrideHit
 
 /-!
-# The walk `costS` with a frame-output loop rule
+# Stride-aware cost walk for payload hashing
 
-`costS2 tb p` is `costS tb p` with one more loop case: a loop whose body starts with
-`htr_withdrawal(a, base + i·w)` (then any tail), with `1 ≤ w ≤ 4096`, `i` stepped by one and `base` kept, costs
-`(2 ^ 35 + 9)·(costS2 body + 1)`: a completed iteration's call returned, so it hit its output `base + i·w`
-(`FrameHit.frame_spec`), and `Bnm.cost_while_hit` applies. Sound for every sound table (`costS2_sound`).
+`costS2 tb p` recognizes the existing strided call-argument loads and loops
+whose first call writes a withdrawal root. A completed iteration hits its
+mapped input or output slot. The bound divides the memory span by the stride.
 -/
 
 set_option autoImplicit false
@@ -28,6 +27,9 @@ def wdHit? : ProgHOL 64 → Option (MlS × MlS × BitVec 64)
       if f = nm "htr_withdrawal" then some (base, i, w) else none
   | _ => none
 
+private def strideBudget (width : BitVec 64) (bodyCost : Nat) : Nat :=
+  ((2 ^ 35 + 8 + (width.toNat - 1)) / width.toNat + 1) * (bodyCost + 1)
+
 def costS2 (tb : MlS → Option Nat) : ProgHOL 64 → Option Nat
   | .seq a b => (costS2 tb a).bind fun x => (costS2 tb b).map (x + ·)
   | .dec _ _ _ b => costS2 tb b
@@ -36,9 +38,15 @@ def costS2 (tb : MlS → Option Nat) : ProgHOL 64 → Option Nat
       match wdHit? body with
       | some (base, i, w) =>
           if 1 ≤ w.toNat ∧ w.toNat ≤ 4096 ∧ stepsB i true body = true ∧ keepsB base body = true then
-            (costS2 tb body).map fun b => (2 ^ 35 + 9) * (b + 1)
+            (costS2 tb body).map (strideBudget w)
           else costS tb (.while c body)
-      | none => costS tb (.while c body)
+      | none =>
+          match callLd? body with
+          | some (_, base, i, w, _, _) =>
+              if 1 ≤ w.toNat ∧ w.toNat ≤ 4096 ∧ stepsB i true body = true ∧ keepsB base body = true then
+                (costS2 tb body).map (strideBudget w)
+              else costS tb (.while c body)
+          | none => costS tb (.while c body)
   | p => costS tb p
 
 theorem wd_hits {a : ExpHOL 64} {base i : MlS} {w : BitVec 64} {tail : ProgHOL 64} :
@@ -113,9 +121,23 @@ theorem costS2_sound {tb : MlS → Option Nat} (htb : TblSound σ guestCtx tb) :
           obtain ⟨b, hb, rfl⟩ := h
           have hbody := costS2_sound htb body b hb
           obtain ⟨a, tail, rfl⟩ := wdHit?_eq hm
-          exact Bnm.cost_while_hit h1 h2 hbody wd_hits h3 h4
+          exact Bnm.cost_while_hitK h1 h2 hbody wd_hits h3 h4
         · exact costS_sound htb _ _ h
-      · exact costS_sound htb _ _ h
+      · split at h
+        · rename_i f base i w rest tail hm
+          split at h
+          · rename_i hcond
+            obtain ⟨h1, h2, h3, h4⟩ := hcond
+            simp only [Option.map_eq_some_iff] at h
+            obtain ⟨b, hb, rfl⟩ := h
+            have hbody := costS2_sound htb body b hb
+            rw [callLd?_eq hm] at hbody h3 h4 ⊢
+            refine Bnm.cost_while_hitK h1 h2 hbody (σ := σ) ?_ h3 h4
+            intro t ht hc
+            obtain ⟨r, n, hr, hn, hmem⟩ := cBody_hit hc
+            exact ⟨r, n, hr, hn, Or.inl (ht.2.1 ▸ hmem)⟩
+          · exact costS_sound htb _ _ h
+        · exact costS_sound htb _ _ h
   | .skip, B, h => costS_sound htb _ _ h
   | .assign _ _ _, B, h => costS_sound htb _ _ h
   | .primitive _ _ _, B, h => costS_sound htb _ _ h

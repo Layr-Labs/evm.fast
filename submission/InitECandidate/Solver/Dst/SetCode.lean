@@ -2,6 +2,8 @@ import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.MemSafe.Sc.Final
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Frames.FinCost
+import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.Tight.KeccakFast
 
 /-!
 # `set_code` under `G`
@@ -77,9 +79,9 @@ theorem t_fe_msc : findEnt scE tA3 (nm "modify_state_commit")
     ([lv (nm "addr"), lv (nm "a")].map (aev scE.C tA3 chkFuel)) =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
-def bScT : Nat := 1 + 617135823335240190965227 + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
+def bScT : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
 
-def bSC : Nat := 1 + 2 + (3154393236879211233690 + (1 + 9663676429 + (234075717926 + bScT)))
+def bSC : Nat := 1 + 2 + ((1 + InitECandidate.Solver.Tight.KeccakFast.bKeccakFast + 0) + (1 + 9663676429 + (234075717926 + bScT)))
 
 theorem sc_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC scCaps) (hsg : a.sg = scSig) (hcp : a.caps = scCaps)
@@ -99,7 +101,8 @@ theorem sc_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   intro Γ Θ
   -- keccak256(code, code_len, h)
   refine Inv.costP_seq (R := fun t => ∃ Γ Θ, IG a A1 Γ Θ t ∧ LenL t.locals)
-    (Inv.costP_of_cost (Walk.cost_guest_costAH23 (p := kcStmt) (by decide_cbv))) ?_ ?_
+    (Inv.costP_of_cost (cost_call (Bh := 0) InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
+      (by intro _ _ _ _ h; cases h))) ?_ ?_
   · intro s hs hp ht hr
     have H := Frames.hoare_of_hoareG (callx ha hE hT hsg' hcE fs_kc scE.sg.ret LenL Γ Θ) s hs hp ht
     rw [hr] at H
@@ -126,8 +129,7 @@ theorem sc_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   refine (?_ : Inv.CostP σ guestCtx (IG a tA0 Γ2 Θ2) scTail _) s hs hP hg
   unfold scTail bScT
   refine costP_dc_chk ha hE hT hsg' hcE t_fs_ga
-    (InitECandidate.Solver.Walk.hFind23_cost (f := nm "get_account") (B := 617135823335240190965227)
-      (by decide_cbv)) ?_ Γ2 Θ2
+    InitECandidate.Solver.Band3.GetAcctFast.get_account_cost ?_ Γ2 Θ2
   intro Γ Θ
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := tCp) tA2_eq
     (fun _ _ => Inv.costP_of_cost (price_cost (by decide_cbv))) ?_ Γ Θ

@@ -23,10 +23,10 @@ variable {σ : Type}
 
 structure Cr2Costs (σ : Type) (Bgc : Nat) : Prop where
   base : CrCosts σ Bgc
-  c2 : CalleeCost σ guestCtx (nm "compute_create2_contract_address") 6308786474170739327915
+  c2 : CalleeCost σ guestCtx (nm "compute_create2_contract_address") 130680795480
   u2b : CalleeCost σ guestCtx (nm "u256_to_be32") 20
 
-def bC2 (Bgc : Nat) : Nat := (1 + 6308786474170739327915 + 0) + bGcrC Bgc
+def bC2 (Bgc : Nat) : Nat := (1 + 130680795480 + 0) + bGcrC Bgc
 def bAl2 (Bgc : Nat) : Nat := 1 + 2 + bC2 Bgc
 def bS2 (Bgc : Nat) : Nat := 1 + 0 + bAl2 Bgc
 def bEm2 (Bgc : Nat) : Nat := (1 + 274877907021 + 0) + bS2 Bgc

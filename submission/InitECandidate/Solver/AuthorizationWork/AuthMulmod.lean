@@ -4,6 +4,7 @@ import InitECandidate.Solver.Divm.OpsReplay
 import InitECandidate.Solver.MemSafe.D0.SdCode
 import InitECandidate.Solver.Improvements.ThirdSourceAnalyzer
 import InitECandidate.Solver.TxAl.Replay
+import InitECandidate.Solver.Band3.GetAcctFast2
 
 /-!
 # The authorization loop body over the bounded-`u256_mulmod` table
@@ -41,21 +42,44 @@ theorem cost_costA_st {st : TblState} (hs : StateSound σ guestCtx st) {p : Prog
   exact costA_sound ht hef hefz' guestCtx_bounded (Arith.guestArithTbls guestCtx_code)
     (InitECandidate.Solver.Spec.p256Rule guestCtx_code) p B h
 
-/-- The transaction-replay table (walk table with the tight secp256k1 recovery), `recover_authority` replayed over it. -/
-def st : TblState := ThirdNamedCostReplay.replayNamed ["fn_mul", "recover_authority"]
-  (overrideCost (overrideCost InitECandidate.Solver.Walk.HChunk.hd23I (nm "secp256k1_recover") InitECandidate.Solver.TxAl.recP)
+/-- The transaction-replay table (walk table with the tight secp256k1 recovery + fast account reads),
+`recover_authority` replayed over it. -/
+def st : TblState := ThirdNamedCostReplay.replayNamed ["fn_mul", "recover_authority", "validate_authorization_checks"]
+  (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
+    InitECandidate.Solver.Walk.HChunk.hd23I
+    (nm "secp256k1_recover") InitECandidate.Solver.TxAl.recP)
     (nm "secp256k1_ecrecover") InitECandidate.Solver.TxAl.ecrP)
+    (nm "get_account_optional") InitECandidate.Solver.Band3.GetAcctFast.pGetAcctOpt)
+    (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct)
+    (nm "account_exists") InitECandidate.Solver.Band3.GetAcctFast.pAcctExists)
+    (nm "get_pre_state_account") InitECandidate.Solver.Band3.GetAcctFast2.pGetPreStateAcct)
+    (nm "get_code") InitECandidate.Solver.Band3.GetAcctFast2.pGetCode)
+    (nm "ext_code_of") InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf)
 
 theorem st_sound {σ : Type} : StateSound σ guestCtx st :=
-  ThirdNamedCostReplay.replayNamed_sound _ (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Walk.HChunk.hd23I_sound
-    InitECandidate.Solver.TxAl.rec_cost) InitECandidate.Solver.TxAl.ecr_cost)
+  ThirdNamedCostReplay.replayNamed_sound _
+    (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
+      (overrideCost_sound (overrideCost_sound (overrideCost_sound
+        InitECandidate.Solver.Walk.HChunk.hd23I_sound
+        InitECandidate.Solver.TxAl.rec_cost)
+        InitECandidate.Solver.TxAl.ecr_cost)
+        InitECandidate.Solver.Band3.GetAcctFast.get_account_optional_cost)
+        InitECandidate.Solver.Band3.GetAcctFast.get_account_cost)
+        InitECandidate.Solver.Band3.GetAcctFast.account_exists_cost)
+        InitECandidate.Solver.Band3.GetAcctFast2.get_pre_state_account_cost)
+        InitECandidate.Solver.Band3.GetAcctFast2.get_code_cost)
+        InitECandidate.Solver.Band3.GetAcctFast.ext_code_of_cost)
 
 def price : Option Nat := costA (fun f => st.1.lookup f) (fun f => st.2.1.contains f)
     (fun f => st.2.1.contains f || st.2.2.contains f) sdIter
 
-theorem iter_cost : Cost σ guestCtx sdIter 7368222229186511291911584382693 :=
-  cost_costA_st st_sound (by decide_cbv)
+#eval ("sdIter_price", price)
+#eval ("sdValid_price", costA (fun f => st.1.lookup f) (fun f => st.2.1.contains f)
+    (fun f => st.2.1.contains f || st.2.2.contains f) (.ite (.cmp .notEqual (lv (nm "cid_ok")) (cw 0)) sdValid .skip))
+#eval ("account_exists", st.1.lookup (nm "account_exists"))
+#eval ("get_pre_state_account", st.1.lookup (nm "get_pre_state_account"))
+#eval ("get_code", st.1.lookup (nm "get_code"))
 
 end AuthMulmod
 
-#print axioms AuthMulmod.iter_cost
+#print axioms AuthMulmod.st_sound

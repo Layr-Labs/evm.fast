@@ -15,7 +15,7 @@ open Flapjack Flapjack.Pancake.PanLang
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
 def tbN (g : MlS) : Option Nat :=
-  ((nm "htr_payload", hpPrice) :: (nm "htr_requests", 1901475902231456716420529279622291) :: sszLit.1).lookup g
+  ((nm "htr_payload", hpPrice) :: (nm "htr_requests", 59421123112941689717870265737051) :: sszLit.1).lookup g
 
 theorem tbN_sound {σ : Type} : TblSound σ guestCtx tbN := by
   intro g B hg
@@ -42,37 +42,37 @@ theorem nrc_6 : costS tbN nrS6 = some 2767011611056432742629 := by
   simp only [costS, nrc_7]
   all_goals decide_cbv
 
-theorem nrc_5 : costS tbN nrS5 = some 1901475902234223728031585712364921 := by
+theorem nrc_5 : costS tbN nrS5 = some 59421123115708701328926698479681 := by
   rw [nrS5]
   simp only [costS, nrc_6]
   all_goals decide_cbv
 
-theorem nrc_4 : costS tbN nrS4 = some 1901475902234223728031723151318430 := by
+theorem nrc_4 : costS tbN nrS4 = some 59421123115708701329064137433190 := by
   rw [nrS4]
   simp only [costS, nrc_5]
   all_goals decide_cbv
 
-theorem nrc_3 : costS tbN nrS3 = some 1901475902418838742724569439836623 := by
+theorem nrc_3 : costS tbN nrS3 = some 59421123300323716021910425951383 := by
   rw [nrS3]
   simp only [costS, nrc_4]
   all_goals decide_cbv
 
-theorem nrc_2 : costS tbN nrS2 = some 8434947098618536787102886749655163 := by
+theorem nrc_2 : costS tbN nrS2 = some 461820961846204340035453058241697 := by
   rw [nrS2]
   simp only [costS, nrc_3]
   all_goals decide_cbv
 
-theorem nrc_1 : costS tbN nrS1 = some 8434947098618536787102886749655166 := by
+theorem nrc_1 : costS tbN nrS1 = some 461820961846204340035453058241700 := by
   rw [nrS1]
   simp only [costS, nrc_2]
   all_goals decide_cbv
 
-theorem nrc_0 : costS tbN nrS0 = some 8434947098618536787102886749655167 := by
+theorem nrc_0 : costS tbN nrS0 = some 461820961846204340035453058241701 := by
   rw [nrS0]
   simp only [costS, nrc_1]
   all_goals decide_cbv
 
-abbrev nprPrice : Nat := 8434947098618536787102886749655167
+abbrev nprPrice : Nat := 461820961846204340035453058241701
 
 theorem npr_cost {σ : Type} : CalleeCost σ guestCtx (nm "htr_new_payload_request") nprPrice := by
   intro vs actual callee rs lookup

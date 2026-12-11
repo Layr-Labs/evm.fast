@@ -9,6 +9,8 @@ import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Wg.CostWd
+import InitECandidate.Solver.Dst.Inc
+import InitECandidate.Solver.Dst.Sab
 
 /-!
 # PtC: the cost kit, part 2 (the structural bound `cbd`)
@@ -31,7 +33,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 27330456671098690394802106014558
+def bPmc : Nat := 334944464960606108492705433121
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -41,6 +43,9 @@ def tbl (f : MlS) : Nat :=
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.blobPrice5
+      else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
+      else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
+      else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B

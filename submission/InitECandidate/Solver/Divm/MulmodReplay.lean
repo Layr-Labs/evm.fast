@@ -1,5 +1,5 @@
 import InitECandidate.Solver.Divm.Mulmod
-import InitECandidate.Solver.P256.Replay
+import InitECandidate.Solver.P256.Mul2
 
 /-!
 # Signature recovery and P-256 verification with the bounded `u256_mulmod`
@@ -20,21 +20,29 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
-def replayNames : List String := ["fn_mul", "secp256k1_recover", "secp256k1_ecrecover", "pre_ecrecover",
-  "p256_verify", "pre_p256verify", "op_mulmod", "recover_authority"]
+def replayNames : List String :=
+  ["p256_fp_inv", "p256_ec_double", "p256_ec_add_affine", "p256_ec_to_affine", "p256_on_curve",
+   "fn_mul", "secp256k1_recover", "secp256k1_ecrecover", "pre_ecrecover",
+   "p256_verify", "pre_p256verify", "op_mulmod", "recover_authority"]
 
 def state : TblState :=
   ThirdNamedCostReplay.replayNamed replayNames
-    (overrideCost (overrideCost InitECandidate.Solver.Tight.state (nm "p256_ec_mul2") InitECandidate.Solver.P256.m2Price)
+    (overrideCost (overrideCost (overrideCost (overrideCost InitECandidate.Solver.Tight.state
+      (nm "p256_fp_mul") InitECandidate.Solver.P256.fpMulPrice)
+      (nm "p256_fp_sqr") InitECandidate.Solver.P256.fpMulPrice)
+      (nm "p256_ec_mul2") InitECandidate.Solver.P256.m2Price)
       (nm "u256_mulmod") mmB)
 
 theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
   ThirdNamedCostReplay.replayNamed_sound replayNames
-    (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Tight.state_sound InitECandidate.Solver.P256.m2_cost)
+    (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Tight.state_sound
+      InitECandidate.Solver.P256.fp_mul_cost)
+      InitECandidate.Solver.P256.fp_sqr_cost)
+      InitECandidate.Solver.P256.m2_cost)
       mm_callee)
 
 abbrev ecrecP : Nat := 14056418985815950548528
-abbrev p256P : Nat := 1091991908932346401529048
+abbrev p256P : Nat := 5294215803133239167156
 abbrev mulmodOpP : Nat := 2600990914942802594978
 abbrev recAuthP : Nat := 17358386175147399241653
 

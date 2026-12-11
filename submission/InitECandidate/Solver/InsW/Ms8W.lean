@@ -4,6 +4,7 @@ import InitECandidate.Solver.InsW.InsNd
 import InitECandidate.Solver.KeyL.InsNode
 import InitECandidate.Solver.Keccak.Bloom
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Band2.DeleteNodeFast
 import InitECandidate.Solver.Band7.Ms8
 
 /-!
@@ -90,7 +91,7 @@ theorem mnk_cost_small : Inv.CalleeCostP σ guestCtx (nm "mpt_nibble_key") MnkPr
 /-- The insertion price under `NdShape`/`NdDisj`/`KeyNib` (`InsNd.priceD = 10,778,032,618,426`). -/
 abbrev priceW : Nat := priceD
 
-def msPriceW : Nat := 1 + bMnkSmall + (max (1 + Band2.dnB + 0) (1 + priceW + 0) + (0 + 0))
+def msPriceW : Nat := 1 + bMnkSmall + (max (1 + Band2.DeleteNodeFast.dnBFast + 0) (1 + priceW + 0) + (0 + 0))
 
 /-- `MsPre8` and a key of at most 32 bytes. -/
 def MsPre8K (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
@@ -169,7 +170,7 @@ theorem ms8_condCostW {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _)))
   · -- delete
-    refine Inv.costP_call (Bh := 0) Band2.mpt_delete_node_costP ?_ (by intro _ _ _ _ h; cases h)
+    refine Inv.costP_call (Bh := 0) Band2.DeleteNodeFast.mpt_delete_node_costP_fast ?_ (by intro _ _ _ _ h; cases h)
     rintro u _ ⟨hu, cw', hc, hc0⟩ vs2 hvs2 callee2
     have hl_root : u.locals.lookup (nm "root") = some (.val (.word (rd st.memory m))) := by
       rw [hu]; exact lk_set_self _ _ _

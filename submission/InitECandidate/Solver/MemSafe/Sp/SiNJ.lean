@@ -54,7 +54,7 @@ theorem hypSiCostNJ : CondCost σ guestCtx guestC (Eb.HR σ) (nm "state_init") (
       (hoare_post (hoare_si_store (k := 8) (by omega) (hev _ _ hB)) fun _ _ _ _ h _ => h.2) ?_
     refine Inv.costP_seq (R := SiJ db s) (Inv.costP_of_cost (cost_store _ _))
       (hoare_post (hoare_si_store (k := 16) (by omega) (hev _ _ hC)) fun _ _ _ _ h _ => h.2) ?_
-    refine Band.costP_decCall Band.dwtm_costP ?_ (funSpec_true _) ?_
+    refine Band.costP_decCall Wit.DecFast.dwtm_costP_fast ?_ (funSpec_true _) ?_
     · intro t _ ht vs' hvs' callee'
       obtain ⟨v1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs'
       obtain ⟨v2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1

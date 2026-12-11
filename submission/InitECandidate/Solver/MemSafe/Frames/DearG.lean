@@ -12,6 +12,7 @@ import InitECandidate.Solver.MemSafe.Cca.All
 import InitECandidate.Solver.MemSafe.Sc.EcoFinal
 import InitECandidate.Solver.MemSafe.FramesAsm
 import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.Tight.CreateFast
 
 /-! # The `start_child` handlers under `G`, for the guest
 
@@ -65,7 +66,7 @@ theorem crCosts_g : Ops7.CrCosts σ bGcrG where
   pc := Walk.hFind23_cost (by decide_cbv)
   ret0 := Walk.cost_guest_costAH23 (by decide_cbv)
   sw := Walk.hFind23_cost (by decide_cbv)
-  cca := (Walk.hFind23_cost (B := 3154393237001617801966) (by decide_cbv)).mono' (by decide)
+  cca := Tight.CreateFast.cca_cost_fast
   al := Walk.hFind23_cost (by decide_cbv)
   ga := Band3.GetAcctFast.get_account_cost
   em := (Walk.hFind23_cost (B := 19327352863) (by decide_cbv)).mono' (by decide)
@@ -78,7 +79,7 @@ theorem crCosts_g : Ops7.CrCosts σ bGcrG where
 
 theorem cr2Costs_g : Ops7.Cr2Costs σ bGcrG where
   base := crCosts_g
-  c2 := (Walk.hFind23_cost (B := 6308786473787413496678) (by decide_cbv)).mono' (by decide)
+  c2 := Tight.CreateFast.c2_cost_fast
   u2b := Walk.hFind23_cost (by decide_cbv)
 
 theorem callHyps_g : Calls.CallHyps σ := Calls.callHyps_of_eco Sc.ecoHyp_proved

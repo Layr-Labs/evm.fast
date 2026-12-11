@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Pair.PcCost3
+import InitECandidate.Solver.Pair.SubmulFast
 import InitECandidate.Solver.KeyF.T11
 
 /-!
@@ -45,7 +46,7 @@ private theorem fq12Mul_fast : Cost σ guestCtx (fstS pcS51) (1 + 35007 + 0) := 
   exact cost_call (Bh := 0) hmul (by intro _ _ _ _ h; cases h)
 
 abbrev c474 : Nat :=
-  max ((1 + invPrice + 0) + ((1 + 35007 + 0) +
+  max ((1 + invPriceFast + 0) + ((1 + 35007 + 0) +
     ((1 + 215399887 + 0) + (73786976294838206469 + (0 + 73786976294838206469))))) 0 + 1
 
 theorem cost474 : Cost σ guestCtx pcS47 c474 := by
@@ -57,10 +58,10 @@ theorem cost474 : Cost σ guestCtx pcS47 c474 := by
       (73786976294838206469 + (0 + 73786976294838206469)))) := by
     rw [show pcS51 = .seq (fstS pcS51) pcS52 from rfl]
     exact cost_seq fq12Mul_fast h52
-  have h50 : Cost σ guestCtx pcS50 ((1 + invPrice + 0) + ((1 + 35007 + 0) +
+  have h50 : Cost σ guestCtx pcS50 ((1 + invPriceFast + 0) + ((1 + 35007 + 0) +
       ((1 + 215399887 + 0) + (73786976294838206469 + (0 + 73786976294838206469))))) := by
     rw [show pcS50 = .seq (fstS pcS50) pcS51 from rfl]
-    exact cost_seq (cost_call (Bh := 0) inv_cost (by intro _ _ _ _ h; cases h)) h51
+    exact cost_seq (cost_call (Bh := 0) inv_cost_fast (by intro _ _ _ _ h; cases h)) h51
   have h49 := iteE (σ := σ) (p := pcS49) ⟨_, rfl⟩
     (fun _ => cost_ite h50 (CallLd.costS_sound tbC_sound _ _ lskip))
   exact cost_dec (cost_seq h49 (CallLd.costS_sound tbC_sound _ _ l55))

@@ -36,7 +36,7 @@ def cCrh : Nat := InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB
 def cBbl : Nat := InitECandidate.Solver.MemSafe.BalCost.Main.mainBound
 def cBalInit : Nat := 42
 def cSft : Nat := 107
-def cDecTx : Nat := 7009215101083834442914760095
+def cDecTx : Nat := 2402867720338262970358133
 
 theorem cc_cAlloc : CalleeCost σ guestCtx (nm "alloc") cAlloc := Wire.calleeCost_guest (by rfl)
 theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero :=

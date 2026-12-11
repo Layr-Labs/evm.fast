@@ -70,26 +70,52 @@ theorem bufOK_of_fresh {Γ' : Gam} {p p' : Ptrs} {o : BitVec 64} {n : Nat} (hord
 
 def n96 : Nat := 1 * (BitVec.ofNat 64 96).toNat + 0
 
-/-- After `alloc(96)`: `FoPre`, the `out` block `BufOK`, the `msg` / `out` locals. -/
-def JO (M : Nat) (msg o : BitVec 64) (s : State σ) : Prop :=
+/-- `PmPre M` strengthened with the conditional create-target fact: if `msg[24] == 0`, `Ptx.TgtB` holds. -/
+def PmPreC (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
+  ∃ msg, vs = [.val (.word msg)] ∧ FoPre M msg Γ s ∧
+    (fld s.memory msg 24 = 0 → Ptx.TgtB Γ s.memory msg)
+
+/-- `FL` with the conditional create-target fact. -/
+def FLC (M : Nat) (msg : BitVec 64) (s : State σ) : Prop :=
   (∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ FoPre M msg Γ s ∧
+    (fld s.memory msg 24 = 0 → Ptx.TgtB Γ s.memory msg)) ∧
+  s.locals.lookup (nm "msg") = some (.val (.word msg))
+
+/-- After `alloc(96)`: `FoPre`, conditional create-target, the `out` block `BufOK`, the `msg` / `out` locals. -/
+def JOC (M : Nat) (msg o : BitVec 64) (s : State σ) : Prop :=
+  (∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ FoPre M msg Γ s ∧
+    (fld s.memory msg 24 = 0 → Ptx.TgtB Γ s.memory msg) ∧
     BufOK guestC Γ p o.toNat n96) ∧
   s.locals.lookup (nm "msg") = some (.val (.word msg)) ∧
   s.locals.lookup (nm "out") = some (.val (.word o))
 
-/-- The precondition of a call `process_message(msg)` / `process_create_message(msg)`. -/
+/-- The precondition of a call `process_message(msg)`. -/
 def PreP (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
     ArgsOK guestC Γ p (sg1 []).params vs ∧ PmPre M vs s Γ
 
-theorem preP_of_fl {M : Nat} {msg : BitVec 64} {s : State σ} (hP : FL M msg s) (callee : Locs)
+/-- The precondition of a call `process_create_message(msg)`. -/
+def PrePT (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
+  ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
+    ArgsOK guestC Γ p (sg1 []).params vs ∧ PmPreT M vs s Γ
+
+theorem preP_of_flc {M : Nat} {msg : BitVec 64} {s : State σ} (hP : FLC M msg s) (callee : Locs)
     {vs : List (ValueHOL 64)} (hvs : evs s [lv (nm "msg")] = some vs) :
     PreP M vs (callEntryStateHOLFinite s callee) := by
-  obtain ⟨⟨Γ, p, hG, hp, hfo⟩, hl⟩ := hP
+  obtain ⟨⟨Γ, p, hG, hp, hfo, -⟩, hl⟩ := hP
   rw [evs_cons (ev_lv_eq hl) evs_nil] at hvs
   cases hvs
   exact ⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG,
     (ptrsOf_congr rfl).trans hp, argsOK_any (by simp [sg1]) rfl, msg, rfl, hfo⟩
+
+theorem prePT_of_flt {M : Nat} {msg : BitVec 64} {s : State σ} (hP : FLT M msg s) (callee : Locs)
+    {vs : List (ValueHOL 64)} (hvs : evs s [lv (nm "msg")] = some vs) :
+    PrePT M vs (callEntryStateHOLFinite s callee) := by
+  obtain ⟨⟨Γ, p, hG, hp, hfo, htg⟩, hl⟩ := hP
+  rw [evs_cons (ev_lv_eq hl) evs_nil] at hvs
+  cases hvs
+  exact ⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG,
+    (ptrsOf_congr rfl).trans hp, argsOK_any (by simp [sg1]) rfl, msg, rfl, hfo, htg⟩
 
 def pmcB (M Bop : Nat) : Nat :=
   (1 + bALLOC) + (1 + bMZ) + (1 + CompactEntryCosts.bDEP) + 2 + pcmB M Bop
@@ -128,42 +154,45 @@ theorem argsOK_mz {Γ : Gam} {p : Ptrs} {o : BitVec 64} (hb : BufOK guestC Γ p 
 section main
 variable (M : Nat) (msg : BitVec 64)
 
-/-- `memzero(out, 96)` keeps `FoPre`. -/
+/-- `memzero(out, 96)` keeps `FLC`. -/
 theorem hoare_mz :
-    Hoare σ guestCtx (fun t => ∃ o, JO M msg o t) (callD (nm "memzero") [lv (nm "out"), cw 96])
-      (fun r t => r = none → FL M msg t) := by
+    Hoare σ guestCtx (fun t => ∃ o, JOC M msg o t) (callD (nm "memzero") [lv (nm "out"), cw 96])
+      (fun r t => r = none → FLC M msg t) := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   refine hoare_callD (sumSpecA_relX mz_R) ?_
   intro s hs ⟨o, hP⟩ vs hvs callee v st hR hst _
-  obtain ⟨⟨Γ, p, hG, hp, hfo, hb⟩, hl1, hl2⟩ := hP
+  obtain ⟨⟨Γ, p, hG, hp, hfo, htc, hb⟩, hl1, hl2⟩ := hP
   rw [evs_cons (ev_lv_eq hl2) (evs_cons (ev_cw s 96) evs_nil)] at hvs
   cases hvs
   have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee) :=
     (G_locFree hH s _ _).mpr hG
   have hpe : ptrsOf (callEntryStateHOLFinite s callee) = some p := (ptrsOf_congr rfl).trans hp
-  have hJ : JrNZ (callEntryStateHOLFinite s callee) := jrNZ_congr (s := s) rfl hfo.2.2.2.2.1
   obtain ⟨Γ', p', hc, hG', hp', hfo', hrun⟩ := fi_rel (M := M) (msg := msg) hR hGe hpe hfo
     (argsOK_mz hb) (by simp [Helpers.sigMemzero]) (by simp [Helpers.sigMemzero])
     (fun c hc => absurd hc (by simp))
     (fun a h => absurd h.2 (by rintro ⟨c, hc, -⟩; exact absurd hc (by simp)))
-  exact ⟨⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp', hfo'⟩,
-    hl1⟩
+  have h24 : fld st.memory msg 24 = fld s.memory msg 24 :=
+    Ptx.fld24_keep hfo.1.1 (protKeep_nst_of_sumCore hGe (argsOK_mz hb) hc)
+  have htc' : fld st.memory msg 24 = 0 → Ptx.TgtB Γ' st.memory msg := fun h0 =>
+    tgtB_step hGe hpe (htc (h24.symm.trans h0)) (keepH_of_runT hrun) (bkeep_of_runT hrun) hp'
+  exact ⟨⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp',
+    hfo', htc'⟩, hl1⟩
 
 /-- The bodies of `pmcStoresDep` never complete normally (they end in `return`). -/
 theorem storesDep_nn (s : State σ) : (evaluateHOLFiniteState s pmcStoresDep).1 ≠ none := by
   unfold pmcStoresDep
   repeat' (first | exact eval_return_nn _ s | refine eval_seq_nn (fun s => ?_) s)
 
-/-- `account_deployable(msg[32])` as a `decCall`: keeps `FL`. -/
+/-- `account_deployable(msg[32])` as a `decCall`: keeps `FLT`. -/
 theorem fl_dep {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : ValueHOL 64}
-    {st : State σ} (hs : FL M msg s)
+    {st : State σ} (hs : FLT M msg s)
     (hvs : evs s [ldW (nm "msg") 32] = some vs)
     (hR : SumRelX guestC (Hooks.guestHooksR (σ := σ)) sgB20 (fun _ s _ => JrNZ s)
       (fun _ _ Γ a => ProtCell guestC Γ a ∧ StCell guestSt Γ a) (fun _ s _ _ t _ => FpQ s t)
       vs (callEntryStateHOLFinite s callee) (.returned v) st) :
-    FL M msg (setVarHOLFinite (nm "dep") v { st with locals := s.locals }) := by
+    FLT M msg (setVarHOLFinite (nm "dep") v { st with locals := s.locals }) := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
-  obtain ⟨⟨Γ, p, hG, hp, hfo⟩, hl⟩ := hs
+  obtain ⟨⟨Γ, p, hG, hp, hfo, htg⟩, hl⟩ := hs
   obtain ⟨w, vs', rfl, hw, hvs'⟩ := evs_cons_inv hvs
   obtain rfl := evs_zero hvs'
   have hw' := ev_lLoad_eq (x := "msg") (k := 32) hl hw
@@ -175,19 +204,21 @@ theorem fl_dep {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : Val
   obtain ⟨Γ', p', hc, hG', hp', hfo', hrun⟩ := fi_rel (M := M) (msg := msg) hR hGe hpe hfo
     (argsOK_b20 (hfo.1.2 p hp 32 (by simp [msgXOffs]))) (by simp [sgB20]) (by simp [sgB20])
     hJ (fun a h => h)
-  exact ⟨⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp', hfo'⟩,
-    by rw [lk_set_ne _ _ (by decide)]; exact hl⟩
+  have htg' : Ptx.TgtB Γ' st.memory msg :=
+    tgtB_step hGe hpe htg (keepH_of_runT hrun) (bkeep_of_runT hrun) hp'
+  exact ⟨⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp',
+    hfo', htg'⟩, by rw [lk_set_ne _ _ (by decide)]; exact hl⟩
 
-/-- `alloc(96)` as a `decCall`: gives `JO`. -/
+/-- `alloc(96)` as a `decCall`: gives `JOC`. -/
 theorem jo_alloc {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : ValueHOL 64}
-    {st : State σ} (hs : FL M msg s) (hvs : evs s [cw 96] = some vs)
+    {st : State σ} (hs : FLC M msg s) (hvs : evs s [cw 96] = some vs)
     (hR : SumRelX guestC (Hooks.guestHooksR (σ := σ)) ⟨[.any], [.freshArg 0 1 0], [], false⟩
       (fun _ s Γ => ReqOK [] s Γ) (fun _ s Γ a => ProtCell guestC Γ a ∧ CapPW [] s Γ a)
       (fun _ _ _ _ _ _ => True) vs (callEntryStateHOLFinite s callee) (.returned v) st)
     (hsh : shapeEqHOL (shapeOfHOLExact v) ShapeHOL.one = true) :
-    ∃ o, JO M msg o (setVarHOLFinite (nm "out") v { st with locals := s.locals }) := by
+    ∃ o, JOC M msg o (setVarHOLFinite (nm "out") v { st with locals := s.locals }) := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
-  obtain ⟨⟨Γ, p, hG, hp, hfo⟩, hl⟩ := hs
+  obtain ⟨⟨Γ, p, hG, hp, hfo, htc⟩, hl⟩ := hs
   obtain ⟨o, rfl⟩ := val_of_shapeEq_one' hsh
   rw [evs_cons (ev_cw s 96) evs_nil] at hvs
   cases hvs
@@ -197,6 +228,10 @@ theorem jo_alloc {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : V
   obtain ⟨Γ', p', hc, hG', hp', hfo', hrun⟩ := fi_rel (M := M) (msg := msg) hR hGe hpe hfo
     (argsOK_any (by simp) rfl) (by simp) (by simp) (fun c hc => absurd hc (by simp))
     (fun a h => absurd h.2 (by rintro ⟨c, hc, -⟩; exact absurd hc (by simp)))
+  have h24 : fld st.memory msg 24 = fld s.memory msg 24 :=
+    Ptx.fld24_keep hfo.1.1 (protKeep_nst_of_sumCore hGe (argsOK_any (by simp) rfl) hc)
+  have htc' : fld st.memory msg 24 = 0 → Ptx.TgtB Γ' st.memory msg := fun h0 =>
+    tgtB_step hGe hpe (htc (h24.symm.trans h0)) (keepH_of_runT hrun) (bkeep_of_runT hrun) hp'
   have hret := hc.2.2.2.2.2.2.2.2.2 _ rfl 0 (RT.freshArg 0 1 0) o rfl (by simp [flattenHOL])
   obtain ⟨x, hx, hfb⟩ := hret
   simp only [argW, InitECandidate.Solver.MemSafe.wordOf, List.getElem?_cons_zero, Option.some.injEq] at hx
@@ -208,65 +243,67 @@ theorem jo_alloc {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : V
     obtain ⟨q', hq', hord', -⟩ := hG'
     rwa [Option.some.inj (hq'.symm.trans hp')] at hord'
   refine ⟨o, ⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp',
-    hfo', bufOK_of_fresh hord hord' hc.2.2.1 hfb⟩, ?_, lk_set_self _ _ _⟩
+    hfo', htc', bufOK_of_fresh hord hord' hc.2.2.1 hfb⟩, ?_, lk_set_self _ _ _⟩
   rw [lk_set_ne _ _ (by decide)]; exact hl
 
 theorem pmc_create (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (FL M msg) pmcCreate
+    Inv.CostP σ guestCtx (FLT M msg) pmcCreate
       (1 + CompactEntryCosts.bDEP + (max 0 0 + (1 + pcmB M Bop + 0))) := by
   have hpcm := pcm_condCost hF hD0 hM hop
-  refine costP_decCallA (P := FL M msg) (P' := FL M msg) (PreC := fun _ _ => True)
+  refine costP_decCallA (P := FLT M msg) (P' := FLT M msg) (PreC := fun _ _ => True)
     (Inv.calleeCostP_of_calleeCost CompactEntryCosts.cc_dep) (fun _ _ _ _ _ _ => trivial)
     (sumSpecA_relX stSum_dep) (fun s callee vs v st hs hvs hR _ => fl_dep M msg hs hvs hR) ?_
-  refine Inv.costP_seq (R := FL M msg)
+  refine Inv.costP_seq (R := FLT M msg)
     (Inv.costP_of_cost (cost_ite cost_stores_dep cost_skip)) ?_ ?_
   · exact hoare_ite (fun s _ _ _ hr => absurd hr (storesDep_nn s))
       (hoare_skip fun s _ h _ => h.1)
   · exact Inv.costP_call (info := some (some (VarKind.local, nm "frame"), none))
-      (f := nm "process_create_message") (args := [lv (nm "msg")]) (Pre := PreP M) hpcm
-      (fun s hs hP vs hvs callee => preP_of_fl hP callee hvs)
+      (f := nm "process_create_message") (args := [lv (nm "msg")]) (Pre := PrePT M) hpcm
+      (fun s hs hP vs hvs callee => prePT_of_flt hP callee hvs)
       (fun r hid hv hp h => by simp at h)
 
 theorem pmc_pm (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (FL M msg)
+    Inv.CostP σ guestCtx (FLC M msg)
       (.call (some (some (VarKind.local, nm "frame"), none)) (nm "process_message") [lv (nm "msg")])
       (1 + AuthorizationBothEntry.pmB M Bop + 0) :=
   Inv.costP_call (Pre := PreP M) (AuthorizationBothEntry.pm_condCost hF hD0 hM hop)
-    (fun s hs hP vs hvs callee => preP_of_fl hP callee hvs)
+    (fun s hs hP vs hvs callee => preP_of_flc hP callee hvs)
     (fun r hid hv hp h => by simp at h)
 
 theorem pmc_call (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (FL M msg) pmcCall (pbCall M Bop) := by
+    Inv.CostP σ guestCtx (FLC M msg) pmcCall (pbCall M Bop) := by
   unfold pmcCall pbCall
-  exact Inv.costP_ite ((pmc_create M msg hF hD0 hM hop).pre fun s _ h => h.1)
+  refine Inv.costP_ite ((pmc_create M msg hF hD0 hM hop).pre fun s _ h => ?_)
     ((pmc_pm M msg hF hD0 hM hop).pre fun s _ h => h.1)
+  obtain ⟨⟨⟨Γ, p, hG, hp, hfo, htc⟩, hl⟩, hcond⟩ := h
+  exact ⟨⟨Γ, p, hG, hp, hfo, htc (Ptx.cond24 hl hcond)⟩, hl⟩
 
 theorem pmc_frame (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (FL M msg) (.dec (nm "frame") .one (cw 0) (.seq pmcCall pmcTail))
+    Inv.CostP σ guestCtx (FLC M msg) (.dec (nm "frame") .one (cw 0) (.seq pmcCall pmcTail))
       (pbFr M Bop) := by
   refine Inv.costP_dec fun s hs hP v hv hsh => ?_
   refine (Inv.costP_seq (R := fun _ => True) (pmc_call M msg hF hD0 hM hop)
     (fun s _ _ _ _ => trivial) (Inv.costP_of_cost cost_tail)).pre fun t _ ht => ?_
   subst ht
-  obtain ⟨⟨Γ, p, hG, hp, hfo⟩, hl⟩ := hP
+  obtain ⟨⟨Γ, p, hG, hp, hfo, htc⟩, hl⟩ := hP
   exact ⟨⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ s.clock).mpr hG,
-    (ptrsOf_congr rfl).trans hp, hfo⟩, by rw [lk_set_ne _ _ (by decide)]; exact hl⟩
+    (ptrsOf_congr rfl).trans hp, hfo, htc⟩, by rw [lk_set_ne _ _ (by decide)]; exact hl⟩
 
 theorem pmc_mz (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (fun t => ∃ o, JO M msg o t)
+    Inv.CostP σ guestCtx (fun t => ∃ o, JOC M msg o t)
       (.seq (callD (nm "memzero") [lv (nm "out"), cw 96])
         (.dec (nm "frame") .one (cw 0) (.seq pmcCall pmcTail))) (pbMz M Bop) :=
-  Inv.costP_seq (R := FL M msg)
+  Inv.costP_seq (R := FLC M msg)
     (Inv.costP_callD (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cc_mz)
       (fun _ _ _ _ _ _ => trivial))
     (hoare_mz M msg) (pmc_frame M msg hF hD0 hM hop)
@@ -274,30 +311,30 @@ theorem pmc_mz (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
 theorem pmc_body (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
-    Inv.CostP σ guestCtx (FL M msg) pmcBody (pb0 M Bop) := by
+    Inv.CostP σ guestCtx (FLC M msg) pmcBody (pb0 M Bop) := by
   unfold pmcBody
   refine costP_skip_seq ?_
-  exact costP_decCallA (P := FL M msg) (P' := fun t => ∃ o, JO M msg o t)
+  exact costP_decCallA (P := FLC M msg) (P' := fun t => ∃ o, JOC M msg o t)
     (PreC := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cc_alloc) (fun _ _ _ _ _ _ => trivial)
     (sumSpecA_relX alloc_R) (fun s callee vs v st hs hvs hR hsh => jo_alloc M msg hs hvs hR hsh)
     (pmc_mz M msg hF hD0 hM hop)
 
 end main
 
-/-- **`process_message_call`'s conditional cost** (band item #26). Same hypotheses and
-precondition as `Entry.pm_condCost`. -/
+/-- **`process_message_call`'s conditional cost** (band item #26), under `PmPreC` so the create
+branch prices `create_finish` conditionally. -/
 theorem pmc_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M < 2 ^ 64)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message_call")
-      (sg1 []) (PmPre M) (pmcB M Bop) := by
+      (sg1 []) (PmPreC M) (pmcB M Bop) := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, rfl, -, hlk⟩ := lookupCode_one code_pmc hl
-  rintro s hs ⟨hloc, Γ, p, hG, hp, hargs, msg, hvs, hfo⟩ hg
+  rintro s hs ⟨hloc, Γ, p, hG, hp, hargs, msg, hvs, hfo, htc⟩ hg
   obtain rfl : A = .val (.word msg) := List.head_eq_of_cons_eq hvs
   refine (Inv.CostP.mono (pmc_body M msg hF hD0 hM hop) ?_) s hs
-    ⟨⟨Γ, p, hG, hp, hfo⟩, by rw [hloc]; exact hlk⟩ hg
+    ⟨⟨Γ, p, hG, hp, hfo, htc⟩, by rw [hloc]; exact hlk⟩ hg
   unfold pb0 pbAl pbMz pbFr pbCall pmcB pcmB CompactEntryCosts.bDEP bMZ bALLOC
   omega
 

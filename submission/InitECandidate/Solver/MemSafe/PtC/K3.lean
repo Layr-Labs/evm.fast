@@ -68,10 +68,46 @@ theorem cw_seqC {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) �
     CW' P (.seq a b) (cbd (.seq a b)) Q :=
   Eb.cw_seq ha hb
 
+theorem tbl_in : tbl (nm "increment_nonce") = InitECandidate.Solver.Dst.bIN := by
+  have h : (Shards.finalState.1.lookup (nm "increment_nonce")).isSome = true := by decide_cbv
+  obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h
+  have h1 : nm "increment_nonce" ≠ nm "encode_receipt" := by decide
+  have h2 : nm "increment_nonce" ≠ nm "recover_sender_with_chain_id" := by decide
+  have h3 : nm "increment_nonce" ≠ nm "encode_transaction" := by decide
+  have h4 : nm "increment_nonce" ≠ nm "check_transaction" := by decide
+  have h5 : nm "increment_nonce" ≠ nm "calculate_blob_gas_price" := by decide
+  simp [tbl, hB, h1, h2, h3, h4, h5]
+
+theorem tbl_sab : tbl (nm "set_account_balance") = InitECandidate.Solver.Dst.bSAB := by
+  have h : (Shards.finalState.1.lookup (nm "set_account_balance")).isSome = true := by decide_cbv
+  obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h
+  have h1 : nm "set_account_balance" ≠ nm "encode_receipt" := by decide
+  have h2 : nm "set_account_balance" ≠ nm "recover_sender_with_chain_id" := by decide
+  have h3 : nm "set_account_balance" ≠ nm "encode_transaction" := by decide
+  have h4 : nm "set_account_balance" ≠ nm "check_transaction" := by decide
+  have h5 : nm "set_account_balance" ≠ nm "calculate_blob_gas_price" := by decide
+  have h6 : nm "set_account_balance" ≠ nm "increment_nonce" := by decide
+  simp [tbl, hB, h1, h2, h3, h4, h5, h6]
+
+theorem tbl_ce : tbl (nm "create_ether") = InitECandidate.Solver.Dst.bCE := by
+  have h : (Shards.finalState.1.lookup (nm "create_ether")).isSome = true := by decide_cbv
+  obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h
+  have h1 : nm "create_ether" ≠ nm "encode_receipt" := by decide
+  have h2 : nm "create_ether" ≠ nm "recover_sender_with_chain_id" := by decide
+  have h3 : nm "create_ether" ≠ nm "encode_transaction" := by decide
+  have h4 : nm "create_ether" ≠ nm "check_transaction" := by decide
+  have h5 : nm "create_ether" ≠ nm "calculate_blob_gas_price" := by decide
+  have h6 : nm "create_ether" ≠ nm "increment_nonce" := by decide
+  have h7 : nm "create_ether" ≠ nm "set_account_balance" := by decide
+  simp [tbl, hB, h1, h2, h3, h4, h5, h6, h7]
+
 /-- A table callee. -/
 theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Prop}
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     Inv.CalleeCostP σ guestCtx f PreC (tbl f) := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hf
   by_cases h : f = nm "encode_receipt"
@@ -104,18 +140,21 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
       (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.blob_cost (σ := σ)))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost hh)
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
 
 /-- A table callee (plain cost). -/
 theorem calleeCost_tbl {f : MlS}
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CalleeCost σ guestCtx f (tbl f) := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hf
   by_cases h : f = nm "encode_receipt"
@@ -148,11 +187,11 @@ theorem calleeCost_tbl {f : MlS}
       (InitECandidate.Solver.Divm.blob_cost (σ := σ))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact InitECandidate.Solver.Walk.hFind23_cost hh
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Wire.calleeCost_guest (Wire.tbLe_of_eq hB)
 
@@ -223,11 +262,14 @@ theorem cw_decCallW {rn f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {SW 
       Hoare σ guestCtx (PA E En S) (.decCall rn .one f args k') Q')
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
     (hk : ∀ w : BitVec 64, CW' (PA E (En.set rn (.val (.word w))) (SW w)) k (cbd k) QT)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn .one f args k) (cbd (.decCall rn .one f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun v t => ∃ w, v = .val (.word w) ∧ PB E (SW w) t) (Ek := fun v => En.set rn v)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ sz_one) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) ?_
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ sz_one) (calleeCostP_tbl hf hneR hneIN hneSAB hneCE) (fun _ _ _ _ _ _ => trivial) ?_
   · intro k' Q' hQ' hk'
     exact hrule k' Q' hQ' fun w => hoare_pre (hk' (.val (.word w)) ((shapeEqHOL_eq_true _ _).mpr (shapeOf_val _))) fun t _ ht => ⟨⟨w, rfl, ht.1⟩, ht.2⟩
   · intro v t l c ⟨w, hv, hb⟩
@@ -257,11 +299,14 @@ theorem cw_decCallV {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : 
       Hoare σ guestCtx (PA E En S) (.decCall rn sh f args k') Q')
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
     (hk : ∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true → CW' (PA E (En.set rn v) (SV v)) k (cbd k) QT)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun v t => PB E (SV v) t) (Ek := fun v => En.set rn v)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) hk
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR hneIN hneSAB hneCE) (fun _ _ _ _ _ _ => trivial) hk
   · intro k' Q' hQ' hk'
     exact hrule k' Q' hQ' fun v hv => hk' v hv
   · intro v t l c hb
@@ -287,11 +332,14 @@ theorem cw_decCallU {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : 
         | exact ⟨wv [0, 0, 0, 0], shEq_wv _ _ rfl⟩ | exact ⟨wv [0, 0, 0, 0, 0], shEq_wv _ _ rfl⟩)
     (hf : (Shards.finalState.1.lookup f).isSome = true := by decide_cbv)
     (hk : CW' (PA E En S') k (cbd k) QT)
-    (hneR : f ≠ nm "encode_receipt" := by decide) :
+    (hneR : f ≠ nm "encode_receipt" := by decide)
+    (hneIN : f ≠ nm "increment_nonce" := by decide)
+    (hneSAB : f ≠ nm "set_account_balance" := by decide)
+    (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' (PA E En S) (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) QT := by
   refine cw_decCall_gen (B := PB E S) (En := En)
     (Bk := fun _ t => PB E S' t) (Ek := fun _ => En)
-    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR) (fun _ _ _ _ _ _ => trivial) (fun _ _ => hk)
+    (PreC := fun _ _ => True) hQ ?_ ?_ ?_ ?_ (hszW _ hsz) (calleeCostP_tbl hf hneR hneIN hneSAB hneCE) (fun _ _ _ _ _ _ => trivial) (fun _ _ => hk)
   · intro k' Q' hQ' hk'
     obtain ⟨v0, hv0⟩ := hex
     exact hrule k' Q' hQ' (fun t hs ht => hk' v0 hv0 t hs ⟨ht.1, ht.2⟩)

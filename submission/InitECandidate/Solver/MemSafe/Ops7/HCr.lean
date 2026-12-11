@@ -29,7 +29,7 @@ structure CrCosts (σ : Type) (Bgc : Nat) : Prop where
   pc : CalleeCost σ guestCtx (nm "pc_add") 0
   ret0 : Cost σ guestCtx (.return (cw 0)) 0
   sw : CalleeCost σ guestCtx (nm "sat_word") 0
-  cca : CalleeCost σ guestCtx (nm "compute_contract_address") 3283520445670056002049
+  cca : CalleeCost σ guestCtx (nm "compute_contract_address") 173251451367
   al : CalleeCost σ guestCtx (nm "alloc") 2
   ga : CalleeCost σ guestCtx (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
   em : CalleeCost σ guestCtx (nm "extend_memory") 274877907021
@@ -43,7 +43,7 @@ structure CrCosts (σ : Type) (Bgc : Nat) : Prop where
 def bTailC : Nat := max (1 + 0 + 0) 0 + 0
 def bGcrC (Bgc : Nat) : Nat := 1 + Bgc + bTailC
 def bSC (Bgc : Nat) : Nat := 1 + 0 + bGcrC Bgc
-def bCaC (Bgc : Nat) : Nat := (1 + 3283520445670056002049 + 0) + bSC Bgc
+def bCaC (Bgc : Nat) : Nat := (1 + 173251451367 + 0) + bSC Bgc
 def bAlC (Bgc : Nat) : Nat := 1 + 2 + bCaC Bgc
 def bGaC (Bgc : Nat) : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + bAlC Bgc
 def bEmC (Bgc : Nat) : Nat := (1 + 274877907021 + 0) + bGaC Bgc

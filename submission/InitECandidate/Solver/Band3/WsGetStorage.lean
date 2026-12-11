@@ -3,7 +3,7 @@ import InitECandidate.Solver.Band3.Core
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Shards.CtabFind
-import InitECandidate.Solver.Band3.WsShort
+import InitECandidate.Solver.Band3.WsShortFast
 
 /-!
 # Band item #14: `ws_get_storage` (sonnet-store)
@@ -76,7 +76,7 @@ theorem code_wgs : guestCode (nm "ws_get_storage") = some (params_wgs, wgsBody, 
 
 /-! ## The cost -/
 
-def bRoot : Nat := rootP
+def bRoot : Nat := WsShortFast.rootPFast
 def bMemeq : Nat := 137438953508
 def wgsSufTail : ProgHOL 64 :=
   .decCall (nm "r") (.comb [.one, .one, .one]) (nm "trie_lookup") [lv (nm "node"), lv (nm "h")]
@@ -91,7 +91,7 @@ def wgsSufTail : ProgHOL 64 :=
                 [.rfield 1 (lv (nm "it")), .rfield 2 (lv (nm "it"))]
                 (.return (lv (nm "v")))))))))
 def wgsSufTailB : Nat :=
-  1 + InitECandidate.Solver.Rlp.tlP2 + (1 + 0 + (0 + (1 + 25838523259148 + (0 + (0 + (1 + 34359738381 + 0))))))
+  1 + Rlp.TwFast.tlPFast + (1 + 0 + (0 + (1 + 25838523259148 + (0 + (0 + (1 + 34359738381 + 0))))))
 def wgsSufB : Nat := 1 + 0 + (1 + 2 + ((1 + Keccak.smallPFast + 0) + wgsSufTailB))
 def wgsB : Nat := 1 + bRoot + (1 + bMemeq + (max 0 0 + (1 + Wit.wstB + wgsSufB)))
 
@@ -100,7 +100,7 @@ def wgsSig : Sig := ⟨[.any, .any], [], [], true⟩
 
 set_option cbv.maxSteps 4000000000 in
 theorem wgsSufTail_cost : Cost σ guestCtx wgsSufTail wgsSufTailB :=
-  CompactCostReplay.program_cost sufTailRows_sound (by decide_cbv)
+  CompactCostReplay.program_cost WsShortFast.sufTailRowsFast_sound (by decide_cbv)
 
 theorem wgsSuf_cost : Cost σ guestCtx wgsSuf wgsSufB := by
   refine Inv.cost_of_costP_true ?_
@@ -151,7 +151,7 @@ theorem wgs_condCost
     unfold wgsBody wgsB
     refine costP_decCall_S hH (Aux' := fun _ _ _ => True) (PreC := fun _ _ => True) cs_root
       (Inv.calleeCostP_of_calleeCost
-        (root_cost (σ := σ)))
+        (WsShortFast.root_cost_fast (σ := σ)))
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p _ _ _ vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_nil⟩)
