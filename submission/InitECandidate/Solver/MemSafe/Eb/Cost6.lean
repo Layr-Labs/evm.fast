@@ -1,5 +1,5 @@
-import InitECandidate.Solver.Vbal.Outer
-import InitECandidate.Solver.AddrDec.Logs
+import InitECandidate.Solver.Vbal.Fast
+import InitECandidate.Solver.AddrDec.LogsFast
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.PayloadDecoder.TransactionCost
@@ -30,8 +30,8 @@ def cKeccak : Nat := 3154393236879211233689
 def cMax : Nat := 0
 def cLstNew : Nat := 6
 def cTrack : Nat := 0
-def cVbal : Nat := InitECandidate.Solver.Vbal.vbPrice2
-def cLogsBloom : Nat := InitECandidate.Solver.AddrDec.bloomPrice4
+def cVbal : Nat := InitECandidate.Solver.Vbal.Fast.vbPriceFast
+def cLogsBloom : Nat := InitECandidate.Solver.AddrDec.LogsFast.bloomPrice5
 def cCrh : Nat := InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB
 def cBbl : Nat := InitECandidate.Solver.MemSafe.BalCost.Main.mainBound
 def cBalInit : Nat := 42
@@ -49,8 +49,8 @@ theorem cc_cMax : CalleeCost σ guestCtx (nm "max") cMax := Wire.calleeCost_gues
 theorem cc_cLstNew : CalleeCost σ guestCtx (nm "lst_new") cLstNew := Wire.calleeCost_guest (by rfl)
 theorem cc_cTrack : CalleeCost σ guestCtx (nm "track_ancestor_access") cTrack := Wire.calleeCost_guest (by rfl)
 theorem cc_cVbal : CalleeCost σ guestCtx (nm "validate_block_access_list_gas_limit") cVbal :=
-  InitECandidate.Solver.Vbal.vb_cost2
-theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom := InitECandidate.Solver.AddrDec.bloom_cost4
+  InitECandidate.Solver.Vbal.Fast.vb_cost_fast
+theorem cc_cLogsBloom : CalleeCost σ guestCtx (nm "logs_bloom") cLogsBloom := InitECandidate.Solver.AddrDec.LogsFast.bloom_cost5
 theorem cc_cCrh : CalleeCost σ guestCtx (nm "compute_requests_hash") 1361129472754356256537303467339758436532 :=
   InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 theorem cc_cBbl : CalleeCost σ guestCtx (nm "build_block_access_list_rlp") 1804909045353169020656890361888606632600169938960154361865870097135842364348562771478388845869804237 := Wire.calleeCost_guest (by rfl)

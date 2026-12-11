@@ -1,4 +1,9 @@
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Walk.HtabSet3
+import InitECandidate.Solver.Tight.KeccakFast
+import InitECandidate.Solver.Band7.U256MinFast
+import InitECandidate.Solver.Band3.WsShortFast
 import InitECandidate.Solver.MemSafe.Trie.CsrFinal
 import InitECandidate.Solver.Band7.Bmi1
 import InitECandidate.Solver.Band7.Ms8
@@ -29,26 +34,19 @@ open InitECandidate.Solver.MemSafe.Trie
 
 variable {σ : Type}
 
-/-- Callee prices taken from the walk-repriced table `Walk.tblH` (checked by `tbL_ok`); a short literal list keeps
-the elaboration of `tb` cheap. -/
-def tbL : List (MlS × Nat) :=
-  [(nm "htab_has", 1236950581831),
-   (nm "htab_set", 4191888082558),
-   (nm "ws_storage_root_of", 617135823334738753532667),
-   (nm "ws_get_account_optional", 617135823334738753532666),
-   (nm "htab_get", 1236950581831),
-   (nm "cache_get_root", 617135823335975704114500),
-   (nm "encode_account", 18446744623465365947),
-   (nm "rlp_encode_bytes", 171798691955),
-   (nm "memcpy", 137438953508),
-   (nm "htab_copy", 549755814048),
-   (nm "memzero", 137438953508),
-   (nm "keccak256", 3154393236879211233689),
-   (nm "htab_del", 1236950581831),
-   (nm "mpt_get", 324518553855198145851500668127010)]
+/-- Callee prices taken from `Walk.hFind23` (checked in one shot by `tbH23_ok`). -/
+private def tbH23 : List (MlS × Nat) :=
+  [(nm "htab_has", 44023414832),
+   (nm "htab_get", 44023414832),
+   (nm "htab_del", 44023414832),
+   (nm "htab_copy", 38654705732),
+   (nm "rlp_encode_bytes", 44023414876),
+   (nm "memcpy", 9663676429),
+   (nm "memzero", 9663676429),
+   (nm "encode_account", 18446744240139534710)]
 
 set_option cbv.maxSteps 4000000000 in
-theorem tbL_ok : tbL.all (fun p => InitECandidate.Solver.Walk.tblH p.1 == some p.2) = true := by decide_cbv
+private theorem tbH23_ok : tbH23.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by decide_cbv
 
 theorem lookup_mem' {f : MlS} {B : Nat} : ∀ {l : List (MlS × Nat)}, l.lookup f = some B → (f, B) ∈ l
   | [], h => by simp at h
@@ -62,10 +60,60 @@ theorem lookup_mem' {f : MlS} {B : Nat} : ∀ {l : List (MlS × Nat)}, l.lookup 
       exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (lookup_mem' h)
 
+private theorem tbH23_sound {f : MlS} {B : Nat} (h : tbH23.lookup f = some B) : CalleeCost σ guestCtx f B := by
+  have hm : (f, B) ∈ tbH23 := lookup_mem' h
+  have := List.all_eq_true.mp tbH23_ok _ hm
+  exact InitECandidate.Solver.Walk.hFind23_cost (by simpa using this)
+
+private def cgrRows : TblState :=
+  ([(nm "htab_has", 44023414832),
+    (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast)], [], [])
+
+private theorem cgrRows_sound : StateSound σ guestCtx cgrRows :=
+  AcceptedCostOverrideRules.overrideCost_sound
+    (AcceptedCostOverrideRules.overrideCost_sound stateSound_empty
+      InitECandidate.Solver.Band3.WsShortFast.root_cost_fast)
+    (tbH23_sound (f := nm "htab_has") (B := 44023414832) (by decide))
+
+abbrev cacheGetRootP : Nat := 1 + 44023414832 + (1 + InitECandidate.Solver.Band3.WsShortFast.rootPFast)
+
+set_option cbv.maxSteps 4000000000 in
+theorem cache_get_root_cost : CalleeCost σ guestCtx (nm "cache_get_root") cacheGetRootP :=
+  CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_cache_get_root) cgrRows_sound
+    (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 842) (by decide)) ⟨_, rfl⟩)
+    (by decide_cbv)
+
+private theorem mpt_get_cost : CalleeCost σ guestCtx (nm "mpt_get") 324518553855198145851500668127010 :=
+  calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+
+/-- Fast literal override table for `Band7.tb`. -/
+def tbL : List (MlS × Nat) :=
+  [(nm "u256_to_be_min", U256MinFast.bU256Min),
+   (nm "keccak256", InitECandidate.Solver.Tight.KeccakFast.bKeccakFast),
+   (nm "htab_set", InitECandidate.Solver.Walk.hsP3),
+   (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast),
+   (nm "ws_get_account_optional", InitECandidate.Solver.Band3.WsShortFast.gaoPFast),
+   (nm "cache_get_root", cacheGetRootP),
+   (nm "mpt_get", 324518553855198145851500668127010)] ++ tbH23
+
 theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost σ guestCtx f B := by
-  have hm : (f, B) ∈ tbL := lookup_mem' h
-  have := List.all_eq_true.mp tbL_ok _ hm
-  exact calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by simpa using this)
+  unfold tbL at h
+  simp only [List.cons_append, List.nil_append, List.lookup] at h
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact U256MinFast.u256_to_be_min_cost
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Walk.hs_cost3
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast.root_cost_fast
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast.gao_cost_fast
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact cache_get_root_cost
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact mpt_get_cost
+  exact tbH23_sound h
 
 /-- The table lookup behind `tb`: `tbL`, else the accepted table. -/
 def tbX (f : MlS) : Option Nat :=

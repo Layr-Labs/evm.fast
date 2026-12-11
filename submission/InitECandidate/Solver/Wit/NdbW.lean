@@ -28,12 +28,12 @@ theorem inH_of_rcell {p : Ptrs} {Γ : Gam} (hL : Layout guestC p Γ) {a : BitVec
 sense of `nodedb_lookup` (`NdbW`) below the current `heap_ptr`. -/
 theorem ndbW_of_ndbR {p : Ptrs} {Γ : Gam} (hL : Layout guestC p Γ) {m : Mem} {T : BitVec 64}
     (h : NdbR Γ m T) : NdbW T p.hp m := by
-  obtain ⟨h0, h40, h56, hS⟩ := h
-  refine ⟨inH_of_rcell hL h0, inH_of_rcell hL h40, inH_of_rcell hL h56, Rch m T, Rch.root,
+  obtain ⟨h0, h40, h56, hkl, hS⟩ := h
+  refine ⟨inH_of_rcell hL h0, inH_of_rcell hL h40, inH_of_rcell hL h56, hkl, Rch m T, Rch.root,
     fun n hr hn0 => ?_⟩
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hr hn0
-  refine ⟨inH_of_rcell hL k24, inH_of_rcell hL k8, fun hk => ?_,
-    fun hk => ⟨inH_of_rcell hL (hint hk), Rch.left hr hn0 hk, Rch.right hr hn0 hk⟩⟩
+  obtain ⟨k24, k8, hle, hleaf, hint⟩ := hS n hr hn0
+  refine ⟨inH_of_rcell hL k24, inH_of_rcell hL k8, hle, fun hk => ?_,
+    fun hk => let hi := hint hk; ⟨inH_of_rcell hL hi.1, Rch.left hr hn0 hk, Rch.right hr hn0 hk, hi.2⟩⟩
   have hsl := hleaf hk
   obtain ⟨c0, c8⟩ := slRec_cells hsl
   obtain ⟨⟨x, hx, -, hreg, k, -, -, -, -, -, hb, hend⟩, -⟩ := hsl

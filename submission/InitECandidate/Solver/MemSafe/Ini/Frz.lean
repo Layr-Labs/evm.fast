@@ -63,6 +63,7 @@ theorem node_cell_eq (N0 n : BitVec 64) (off : Nat) (hn : N0.toNat + 32 * (n.toN
 /-- **A node DB made of two frozen objects.** -/
 theorem ndbR_frz {tF : Nat} {Γ' : Gam} {t : State σ} {T : BitVec 64} (hF : FrzTy tF)
     (hwf : Spec.Inv.TableWF t T)
+    (hkl : Spec.Inv.hdr t.memory T 0 = BitVec.ofNat 64 32)
     (hh : (⟨T, tF, 88⟩ : Obj) ∈ Γ')
     (hn : (⟨Spec.Inv.hdr t.memory T 40, tF, 32 * (Spec.Inv.CAP t.memory T + 1)⟩ : Obj) ∈ Γ')
     (hhi : T.toNat + 88 ≤ heapEnd)
@@ -72,7 +73,7 @@ theorem ndbR_frz {tF : Nat} {Γ' : Gam} {t : State σ} {T : BitVec 64} (hF : Frz
   have h64 : (Spec.Inv.hdr t.memory T 40).toNat + 32 * (Spec.Inv.CAP t.memory T + 1) ≤ 2 ^ 64 := by
     have : heapEnd < 2 ^ 64 := by decide
     omega
-  refine ⟨?_, ?_, ?_, fun n hr hn0 => ?_⟩
+  refine ⟨?_, ?_, ?_, hkl, fun n hr hn0 => ?_⟩
   · exact rcell_frz hF hh rfl (k := 0) (by unfold Obj.HasSlot; simp) rfl (by simp [Obj.lo]; omega)
   · exact rcell_frz hF hh rfl (k := 5) (by unfold Obj.HasSlot; simp) rfl (by simp [Obj.lo]; omega)
   · exact rcell_frz hF hh rfl (k := 7) (by unfold Obj.HasSlot; simp) rfl (by simp [Obj.lo]; omega)
@@ -85,8 +86,16 @@ theorem ndbR_frz {tF : Nat} {Γ' : Gam} {t : State σ} {T : BitVec 64} (hF : Frz
       · unfold ndA
         exact node_cell_eq _ _ off (by omega) ho hlt
       · simp only [Obj.lo]; omega
-    refine ⟨hcell 24 (by omega) (by omega), hcell 8 (by omega) (by omega), fun hk => ?_,
-      fun hk => hcell 16 (by omega) (by omega)⟩
+    refine ⟨hcell 24 (by omega) (by omega), hcell 8 (by omega) (by omega), hsh.kind_le n hl, fun hk => ?_,
+      fun hk => ?_⟩
+    swap
+    · have hi := hsh.internal n hl hk
+      have hL1 := (hsh.live_range _ hi.1).1
+      have hR1 := (hsh.live_range _ hi.2.1).1
+      refine ⟨hcell 16 (by omega) (by omega),
+        fun h0 => by rw [h0] at hL1; simp at hL1,
+        fun h0 => by rw [h0] at hR1; simp at hR1,
+        hi.2.2.2.2.2.1, hi.2.2.2.2.2.2⟩
     obtain ⟨j, hj, hjo⟩ := hsh.leaf_ordered n hl hk
     exact hSL _ ⟨j, hj, by show Spec.Inv.LEFT t.memory T (Spec.Inv.ORD t.memory T j) = Spec.Inv.LEFT t.memory T n; rw [hjo]⟩
 

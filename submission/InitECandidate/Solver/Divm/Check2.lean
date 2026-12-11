@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Divm.Replay
+import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Band3.GetAcctFast
 
@@ -18,15 +18,15 @@ open AcceptedCostOverrideRules
 
 def state2 : TblState :=
   ThirdNamedCostReplay.replayNamed ["check_transaction"]
-    (overrideCost (overrideCost Walk.HChunk.hd22 (nm "calculate_blob_gas_price") blobPrice5)
+    (overrideCost (overrideCost Walk.HChunk.hd22 (nm "calculate_blob_gas_price") BlobFast.bCalcBlobFast)
       (nm "get_account") Band3.GetAcctFast.pGetAcct)
 
 theorem state2_sound {σ : Type} : StateSound σ guestCtx state2 :=
   ThirdNamedCostReplay.replayNamed_sound ["check_transaction"]
-    (overrideCost_sound (overrideCost_sound Walk.HChunk.hd22_sound blob_cost)
+    (overrideCost_sound (overrideCost_sound Walk.HChunk.hd22_sound BlobFast.calc_blob_cost_fast)
       Band3.GetAcctFast.get_account_cost)
 
-abbrev checkPrice6 : Nat := 17764287912176674581516
+abbrev checkPrice6 : Nat := 18522228728457775644
 
 theorem check_cost2 {σ : Type} : CalleeCost σ guestCtx (nm "check_transaction") checkPrice6 :=
   calleeCost_of_tbl (state2_sound (σ := σ)).1 (by decide_cbv)

@@ -1,6 +1,6 @@
 import InitECandidate.Solver.Improvements.TrieFinishFast
 import InitECandidate.Solver.Band.RootPre
-import InitECandidate.Solver.Spec.Mpt.Leaves.FillDone
+import InitECandidate.Solver.Band2.FillFast
 import InitECandidate.Solver.MemSafe.Struct.Eval
 
 /-!
@@ -75,11 +75,11 @@ def bNeedsRlp : Nat := 0
 def bRlpBegin : Nat := TrieFinishFast.bRlpBeginFast
 def bRlpFinish : Nat := TrieFinishFast.priceFast
 
-/-- The fill root's bound with the table costs of its callees. -/
-def fillBG : Nat := Spec.Mpt.fillB bNeedsRlp 2 bRlpBegin bRlpFinish 0 0
+/-- The fill root's bound with the fast 17-iteration branch scan (`~7 × 10^{17}`, down `27 million×`!). -/
+def fillBG : Nat := FillFast.fillBFast bNeedsRlp 2 bRlpBegin bRlpFinish 0 0
 
 theorem fillRoot : Inv.CalleeCostP σ guestCtx (nm "_node_rlp_fill") FillPre fillBG :=
-  Spec.Mpt.Leaves.node_rlp_fill_costP_final guestCtx_code MemSafe.nullSafe_guestCtx
+  FillFast.node_rlp_fill_costP_fast guestCtx_code MemSafe.nullSafe_guestCtx
     MemSafe.Helpers.alignedDom_guestCtx Spec.Mpt.Leaves.domTop_guestCtx
     (MemSafe.Wire.calleeCost_guest rfl) (MemSafe.Wire.calleeCost_guest rfl)
     TrieFinishFast.rlpBeginCostFast TrieFinishFast.calleeFast

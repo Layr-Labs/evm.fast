@@ -18,10 +18,10 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_105 : cbd ptS105 = 761833069524234118260998800141 := by
+theorem cbk_105 : cbd ptS105 = 51880883187214875235593419450 := by
   (conv_lhs => rw [ptS105, cbd, cbk_107, cbk_106]) <;> decide +kernel
 
-theorem cbk_104 : cbd ptS104 = 761833069524234118260998800144 := by
+theorem cbk_104 : cbd ptS104 = 51880883187214875235593419453 := by
   have callPrice : tbl (nm "alloc") = 2 := by decide +kernel
   (conv_lhs => rw [ptS104, cbd, callPrice, cbk_105]) <;> decide +kernel
 
@@ -30,18 +30,18 @@ theorem cbk_103 : cbd ptS103 = 9312058123738616512 := by
   try simp only [callD, cbd, cbk_200]
   try decide_cbv
 
-theorem cbk_102 : cbd ptS102 = 761833069524234118260998800144 := by
+theorem cbk_102 : cbd ptS102 = 51880883187214875235593419453 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS102, cbd, leftCost, cbk_104, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_101 : cbd ptS101 = 761833069533546176384737416656 := by
+theorem cbk_101 : cbd ptS101 = 51880883196526933359332035965 := by
   (conv_lhs => rw [ptS101, cbd, cbk_103, cbk_102]) <;> decide +kernel
 
-theorem cbk_100 : cbd ptS100 = 761833069533546176384737416656 := by
+theorem cbk_100 : cbd ptS100 = 51880883196526933359332035965 := by
   have leftCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
   (conv_lhs => rw [ptS100, cbd, leftCost, cbk_101, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_99 : cbd ptS99 = 761833069533546176384737416669 := by
+theorem cbk_99 : cbd ptS99 = 51880883196526933359332035978 := by
   have callPrice : tbl (nm "htab_new") = 12 := by decide +kernel
   (conv_lhs => rw [ptS99, cbd, callPrice, cbk_100]) <;> decide +kernel
 
@@ -50,11 +50,11 @@ theorem cbk_98 : cbd ptS98 = 1891512026233045216 := by
   try simp only [callD, cbd, cbk_202]
   try decide_cbv
 
-theorem cbk_97 : cbd ptS97 = 761833069533546176384737416669 := by
+theorem cbk_97 : cbd ptS97 = 51880883196526933359332035978 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS97, cbd, leftCost, cbk_99, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_96 : cbd ptS96 = 761833069535437688410970461885 := by
+theorem cbk_96 : cbd ptS96 = 51880883198418445385565081194 := by
   (conv_lhs => rw [ptS96, cbd, cbk_98, cbk_97]) <;> decide +kernel
 
 theorem cbk_95 : cbd ptS95 = 3246995279808 := by
@@ -62,7 +62,7 @@ theorem cbk_95 : cbd ptS95 = 3246995279808 := by
   try simp only [callD, cbd, cbk_204]
   try decide_cbv
 
-theorem cbk_94 : cbd ptS94 = 761833069535437688410970461885 := by
+theorem cbk_94 : cbd ptS94 = 51880883198418445385565081194 := by
   have leftCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
   (conv_lhs => rw [ptS94, cbd, leftCost, cbk_96, Nat.zero_add]) <;> decide +kernel
 

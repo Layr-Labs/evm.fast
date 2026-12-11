@@ -171,10 +171,14 @@ inductive Rch (m : Mem) (T : BitVec 64) : BitVec 64 → Prop
 leaf values are slice records. -/
 def NdbR (Γ : Gam) (m : Mem) (T : BitVec 64) : Prop :=
   RCell Γ (T + BitVec.ofNat 64 0) ∧ RCell Γ (T + BitVec.ofNat 64 40) ∧
-    RCell Γ (T + BitVec.ofNat 64 56) ∧
+    RCell Γ (T + BitVec.ofNat 64 56) ∧ Inv.hdr m T 0 = BitVec.ofNat 64 32 ∧
     ∀ n, Rch m T n → n ≠ 0 → RCell Γ (ndA m T n 24) ∧ RCell Γ (ndA m T n 8) ∧
+      (Inv.KIND m T n).toNat ≤ (Inv.KB m T).toNat ∧
       (Inv.KIND m T n = Inv.KB m T → SlRec Γ m (Inv.LEFT m T n)) ∧
-      (Inv.KIND m T n ≠ Inv.KB m T → RCell Γ (ndA m T n 16))
+      (Inv.KIND m T n ≠ Inv.KB m T → RCell Γ (ndA m T n 16) ∧
+        Inv.LEFT m T n ≠ 0 ∧ Inv.RIGHT m T n ≠ 0 ∧
+        (Inv.KIND m T n).toNat < (Inv.KIND m T (Inv.LEFT m T n)).toNat ∧
+        (Inv.KIND m T n).toNat < (Inv.KIND m T (Inv.RIGHT m T n)).toNat)
 
 /-- The cells `NdbR` reads. -/
 def NdbFp (m : Mem) (T a : BitVec 64) : Prop :=
@@ -190,16 +194,16 @@ theorem ird_congr {m m' : Mem} {a : BitVec 64} (h : m' a = m a) : Inv.rd m' a = 
 /-- Every footprint cell of a frozen node DB is a record cell. -/
 theorem ndbFp_rcell {Γ : Gam} {m : Mem} {T a : BitVec 64} (hw : NdbR Γ m T) (hf : NdbFp m T a) :
     RCell Γ a := by
-  obtain ⟨h0, h40, h56, hS⟩ := hw
+  obtain ⟨h0, h40, h56, -, hS⟩ := hw
   rcases hf with rfl | rfl | rfl | ⟨n, hr, hn0, hc⟩
   · exact h0
   · exact h40
   · exact h56
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hr hn0
+  obtain ⟨k24, k8, -, hleaf, hint⟩ := hS n hr hn0
   rcases hc with rfl | rfl | ⟨hk, rfl⟩ | ⟨hk, rfl | rfl⟩
   · exact k24
   · exact k8
-  · exact hint hk
+  · exact (hint hk).1
   · exact (slRec_cells (hleaf hk)).1
   · exact (slRec_cells (hleaf hk)).2
 
@@ -247,18 +251,25 @@ theorem ndb_frame {Γ : Gam} {m m' : Mem} {T : BitVec 64} (hw : NdbR Γ m T)
     | @right n _ hn0 hk ih =>
       rw [eK n ih hn0, eKB] at hk
       rw [eR n ih hn0 hk]; exact Rch.right ih hn0 hk
-  obtain ⟨h0, h40, h56, hS⟩ := hw
-  refine ⟨⟨h0, h40, h56, fun n hr hn0 => ?_⟩, ?_⟩
+  obtain ⟨h0, h40, h56, hkl, hS⟩ := hw
+  refine ⟨⟨h0, h40, h56, e0.trans hkl, fun n hr hn0 => ?_⟩, ?_⟩
   · have hr' := bwd n hr
-    obtain ⟨k24, k8, hleaf, hint⟩ := hS n hr' hn0
-    refine ⟨by rw [eA]; exact k24, by rw [eA]; exact k8, fun hk => ?_, fun hk => ?_⟩
+    obtain ⟨k24, k8, hle, hleaf, hint⟩ := hS n hr' hn0
+    refine ⟨by rw [eA]; exact k24, by rw [eA]; exact k8,
+      by rw [eK n hr' hn0, eKB]; exact hle, fun hk => ?_, fun hk => ?_⟩
     · rw [eK n hr' hn0, eKB] at hk
       rw [eL n hr' hn0]
       exact slRec_congr (hleaf hk)
         (hfp _ (Or.inr (Or.inr (Or.inr ⟨n, hr', hn0, Or.inr (Or.inr (Or.inr ⟨hk, Or.inl rfl⟩))⟩))))
         (hfp _ (Or.inr (Or.inr (Or.inr ⟨n, hr', hn0, Or.inr (Or.inr (Or.inr ⟨hk, Or.inr rfl⟩))⟩))))
     · rw [eK n hr' hn0, eKB] at hk
-      rw [eA]; exact hint hk
+      obtain ⟨k16, hl0, hr0, hltL, hltR⟩ := hint hk
+      have hrL : Rch m T (Inv.LEFT m T n) := Rch.left hr' hn0 hk
+      have hrR : Rch m T (Inv.RIGHT m T n) := Rch.right hr' hn0 hk
+      exact ⟨by rw [eA]; exact k16,
+        by rw [eL n hr' hn0]; exact hl0, by rw [eR n hr' hn0 hk]; exact hr0,
+        by rw [eK n hr' hn0, eL n hr' hn0, eK _ hrL hl0]; exact hltL,
+        by rw [eK n hr' hn0, eR n hr' hn0 hk, eK _ hrR hr0]; exact hltR⟩
   · funext a
     apply propext
     constructor
@@ -280,11 +291,11 @@ theorem ndb_frame {Γ : Gam} {m m' : Mem} {T : BitVec 64} (hw : NdbR Γ m T)
 
 theorem ndbR_ext {Γ Γ' : Gam} (hx : Ext Γ Γ') {m : Mem} {T : BitVec 64} (h : NdbR Γ m T) :
     NdbR Γ' m T := by
-  obtain ⟨h0, h40, h56, hS⟩ := h
-  refine ⟨rcell_ext hx h0, rcell_ext hx h40, rcell_ext hx h56, fun n hr hn0 => ?_⟩
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hr hn0
-  exact ⟨rcell_ext hx k24, rcell_ext hx k8, fun hk => slRec_ext hx (hleaf hk),
-    fun hk => rcell_ext hx (hint hk)⟩
+  obtain ⟨h0, h40, h56, hkl, hS⟩ := h
+  refine ⟨rcell_ext hx h0, rcell_ext hx h40, rcell_ext hx h56, hkl, fun n hr hn0 => ?_⟩
+  obtain ⟨k24, k8, hle, hleaf, hint⟩ := hS n hr hn0
+  exact ⟨rcell_ext hx k24, rcell_ext hx k8, hle, fun hk => slRec_ext hx (hleaf hk),
+    fun hk => let hi := hint hk; ⟨rcell_ext hx hi.1, hi.2⟩⟩
 
 /-- The `tVAL` objects the leaf slices of a node DB lie in. -/
 def NdbSlRef (Γ : Gam) (m : Mem) (T b : BitVec 64) : Prop :=
@@ -295,17 +306,17 @@ theorem ndbR_shrink {Γ Γs : Gam} {m : Mem} {T : BitVec 64} (h : NdbR Γ m T)
     (hc : ∀ a, NdbFp m T a → ∀ x ∈ Γ, x.lo ≤ a.toNat → a.toNat < x.hi → x ∈ Γs)
     (hv : ∀ x ∈ Γ, NdbSlRef Γ m T x.base → x ∈ Γs) :
     NdbR Γs m T := by
-  obtain ⟨h0, h40, h56, hS⟩ := h
+  obtain ⟨h0, h40, h56, hkl, hS⟩ := h
   refine ⟨rcell_shrink h0 (hc _ (Or.inl rfl)), rcell_shrink h40 (hc _ (Or.inr (Or.inl rfl))),
-    rcell_shrink h56 (hc _ (Or.inr (Or.inr (Or.inl rfl)))), fun n hr hn0 => ?_⟩
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hr hn0
+    rcell_shrink h56 (hc _ (Or.inr (Or.inr (Or.inl rfl)))), hkl, fun n hr hn0 => ?_⟩
+  obtain ⟨k24, k8, hle, hleaf, hint⟩ := hS n hr hn0
   refine ⟨rcell_shrink k24 (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inl rfl⟩)))),
-    rcell_shrink k8 (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inr (Or.inl rfl)⟩)))),
+    rcell_shrink k8 (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inr (Or.inl rfl)⟩)))), hle,
     fun hk => slRec_shrink (hleaf hk)
       (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inr (Or.inr (Or.inr ⟨hk, Or.inl rfl⟩))⟩))))
       (fun x hx hsl => hv x hx ⟨n, hr, hn0, hk, x, hx, rfl, hsl⟩),
-    fun hk => rcell_shrink (hint hk)
-      (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inr (Or.inr (Or.inl ⟨hk, rfl⟩))⟩))))⟩
+    fun hk => let hi := hint hk; ⟨rcell_shrink hi.1
+      (hc _ (Or.inr (Or.inr (Or.inr ⟨n, hr, hn0, Or.inr (Or.inr (Or.inl ⟨hk, rfl⟩))⟩)))), hi.2⟩⟩
 
 /-! ## The witness-state record -/
 

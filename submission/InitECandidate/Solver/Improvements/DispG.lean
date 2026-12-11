@@ -28,7 +28,7 @@ def dear : List MlS := [nm "op_create", nm "op_create2", nm "op_call", nm "op_ca
 
 def odRest : List MlS := BlsCompactDispatch.odTab.filter fun n => !(dear.contains n)
 
-def boundR : Nat := 17819554775203426862976
+def boundR : Nat := 793209995169510719588
 
 def tabLeR (names : List MlS) : Bool := names.all fun n =>
   match BlsCompactDispatch.state.1.lookup n with

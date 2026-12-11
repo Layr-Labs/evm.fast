@@ -38,14 +38,14 @@ theorem inH_mono {H H' : Nat} {a : BitVec 64} (h : InH H a) (hle : H ≤ H') : I
 
 /-- A node DB for `nodedb_lookup` stays one when the heap bound grows. -/
 theorem ndbW_mono {T : BitVec 64} {H H' : Nat} {M : Mem} (h : NdbW T H M) (hle : H ≤ H') : NdbW T H' M := by
-  obtain ⟨h0, h40, h56, S, hr, hS⟩ := h
-  refine ⟨inH_mono h0 hle, inH_mono h40 hle, inH_mono h56 hle, S, hr, fun n hn hn0 => ?_⟩
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hn hn0
-  refine ⟨inH_mono k24 hle, inH_mono k8 hle, fun hk => ?_, fun hk => ?_⟩
+  obtain ⟨h0, h40, h56, hkl, S, hr, hS⟩ := h
+  refine ⟨inH_mono h0 hle, inH_mono h40 hle, inH_mono h56 hle, hkl, S, hr, fun n hn hn0 => ?_⟩
+  obtain ⟨k24, k8, hkb, hleaf, hint⟩ := hS n hn hn0
+  refine ⟨inH_mono k24 hle, inH_mono k8 hle, hkb, fun hk => ?_, fun hk => ?_⟩
   · obtain ⟨a1, a2, a3, a4⟩ := hleaf hk
     exact ⟨inH_mono a1 hle, inH_mono a2 hle, a3, by omega⟩
-  · obtain ⟨a1, a2, a3⟩ := hint hk
-    exact ⟨inH_mono a1 hle, a2, a3⟩
+  · obtain ⟨a1, a2⟩ := hint hk
+    exact ⟨inH_mono a1 hle, a2⟩
 
 /-- The state of the walk of `state_init` from the entry `s0` to the call of `decode_witness_to_mpt`. -/
 def SiJ (db : BitVec 64) (s0 t : St σ) : Prop :=

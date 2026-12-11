@@ -95,9 +95,10 @@ theorem ctb2 {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → P
     CW' (PAg (TL K.A ref Z O) En) ptS155 (cbd ptS155) QT := by
   have hB := bloc_tl K.A ref Z (O := O)
   unfold ptS155
-  refine cw_seqN ?_ hk
-  unfold ptS157
-  exact hn_whileG hB (hn_body1 hP hz hLL hBC hslot hi)
+  refine cw_seqC ?_ hk
+  refine ⟨?_, ?_⟩
+  · rw [cbdLogPush]; exact Inv.costP_of_cost c_ptS157
+  · unfold ptS157; exact hn_whileG hB (hn_body1 hP hz hLL hBC hslot hi)
 
 section
 variable {A : TlA σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}

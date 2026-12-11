@@ -99,7 +99,7 @@ theorem ndb_final {tF : Nat} (hF : FrzTy tF) {Γ0 : Gam} {s0 t : State σ} {p0 :
       subst ho
       simp only [Obj.lo, Obj.hi] at h1 h2
       exact Or.inr (Or.inl (hregN a h1 h2))
-  · refine ndbR_frz hF hwf (by simp) (by simp) (by omega) (by omega) ?_
+  · refine ndbR_frz hF hwf hkl (by simp) (by simp) (by omega) (by omega) ?_
     intro w hw
     obtain ⟨j, hj, rfl⟩ := hleaf w hw
     have h := hSL j hj

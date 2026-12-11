@@ -137,7 +137,7 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne3 : nm "calculate_blob_gas_price" ≠ nm "encode_transaction" := by decide
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.blob_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ)))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
     have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
@@ -184,7 +184,7 @@ theorem calleeCost_tbl {f : MlS}
     have hne3 : nm "calculate_blob_gas_price" ≠ nm "encode_transaction" := by decide
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
-      (InitECandidate.Solver.Divm.blob_cost (σ := σ))
+      (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
     have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]

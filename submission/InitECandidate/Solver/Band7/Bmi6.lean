@@ -15,13 +15,13 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 variable {σ : Type}
 
 def bBmi : Nat :=
-  635554356455679320087354047
+  616324843243945977374759647
 
 theorem bTop_eq : bTop = bBmi := by decide +kernel
 
 /-- **`build_mpt_indexed`'s conditional cost, literal bound**. -/
 theorem hypBmiCost_lit :
-    MemSafe.Eb.HypBmiCost σ 635554356455679320087354047 :=
+    MemSafe.Eb.HypBmiCost σ 616324843243945977374759647 :=
   Inv.CalleeCostP.mono bmi_condCost7 (by rw [bTop_eq]; exact le_refl _)
 
 end InitECandidate.Solver.Band7

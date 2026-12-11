@@ -106,7 +106,7 @@ theorem ub_condCost :
 
 /-- The literal bound. -/
 def bUB : Nat :=
-  248545263687980608566543928876
+  2311699882631735446761693903
 
 theorem bAW_eq : bAW = bUB := by decide +kernel
 
@@ -114,7 +114,7 @@ theorem bAW_eq : bAW = bUB := by decide +kernel
 `CondCost … (nm "update_builder_from_tx") biSig UbPre bUB` (the shape of F3's `Ptx.HypUbCost σ bUB`). -/
 theorem ub_condCost_lit :
     CondCost σ guestCtx guestC (guestHooksR (σ := σ)) (nm "update_builder_from_tx") biSig UbPre
-      248545263687980608566543928876 :=
+      2311699882631735446761693903 :=
   Inv.CalleeCostP.mono ub_condCost (by decide +kernel)
 
 end InitECandidate.Solver.Band6

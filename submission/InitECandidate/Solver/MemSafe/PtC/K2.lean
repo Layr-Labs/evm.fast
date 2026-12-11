@@ -2,7 +2,7 @@ import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.TxAl.Replay
 import InitECandidate.Solver.AddrDec.Receipt
 import InitECandidate.Solver.Bloom.Rcpt
-import InitECandidate.Solver.Divm.Replay
+import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.MemSafe.PtC.K1
@@ -11,6 +11,7 @@ import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Wg.CostWd
 import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.Dst.Sab
+import InitECandidate.Solver.MemSafe.PtC.LogPushLoop
 
 /-!
 # PtC: the cost kit, part 2 (the structural bound `cbd`)
@@ -33,7 +34,7 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 334944464960606108492705433121
+def bPmc : Nat := 49489208395013461315923110168
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -42,7 +43,7 @@ def tbl (f : MlS) : Nat :=
       else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.recoverPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
-      else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.blobPrice5
+      else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
@@ -92,6 +93,11 @@ private def warmKeyGuard : ExpHOL 64 → Bool
   | .cmp .less (.var .local i) (.var .local nkeys) => i == nm "i" && nkeys == nm "nkeys"
   | _ => false
 
+private def logPushGuard : ExpHOL 64 → ProgHOL 64 → Bool
+  | .cmp .less (.var .local i) (.var .local nl), .decCall slot _ _ _ _ =>
+      i == nm "i" && nl == nm "nl" && slot == nm "slot"
+  | _, _ => false
+
 /-- The structural bound of a program of the spine (binders, sequences, branches, calls); leaves by the analyzer. -/
 def cbd : ProgHOL 64 → Nat
   | .seq a b => cbd a + cbd b
@@ -105,6 +111,7 @@ def cbd : ProgHOL 64 → Nat
       if warmPreGuard c then warmPreLoopPrice else
       if warmAddrGuard c then warmAddrLoopPrice else
       if warmKeyGuard c then warmKeyLoopPrice else
+      if logPushGuard c body then logPushLoopPrice else
       (InitECandidate.Solver.Walk.costFinH23 (.while c body)).getD 0
   | p => (Wg.costFin p).getD 0
 
@@ -117,5 +124,7 @@ theorem cbdWarmPre : cbd ptS95 = warmPreLoopPrice := rfl
 theorem cbdWarmAddr : cbd ptS98 = warmAddrLoopPrice := rfl
 
 theorem cbdWarmKey : cbd ptS103 = warmKeyLoopPrice := rfl
+
+theorem cbdLogPush : cbd ptS157 = logPushLoopPrice := rfl
 
 end InitECandidate.Solver.MemSafe.PtC

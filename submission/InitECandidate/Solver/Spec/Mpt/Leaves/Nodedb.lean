@@ -64,21 +64,25 @@ def InH (H : Nat) (a : BitVec 64) : Prop := heapBase ≤ a.toNat ∧ a.toNat < H
 /-- **The node-DB invariant** `nodedb_lookup` needs. -/
 def NdbW (T : BitVec 64) (H : Nat) (M : MemSafe.Mem) : Prop :=
   InH H (T + BitVec.ofNat 64 0) ∧ InH H (T + BitVec.ofNat 64 40) ∧
-    InH H (T + BitVec.ofNat 64 56) ∧
+    InH H (T + BitVec.ofNat 64 56) ∧ Inv.hdr M T 0 = BitVec.ofNat 64 32 ∧
     ∃ S : BitVec 64 → Prop, S (Inv.hdr M T 56) ∧ ∀ n, S n → n ≠ 0 →
       InH H (nodeA M T n 24) ∧ InH H (nodeA M T n 8) ∧
+      (Inv.KIND M T n).toNat ≤ (Inv.KB M T).toNat ∧
       (Inv.KIND M T n = Inv.KB M T → InH H (Inv.LEFT M T n) ∧
         InH H (Inv.LEFT M T n + BitVec.ofNat 64 8) ∧ heapBase ≤ (Inv.rd M (Inv.LEFT M T n)).toNat ∧
         (Inv.rd M (Inv.LEFT M T n)).toNat + (Inv.rd M (Inv.LEFT M T n + BitVec.ofNat 64 8)).toNat ≤
           H) ∧
       (Inv.KIND M T n ≠ Inv.KB M T → InH H (nodeA M T n 16) ∧ S (Inv.LEFT M T n) ∧
-        S (Inv.RIGHT M T n))
+        S (Inv.RIGHT M T n) ∧ Inv.LEFT M T n ≠ 0 ∧ Inv.RIGHT M T n ≠ 0 ∧
+        (Inv.KIND M T n).toNat < (Inv.KIND M T (Inv.LEFT M T n)).toNat ∧
+        (Inv.KIND M T n).toNat < (Inv.KIND M T (Inv.RIGHT M T n)).toNat)
 
 /-- `NdbW` reads only heap cells below `H`. -/
 theorem wFrame_ndbW : WFrame NdbW := by
-  intro T H M M' ⟨h0, h40, h56, S, hroot, hS⟩ hM
+  intro T H M M' ⟨h0, h40, h56, hkl, S, hroot, hS⟩ hM
   have rdE : ∀ a, InH H a → Inv.rd M' a = Inv.rd M a := fun a ⟨h1, h2⟩ => by
     unfold Inv.rd; rw [hM a h1 h2]
+  have h0e : Inv.hdr M' T 0 = Inv.hdr M T 0 := rdE _ h0
   have h40e : Inv.hdr M' T 40 = Inv.hdr M T 40 := rdE _ h40
   have nA : ∀ n off, nodeA M' T n off = nodeA M T n off := by
     intro n off; unfold nodeA; rw [h40e]
@@ -88,21 +92,27 @@ theorem wFrame_ndbW : WFrame NdbW := by
     rw [h40e]
     exact rdE _ h
   have hKB : Inv.KB M' T = Inv.KB M T := by
-    unfold Inv.KB; rw [show Inv.hdr M' T 0 = Inv.hdr M T 0 from rdE _ h0]
-  refine ⟨h0, h40, h56, S, by rw [show Inv.hdr M' T 56 = Inv.hdr M T 56 from rdE _ h56]; exact hroot,
+    unfold Inv.KB; rw [h0e]
+  refine ⟨h0, h40, h56, h0e.trans hkl, S, by rw [show Inv.hdr M' T 56 = Inv.hdr M T 56 from rdE _ h56]; exact hroot,
     fun n hn hn0 => ?_⟩
-  obtain ⟨k24, k8, hleaf, hint⟩ := hS n hn hn0
+  obtain ⟨k24, k8, hle, hleaf, hint⟩ := hS n hn hn0
   have eK : Inv.KIND M' T n = Inv.KIND M T n := nF n 24 k24
   have eL : Inv.LEFT M' T n = Inv.LEFT M T n := nF n 8 k8
-  refine ⟨by rw [nA]; exact k24, by rw [nA]; exact k8, fun hk => ?_, fun hk => ?_⟩
+  refine ⟨by rw [nA]; exact k24, by rw [nA]; exact k8, by rw [eK, hKB]; exact hle, fun hk => ?_, fun hk => ?_⟩
   · rw [eK, hKB] at hk
     obtain ⟨hv0, hv1, hv2, hv3⟩ := hleaf hk
     rw [eL]
     exact ⟨hv0, hv1, by rw [rdE _ hv0]; exact hv2, by rw [rdE _ hv0, rdE _ hv1]; exact hv3⟩
   · rw [eK, hKB] at hk
-    obtain ⟨k16, hl, hr⟩ := hint hk
+    obtain ⟨k16, hl, hr, hl0, hr0, hltL, hltR⟩ := hint hk
     have eR : Inv.RIGHT M' T n = Inv.RIGHT M T n := nF n 16 k16
-    exact ⟨by rw [nA]; exact k16, by rw [eL]; exact hl, by rw [eR]; exact hr⟩
+    have eKL : Inv.KIND M' T (Inv.LEFT M T n) = Inv.KIND M T (Inv.LEFT M T n) :=
+      nF _ 24 (hS _ hl hl0).1
+    have eKR : Inv.KIND M' T (Inv.RIGHT M T n) = Inv.KIND M T (Inv.RIGHT M T n) :=
+      nF _ 24 (hS _ hr hr0).1
+    exact ⟨by rw [nA]; exact k16, by rw [eL]; exact hl, by rw [eR]; exact hr,
+      by rw [eL]; exact hl0, by rw [eR]; exact hr0,
+      by rw [eK, eL, eKL]; exact hltL, by rw [eK, eR, eKR]; exact hltR⟩
 
 /-- A walk from a node of a child-closed set ends, when nonzero, at a leaf of the set. -/
 theorem walk_S {M : MemSafe.Mem} {d : BitVec 64 → Prop} {be : Bool} {T key : BitVec 64}
@@ -412,10 +422,11 @@ theorem funSpec_nodedb_lookup_ret (hC : X.code.lookup = guestCode) :
   rw [ev_add2 (ev_rfield_w j1 (by rfl)) (ev_cw _ 8)] at hw3
   simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hw2 hv2 hw3 hv3
   subst hw2 hv2 hw3 hv3
-  obtain ⟨-, -, -, S, hroot, hS⟩ := hW
-  obtain ⟨hSl, hk⟩ := walk_S (fun n hn hn0 hk => ((hS n hn hn0).2.2.2 hk).2) hwk hroot hl0
+  obtain ⟨-, -, -, -, S, hroot, hS⟩ := hW
+  obtain ⟨hSl, hk⟩ := walk_S (fun n hn hn0 hk =>
+    let h := (hS n hn hn0).2.2.2.2 hk; ⟨h.2.1, h.2.2.1⟩) hwk hroot hl0
   rw [j2]
-  obtain ⟨-, -, hb, hbc⟩ := (hS leaf hSl hl0).2.2.1 hk
+  obtain ⟨-, -, hb, hbc⟩ := (hS leaf hSl hl0).2.2.2.1 hk
   exact ⟨hb, hbc⟩
 
 /-- **`nodedb_lookup`** under `NdbW`: no memory or allocator change; a found slice lies in the

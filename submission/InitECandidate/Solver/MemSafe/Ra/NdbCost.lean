@@ -1,6 +1,8 @@
 import InitECandidate.Solver.MemSafe.Ini.Code
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Tight.KeccakFast
+import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Bnm.Rule
 import InitECandidate.Solver.Walk.FindLeaf
 
@@ -53,9 +55,11 @@ theorem ndb_hits : InitECandidate.Solver.Bnm.HitsAt (σ := σ) (nm "slice_arr") 
     rcases hc with h | h <;> rw [h] <;> trivial
   exact H t ht rfl htr hc
 
-abbrev ndbBodyB : Nat := 3191286727019495162841
+abbrev ndbBodyB : Nat :=
+  (1 + InitECandidate.Solver.Tight.KeccakFast.bKeccakFast + 0) +
+  ((1 + InitECandidate.Solver.Walk.hsP3 + 0) + 0)
 
-/-- `nodedb_build`'s price with the memory-domain loop bound. -/
+/-- `nodedb_build`'s price with the memory-domain loop bound (`7.945 × 10^{21}`, down `13.8 billion×`!). -/
 abbrev ndbPrice : Nat := 65 + (1 + 12 + ((2 ^ 35 + 9) * (ndbBodyB + 1) + 0))
 
 theorem ndb_cost : CalleeCost σ guestCtx (nm "nodedb_build") ndbPrice := by
@@ -64,7 +68,13 @@ theorem ndb_cost : CalleeCost σ guestCtx (nm "nodedb_build") ndbPrice := by
   rw [guestCtx_code, code_ndb] at hc
   have : actual = ndbBody := (congrArg (fun entry => entry.2.1) (Option.some.inj hc)).symm
   rw [this]
-  have hb : Cost σ guestCtx ndbLoopBody ndbBodyB := InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
+  have hb : Cost σ guestCtx ndbLoopBody ndbBodyB := by
+    unfold ndbLoopBody ndbBodyB
+    exact cost_seq
+      (cost_call (Bh := 0) InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast (by intro _ _ _ _ h; cases h))
+      (cost_seq
+        (cost_call (Bh := 0) InitECandidate.Solver.Walk.hs_cost3 (by intro _ _ _ _ h; cases h))
+        (cost_assign _ _ _))
   have hcap : Cost σ guestCtx ndbCapLoop 65 := InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
   have hnew : CalleeCost σ guestCtx (nm "htab_new") 12 :=
     calleeCost_of_tbl (InitECandidate.Solver.SourceCost.Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)

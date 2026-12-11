@@ -118,9 +118,9 @@ theorem cpt_c3B {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     have regularBlob4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     have regularFee4 : nm "fee_mul" ≠ nm "check_transaction" := by decide
     have regularFee5 : nm "fee_mul" ≠ nm "calculate_blob_gas_price" := by decide
-    have e : cbd ptS25 = max (1 + InitECandidate.Solver.Divm.blobPrice5 + (1 + tbl (nm "fee_mul") + 0)) 0 := by
+    have e : cbd ptS25 = max (1 + InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast + (1 + tbl (nm "fee_mul") + 0)) 0 := by
       have h224 : cbd ptS224 = 0 := by decide_cbv
-      have hb : tbl (nm "calculate_blob_gas_price") = InitECandidate.Solver.Divm.blobPrice5 := by
+      have hb : tbl (nm "calculate_blob_gas_price") = InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast := by
         simp only [tbl, blobLookup, if_neg regularBlob, if_neg regularBlob2, if_neg regularBlob3,
           if_neg regularBlob4, if_true]
       have hsk : cbd .skip = 0 := by decide_cbv
@@ -128,7 +128,7 @@ theorem cpt_c3B {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       rw [show (Wg.costFin ProgHOL.skip).getD 0 = 0 from hsk]
     rw [e]
     unfold ptS25 ptS222 ptS223 ptS224
-    exact cost_ite (cost_decCall InitECandidate.Solver.Divm.blob_cost
+    exact cost_ite (cost_decCall InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast
       (cost_decCall (calleeCost_tbl (σ := σ) feePresent)
         (cost_assign _ _ _))) cost_skip
   unfold ptS23

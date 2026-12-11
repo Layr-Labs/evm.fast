@@ -114,7 +114,7 @@ theorem vin_of_lookup {Γ : Gam} {m : MemSafe.Mem} {T : BitVec 64} (hN : Hooks.N
   by_cases ha : a = 0
   · exact Or.inl ((hv a b c h).2 ha)
   · obtain ⟨leaf, hr, hl0, hk, rfl, rfl⟩ := (hv a b c h).1 ha
-    exact (((hN.2.2.2 leaf hr hl0).2.2.1 hk).2)
+    exact (((hN.2.2.2.2 leaf hr hl0).2.2.2.1 hk).2)
 
 end InitECandidate.Solver.MemSafe.Dn
 
