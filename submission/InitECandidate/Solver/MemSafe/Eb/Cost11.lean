@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Eb.Cost10
 import InitECandidate.Solver.MemSafe.Eb.Tail17
+import InitECandidate.Solver.MemSafe.Eb.FastTailCost
 
 /-!
 # `execute_block`: the cost walk, part 11 (`tail_mid`: ebS40 to the end)
@@ -23,10 +24,10 @@ theorem costU {E : EbE σ} {En : Env} {S : FS} {f : MlS} {args : List (ExpHOL 64
     Inv.CostP σ guestCtx (PA E En S) (.call (some (none, none)) f args) (1 + B + 0) :=
   Inv.costP_callD (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hcost) (fun _ _ _ _ _ _ => trivial)
 
-/-- The cost of `ebS40`, in the shape the walk produces. -/
+/-- The cost of `ebS40`, in the shape the walk produces (using `FastTailCost` under `G`). -/
 def bTM (Bcsr Bbmi : Nat) : Nat :=
-  (1 + cVbal + 0) + (0 + (1 + cAlloc + ((1 + Bcsr + 0) + (0 + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
-    ((1 + Bbmi + 0) + (1 + cAlloc + ((1 + cLogsBloom + 0) + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
+  (1 + FastTailCost.cVbalG + 0) + (0 + (1 + cAlloc + ((1 + Bcsr + 0) + (0 + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
+    ((1 + Bbmi + 0) + (1 + cAlloc + ((1 + FastTailCost.cLogsBloomG + 0) + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
     ((1 + cCrh + 0) + (1 + cAlloc + ((1 + cKeccak + 0) + bTE))))))))))))))))
 
 
@@ -71,26 +72,51 @@ theorem cw_keccak {ea eb eo : ExpHOL 64} {O : BitVec 64} (hT : Tidy Z S) (hz : �
     CW (PA E En S) (callD (nm "keccak256") [ea, eb, eo]) (1 + cKeccak + 0) (fun r t => r = none ∧ PA E En S t) :=
   cw_hn (hn_keccak hT hz hO hfb) (costU cc_cKeccak)
 
-theorem cw_lbX {ea eo : ExpHOL 64} {O : BitVec 64} (hK : HypKeepG σ) (hT : Tidy Z S)
+theorem cw_lbX {ea eo : ExpHOL 64} {O lg : BitVec 64} (hK : HypKeepG σ) (hT : Tidy Z S)
     (hz : ∀ g ∈ Z, ¬ (tabW.contains g = true))
-    (hA : ∀ s : State σ, PA E En S s → ∀ v, ev s ea = some v → ∃ d, v = .val (.word d))
+    (hA : ∀ s : State σ, PA E En S s → EvI s ea (.val (.word lg)))
+    (hlg : S (Fct.obj lg tLSTh 0))
     (hO : ∀ s : State σ, PA E En S s → EvI s eo (.val (.word O))) :
-    CW (PAX E En S (BlmR O)) (callD (nm "logs_bloom") [ea, eo]) (1 + cLogsBloom + 0) (fun r t => r = none ∧ PA E En S t) :=
-  cw_hn (hn_lbX hK hT hz hA hO)
-    (Inv.costP_callD (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cc_cLogsBloom) (fun _ _ _ _ _ _ => trivial))
+    CW (PAX E En S (BlmR O)) (callD (nm "logs_bloom") [ea, eo]) (1 + FastTailCost.cLogsBloomG + 0) (fun r t => r = none ∧ PA E En S t) := by
+  refine cw_hn (hn_lbX hK hT hz (fun s hs v hv => ⟨lg, by rw [hA s hs v hv]⟩) hO) ?_
+  refine Inv.costP_callD FastTailCost.logs_bloom_condCostG ?_
+  intro s _ hpx vs hvs callee
+  obtain ⟨⟨Γ, p, hr, hL, hR⟩, hlk⟩ := hpx
+  have hpa : PA E En S s := ⟨⟨Γ, p, hr, hL⟩, hlk⟩
+  obtain ⟨v1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+  obtain ⟨v2, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+  rw [evs_nil] at hr2; cases hr2
+  have e1 := hA s hpa v1 h1
+  have e2 := hO s hpa v2 h2
+  subst e1; subst e2
+  obtain ⟨o, ho, hob, hot, -⟩ := hL _ hlg
+  have hre := ebRun_loc hr callee (s.clock - 1)
+  exact ⟨Γ, p, o, O, by rw [hob], ebRun_G hre, ebRun_ptrs hre, ho, hot, hR.2.1, hR.2.2.2.1, hR.2.2.2.2⟩
 
 end wrappers
 
 section cw11
 variable {E : EbE σ} {En : Env} {S : FS} {Z : List MlS}
-  {w t r wd0 ntx0 nwd0 pl0 : BitVec 64} {k : Nat}
+  {w t r lg wd0 ntx0 nwd0 pl0 : BitVec 64} {k : Nat}
 
 theorem cw_tail_mid {Bcsr Bbmi : Nat} (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hS : SafeS S) (hT : Tidy Z S)
-    (hz : ∀ g ∈ Z, ¬ (tabW.contains g = true)) (hTl : TlK S w t r wd0 ntx0 nwd0 pl0 k) (hEn : EnT En t r ntx0 pl0) :
+    (hz : ∀ g ∈ Z, ¬ (tabW.contains g = true)) (hbal : BalS S)
+    (holg : S (Fct.obj lg tLSTh 0)) (hc40 : S (Fct.cellv (w + BitVec.ofNat 64 40) lg))
+    (hTl : TlK S w t r wd0 ntx0 nwd0 pl0 k) (hEn : EnT En t r ntx0 pl0) :
     CW (PA E En S) ebS40 (bTM Bcsr Bbmi) (RetQ E) := by
   have hQ := fun n => locIns_resIns (retQ_locIns E) n
   unfold ebS40
-  refine cw_seq (cw_hn (hn_tabcall tab_vbal (by decide) (by decide) (by simp) (by simp) hT hz) (costU cc_cVbal)) ?_
+  have hVbalC : Inv.CostP σ guestCtx (PA E En S)
+      (callD (nm "validate_block_access_list_gas_limit") [.load .one (.op .add [gv (nm "be"), cw 8])])
+      (1 + FastTailCost.cVbalG + 0) := by
+    refine Inv.costP_callD FastTailCost.vbal_condCostG ?_
+    intro s _ hpa vs hvs callee
+    obtain ⟨⟨Γ, p, hr, hL⟩, _⟩ := hpa
+    have hre := ebRun_loc hr callee (s.clock - 1)
+    obtain ⟨wba, hba⟩ := hbal.2.1
+    obtain ⟨hgb, o, ho, hob, hot⟩ := hL _ hba
+    exact ⟨Γ, ebRun_G hre, o, ho, hot, by rw [hob]; exact hgb⟩
+  refine cw_seq (cw_hn (hn_tabcall tab_vbal (by decide) (by decide) (by simp) (by simp) hT hz) hVbalC) ?_
   unfold ebS41
   refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
   unfold ebS42
@@ -135,8 +161,14 @@ theorem cw_tail_mid {Bcsr Bbmi : Nat} (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmi
   have hl4 := tlK_mono hl3 (S' := fun f => (((S f ∨ f = Fct.fbuf w1 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w2 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w3 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w4 (BitVec.ofNat 64 256).toNat) (fun f hf => Or.inl hf)
   have hEn4 := enT_set (v := .val (.word w4)) (x := nm "bloom") hEn3 (by decide)
   unfold ebS50
-  refine cw_seq (cw_lbX (ea := .load .one (.op .add [gv (nm "bo"), cw 40])) (eo := lv (nm "bloom")) (O := w4) hK hT4 hz
-    (fun s hs v hv => ev_load_word hv) (fun s hs => evI_lv_pa hs (env_set_self _ _ _))) ?_
+  have hLgEv : ∀ s : State σ,
+      PA E (En.set (nm "root") (.val (.word w1)) |>.set (nm "txroot") (.val (.word w2)) |>.set (nm "rroot") (.val (.word w3)) |>.set (nm "bloom") (.val (.word w4)))
+        (fun f => (((S f ∨ f = Fct.fbuf w1 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w2 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w3 (BitVec.ofNat 64 32).toNat) ∨ f = Fct.fbuf w4 (BitVec.ofNat 64 256).toNat) s →
+      EvI s (.load .one (.op .add [gv (nm "bo"), cw 40])) (.val (.word lg)) := by
+    intro s hs
+    exact evI_ld_cellv hs (evI_add (evI_gobj hs hl4.gbo) (evI_cw s 40)) (Or.inl (Or.inl (Or.inl (Or.inl hc40))))
+  refine cw_seq (cw_lbX (ea := .load .one (.op .add [gv (nm "bo"), cw 40])) (eo := lv (nm "bloom")) (O := w4) (lg := lg) hK hT4 hz
+    hLgEv (Or.inl (Or.inl (Or.inl (Or.inl holg)))) (fun s hs => evI_lv_pa hs (env_set_self _ _ _))) ?_
   unfold ebS51
   refine cw_allocFresh (hQ _) (n := BitVec.ofNat 64 32) (fun s _ => evI_cw s 32) hT4 hz ?_
   intro w5

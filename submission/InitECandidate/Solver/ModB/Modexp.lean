@@ -2,6 +2,7 @@ import InitECandidate.Solver.ModB.Hold
 import InitECandidate.Solver.Divm.BnModB
 import InitECandidate.Solver.Bnm.Mul256
 import InitECandidate.Solver.Spec.Rlp
+import InitECandidate.Solver.Improvements.FastPrimitives
 
 /-!
 # `modexp` with at most 1024-byte operands
@@ -223,8 +224,38 @@ theorem tb_v {s : PanSemStateFiniteExact 64 σ} {L : LF} (hel : (nm "elen", smal
   cases h2
   exact hR a0 E rfl hE1 v rfl
 
+private theorem bfbCall {L : LF} {x : MlS} {p d : MlS} (hx : (x, smallNat 1024) ∈ L) :
+    Inv.CostP σ guestCtx (Hold L)
+      (callD (nm "bn_from_be") [lv p, lv x, lv d]) (1 + 1282 + 0) := by
+  refine Inv.costP_callD InitECandidate.Solver.Improvements.FastPrimitives.bn_from_be_cost_small ?_
+  intro s _ h vs hvs _
+  obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs
+  obtain ⟨a1, r1, rfl, e1, -⟩ := evs_cons_inv h1
+  rw [ev_lv] at e1
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero]
+  rw [← e1]; exact lk_of_hold hx h
+
+private theorem decCallAP {L : LF} {F : Option (ValueHOL 64) → Prop} {x f : MlS} {sh : ShapeHOL}
+    {args : List (ExpHOL 64)} {k : ProgHOL 64} {Bf Bk : Nat}
+    {Pre : List (ValueHOL 64) → PanSemStateFiniteExact 64 σ → Prop}
+    {R : List (ValueHOL 64) → PanSemStateFiniteExact 64 σ → PanSemResultExact 64 → PanSemStateFiniteExact 64 σ → Prop}
+    (hx : freshIn L x = true)
+    (hf : Inv.CalleeCostP σ guestCtx f Pre Bf)
+    (hpre : ∀ s, InCtx s guestCtx → Hold L s → ∀ vs, evs s args = some vs → ∀ callee,
+      Pre vs (callEntryStateHOLFinite s callee))
+    (hsp : FunSpec σ guestCtx f R)
+    (hpost : ∀ s, Hold L s → ∀ vs, evs s args = some vs → ∀ callee v st,
+      R vs (callEntryStateHOLFinite s callee) (.returned v) st → F (some v))
+    (hk : Inv.CostP σ guestCtx (Hold ((x, F) :: L)) k Bk) :
+    Inv.CostP σ guestCtx (Hold L) (.decCall x sh f args k) (1 + Bf + Bk) := by
+  refine Band.costP_decCall hf hpre hsp ?_
+  intro s _ hL vs hvs callee v st hR _ _
+  refine hk.pre ?_
+  intro t _ ht; subst ht
+  exact hold_cons (by rw [lk_set_self]; exact hpost s hL vs hvs callee v st hR) (hold_set hx v hL)
+
 theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CostP σ guestCtx (Hold L0) mxBody 93000000000000000000 := by
+    Inv.CostP σ guestCtx (Hold L0) mxBody 43222000000000000 := by
   unfold mxBody mxN mxAllocs mxW mxT
   exact Inv.CostP.mono
     (decCallK (by decide_cbv) (tc (f := nm "heap_mark") (B := 0) (by decide_cbv))
@@ -232,8 +263,15 @@ theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
         obtain ⟨M, hM, hM1⟩ := lk_of_hold (L := L0) (x := nm "mlen") (F := smallNat 1024) (by simp [L0]) h
         exact quarter hM hM1 hv)
     (decCallW (by decide_cbv) (tc (f := nm "alloc") (B := 2) (by decide_cbv))
-    (seqK (callC (tc (f := nm "bn_from_be") (B := 36893488147419103234) (by decide_cbv)) _) (by decide_cbv)
-    (decCallA (F := s256) (by decide_cbv) (tc (f := nm "digits_len") (B := 18446744073709551617) (by decide_cbv))
+    (seqKP (bfbCall (by simp [L0])) (by decide_cbv)
+    (decCallAP (F := s256) (by decide_cbv)
+      InitECandidate.Solver.Improvements.FastPrimitives.digits_len_cost_small
+      (fun s _ h vs hvs _ => by
+        obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs
+        obtain ⟨a1, r1, rfl, e1, -⟩ := evs_cons_inv h1
+        rw [ev_lv] at e1
+        simp only [List.getElem?_cons_succ, List.getElem?_cons_zero]
+        rw [← e1]; exact lk_of_hold (by simp) h)
       (InitECandidate.Solver.MemSafe.Helpers.funSpec_digits_len guestCtx_code)
       (fun s h vs hvs callee v st hR => dl_v (by simp) (by simp) h hvs hR)
     (seqK (cost_ite (cost_seq (callC (tc (f := nm "memzero") (B := 137438953508) (by decide_cbv)) _)
@@ -249,7 +287,7 @@ theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
     (decCallK (by decide_cbv) (tc (f := nm "alloc") (B := 2) (by decide_cbv))
     (decCallK (by decide_cbv) (tc (f := nm "alloc") (B := 2) (by decide_cbv))
     (decCallK (by decide_cbv) (tc (f := nm "alloc") (B := 2) (by decide_cbv))
-    (seqK (callC (tc (f := nm "bn_from_be") (B := 36893488147419103234) (by decide_cbv)) _) (by decide_cbv)
+    (seqKP (bfbCall (by simp [L0])) (by decide_cbv)
     (seqKP (modCall (u := nm "bd") (m := lv (nm "nbd")) (r := "base") (by simp) (lv_s256 (by simp))) (by decide_cbv)
     (decCallA (F := smallIndex) (by decide_cbv) (tc (f := nm "be_top_bit") (B := 68719476754) (by decide_cbv)) hbit
       (fun s h vs hvs callee v st hR => tb_v (by simp [L0]) h hvs hR)
@@ -262,7 +300,7 @@ def MxPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   smallNat 1024 vs[1]? ∧ smallNat 1024 vs[3]? ∧ smallNat 1024 vs[5]?
 
 theorem mx_callee (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre 93000000000000000000 := by
+    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre 43222000000000000 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hall⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_modexp hl

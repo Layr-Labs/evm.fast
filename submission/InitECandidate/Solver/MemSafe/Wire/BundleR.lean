@@ -31,9 +31,9 @@ theorem bundle_ofA_R {σ : Type} {M Bop Bfin : Nat}
       (PreFinJ guestC tEV tCK M) Bfin) :
     BundleJ σ guestCtx guestC Hooks.guestHooksR tEV tCK M Bop 2 (max (1 + srBGuest + 0) 0 + 0)
       Bfin :=
-  bundle_ofA guestCtx_code Hooks.frameCfg_guestHooksR
+  bundle_ofAG Hooks.frameCfg_guestHooksR
     (HtabEntries.csumm_state_restoreG Hooks.jHooks_guestR Rec.foldOK_guestR) opSum opCost finSum finCost
-    (keepsFp_guest (by decide_cbv)) CompactChildEffects.restore_cost
+    (keepsFp_guest (by decide_cbv)) (state_restore_condCostG Hooks.jHooks_guestR Rec.foldOK_guestR)
 
 end InitECandidate.Solver.MemSafe.Wire
 

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.PayloadDecoder.CappedSliceLoop
+import InitECandidate.Solver.PayloadDecoder.FastRlpOrd
 import InitECandidate.Solver.MemSafe.Rec.TxItem
 import InitECandidate.Solver.Copy.Small
 import InitECandidate.Solver.Rlp.Rrl
@@ -176,7 +177,7 @@ theorem costP_while_early_exit {X : Ctx 64} {I : PanSemStateFiniteExact 64 σ �
 /-! ## 2. Unconditional result-dependent cost for `rlp_item` (`15` on string `it.0 == 0`) -/
 
 def bRiStrU : Nat := 15
-def bRiUncond : Nat := 25838523259146
+def bRiUncond : Nat := 715414032566
 
 def isStrRet : Option (PanSemResultExact 64) → Bool
   | some (.returned (.rStruct (.val (.word w) :: _))) => w == 0
@@ -189,7 +190,8 @@ private theorem cRlpFail0 : CalleeCost σ guestCtx (nm "rlp_fail") 0 :=
   InitECandidate.Solver.MemSafe.Wire.calleeCost_guest rfl
 
 private theorem cRiUncond : CalleeCost σ guestCtx (nm "rlp_item") bRiUncond :=
-  calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+  (show InitECandidate.Solver.Rlp.TwFast16.bRiOrd = bRiUncond by decide) ▸
+    InitECandidate.Solver.Rlp.TwFast16.ri_callee_ord
 
 private theorem riLongTail_str_costU {k : Nat} {B : BitVec 64} (hB : (B - BitVec.ofNat 64 k).toNat ≤ 8) :
     Inv.CostP σ guestCtx (fun t => t.locals.lookup (nm "b") = some (.val (.word B)))
@@ -735,12 +737,13 @@ private theorem code_tx_scalar_word :
     conv => rhs; cbv
   exact code_of_entry (List.getElem_mem (l := Guest.Software.guestAst) (n := 298) (by decide)) ⟨_, rfl⟩ h
 
-def bTxScalarItem : Nat := 25838523259147
+def bTxScalarItem : Nat := 715414032567
 def bTxScalarWordFast : Nat := 1 + bTxScalarItem + (0 + ((8 + 1) * (0 + 1) + 0))
 
 theorem tx_scalar_word_cost_fast : CalleeCost σ guestCtx (nm "tx_scalar_word") bTxScalarWordFast := by
   have hsi : CalleeCost σ guestCtx (nm "tx_scalar_item") bTxScalarItem :=
-    calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+    (show FastRlpOrd.bTxScalarItemOrd = bTxScalarItem by decide) ▸
+      FastRlpOrd.tx_scalar_item_ord
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_tx_scalar_word hl

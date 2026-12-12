@@ -27,7 +27,8 @@ private theorem sliceReturns : FunRet σ guestCtx (nm "rlp_list_to_slices")
   exact sliceHeapCount vs body callee shape hl s hs hloc (.returned v) hr v rfl
 
 private theorem slicesPrice : CalleeCost σ guestCtx (nm "rlp_list_to_slices")
-    13709535612240 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+    743331320004 :=
+  (show FastRlpOrd.lsPOrd = 743331320004 by decide) ▸ FastRlpOrd.ls_callee_ord
 private theorem allocPrice : CalleeCost σ guestCtx (nm "alloc") 2 := tableCost (by decide)
 
 private theorem decoder_fixed_cost {lst buf i v : MlS} {cap T S A : Nat}
@@ -65,16 +66,20 @@ private theorem acFin_cost : Cost σ guestCtx acFin 0 := by
   exact (cost_dec (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
     (cost_seq (cost_store _ _) (cost_assign _ _ _))))).mono (by omega)
 
-private theorem slotsPrice : Cost σ guestCtx acSlots 39806118667873 :=
+private theorem slotsPrice : Cost σ guestCtx acSlots 1716805149057 :=
   decoder_fixed_cost (lst := nm "slots") (buf := nm "keys") (i := nm "j") (v := nm "k")
     (cap := 15728640) (tail := acFin)
     (by decide) (by decide) (by decide) (by decide) (by decide)
     sliceReturns slicesPrice allocPrice acFin_cost
 
-private theorem accessBody : Cost σ guestCtx acLoop 131031224057557 := by
-  have hitem : CalleeCost σ guestCtx (nm "rlp_item") 25838523259146 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
-  have hfixed : CalleeCost σ guestCtx (nm "tx_fixed_bytes") 25838523259147 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
-  have hlist : CalleeCost σ guestCtx (nm "tx_list_item") 25838523259147 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+private theorem accessBody : Cost σ guestCtx acLoop 4606378566765 := by
+  have hitem : CalleeCost σ guestCtx (nm "rlp_item") 715414032566 :=
+    (show InitECandidate.Solver.Rlp.TwFast16.bRiOrd = 715414032566 by decide) ▸
+      InitECandidate.Solver.Rlp.TwFast16.ri_callee_ord
+  have hfixed : CalleeCost σ guestCtx (nm "tx_fixed_bytes") 715414032567 :=
+    (show FastRlpOrd.bTxFixedBytesOrd = 715414032567 by decide) ▸ FastRlpOrd.tx_fixed_bytes_ord
+  have hlist : CalleeCost σ guestCtx (nm "tx_list_item") 715414032567 :=
+    (show FastRlpOrd.bTxListItemOrd = 715414032567 by decide) ▸ FastRlpOrd.tx_list_item_ord
   have hguard (s : String) (f v : Nat) : Cost σ guestCtx (acG s f v) 0 :=
     cost_ite (cost_raise _ _) cost_skip
   exact (cost_decCall hitem (cost_seq (hguard "it" 0 1) (cost_decCall slicesPrice
@@ -91,17 +96,21 @@ private theorem fromBody {f : MlS} {p : ProgHOL 64} {params shape B}
   exact hp
 
 theorem accessCost : CalleeCost σ guestCtx (nm "decode_access_list")
-    2060943096701428730922 := by
+    72452075530088265014 := by
   apply fromBody code_decode_access_list
   exact decoder_cost (lst := nm "lst") (buf := nm "recs") (i := nm "i") (size := 24)
     (body := acLoop) (tail := acRet) (by decide) (by decide) sliceReturns slicesPrice allocPrice
     (keepsB_sound _ _ (by decide)) (noContB_sound _ (by decide))
     (stepsB_sound _ true _ (by decide)) accessBody (cost_return _)
 
-private theorem authBody : Cost σ guestCtx auLoop 194682277641445 := by
-  have hitem : CalleeCost σ guestCtx (nm "rlp_item") 25838523259146 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
-  have hfixed : CalleeCost σ guestCtx (nm "tx_fixed_bytes") 25838523259147 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
-  have hu256 : CalleeCost σ guestCtx (nm "tx_scalar_u256") 25872882997530 := calleeCost_of_tbl InitECandidate.Solver.Walk.HChunk.hd22_sound.1 (by decide_cbv)
+private theorem authBody : Cost σ guestCtx auLoop 5854308763149 := by
+  have hitem : CalleeCost σ guestCtx (nm "rlp_item") 715414032566 :=
+    (show InitECandidate.Solver.Rlp.TwFast16.bRiOrd = 715414032566 by decide) ▸
+      InitECandidate.Solver.Rlp.TwFast16.ri_callee_ord
+  have hfixed : CalleeCost σ guestCtx (nm "tx_fixed_bytes") 715414032567 :=
+    (show FastRlpOrd.bTxFixedBytesOrd = 715414032567 by decide) ▸ FastRlpOrd.tx_fixed_bytes_ord
+  have hu256 : CalleeCost σ guestCtx (nm "tx_scalar_u256") 749773770950 :=
+    (show FastRlpOrd.bTxScalarU256Ord = 749773770950 by decide) ▸ FastRlpOrd.tx_scalar_u256_ord
   have hword : CalleeCost σ guestCtx (nm "tx_scalar_word") bTxScalarWordFast := tx_scalar_word_cost_fast
   have hguard (s : String) (f v : Nat) : Cost σ guestCtx (auGuard s f v) 0 :=
     cost_ite (cost_raise _ _) cost_skip
@@ -116,16 +125,16 @@ private theorem authBody : Cost σ guestCtx auLoop 194682277641445 := by
     (by unfold bTxScalarWordFast bTxScalarItem; omega)
 
 theorem authorizationCost : CalleeCost σ guestCtx (nm "decode_authorizations")
-    3062087667794166467130 := by
+    92080321582071699158 := by
   apply fromBody code_decode_authorizations
   exact decoder_cost (lst := nm "lst") (buf := nm "recs") (i := nm "i") (size := 120)
-    (body := auLoop) (tail := auRet) (B := 194682277641445)
+    (body := auLoop) (tail := auRet) (B := 5854308763149)
     (by decide) (by decide) sliceReturns slicesPrice allocPrice
     (keepsB_sound _ _ (by decide)) (noContB_sound _ (by decide))
     (stepsB_sound _ true _ (by decide)) authBody (cost_return _)
 
 theorem blobCost : CalleeCost σ guestCtx (nm "decode_blob_hashes")
-    39806118667873 := by
+    1716805149057 := by
   apply fromBody code_decode_blob_hashes
   exact decoder_fixed_cost (lst := nm "lst") (buf := nm "buf") (i := nm "i") (v := nm "h")
     (cap := 15728640) (tail := bhRet)

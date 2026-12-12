@@ -61,8 +61,8 @@ theorem opost_res {oc : OC X} {W : BitVec 64} {m : Lcl} {x : MlS} {o : Option (V
 
 def BOuter (Cm Cg : Nat) : Nat := BPassA Cm Cg + (0 + (0 + 0))
 
-theorem chn_mOuter (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
-    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
+theorem chn_mOuter (hC : X.code.lookup = guestCode) (oc : OC X) {M Cm Cg : Nat} (hEM : oc.E.toNat ≤ M)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
     {W : BitVec 64} (hWN : W.toNat < oc.N.toNat) (hN63 : oc.N.toNat < 2 ^ 63) :
     CHn σ X (fun s => OInv oc W s.locals) mOuter (BOuter Cm Cg) (fun t => OPost oc W t.locals) := by
   unfold mOuter BOuter
@@ -83,7 +83,7 @@ theorem chn_mOuter (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
       hE1 := oc.hE1, hE2 := oc.hE2, hN63 := hN63, hW1 := hs.2.2.1, hWN := hWN, hO0 := rfl }
   have hsub : ∀ x ∈ oNames, x ∈ pNames := by decide
   refine chn_seq (R := fun t => PInv pc pc.N t.locals)
-    ((chn_pLoopA hC pc hcm hcg).pre (fun t _ ht => ?_)) ?_
+    ((chn_pLoopA hC pc hEM hcm hcg).pre (fun t _ ht => ?_)) ?_
   · subst ht
     refine ⟨0, agree_refl _ _, lk_new _ _ _, Nat.zero_le _, ?_, Or.inl rfl⟩
     show oc.d.off (D + 0 * oc.E) = oc.d.off D + (0 : BitVec 64).toNat * oc.E.toNat
@@ -123,8 +123,8 @@ theorem muw_eq {s : PanSemStateFiniteExact 64 σ} {W : BitVec 64} (h : Lk qW W s
 
 def BWidth (Cm Cg : Nat) : Nat := (64 + 1) * (BOuter Cm Cg + 1)
 
-theorem chn_wLoop (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
-    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
+theorem chn_wLoop (hC : X.code.lookup = guestCode) (oc : OC X) {M Cm Cg : Nat} (hEM : oc.E.toNat ≤ M)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
     CHn σ X (fun s => ∃ W, OInv oc W s.locals) wLoop (BWidth Cm Cg)
       (fun t => ∃ W, OInv oc W t.locals) := by
   unfold wLoop BWidth
@@ -136,7 +136,7 @@ theorem chn_wLoop (hC : X.code.lookup = guestCode) (oc : OC X) {Cm Cg : Nat}
     refine CHn.pre (P := fun s => ∃ W, OInv oc W s.locals ∧ ((W.toNat < oc.N.toNat ∧
       oc.N.toNat < 2 ^ 63) ∧ k = 64 - Nat.log2 W.toNat)) ?_ ?_
     · refine chn_exists fun W => chn_pure fun ⟨⟨hWN, hN63⟩, hk⟩ => ?_
-      refine (chn_mOuter hC oc hcm hcg hWN hN63).post fun t _ ⟨W', ho, hw⟩ => ⟨⟨W', ho⟩, ?_⟩
+      refine (chn_mOuter hC oc hEM hcm hcg hWN hN63).post fun t _ ⟨W', ho, hw⟩ => ⟨⟨W', ho⟩, ?_⟩
       rw [muw_eq ho.2.1, hk, hw]
       have h1 : W.toNat ≠ 0 := by have := ho.2.2.1; omega
       rw [Nat.log2_two_mul h1]
@@ -161,12 +161,13 @@ theorem mEnd_cost {Cm Crl : Nat} (hcm : CalleeCost σ X (nm "memcpy") Cm)
 def BSort (Cm Cs Cg Cmk Cal Crl : Nat) : Nat :=
   max 0 0 + (1 + Cmk + (1 + Cal + (BWidth Cs Cg + BEnd Cm Crl)))
 
-/-- The body from an entry with `esz = E ∈ [1, 4096]`. -/
-theorem sBody_cost (hC : X.code.lookup = guestCode) (d : Dom X) {Cm Cs Cg Cmk Cal Crl : Nat}
-    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
+/-- The body from an entry with `esz = E ∈ [1, M]` (`M ≤ 4096`). -/
+theorem sBody_cost (hC : X.code.lookup = guestCode) (d : Dom X) {M Cm Cs Cg Cmk Cal Crl : Nat} (hM : M ≤ 4096)
+    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcs : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cs)
+    (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
     (hmk : CalleeCost σ X (nm "heap_mark") Cmk) (hal : CalleeCost σ X (nm "alloc") Cal)
     (hrl : CalleeCost σ X (nm "heap_release") Crl) {E : BitVec 64} (hE1 : 1 ≤ E.toNat)
-    (hE2 : E.toNat ≤ 4096) :
+    (hE2 : E.toNat ≤ M) :
     Inv.CostP σ X (fun s => Lk qE E s.locals) sBody (BSort Cm Cs Cg Cmk Cal Crl) := by
   unfold sBody BSort
   refine Inv.costP_seq (R := fun t => Lk qE E t.locals ∧ ∃ N, Lk qN N t.locals)
@@ -193,21 +194,22 @@ theorem sBody_cost (hC : X.code.lookup = guestCode) (d : Dom X) {Cm Cs Cg Cmk Ca
   let s1 := setVarHOLFinite qW (.val (.word (BitVec.ofNat 64 1))) s
   let oc : OC X :=
     { d := d, m0 := s1.locals, E := E, N := N, hE := lk_upd (by decide) hE,
-      hN := lk_upd (by decide) hN, hE1 := hE1, hE2 := hE2 }
-  have hw := chn_wLoop (σ := σ) hC oc hcs hcg
+      hN := lk_upd (by decide) hN, hE1 := hE1, hE2 := by omega }
+  have hw := chn_wLoop (σ := σ) hC oc hE2 hcs hcg
   refine Inv.costP_seq hw.1 (hoare_post hw.2 fun _ _ _ _ h _ => h.2)
     (Inv.costP_of_cost (mEnd_cost hcm hrl)) |>.pre ?_
   intro t _ ht
   subst ht
   exact ⟨1, agree_refl _ _, lk_new _ _ _, by decide, Or.inl (by decide)⟩
 
-/-- **The conditional callee cost of `sort_elems`.** -/
-theorem sort_costP (hC : X.code.lookup = guestCode) (hX : DomBounded X) {Cm Cs Cg Cmk Cal Crl : Nat}
-    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
+/-- **The conditional callee cost of `sort_elems`** for element size `E ∈ [1, M]` (`M ≤ 4096`). -/
+theorem sort_costP (hC : X.code.lookup = guestCode) (hX : DomBounded X) {M Cm Cs Cg Cmk Cal Crl : Nat} (hM : M ≤ 4096)
+    (hcm : CalleeCost σ X (nm "memcpy") Cm) (hcs : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cs)
+    (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
     (hmk : CalleeCost σ X (nm "heap_mark") Cmk) (hal : CalleeCost σ X (nm "alloc") Cal)
     (hrl : CalleeCost σ X (nm "heap_release") Crl) :
     Inv.CalleeCostP σ X (nm "sort_elems")
-      (fun vs _ => ∃ E : BitVec 64, vs[2]? = some (.val (.word E)) ∧ 1 ≤ E.toNat ∧ E.toNat ≤ 4096)
+      (fun vs _ => ∃ E : BitVec 64, vs[2]? = some (.val (.word E)) ∧ 1 ≤ E.toNat ∧ E.toNat ≤ M)
       (BSort Cm Cs Cg Cmk Cal Crl) := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := hX
   have hL' : L + alignSlack 64 + 4096 ≤ 2 ^ 64 := by unfold addrStepMax at hL; omega
@@ -219,6 +221,6 @@ theorem sort_costP (hC : X.code.lookup = guestCode) (hX : DomBounded X) {Cm Cs C
   intro s hs ⟨hloc, E, hE, hE1, hE2⟩ hg
   simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hE
   subst hE
-  exact sBody_cost hC d hcm hcs hcg hmk hal hrl hE1 hE2 s hs (show Lk qE E s.locals by rw [hloc]; exact hc) hg
+  exact sBody_cost hC d hM hcm hcs hcg hmk hal hrl hE1 hE2 s hs (show Lk qE E s.locals by rw [hloc]; exact hc) hg
 
 end InitECandidate.Solver.SortAddr

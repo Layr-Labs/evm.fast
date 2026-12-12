@@ -118,7 +118,11 @@ theorem msDeleteCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
     have hKN' : Mpt.KeyNib (callEntryStateHOLFinite u callee2).be (callEntryStateHOLFinite u callee2).memory nb L
         (BitVec.ofNat 64 0) := by
       rw [hum, hub, hbe]; exact hKN
-    exact Band.delPre_of_G (MemSafe.G_congr hF.hH hum hug hud hub hG') hroot' hKN'
+    have hL64 : L.toNat ≤ 64 := by
+      by_cases h0 : rd (callEntryStateHOLFinite s callee').memory (m + BitVec.ofNat 64 8) = 0
+      · have := hsec2 h0; omega
+      · have := hsec1 h0; omega
+    exact ⟨Band.delPre_of_G (MemSafe.G_congr hF.hH hum hug hud hub hG') hroot' hKN', L, rfl, hL64⟩
   · rintro u _ ⟨hu, hc⟩ hg
     have hl_other : ∀ x, x ≠ nm "root" → x ≠ nm "nk" → u.locals.lookup x = s.locals.lookup x := by
       intro x h1 h2

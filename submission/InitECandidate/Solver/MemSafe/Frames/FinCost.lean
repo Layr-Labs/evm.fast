@@ -46,7 +46,7 @@ structure FinBs where
 structure FinCosts (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (tEV : Nat)
     (Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop) (gwcf gw : List MlS) (b : FinBs) :
     Prop where
-  sr : CalleeCost σ X (nm "state_restore") b.sr
+  sr : CondCost σ X C H (nm "state_restore") (sgA 1 [Hooks.gJn]) (fun _ s _ => JrNZ s) b.sr
   rf : CalleeCost σ X (nm "refill_frame_state_gas") b.rf
   fh : CalleeCost σ X (nm "frame_halt") b.fh
   /-- Under `G`, at `FinHyps.cf`'s precondition (`set_code` priced under `G`). -/
@@ -127,6 +127,88 @@ theorem dl_costDec {s0 : State σ} {lw : List (MlS × BitVec 64)} {n : MlS} {e :
   · exact lk_set_self _ _ _
   · rw [lk_set_ne _ _ (fun h => hn (by rw [h]; exact List.mem_map_of_mem hxw))]; exact hlw xw hxw
 
+/-- Call with exception handler whose cost uses a postcondition `Q` established by `FunSpec` on `.exception hid v`. -/
+private theorem costP_call_handlerP {P Q : State σ → Prop} {hid hv : MlS} {hp : ProgHOL 64}
+    {f : MlS} {args : List (ExpHOL 64)}
+    {Pre : List (ValueHOL 64) → State σ → Prop}
+    {R : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop} {Bf Bh : Nat}
+    (hf : Inv.CalleeCostP σ X f Pre Bf) (hspec : FunSpec σ X f R)
+    (hpre : ∀ s, InCtx s X → P s → ∀ vs, evs s args = some vs →
+      ∀ callee, Pre vs (callEntryStateHOLFinite s callee))
+    (hex : ∀ s, InCtx s X → P s → ∀ vs, evs s args = some vs →
+      ∀ callee v st, R vs (callEntryStateHOLFinite s callee) (.exception hid v) st →
+        Q (setVarHOLFinite hv v { st with locals := s.locals }))
+    (hh : Inv.CostP σ X Q hp Bh) :
+    Inv.CostP σ X P (.call (some (none, some (hid, hv, hp))) f args) (1 + Bf + Bh) := by
+  intro s hs hpP
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.call (some (none, some (hid, hv, hp))) f args)]
+  dsimp only
+  split
+  · intro _; dsimp only; omega
+  · rename_i values hvals
+    rw [hs.1]
+    split
+    · intro _; dsimp only; omega
+    · rename_i body callee rs hlook
+      split
+      · intro h; exact absurd rfl h.1
+      · rename_i hclock
+        have hb : ∀ r st, evaluateHOLFiniteState (callEntryStateHOLFinite s callee) body = (r, st) →
+            Good r → s.clock ≤ st.clock + 1 + Bf ∧ InCtx st X := by
+          intro r st heq hr
+          have h1 := hf values body callee rs hlook (callEntryStateHOLFinite s callee)
+            hs ⟨rfl, hpre s hs hpP values hvals callee⟩ (by rw [heq]; exact hr)
+          have h2 := inCtx_eval (X := X) (s := callEntryStateHOLFinite s callee) hs body
+          rw [heq] at h1 h2
+          simp only [callEntryStateHOLFinite] at h1
+          exact ⟨by omega, h2⟩
+        cases hres : evaluateHOLFiniteState (callEntryStateHOLFinite s callee) body with
+        | mk r st =>
+          cases r with
+          | none =>
+            intro _
+            obtain ⟨h1, _⟩ := hb _ _ hres (by simp [Good])
+            dsimp only; omega
+          | some res =>
+            cases res with
+            | returned v =>
+              intro _
+              obtain ⟨h1, _⟩ := hb _ _ hres (by simp [Good])
+              dsimp only; split <;> (dsimp only; omega)
+            | exception eid v =>
+              by_cases heid : eid = hid
+              · subst heid
+                intro hg
+                obtain ⟨h1, h2⟩ := hb _ _ hres (by simp [Good])
+                have hR : R values (callEntryStateHOLFinite s callee) (.exception eid v) st := by
+                  have h := hspec values body callee rs hlook (callEntryStateHOLFinite s callee) hs rfl
+                    (.exception eid v) (by rw [hres])
+                  rwa [show (evaluateHOLFiniteState (callEntryStateHOLFinite s callee) body).2 = st from
+                    congrArg Prod.snd hres] at h
+                have hQ := hex s hs hpP values hvals callee v st hR
+                have hctx : InCtx (setVarHOLFinite hv v { st with locals := s.locals }) X := h2
+                dsimp only at hg ⊢
+                simp only [↓reduceIte] at hg ⊢
+                revert hg
+                split
+                · split
+                  · intro hg
+                    have hhc := hh (setVarHOLFinite hv v { st with locals := s.locals }) hctx hQ hg
+                    simp only [setVarHOLFinite] at hhc ⊢
+                    omega
+                  · intro _; dsimp only; omega
+                · intro _; dsimp only; omega
+              · intro hg
+                obtain ⟨h1, _⟩ := hb _ _ hres (by simp [Good])
+                dsimp only
+                simp only [heid, ↓reduceIte, emptyLocalsHOLFinite]
+                omega
+            | _ =>
+              intro hg
+              obtain ⟨h1, _⟩ := hb _ _ hres (by simp_all [Good])
+              dsimp only; (try simp only [emptyLocalsHOLFinite])
+              omega
+
 section costs
 variable {C : Cfg} {H : Hooks σ} {tEV : Nat} {Ic : Gam → Mem → Nat → BitVec 64 → BitVec 64 → Prop}
   {gwcf gw : List MlS} {b : FinBs} (K : FinCosts σ X C H tEV Ic gwcf gw b)
@@ -137,9 +219,23 @@ theorem noH {f : MlS} {args : List (ExpHOL 64)} {B : Nat} (hf : CalleeCost σ X 
     Cost σ X (callD f args) (1 + B + 0) :=
   cost_call hf (fun _ _ _ _ h => by cases h)
 
-theorem finH_cost : Cost σ X finH (bH b) :=
-  Cost.mono (cost_seq (noH K K.sr) (cost_seq (noH K K.rf) (cost_seq (noH K K.fh)
-    (cost_seq (cost_store _ _) (cost_store _ _))))) (by simp only [bH]; omega)
+/-- `state_restore(csnap)` under `G ∧ JrNZ`. -/
+theorem srCall_costP (hH : HooksLawful C H) :
+    Inv.CostP σ X (fun s => ∃ Γ, G C H Γ s ∧ JrNZ s)
+      (callD (nm "state_restore") [lv (nm "csnap")]) (1 + b.sr + 0) := by
+  refine Inv.costP_callD K.sr fun s _ ⟨Γ, hG, hJ⟩ vs hvs callee => ?_
+  obtain ⟨v, vs', rfl, -, hvs'⟩ := evs_cons_inv hvs
+  rw [evs_nil] at hvs'; cases hvs'
+  have hG0 := hG
+  obtain ⟨p, hp, -⟩ := hG0
+  exact ⟨Γ, p, (G_locFree hH s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
+    argsOK_any (sgA_any 1 [Hooks.gJn]) (by simp [sgA]), jrNZ_congr rfl hJ⟩
+
+theorem finH_costP (hH : HooksLawful C H) :
+    Inv.CostP σ X (fun s => ∃ Γ, G C H Γ s ∧ JrNZ s) finH (bH b) :=
+  Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) (srCall_costP K hH) (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (noH K K.rf) (cost_seq (noH K K.fh)
+      (cost_seq (cost_store _ _) (cost_store _ _)))))) (by simp only [bH]; omega)
 
 theorem finErrR_cost : Cost σ X (.seq (callD (nm "incorporate_child_on_error") [lv (nm "child")])
     (.seq (.ite (.cmp .notEqual (lv (nm "new_account_charged")) (cw 0))
@@ -249,30 +345,65 @@ theorem finA_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {
   have hcall : Inv.CostP σ X (PA C H tEV tCK P R s0 e c ((e', c') :: rest) L0)
       (.call (some (none, some (nmEvmErr, nm "err", finH))) (nm "create_finish")
         [lv (nm "msg"), lv (nm "child")]) (1 + b.cf + bH b) := by
-    refine Inv.costP_call K.cf ?_ (fun _ _ _ _ h => by cases h; exact finH_cost K)
-    intro s _ hpa vs hvs callee
-    have hev0 : gword s nmEv = some e := pa_ev hpa
-    obtain ⟨hfl, hJ, Γa, hG, hch, hΦ, hck, hx⟩ := hpa
-    have hG0 := hG
-    obtain ⟨p, hp, -⟩ := hG0
-    obtain ⟨oe, hoe, hoeb, hoet⟩ := (hch.objs (e, c) (by simp)).1
-    have hoeb' : oe.base = e := hoeb
-    refine ⟨Γa, p, (G_locFree hH s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
-      (argsA Hy (evs_two hvs)).1, ⟨⟨oe, hoe, hoet, by rw [hoeb']; exact hev0⟩, jrNZ_congr rfl hJ, ?_⟩⟩
-    intro msg hmsg q hq
-    obtain ⟨v1, vs1, rfl, hv1, -⟩ := evs_cons_inv hvs
-    rw [ev_lv, hfl _ (by simp [finNames]), hLm] at hv1
-    simp only [List.head?_cons, Option.some.injEq] at hmsg
-    rw [← Option.some.inj hv1] at hmsg
-    simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hmsg
-    subst hmsg
-    have hq' : ptrsOf s = some q := (ptrsOf_congr rfl).symm.trans hq
-    have h40 : fld s.memory c 40 = fld s0.memory c 40 := hck 5 (by omega)
-    have h1 : CfOK C Γa s.memory q (fld s.memory c 40) :=
-      Hy.cfX Γa s.memory q (e, c) (e', c') (hx.1 q hq' (e, c) (by simp))
-        (hx.2 (e, c) (e', c') ⟨[], rest, rfl⟩)
-    rw [h40] at h1
-    exact h1
+    refine costP_call_handlerP K.cf (sumSpecO_rel Hy.cf) ?_ ?_ (finH_costP K hH)
+    · intro s _ hpa vs hvs callee
+      have hev0 : gword s nmEv = some e := pa_ev hpa
+      obtain ⟨hfl, hJ, Γa, hG, hch, hΦ, hck, hx⟩ := hpa
+      have hG0 := hG
+      obtain ⟨p, hp, -⟩ := hG0
+      obtain ⟨oe, hoe, hoeb, hoet⟩ := (hch.objs (e, c) (by simp)).1
+      have hoeb' : oe.base = e := hoeb
+      refine ⟨Γa, p, (G_locFree hH s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
+        (argsA Hy (evs_two hvs)).1, ⟨⟨oe, hoe, hoet, by rw [hoeb']; exact hev0⟩, jrNZ_congr rfl hJ, ?_⟩⟩
+      intro msg hmsg q hq
+      obtain ⟨v1, vs1, rfl, hv1, -⟩ := evs_cons_inv hvs
+      rw [ev_lv, hfl _ (by simp [finNames]), hLm] at hv1
+      simp only [List.head?_cons, Option.some.injEq] at hmsg
+      rw [← Option.some.inj hv1] at hmsg
+      simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hmsg
+      subst hmsg
+      have hq' : ptrsOf s = some q := (ptrsOf_congr rfl).symm.trans hq
+      have h40 : fld s.memory c 40 = fld s0.memory c 40 := hck 5 (by omega)
+      have h1 : CfOK C Γa s.memory q (fld s.memory c 40) :=
+        Hy.cfX Γa s.memory q (e, c) (e', c') (hx.1 q hq' (e, c) (by simp))
+          (hx.2 (e, c) (e', c') ⟨[], rest, rfl⟩)
+      rw [h40] at h1
+      exact h1
+    · intro s _ hpa vs hvs callee v st hR
+      have hev0 : gword s nmEv = some e := pa_ev hpa
+      obtain ⟨hfl, hJ, Γa, hG, hch, hΦ, hck, hx⟩ := hpa
+      have hGe : G C H Γa (callEntryStateHOLFinite s callee) := (G_locFree hH s _ _).mpr hG
+      have hG0 := hG
+      obtain ⟨p, hp, -⟩ := hG0
+      obtain ⟨oe, hoe, hoeb, hoet⟩ := (hch.objs (e, c) (by simp)).1
+      have hoeb' : oe.base = e := hoeb
+      have hcf : ∀ msg, vs.head? = some (.val (.word msg)) → ∀ q,
+          ptrsOf (callEntryStateHOLFinite s callee) = some q →
+          CfOK C Γa (callEntryStateHOLFinite s callee).memory q msg := by
+        intro msg hmsg q hq
+        obtain ⟨v1, vs1, rfl, hv1, -⟩ := evs_cons_inv hvs
+        rw [ev_lv, hfl _ (by simp [finNames]), hLm] at hv1
+        simp only [List.head?_cons, Option.some.injEq] at hmsg
+        rw [← Option.some.inj hv1] at hmsg
+        simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hmsg
+        subst hmsg
+        have hq' : ptrsOf s = some q := (ptrsOf_congr rfl).symm.trans hq
+        have h40 : fld s.memory c 40 = fld s0.memory c 40 := hck 5 (by omega)
+        have h1 : CfOK C Γa s.memory q (fld s.memory c 40) :=
+          Hy.cfX Γa s.memory q (e, c) (e', c') (hx.1 q hq' (e, c) (by simp))
+            (hx.2 (e, c) (e', c') ⟨[], rest, rfl⟩)
+        rw [h40] at h1
+        exact h1
+      obtain ⟨Γ', p1, p2, hc, hfq, hgas⟩ := hR (by simp [Good]) (not_abortive_evm v) Γa hGe
+        ⟨p, (ptrsOf_congr rfl).trans hp, (argsA Hy (evs_two hvs)).1⟩
+        ⟨⟨oe, hoe, hoet, by rw [hoeb']; exact hev0⟩, jrNZ_congr rfl hJ, hcf⟩
+      have hfp : p2.fp = p1.fp := hfq p1 p2 hc.1 hc.2.1
+      have hpa' := pa_sumW Hy (fun k hk => hk) Hy.gwcfE Hy.jcf
+        ⟨hfl, hJ, Γa, hG, hch, hΦ, hck, hx⟩ hG hch hΦ hck hx hc
+        (fun a hpa h => h.elim (fun h => h.2) (fun h => absurd (inObj_of_prot hGe hpa) h))
+        (argsA Hy (p := p) (evs_two hvs)).2 hfp (hgas e hev0) _ hfl
+      obtain ⟨_, hJ', Γ', hG', -⟩ := hpa'
+      exact ⟨Γ', (G_locFree hH _ _ _).mpr hG', jrNZ_locals hJ' _⟩
   unfold finA
   have hin : Inv.CostP σ X (PA C H tEV tCK P R s0 e c ((e', c') :: rest) L0)
       (.ite (.cmp .equal (lLoad "child" 160) (cw 0))
@@ -284,7 +415,8 @@ theorem finA_costP {s0 : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {
       intro t _ ht
       subst ht
       exact pa_locals hH hs'.1 _ fun y hy => lk_set_ne _ _ fun h => absurd (h ▸ hy) (by decide)))
-      (Inv.costP_of_cost (noH K K.sr))
+      (Inv.CostP.pre (srCall_costP K hH) fun t _ h => by
+        obtain ⟨_, hJ, Γa, hG, -⟩ := h.1; exact ⟨Γa, hG, hJ⟩)
   refine Inv.CostP.mono (Inv.costP_ite (Inv.costP_dec fun s _ hs v _ _ => ?_)
     (Inv.costP_of_cost cost_skip)) (show max (max (1 + b.cf + bH b) (1 + b.sr + 0)) 0 ≤ bA b by
       simp only [bA]; omega)

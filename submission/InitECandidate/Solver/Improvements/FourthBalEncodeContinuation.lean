@@ -74,7 +74,7 @@ theorem storage_cost (hc : CalleeCosts σ guestCtx) :
   exact hq s hs (count_eval hslots) hg
 
 theorem boundedCost_eq : boundedCost =
-    2595760329838684306777772 := by decide
+    6067680888620452200025 := by decide
 
 #print axioms storage_cost
 end FourthBalEncodeContinuation

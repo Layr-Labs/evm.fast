@@ -1,5 +1,5 @@
 import InitECandidate.Solver.SortAddr.Loop
-import InitECandidate.Solver.Copy.Small
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 
 /-!
@@ -38,9 +38,9 @@ theorem mStep_cost {Cm Cg : Nat} (hcm : CalleeCost σ X (nm "memcpy") Cm)
     (cost_seq (cost_call hcm (fun _ _ _ _ h => by simp at h)) (cost_assign _ _ _)))
     (cost_assign _ _ _))))
 
-/-- A copy `memcpy(_, _, esz)` with `esz ≤ 4096`, then an assignment. -/
-theorem copyStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) {E : BitVec 64}
-    (hE2 : E.toNat ≤ 4096) (a b : ExpHOL 64) (x : MlS) (e : ExpHOL 64) :
+/-- A copy `memcpy(_, _, esz)` with `esz ≤ M`, then an assignment. -/
+theorem copyStep_costS {M Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cs) {E : BitVec 64}
+    (hE2 : E.toNat ≤ M) (a b : ExpHOL 64) (x : MlS) (e : ExpHOL 64) :
     Inv.CostP σ X (fun s => Lk qE E s.locals) (.seq (callD (nm "memcpy") [a, b, lv qE]) (.assign .local x e))
       ((1 + Cs + 0) + 0) := by
   refine Inv.costP_seq (R := fun _ => True) (Inv.costP_callD hcs ?_) (fun _ _ _ _ _ => trivial)
@@ -53,8 +53,8 @@ theorem copyStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy
   rw [he] at h3; cases h3
   exact ⟨E, rfl, hE2⟩
 
-theorem tStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs) {E : BitVec 64}
-    (hE2 : E.toNat ≤ 4096) (x : MlS) :
+theorem tStep_costS {M Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cs) {E : BitVec 64}
+    (hE2 : E.toNat ≤ M) (x : MlS) :
     Inv.CostP σ X (fun s => Lk qE E s.locals) (tStep x) (BT Cs) := by
   unfold tStep BT
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
@@ -68,8 +68,8 @@ theorem tStep_costS {Cs : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.Co
   rw [he] at h3; cases h3
   exact ⟨E, rfl, hE2⟩
 
-theorem mStep_costS {Cs Cg : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cs)
-    (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) {E : BitVec 64} (hE2 : E.toNat ≤ 4096) :
+theorem mStep_costS {M Cs Cg : Nat} (hcs : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cs)
+    (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) {E : BitVec 64} (hE2 : E.toNat ≤ M) :
     Inv.CostP σ X (fun s => Lk qE E s.locals) mStep (BM Cs Cg) := by
   unfold mStep BM
   refine Inv.costP_dec fun s _ hE v _ _ => Inv.CostP.pre (P := fun t => Lk qE E t.locals) ?_
