@@ -1,6 +1,6 @@
 import InitECandidate.Solver.MemSafe.BalCost.Suffix
 import InitECandidate.Solver.MemSafe.BalEnc.Bbl4
-import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Bnm.HtabKeysFast
 set_option autoImplicit false
 set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
@@ -15,9 +15,9 @@ open InitECandidate.Solver.MemSafe.BalCost.Loop InitECandidate.Solver.MemSafe.Ba
 namespace InitECandidate.Solver.MemSafe.BalCost.Phase2
 variable {σ : Type}
 def keysName : MlS := Basis.Pure.MlString.ofString "htab_keys"
-def keysB : Nat := 178263365933795920700780838930
+def keysB : Nat := InitECandidate.Solver.Bnm.hkPriceFast
 theorem keys_cost : CalleeCost σ guestCtx keysName keysB :=
-  Walk.hFind23_cost (f := keysName) (B := keysB) (by decide_cbv)
+  InitECandidate.Solver.Bnm.htab_keys_cost_fast
 
 theorem keys_count {a : AwE σ} (hK : AwOK a) {v : ValueHOL 64}
     (h : KeysRetM 24 a v) :

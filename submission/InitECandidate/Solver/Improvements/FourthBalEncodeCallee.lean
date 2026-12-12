@@ -15,8 +15,9 @@ theorem callee_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a) :
     Inv.CalleeCostP σ guestCtx (AcceptedIvvhCalleeCore.nm "bal_encode_account")
       (fun vs s => AwInv a s ∧ FourthEncoderEntry.EncoderArgs a vs s) encoderCost :=
   FourthEncoderEntry.callee_cost hK
-    ⟨asp_sorted_keys32 hK hc, @obj_field σ a hc⟩
+    ⟨PackedKeys.slot_keys Hooks.htabHooks_guestR (a := a) (fun h => csE_g hc h)
+      (asp_sorted_keys32 hK hc), @obj_field σ a hc⟩
 
-theorem encoderCost_eq : encoderCost = 2595760329838684306777772 := FourthEncoderEntry.encoderCost_eq
+theorem encoderCost_eq : encoderCost = 1899438051797783417365 := FourthEncoderEntry.encoderCost_eq
 #print axioms callee_cost
 end FourthBalEncodeCallee

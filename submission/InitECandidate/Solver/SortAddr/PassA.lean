@@ -86,18 +86,18 @@ theorem minv_kR {c : MC X} {I J K : BitVec 64} {m : Lcl} (h : MInv c I J K m) :
 def BMergeA (Cm Cg d : Nat) : Nat :=
   (d + 1) * (BM Cm Cg + 1) + ((d + 1) * (BT Cm + 1) + ((d + 1) * (BT Cm + 1) + 0))
 
-theorem chn_mMergeA (hC : X.code.lookup = guestCode) (c : MC X) (Lf : Nat) {Cm Cg : Nat}
-    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
+theorem chn_mMergeA (hC : X.code.lookup = guestCode) (c : MC X) (Lf : Nat) {M Cm Cg : Nat} (hEM : c.E.toNat ≤ M)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
     CHn σ X (fun s => ∃ K, Iv1 c K s.locals ∧ Lf ≤ K.toNat) mMerge
       (BMergeA Cm Cg (c.R.toNat - Lf)) (fun t => MOut c t.locals) := by
   unfold mMerge mLoop tLoop BMergeA
   refine chn_seq (chn_kloopR c Lf (Iv1 c) (Ex := fun m => ∃ K, Iv1 c K m ∧ Lf ≤ K.toNat)
     (fun K m ⟨_, _, hm⟩ => ⟨hm.2.2.2.1, minv_kR hm⟩)
-    (Inv.CostP.pre (mStep_costS hcm hcg c.hE2) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (Inv.CostP.pre (mStep_costS hcm hcg hEM) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
     (spec_mLoop hC c) (fun _ K h hL _ => ⟨K, h, hL⟩)) ?_
   refine chn_seq (chn_kloopR c Lf (Iv1 c) (Ex := fun m => ∃ K, Iv2 c K m ∧ Lf ≤ K.toNat)
     (fun K m ⟨_, _, hm⟩ => ⟨hm.2.2.2.1, minv_kR hm⟩)
-    (Inv.CostP.pre (tStep_costS hcm c.hE2 qI) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (Inv.CostP.pre (tStep_costS hcm hEM qI) (fun s _ ⟨⟨K, I, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
     (spec_tLoopI hC c) ?_) ?_
   · intro s K ⟨I, J, hm⟩ hL h0
     obtain ⟨hI, -, hM⟩ := minv_small hm
@@ -107,7 +107,7 @@ theorem chn_mMergeA (hC : X.code.lookup = guestCode) (c : MC X) (Lf : Nat) {Cm C
     exact ⟨K, ⟨J, hm⟩, hL⟩
   refine chn_seq (chn_kloopR c Lf (Iv2 c) (Ex := fun m => ∃ K, MInv c c.M c.R K m)
     (fun K m ⟨_, hm⟩ => ⟨hm.2.2.2.1, minv_kR hm⟩)
-    (Inv.CostP.pre (tStep_costS hcm c.hE2 qJ) (fun s _ ⟨⟨K, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
+    (Inv.CostP.pre (tStep_costS hcm hEM qJ) (fun s _ ⟨⟨K, J, hm⟩, _⟩ => agree_lk (by decide) hm.1 c.hE))
     (spec_tLoopJ hC c) ?_) ?_
   · intro s K ⟨J, hm⟩ _ h0
     obtain ⟨-, hJ, -⟩ := minv_small hm
@@ -139,8 +139,8 @@ theorem ppostA_res {pc : PC X} {Lf : BitVec 64} {m : Lcl} {x : MlS} {o : Option 
 def BInnerA (pc : PC X) (Cm Cg : Nat) (Lf : Nat) : Nat :=
   max 0 0 + (max 0 0 + BMergeA Cm Cg (segLen pc Lf))
 
-theorem chn_mInnerA (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
-    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
+theorem chn_mInnerA (hC : X.code.lookup = guestCode) (pc : PC X) {M Cm Cg : Nat} (hEM : pc.E.toNat ≤ M)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg)
     {Lf : BitVec 64} (hLf : Lf.toNat < pc.N.toNat) :
     CHn σ X (fun s => PInv pc Lf s.locals) mInner (BInnerA pc Cm Cg Lf.toNat)
       (fun t => PPostA pc Lf t.locals) := by
@@ -236,7 +236,7 @@ theorem chn_mInnerA (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
       hM := lk_upd (by decide) (lk_upd (by decide) (lk_upd (by decide) ha1.1.2.2))
       hR := lk_upd (by decide) (lk_upd (by decide) (lk_upd (by decide) ha1.2))
       hE1 := pc.hE1, hE2 := pc.hE2, hR63 := by omega, hO0 := pc.hO0 }
-  refine CHn.post (CHn.pre (chn_mMergeA hC c Lf.toNat hcm hcg) ?_) ?_
+  refine CHn.post (CHn.pre (chn_mMergeA hC c Lf.toNat hEM hcm hcg) ?_) ?_
   · intro t _ ht
     subst ht
     exact ⟨Lf, ⟨Lf, Mv, agree_refl _ _, lk_upd (by decide) (lk_upd (by decide) (lk_new _ _ _)),
@@ -286,8 +286,8 @@ theorem amort_arith (Z d E T a b : Nat) (hd : 1 ≤ d) (hE : 1 ≤ E) (hb : b = 
 
 def BPassA (Cm Cg : Nat) : Nat := Cc Cm Cg * QS + BInner Cm Cg
 
-theorem chn_pLoopA (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
-    (hcm : Inv.CalleeCostP σ X (nm "memcpy") Copy.CopyPre Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
+theorem chn_pLoopA (hC : X.code.lookup = guestCode) (pc : PC X) {M Cm Cg : Nat} (hEM : pc.E.toNat ≤ M)
+    (hcm : Inv.CalleeCostP σ X (nm "memcpy") (Copy.Tiny.CopyPreM M) Cm) (hcg : CalleeCost σ X (nm "bal_sort_gt") Cg) :
     CHn σ X (fun s => ∃ Lf, PInv pc Lf s.locals) pLoop (BPassA Cm Cg)
       (fun t => PInv pc pc.N t.locals) := by
   have hN63 := pc.hN63
@@ -317,13 +317,13 @@ theorem chn_pLoopA (hC : X.code.lookup = guestCode) (pc : PC X) {Cm Cg : Nat}
         have hLf := (cond_less hp.2.1 (agree_lk (by decide) hp.1 pc.hN)
           (by have := hp.2.2.1; omega) hc).2
         rw [fSeg_eq pc Cm Cg hp.2.1]
-        have h1 := (chn_mInnerA hC pc hcm hcg hLf).1 s hs hp hg
-        have h2 := (chn_mInner hC pc hcm hcg hLf).1 s hs hp hg
+        have h1 := (chn_mInnerA hC pc hEM hcm hcg hLf).1 s hs hp hg
+        have h2 := (chn_mInner hC pc hEM hcm hcg hLf).1 s hs hp hg
         omega
       · subst hs0
         have hLf := (cond_less hp.2.1 (agree_lk (by decide) hp.1 pc.hN)
           (by have := hp.2.2.1; omega) hc).2
-        obtain ⟨hr, Lf', hp', hseg, hlt⟩ := (chn_mInnerA hC pc hcm hcg hLf).2 s hs hp ht
+        obtain ⟨hr, Lf', hp', hseg, hlt⟩ := (chn_mInnerA hC pc hEM hcm hcg hLf).2 s hs hp ht
         refine ⟨hr, ⟨Lf', hp'⟩, ?_⟩
         rw [fSeg_eq pc Cm Cg hp.2.1, mup_eq pc hp.2.1, mup_eq pc hp'.2.1, hp.2.2.2.1,
           hp'.2.2.2.1]

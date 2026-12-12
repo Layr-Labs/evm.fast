@@ -37,19 +37,19 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 /-- The `finish_child` callee bounds in the challenge context: the cost table's literals, and
 `rollback_child_access`'s conditional bound with `htab_del`'s table cost. -/
 def finBsGuest : Frames.FinBs where
-  sr := 193690813375245713856
+  sr := 247403800168136
   rf := 0
   fh := 0
-  cf := 897712410416610375
-  rb := 2 + 2 * (4127617 * (44023414832 + 2))
+  cf := 160577159125969
+  rb := 4185403640
   ie := 0
   cr := 1
-  sd := 73786976294838206472
-  sp := 73786976294838206472
-  ios := 42249749252680649642
-  au := 18446744073709551622
+  sd := 9663676433
+  sp := 9663676433
+  ios := 377241526630295
+  au := 34359738382
   mn := 0
-  mc := 73786976294838206468
+  mc := 9663676429
   scr := 0
   fmr := 0
   pc := 0

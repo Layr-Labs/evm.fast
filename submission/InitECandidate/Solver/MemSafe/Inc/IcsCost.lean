@@ -3,6 +3,7 @@ import InitECandidate.Solver.Dst.Union
 import InitECandidate.Solver.MemSafe.CsrCost.Span
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Inc.IcsLoopK
+import InitECandidate.Solver.Copy.BoundCopy
 
 /-!
 # `incorporate_child_on_success` under its summary precondition: the cost
@@ -76,13 +77,15 @@ theorem hkOf_hdr {th : Nat} (hth : th ∈ hdrTys) : hkOf th = .tab := by
 section ics
 variable {H : Hooks σ} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {e0 c0 : Obj}
 
-/-- **The table merge**, paired: the source table `c[136]` is a live table of `Γ`. -/
+/-- **The table merge**, paired: the source table `c[136]` and destination table `e[136]` are
+distinct live tables of `Γ`, so `Dst.un_cost_G` prices the union at `129.85T` (`5,734×` drop!). -/
 theorem hch_un (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H) (hLH : LstHooks H)
     (hT : HtabHooks H) (hc : ICtx H Γ0 s0 p0 e0 c0) :
     HCh (fun u => IT H Γ0 s0 p0 e0 c0 u) (callD (nm "htab_union_into") [evLd 136, chLd 136])
-      (fun r t => r = none ∧ IT H Γ0 s0 p0 e0 c0 t) (1 + Dst.bUn + 0) := by
+      (fun r t => r = none ∧ IT H Γ0 s0 p0 e0 c0 t) (1 + Dst.bUnFast + 0) := by
+  have hH := hF.hH
   refine ⟨fun t ht hI htr => un_step hF hM hLH hT hc hI t ht rfl htr,
-    Inv.costP_callD Dst.un_cost fun s _ hI vs hvs callee => ?_⟩
+    Inv.costP_callD (Dst.un_cost_G hF hM hT) fun s _ hI vs hvs callee => ?_⟩
   obtain ⟨x9, hlc, ⟨Γ, hTk, hLs⟩, h8, h9, h24, hc24, h11, h17, hc17⟩ := hI
   obtain ⟨-, ⟨th, hth, ⟨D0, hD0, hD0b, hD0t⟩, ⟨S0, hS0, hS0b, hS0t⟩⟩, hDS⟩ := hc.hX
   have hg := gev_trk hTk hc.hev
@@ -97,18 +100,266 @@ theorem hch_un (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H) (hLH
     rw [h0] at hr2; exact (Option.some.inj hr2).symm
   subst hr2'
   obtain ⟨p, hp, hmT, hx0, hnf0, hG, -⟩ := id hTk
+  obtain ⟨D1, hD1, hD1b, hD1t, -⟩ := Struct.trk_ext hTk D0 hD0
   obtain ⟨S1, hS1, hS1b, hS1t, -⟩ := Struct.trk_ext hTk S0 hS0
+  have eD : rd s.memory (e0.base + BitVec.ofNat 64 136) = D1.base := by
+    rw [hD1b, hD0b]; exact h17
   have eS : rd s.memory (c0.base + BitVec.ofNat 64 136) = S1.base := by
     rw [hS1b, hS0b]; exact hc17
-  refine ⟨_, _, rfl, ?_⟩
-  show Inv.CNT s.memory (rd s.memory (c0.base + BitVec.ofNat 64 136)) ≤ _
-  rw [eS]
-  exact CsrCost.Span.g_table_count_live_span hT hG hS1 (by rw [hS1t, hS0t]; exact hkOf_hdr hth)
+  refine ⟨D1.base, S1.base, Γ, p, th, th, D1, S1, by rw [eD, eS],
+    Struct.G_congr (s := s) hH rfl rfl rfl rfl hG, (Frames.ptrsOf_congr rfl).trans hp,
+    hth, hth, rfl, rfl, hD1, hS1, hD1t.trans hD0t, hS1t.trans hS0t, rfl, rfl,
+    by rw [hD1b, hS1b, hD0b, hS0b]; exact hDS⟩
+
+/-- Maximum live heap span in bytes (`251,658,240`). -/
+abbrev heapSpanBytes : Nat := heapEnd - heapBase
+
+/-- Fast cost of `lst_push` under `G` (`7,864,338` ticks vs `9.66B`, `1,229×` drop!). -/
+abbrev bLpFast : Nat :=
+  max (1 + 2 + ((1 + Copy.Bound.alignedCopy heapSpanBytes + 0) + (0 + 0))) 0 + 0
+
+/-- Fast cost of `log_append` under `G` (`7,864,339` ticks). -/
+abbrev bLaFast : Nat := 1 + bLpFast + 0
+
+/-- Fast cost of one `icsLoop` iteration under `G` (`7,864,340` ticks). -/
+abbrev icsBodyBFast : Nat := 1 + bLaFast + 0
+
+/-- Maximum child log count in a live `IsLstA` heap array: `251,658,240 / 8 = 31,457,280`. -/
+abbrev icsLoopMaxN : Nat := (heapEnd - heapBase) / 8
+
+/-- Conditional cost of `icsLoop` under `G` (`247.4T` vs `304P` — **`1,229×` drop**!). -/
+abbrev icsLoopBG : Nat := (icsLoopMaxN + 1) * (icsBodyBFast + 1)
+
+private theorem lst_obj_size_le {p : Ptrs} {Γ : Gam} {x : Obj}
+    (hord : p.Ordered) (hL : Layout guestC p Γ) (hx : x ∈ Γ) : x.size ≤ heapSpanBytes := by
+  have hlive := (hL.1 x hx).2.2.2.2
+  rcases hord with ⟨h1, h2, h3, h4, h5, -⟩
+  cases hreg : (guestC.ty x.ty).region <;> rw [hreg] at hlive <;>
+    simp only [Region.Live, heapSpanBytes, heapBase, heapEnd, scratchEnd] at hlive h1 h2 h3 h4 h5 ⊢ <;> omega
+
+private def LpPreG (H : Hooks σ) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
+  ∃ (Γ : Gam) (L : Obj), G guestC H Γ s ∧ L ∈ Γ ∧ L.ty ∈ lstTys ∧
+    vs = [.val (.word L.base), .val (.word (BitVec.ofNat 64 (lstE L.ty)))]
+
+private theorem lst_push_cost_G {H : Hooks σ} (hLH : LstHooks H) :
+    Inv.CalleeCostP σ guestCtx (nm "lst_push") (LpPreG H) bLpFast := by
+  have hAlloc : CalleeCost σ guestCtx (nm "alloc") 2 :=
+    CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv)
+  have hMc := Copy.Bound.memcpy_aligned (σ := σ) (X := guestCtx) (M := heapSpanBytes) (by decide) guestCtx_code
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two code_lst_push (by decide) hl
+  unfold lpBody bLpFast
+  refine Inv.costP_dec ?_
+  rintro s hctx ⟨hloc, Γ, L, hG, hLΓ, hLt, hvs⟩ v1 hv1 -
+  simp only [List.cons.injEq, and_true] at hvs
+  obtain ⟨rfl, rfl⟩ := hvs
+  obtain ⟨p, hp, hord, hLay, -, -, -, hW⟩ := id hG
+  have hlw : lstW Γ s L := hLH.get Γ s L hLt (hW L hLΓ)
+  obtain ⟨-, -, -, hNleC, _, x, hx, hxb, _, hsz⟩ := hlw
+  have hxspan : x.size ≤ heapSpanBytes := lst_obj_size_le hord hLay hx
+  have hxal : x.base.toNat % 8 = 0 := (hLay.1 x hx).1
+  have hl_lk : s.locals.lookup (nm "l") = some (.val (.word L.base)) := by rw [hloc]; exact hA
+  have hesz_lk : s.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 (lstE L.ty)))) := by
+    rw [hloc]; exact hB
+  have hv1' : v1 = .val (.word (lN s.memory L)) :=
+    lp_ev_ld (ev_add2 (lp_ev_lv hl_lk) (ev_cw s 8)) hv1
+  subst hv1'
+  refine Inv.costP_dec fun s1 _ hs1 v2 hv2 _ => ?_
+  subst hs1
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _)))
+  refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+  unfold lpGrow
+  refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hAlloc)
+    (fun _ _ _ _ _ _ => trivial) (allocSpec_alloc guestCtx_code) ?_
+  intro s2 _ ⟨hs2, _⟩ vsa hvsa cala va sta hAs _ hsha
+  subst hs2
+  obtain ⟨na, rm, rfl, hna, hnil⟩ := evs_cons_inv hvsa
+  rw [evs_nil] at hnil; cases hnil
+  have hnaW : ∃ w : BitVec 64, na = .val (.word w) := by
+    have hl_esz : (setVarHOLFinite (nm "cap") v2 (setVarHOLFinite (nm "n") (.val (.word (lN s.memory L))) s)).locals.lookup (nm "esz") =
+        some (.val (.word (BitVec.ofNat 64 (lstE L.ty)))) := by
+      rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hesz_lk
+    have hv2' : v2 = .val (.word (lC s.memory L)) := by
+      have hl_s1 : (setVarHOLFinite (nm "n") (.val (.word (lN s.memory L))) s).locals.lookup (nm "l") =
+          some (.val (.word L.base)) := by rw [lk_set_ne _ _ (by decide)]; exact hl_lk
+      exact lp_ev_ld (ev_add2 (lp_ev_lv hl_s1) (ev_cw _ 16)) hv2
+    subst hv2'
+    have hmul1 := ev_mul2 (lp_ev_lv hl_esz) (lp_ev_lv (lk_set_self _ _ _))
+    have hmul2 := ev_mul2 hmul1 (ev_cw _ 2)
+    rw [hmul2] at hna; cases hna; exact ⟨_, rfl⟩
+  obtain ⟨wa, rfl⟩ := hnaW
+  have hpe : ptrsOf (callEntryStateHOLFinite _ cala) = some p := (Frames.ptrsOf_congr rfl).trans hp
+  obtain ⟨hmA, -, _, -, -, -, hretA⟩ := hAs (by simp [Good]) wa p rfl hpe hord
+  obtain ⟨np, rfl, hnpal, -⟩ := hretA va rfl
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_store _ _)))
+  refine Inv.costP_callD hMc ?_
+  rintro u _ rfl vsm hvsm calm
+  obtain ⟨m1, rm1, rfl, hm1, hrm1⟩ := evs_cons_inv hvsm
+  obtain ⟨m2, rm2, rfl, hm2, hrm2⟩ := evs_cons_inv hrm1
+  obtain ⟨m3, rm3, rfl, hm3, hrm3⟩ := evs_cons_inv hrm2
+  rw [evs_nil] at hrm3; cases hrm3
+  rw [ev_lv, lk_set_self] at hm1; cases hm1
+  have hu_l : (setVarHOLFinite (nm "np") (.val (.word np)) { sta with locals := (setVarHOLFinite (nm "cap") v2
+      (setVarHOLFinite (nm "n") (.val (.word (lN s.memory L))) s)).locals }).locals.lookup (nm "l") =
+      some (.val (.word L.base)) := by
+    rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hl_lk
+  have hm2' : m2 = .val (.word (lP s.memory L)) := by
+    have h := lp_ev_ld (ev_add2 (lp_ev_lv hu_l) (ev_cw _ 0)) hm2
+    simpa [lP, Obj.cell, hmA, setVarHOLFinite, callEntryStateHOLFinite] using h
+  subst hm2'
+  have hu_esz : (setVarHOLFinite (nm "np") (.val (.word np)) { sta with locals := (setVarHOLFinite (nm "cap") v2
+      (setVarHOLFinite (nm "n") (.val (.word (lN s.memory L))) s)).locals }).locals.lookup (nm "esz") =
+      some (.val (.word (BitVec.ofNat 64 (lstE L.ty)))) := by
+    rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hesz_lk
+  have hu_n : (setVarHOLFinite (nm "np") (.val (.word np)) { sta with locals := (setVarHOLFinite (nm "cap") v2
+      (setVarHOLFinite (nm "n") (.val (.word (lN s.memory L))) s)).locals }).locals.lookup (nm "n") =
+      some (.val (.word (lN s.memory L))) := by
+    rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _
+  have hm3' := ev_mul2 (lp_ev_lv hu_esz) (lp_ev_lv hu_n)
+  rw [hm3'] at hm3; cases hm3
+  refine ⟨np, lP s.memory L, BitVec.ofNat 64 (lstE L.ty) * lN s.memory L, rfl, hnpal, by rw [← hxb]; exact hxal, ?_⟩
+  have hE64 : lstE L.ty < 2 ^ 64 := by have := lstE_pos L.ty hLt; omega
+  have hmulLe : lstE L.ty * (lN s.memory L).toNat ≤ heapSpanBytes := by
+    have : lstE L.ty * (lN s.memory L).toNat ≤ lstE L.ty * (lC s.memory L).toNat :=
+      Nat.mul_le_mul_left _ hNleC
+    omega
+  rw [BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hE64,
+    Nat.mod_eq_of_lt (by unfold heapSpanBytes heapEnd heapBase at hmulLe; omega)]
+  exact hmulLe
+
+private def LaPreG (H : Hooks σ) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
+  ∃ (Γ : Gam), G guestC H Γ s ∧ LaPre vs s Γ
+
+private theorem log_append_cost_G {H : Hooks σ} (hH : HooksLawful guestC H) (hLH : LstHooks H) :
+    Inv.CalleeCostP σ guestCtx (nm "log_append") (LaPreG H) bLaFast := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two code_log_append (by decide) hl
+  intro s hs ⟨hloc, Γ, hG, E, L, hLΓ, hhead, hLb, hLt, hLE⟩ hg
+  simp only [List.head?, Option.some.injEq] at hhead
+  subst hhead
+  unfold laBody bLaFast
+  refine Band.costP_decCall (P := fun t => t = s) (lst_push_cost_G hLH) ?_ (funSpec_true _)
+    (fun _ _ _ _ _ _ _ _ _ _ _ => Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _))) s hs rfl hg
+  rintro t _ rfl vs' hvs' cal'
+  obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs'
+  obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
+  rw [evs_nil] at hr2; cases hr2
+  have he_lk : t.locals.lookup (nm "e") = some (.val (.word E)) := by rw [hloc]; exact hA
+  have ha1' := lp_ev_ld (ev_add2 (lp_ev_lv he_lk) (ev_cw t 88)) ha1
+  subst ha1'
+  rw [ev_cw] at ha2; cases ha2
+  exact ⟨Γ, L, Struct.G_congr (s := t) (t := callEntryStateHOLFinite t cal') hH rfl rfl rfl rfl hG,
+    hLΓ, hLt, by rw [← hLb, hLE]⟩
+
+private def icsMu (N : BitVec 64) (u : State σ) : Nat :=
+  match u.locals.lookup (nm "i") with
+  | some (.val (.word I)) => N.toNat - I.toNat
+  | _ => 0
+
+private theorem icsLoopBody_costP_G (hF : FoldOK σ guestCtx guestC H) (hLH : LstHooks H)
+    (hc : ICtx H Γ0 s0 p0 e0 c0) :
+    Inv.CostP σ guestCtx (IL H Γ0 s0 p0 e0 c0)
+      (.seq (callD (nm "log_append") [gev, .load .one (.op .add [lv (nm "p"), .panop .mul [lv (nm "i"), cw 8]])])
+        (.assign .local (nm "i") (.op .add [lv (nm "i"), cw 1]))) icsBodyBFast := by
+  have hH := hF.hH
+  unfold icsBodyBFast
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_assign _ _ _))
+  refine Inv.costP_callD (log_append_cost_G hH hLH) ?_
+  rintro s _ ⟨hIT, -⟩ vs hvs cal
+  obtain ⟨x9, hlc, ⟨Γ, hTk, hLs⟩, h8, h9, h24, hc24, h11, h17, hc17⟩ := hIT
+  obtain ⟨⟨L0, hL0Γ, hL0b, hL0t, hL0E⟩, -, -⟩ := hc.hX
+  obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
+  obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
+  rw [evs_nil] at hr2; cases hr2
+  have hg := gev_trk hTk hc.hev
+  rw [ev_gev hg] at ha1; cases ha1
+  obtain ⟨L1, hL1, hL1b, hL1t, -⟩ := Struct.trk_ext hTk L0 hL0Γ
+  exact ⟨Γ, Struct.G_congr (s := s) hH rfl rfl rfl rfl (Struct.trk_G hTk),
+    e0.base, L1, hL1, rfl, by rw [hL1b, hL0b]; exact h11.symm,
+    by rw [hL1t]; exact hL0t, by rw [hL1t]; exact hL0E⟩
+
+private theorem icsLoop_costP_G (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H)
+    (hLH : LstHooks H) (hc : ICtx H Γ0 s0 p0 e0 c0) :
+    Inv.CostP σ guestCtx (IL H Γ0 s0 p0 e0 c0) icsLoop icsLoopBG := by
+  have hH := hF.hH
+  have hNlt := cN0_lt hc
+  have hNle : (cN0 s0.memory c0.base).toNat ≤ icsLoopMaxN := by
+    obtain ⟨-, ⟨x, hx, -, -, hxs⟩, -⟩ := hc.hC
+    have hsz : x.size ≤ heapSpanBytes := lst_obj_size_le hc.hord0 hc.hL0 hx
+    unfold icsLoopMaxN cN0; unfold heapSpanBytes at hsz; omega
+  have hMaxLt : icsLoopMaxN < 2 ^ 63 := by decide
+  have hBodyPres : Hoare σ guestCtx
+      (fun u => IL H Γ0 s0 p0 e0 c0 u ∧ CondTrue u (.cmp .less (lv (nm "i")) (lv (nm "n"))))
+      (.seq (callD (nm "log_append") [gev, .load .one (.op .add [lv (nm "p"), .panop .mul [lv (nm "i"), cw 8]])])
+        (.assign .local (nm "i") (.op .add [lv (nm "i"), cw 1])))
+      (fun r t => r = none ∧ IL H Γ0 s0 p0 e0 c0 t) := by
+    let Rl : Option (PanSemResultExact 64) → State σ → Prop := fun r t => r = none ∧
+      IT H Γ0 s0 p0 e0 c0 t ∧ ∃ i : Nat, i < (cN0 s0.memory c0.base).toNat ∧
+        t.locals.lookup (nm "i") = some (.val (.word (BitVec.ofNat 64 i))) ∧
+        t.locals.lookup (nm "n") = some (.val (.word (cN0 s0.memory c0.base))) ∧
+        t.locals.lookup (nm "p") = some (.val (.word (cP0 s0.memory c0.base)))
+    refine hoare_seq (R := Rl) ?_ (fun _ _ _ hr _ h => absurd h.1 hr) ?_
+    · intro t ht ⟨⟨hIT, i, hi, hli, hln, hlp⟩, hcond⟩ htr
+      have hiN : i < (cN0 s0.memory c0.base).toNat := loop_cond hNlt hi hli hln hcond
+      have hld : ∀ Γ, Struct.Trk guestC H Γ0 s0 p0 (PWI Γ0 s0 p0 c0.base) Γ t → LsI Γ0 s0 c0 Γ t →
+          ∀ p', ptrsOf t = some p' → ∀ w,
+            ev t (.load .one (.op .add [lv (nm "p"), .panop .mul [lv (nm "i"), cw 8]])) = some w →
+            ∃ lg, w = .val (.word lg) ∧ LogRecF Γ p'.hp t.memory lg := by
+        intro Γ hT hLs p' hp' w hw
+        have e := ev_ldElem hlp hli w hw
+        refine ⟨_, e, ?_⟩
+        have := (hLs p' hp').2.2 i hiN
+        rwa [ofNat_mul8]
+      have hstep := la_step hF hM hLH hc hIT
+        (ld := .load .one (.op .add [lv (nm "p"), .panop .mul [lv (nm "i"), cw 8]])) hld
+      exact (hoare_conseq (Q' := Rl) hstep (fun s _ hs => hs) (fun r t' _ _ h =>
+        ⟨h.1, h.2.1, i, hiN, by rw [h.2.2]; exact hli, by rw [h.2.2]; exact hln,
+          by rw [h.2.2]; exact hlp⟩)) t ht rfl htr
+    · refine hoare_assignK fun u _ ⟨_, hIT, i, hi, hli, hln, hlp⟩ v hv _ => ?_
+      obtain ⟨x, y, hx, hy, rfl⟩ := Mpt.Leaves.ev_add2_inv' hv
+      rw [lp_ev_lv hli] at hx
+      rw [ev_cw] at hy
+      cases hx; cases hy
+      refine ⟨rfl, it_locals hH hIT (lk_set_ne _ _ (by decide)) rfl rfl rfl rfl, i + 1, by omega, ?_,
+        (lk_set_ne _ _ (by decide)).trans hln, (lk_set_ne _ _ (by decide)).trans hlp⟩
+      show (setVarHOLFinite (nm "i") _ u).locals.lookup _ = _
+      rw [lk_set_self, ofNat_succ]
+  have hStep : Steps σ (nm "i") (· + BitVec.ofNat 64 1)
+      (.seq (callD (nm "log_append") [gev, .load .one (.op .add [lv (nm "p"), .panop .mul [lv (nm "i"), cw 8]])])
+        (.assign .local (nm "i") (.op .add [lv (nm "i"), cw 1]))) :=
+    stepsB_sound (nm "i") true _ (by decide_cbv)
+  unfold icsLoop icsLoopBG
+  refine Inv.costP_while (I := IL H Γ0 s0 p0 e0 c0) (icsMu (cN0 s0.memory c0.base)) icsLoopMaxN
+    (fun u h => ⟨it_locals hH h.1 rfl rfl rfl rfl rfl, h.2⟩) (fun _ => rfl)
+    ((icsLoopBody_costP_G hF hLH hc).pre fun _ _ h => h.1) ?_ ?_ ?_
+  · intro u hu ⟨hIL, hcond⟩ _ hexit
+    exact (hBodyPres u hu ⟨hIL, hcond⟩ (by rcases hexit with h | h <;> simp [Tracked, h])).2
+  · intro u _ ⟨_, i, hi, hli, _⟩ _
+    simp only [icsMu, hli]
+    have : (BitVec.ofNat 64 i).toNat = i := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (cN0 s0.memory c0.base).isLt; omega)]
+    rw [this]; omega
+  · intro k u _ ⟨⟨_, i, hi, hli, hln, _⟩, hcond, hk⟩ _ hexit
+    have hiN : i < (cN0 s0.memory c0.base).toNat := loop_cond hNlt hi hli hln hcond
+    have hi1 := hStep u (BitVec.ofNat 64 i) hli (by rcases hexit with h | h <;> simp [h])
+    simp only [icsMu, hli] at hk
+    simp only [icsMu, hi1]
+    have h1 : (BitVec.ofNat 64 i).toNat = i := by
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := (cN0 s0.memory c0.base).isLt; omega)]
+    have h2 : (BitVec.ofNat 64 i + BitVec.ofNat 64 1).toNat = i + 1 := by
+      rw [BitVec.toNat_add, h1, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega),
+        Nat.mod_eq_of_lt (by have := (cN0 s0.memory c0.base).isLt; omega)]
+    rw [h1] at hk; rw [h2]; omega
 
 theorem ics_tail_hch (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H) (hLH : LstHooks H)
     (hT : HtabHooks H) (hc : ICtx H Γ0 s0 p0 e0 c0) :
     HCh (fun u => IT H Γ0 s0 p0 e0 c0 u ∧ EF s0 c0 u) icsTail (ICQ H Γ0 s0 p0 e0 c0)
-      (41505174271073189928 + (0 + ((1 + Dst.bUn + 0) + 0))) := by
+      (icsLoopBG + (0 + ((1 + Dst.bUnFast + 0) + 0))) := by
   have hH := hF.hH
   unfold icsTail
   -- `var cl = child[88]`
@@ -132,9 +383,9 @@ theorem ics_tail_hch (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H
   subst hu3
   have e4 : v4 = .val (.word (BitVec.ofNat 64 0)) := (Option.some.inj ((ev_cw _ 0).symm.trans hv4)).symm
   subst e4
-  refine hch_pre (hch_seqL icsLoop_costK
+  refine hch_pre (hch_seq ⟨ics_loop hF hM hLH hc, icsLoop_costP_G hF hM hLH hc⟩
     (R := fun r t => r = none ∧ IL H Γ0 s0 p0 e0 c0 t)
-    (ics_loop hF hM hLH hc) (fun _ _ _ hr _ h => absurd h.1 hr) ?_) (fun u _ hu => ?_)
+    (fun _ _ _ hr _ h => absurd h.1 hr) ?_) (fun u _ hu => ?_)
   · -- the end: slot 12, the table merge, the return
     refine hch_pre (P := fun u => (none : Option (PanSemResultExact 64)) = none ∧ IT H Γ0 s0 p0 e0 c0 u) ?_
       (fun u _ h => ⟨rfl, h.2.1⟩)
@@ -198,7 +449,7 @@ theorem ics_gas_hch (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H)
     (hG0 : G guestC H Γ0 s0) :
     HCh (SP H Γ0 s0 p0 e0 c0 (PMx e0 s0) (rd s0.memory (e0.cell 8) + rd s0.memory (c0.cell 8))
       (gA72 s0.memory e0 c0) (rd s0.memory (e0.cell 24))) icsGas (ICQ H Γ0 s0 p0 e0 c0)
-      (0 + (0 + (0 + (0 + (0 + (41505174271073189928 + (0 + ((1 + Dst.bUn + 0) + 0)))))))) := by
+      (0 + (0 + (0 + (0 + (0 + (icsLoopBG + (0 + ((1 + Dst.bUnFast + 0) + 0)))))))) := by
   have hH := hF.hH
   have hsz : 280 ≤ e0.size := by
     have := (hc.hL0.1 e0 hc.he0).2.2.2.1; rw [hc.het] at this; exact this
@@ -355,7 +606,7 @@ theorem ics_hoare_hch (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC 
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0)
     (hlc : s0.locals.lookup (nm "child") = some (.val (.word c0.base))) :
     HCh (fun u => u = s0) icsBody (ICQ H Γ0 s0 p0 e0 c0)
-      (1 + (0 + (0 + (0 + (0 + (0 + (41505174271073189928 + (0 + ((1 + Dst.bUn + 0) + 0))))))))) := by
+      (1 + (0 + (0 + (0 + (0 + (0 + (icsLoopBG + (0 + ((1 + Dst.bUnFast + 0) + 0))))))))) := by
   have hH := hF.hH
   have hsz : 280 ≤ e0.size := by
     have := (hc.hL0.1 e0 hc.he0).2.2.2.1; rw [hc.het] at this; exact this
@@ -402,8 +653,11 @@ theorem ics_hoare_hch (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC 
 end ics
 
 /-- `incorporate_child_on_success`'s bound under `IcsPre`. -/
-def bIos : Nat := 1 + (0 + (0 + (0 + (0 + (0 + (41505174271073189928 +
-  (0 + ((1 + Dst.bUn + 0) + 0))))))))
+def bIos : Nat := 1 + (0 + (0 + (0 + (0 + (0 + (icsLoopBG +
+  (0 + ((1 + Dst.bUnFast + 0) + 0))))))))
+
+#eval ("icsLoopBG", icsLoopBG)
+#eval ("bIos", bIos)
 
 /-- **`incorporate_child_on_success` under its summary precondition** (any signature). -/
 theorem ios_condCost {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H) (hM : HooksMono guestC H)

@@ -25,7 +25,7 @@ variable {σ : Type}
 
 /-- One log of the inner loop, after its strided load (`Edd.lean`: `extract_deposit_data` with the
 memory-domain price of `is_zero_bytes` and `CopyS` prices for `memcpy`/`memeq`). -/
-abbrev bG16 : Nat := 455266533624
+abbrev bG16 : Nat := 9663791465
 
 theorem cost_g16 : Cost σ guestCtx gprS16 bG16 := cost_g16E
 
@@ -115,9 +115,6 @@ theorem cost_gprS8 : Cost σ guestCtx gprS8 (((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35
 /-- The cost of the four system calls and their appends. -/
 def bGprTail (Bcsr : Nat) : Nat :=
   (1 + Bcsr + (bApp + (1 + Bcsr + (bApp + (1 + Bcsr + (bApp + (1 + Bcsr + (bApp + 0))))))))
-
-/-- The cost bound of `process_general_purpose_requests`, in the bound `Bcsr` of `process_checked_system_transaction`. -/
-def bGpr (Bcsr : Nat) : Nat := 1 + cAlloc + (bGprLoop + (bApp + bGprTail Bcsr))
 
 section cg3
 variable {E : EbE σ}

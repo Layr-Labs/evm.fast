@@ -5,6 +5,7 @@ import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.CrhSmall
+import InitECandidate.Solver.MemSafe.EerFast
 
 /-!
 # Sp: the `payload_header` cost walk, kit
@@ -237,7 +238,7 @@ theorem ch_bmi (ha : ActOK a guestCtx) {Bbmi : Nat} (hBmi : Eb.HypBmiCost σ Bbm
   exact he2
 
 def cCrh : Nat := InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB
-def cEer : Nat := 178263365989136152921909493781
+def cEer : Nat := InitECandidate.Solver.MemSafe.EerFast.eerFastB
 
 theorem chCrhSmall {P : State σ → Prop} {args : List (ExpHOL 64)}
     {Q : Option (PanSemResultExact 64) → State σ → Prop}

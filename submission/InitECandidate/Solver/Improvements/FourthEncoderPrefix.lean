@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.CsrCost.TypedKeys
 import InitECandidate.Solver.Improvements.FourthEncoderKeysFacts
 import InitECandidate.Solver.MemSafe.Helpers.GuestCtx
 import InitECandidate.Solver.MemSafe.Alloc
@@ -26,9 +27,10 @@ structure PrefixFacts (a : AwE σ) : Prop where
   sortedKeys : ASp a guestCtx (AcceptedIvvhCalleeCore.nm "sorted_keys32")
     (fun vs s => ∃ T Tm : BitVec 64, vs = [.val (.word T), .val (.word Tm)] ∧
       Fits a.Γ0 (.ptr tHTl32) T ∧ s.memaddrs = guestCtx.memaddrs)
-    (fun _ v _ => ∃ O N : BitVec 64, v = .rStruct [.val (.word O), .val (.word N)] ∧
+    (fun _ v _ => (∃ O N : BitVec 64, v = .rStruct [.val (.word O), .val (.word N)] ∧
       a.p0.hp ≤ O.toNat ∧ (N.toNat < 2^63 →
-        N.toNat * 32 ≤ domTop + 64 ∧ O.toNat + N.toNat * 32 + 8 ≤ heapEnd))
+        N.toNat * 32 ≤ domTop + 64 ∧ O.toNat + N.toNat * 32 + 8 ≤ heapEnd)) ∧
+      PackedKeys.BoundedCount v FourthBalEncodeContinuation.slotLimit)
   objectField : ∀ {t : State σ}, AwInv a t → ∀ {A : Obj}, A ∈ a.Γ0 → ∀ {k : Nat},
     (guestC.ty A.ty).minSz ≥ 8*k+8 →
     Fits a.Γ0 ((guestC.ty A.ty).slot k) (rd t.memory (A.cell k))
@@ -100,11 +102,10 @@ theorem keys_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
       Fits a.Γ0 (.ptr tHTl32) T ∧ (callEntryStateHOLFinite s callee).memaddrs = guestCtx.memaddrs :=
     ⟨sc, tmp, hvsEq, hfit, hs.2.1⟩
   have hret := (hR hinvEntry hpre value rfl).2
-  obtain ⟨O, N, rfl, hO, hN⟩ := hret
-  have hcount := FourthEncoderKeysFacts.keysRet_count hK hO (N := N) (fun hs => (hN hs).2)
+  obtain ⟨⟨O, N, rfl, _, _⟩, hcount⟩ := hret
   refine (FourthBalEncodeContinuation.storage_cost hcost).pre fun t ht heq => ?_
   subst t
-  refine ⟨O, N, ?_, fun hsign => Nat.le_trans (hcount hsign) (by decide)⟩
+  refine ⟨O, N, ?_, fun _ => hcount O N rfl⟩
   simp [setVarHOLFinite, FUPDATE]
 
 theorem load_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)

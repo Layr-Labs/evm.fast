@@ -1,7 +1,9 @@
 import InitECandidate.Solver.Improvements.BlsDispatchCost
+import InitECandidate.Solver.Improvements.FastPrimitives
 import InitECandidate.Solver.MemSafe.Frames.DearG
 import InitECandidate.Solver.MemSafe.Stor3.SdCost
 import InitECandidate.Solver.Band3.OpSstoreFast
+import InitECandidate.Solver.Walk.HFind23
 
 /-! # `op_dispatch` with the `start_child` handlers priced under `G`
 
@@ -28,30 +30,69 @@ def dear : List MlS := [nm "op_create", nm "op_create2", nm "op_call", nm "op_ca
 
 def odRest : List MlS := BlsCompactDispatch.odTab.filter fun n => !(dear.contains n)
 
-def boundR : Nat := 793209995169510719588
+def stateFast : TblState :=
+  overrideCost (overrideCost BlsCompactDispatch.state
+    (nm "op_log") InitECandidate.Solver.Improvements.FastPrimitives.opLogPFast)
+    (nm "op_exp") InitECandidate.Solver.Improvements.FastPrimitives.opExpPFast
 
-def tabLeR (names : List MlS) : Bool := names.all fun n =>
-  match BlsCompactDispatch.state.1.lookup n with
+theorem stateFast_sound {σ : Type} : StateSound σ guestCtx stateFast :=
+  overrideCost_sound (overrideCost_sound (BlsCompactDispatch.state_sound (σ := σ))
+    InitECandidate.Solver.Improvements.FastPrimitives.op_log_cost_fast)
+    InitECandidate.Solver.Improvements.FastPrimitives.op_exp_cost_fast
+
+def boundR : Nat := 2115470035527065
+
+def odS : List MlS :=
+  [nm "op_stop", nm "op_div", nm "op_sdiv", nm "op_mod", nm "op_smod", nm "op_addmod",
+   nm "op_mulmod", nm "op_exp", nm "op_keccak", nm "op_balance", nm "op_extcodesize",
+   nm "op_extcodecopy", nm "op_extcodehash", nm "op_selfbalance", nm "op_blobbasefee",
+   nm "op_pop", nm "op_jump", nm "op_jumpi", nm "op_jumpdest", nm "op_swap", nm "op_log",
+   nm "op_swapn", nm "op_exchange"]
+
+def odH : List MlS := odRest.filter fun n => !(odS.contains n)
+
+def tabLeS (names : List MlS) : Bool := names.all fun n =>
+  match stateFast.1.lookup n with
   | some b => Nat.ble b boundR
   | none => false
 
-theorem tableR_le : tabLeR odRest = true := by
-  simp only [tabLeR, odRest, BlsCompactDispatch.state, overrideCost,
+def tabLeH (names : List MlS) : Bool := names.all fun n =>
+  match InitECandidate.Solver.Walk.HChunk.hd23H.1.lookup n with
+  | some b => Nat.ble b boundR
+  | none => false
+
+theorem tableS_le : tabLeS odS = true := by
+  simp only [tabLeS, odS, stateFast, BlsCompactDispatch.state, overrideCost,
     InitECandidate.Solver.Band.DispPrices.state_prices]
   decide +kernel
 
+theorem tableH_le : tabLeH odH = true := by
+  decide +kernel
+
 theorem handlerR_cost {σ : Type} {f : MlS} (hf : f ∈ odRest) : CalleeCost σ guestCtx f boundR := by
-  have hall := tableR_le
-  unfold tabLeR at hall
-  have h := List.all_eq_true.mp hall f hf
-  revert h
-  split
-  · rename_i price lookup
-    intro hle
-    exact (calleeCost_of_tbl (BlsCompactDispatch.state_sound (σ := σ)).1 lookup).mono'
-      (Nat.le_of_ble_eq_true hle)
-  · intro impossible
-    cases impossible
+  by_cases hS : odS.contains f = true
+  · have hfS : f ∈ odS := by simpa using hS
+    have hall := tableS_le
+    unfold tabLeS at hall
+    have h := List.all_eq_true.mp hall f hfS
+    revert h
+    split
+    · rename_i price lookup
+      intro hle
+      exact (calleeCost_of_tbl (stateFast_sound (σ := σ)).1 lookup).mono'
+        (Nat.le_of_ble_eq_true hle)
+    · intro impossible; cases impossible
+  · have hfH : f ∈ odH := List.mem_filter.mpr ⟨hf, by simpa using hS⟩
+    have hall := tableH_le
+    unfold tabLeH at hall
+    have h := List.all_eq_true.mp hall f hfH
+    revert h
+    split
+    · rename_i price lookup
+      intro hle
+      exact (calleeCost_of_tbl (InitECandidate.Solver.Walk.HChunk.hd23H_sound (σ := σ)).1 lookup).mono'
+        (Nat.le_of_ble_eq_true hle)
+    · intro impossible; cases impossible
 
 theorem mem_split {f : MlS} (hf : f ∈ BlsCompactDispatch.odTab) : f ∈ odRest ∨ f ∈ dear := by
   by_cases h : dear.contains f = true
@@ -103,7 +144,7 @@ theorem sd_code : ∃ rs, guestCode (nm "op_selfdestruct") =
 open DearG in
 /-- The dispatch price with the six `start_child` handlers under `G`. -/
 abbrev bOpG : Nat :=
-  odCostFactor * (1 + max boundR (max Band3.oslB (max Band3.ossBFast (max bCreateG (max bCreate2G
+  odCostFactor * (1 + max boundR (max Band3.oslBFast (max Band3.ossBFast (max bCreateG (max bCreate2G
     (max bCallG (max bCallcodeG (max bStaticG (max bDelegateG Stor3.bSdG)))))))))
 
 open DearG in
@@ -113,11 +154,11 @@ theorem dispatch_costG {σ : Type} {M : Nat} (hM : M < 2 ^ 64) :
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   have staged := Dn.staged_of_tv (σ := σ) Dn.vty_tVAL Dn.nval_tVAL
   have hGSO := St2.gsoSumm_of_wgs (Dn.csumm_wgs_Fin staged Dn.cfg_hWSz Dn.cfg_hWS4)
-  have hsl := Band3.osl_condCost (σ := σ) (M := M) Dn.cfg_hGT
+  have hsl := Band3.osl_condCost_fast (σ := σ) (M := M) Dn.cfg_hGT
   have hss := Band3.oss_condCost_fast (σ := σ) (M := M) Dn.cfg_hGT hGSO
   let Pf : List (ValueHOL 64) → State σ → Prop := fun _ s =>
     ∃ Γ p, G guestC Hooks.guestHooksR Γ s ∧ ptrsOf s = some p ∧ PreOpX guestC tEV tCK GP GR M [] s Γ
-  have hf : ∀ f ∈ odNames, Inv.CalleeCostP σ guestCtx f Pf (max boundR (max Band3.oslB
+  have hf : ∀ f ∈ odNames, Inv.CalleeCostP σ guestCtx f Pf (max boundR (max Band3.oslBFast
       (max Band3.ossBFast (max bCreateG (max bCreate2G (max bCallG (max bCallcodeG
         (max bStaticG (max bDelegateG Stor3.bSdG))))))))) := by
     intro f hf
@@ -157,4 +198,5 @@ theorem dispatch_costG {σ : Type} {M : Nat} (hM : M < 2 ^ 64) :
 
 end InitECandidate.Solver.Improvements.DispG
 
+#eval ("DispG.bOpG", InitECandidate.Solver.Improvements.DispG.bOpG)
 #print axioms InitECandidate.Solver.Improvements.DispG.dispatch_costG

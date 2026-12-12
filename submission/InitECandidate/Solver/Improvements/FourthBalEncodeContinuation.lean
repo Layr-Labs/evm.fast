@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 import InitECandidate.Solver.Improvements.AcceptedBalEncodeCore
 import InitECandidate.Solver.Improvements.AcceptedBalEncodeIdentity
 import InitECandidate.Solver.Improvements.FourthCapturedSignedLoop
@@ -17,7 +18,7 @@ open AcceptedBalEncodeCore
 open AcceptedIvvhCalleeCore (lv cw)
 variable {σ : Type} {X : Ctx 64}
 
-def slotLimit : Nat := 7864320
+def slotLimit : Nat := BuilderHeapCountFast.cap32
 def SlotsBound (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ O N : BitVec 64,
     s.locals.lookup bSlots = some (.rStruct [.val (.word O), .val (.word N)]) ∧
@@ -74,7 +75,7 @@ theorem storage_cost (hc : CalleeCosts σ guestCtx) :
   exact hq s hs (count_eval hslots) hg
 
 theorem boundedCost_eq : boundedCost =
-    2595760329838684306777772 := by decide
+    1899438051797783417365 := by decide
 
 #print axioms storage_cost
 end FourthBalEncodeContinuation

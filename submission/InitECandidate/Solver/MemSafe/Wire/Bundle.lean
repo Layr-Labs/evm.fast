@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Improvements.CompactChildEffects
 import InitECandidate.Solver.MemSafe.Wire.Guest
 import InitECandidate.Solver.MemSafe.Frames.BundleJ
+import InitECandidate.Solver.MemSafe.Frames.SrCostG
 import InitECandidate.Solver.MemSafe.HtabEntries.JL
 
 /-!
@@ -28,8 +29,8 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
-/-- `state_restore`'s table cost. -/
-abbrev srBGuest : Nat := 193690813375245713856
+/-- `state_restore`'s conditional cost under `G ∧ JrNZ` (`Frames.srBG`). -/
+abbrev srBGuest : Nat := 247403800168136
 
 /-- **The `run_frames` bundle for `guestHooksJL`**, from the summaries and conditional costs of
 `op_dispatch` and `finish_child`. -/
@@ -44,9 +45,9 @@ theorem bundle_ofA_JL {σ : Type} {M Bop Bfin : Nat}
       (PreFinJ guestC tEV tCK M) Bfin) :
     BundleJ σ guestCtx guestC Hooks.guestHooksJL tEV tCK M Bop 2 (max (1 + srBGuest + 0) 0 + 0)
       Bfin :=
-  bundle_ofA guestCtx_code Hooks.frameCfg_guestHooksJL
+  bundle_ofAG Hooks.frameCfg_guestHooksJL
     (HtabEntries.csumm_state_restoreL foldOK_guestJL) opSum opCost finSum finCost
-    (keepsFp_guest (by decide_cbv)) CompactChildEffects.restore_cost
+    (keepsFp_guest (by decide_cbv)) (state_restore_condCostG HtabEntries.jHooks_guestJL foldOK_guestJL)
 
 end InitECandidate.Solver.MemSafe.Wire
 

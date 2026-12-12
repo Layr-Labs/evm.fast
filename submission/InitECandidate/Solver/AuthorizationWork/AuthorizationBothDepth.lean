@@ -28,8 +28,7 @@ private abbrev restPrice : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast2.p
 
 def authorizationDepthPrice : Nat := (1 + authorizationDelegationPrice + 1) + restPrice
 
-example : authorizationDepthPrice = 35981859220872930237021317650 := by
-  decide +kernel
+#eval ("authorizationDepthPrice", authorizationDepthPrice)
 
 private theorem authorizationBranch_cost {tE : Nat} (hTE : TeHook σ tE)
     (hRA : RaH σ) (hSC : SetCodeH σ) {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}

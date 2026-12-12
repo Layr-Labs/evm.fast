@@ -55,7 +55,7 @@ theorem modexp_pre {L : LF} (hb : (nm "blen", smallNat 1024) ∈ L) (he : (nm "e
   · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero]; rw [← e5]; exact lk_of_hold hm h
 
 theorem pre_body (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CostP σ guestCtx (Hold []) pmBody 95000000000000000000 := by
+    Inv.CostP σ guestCtx (Hold []) pmBody 43224000000000000 := by
   unfold pmBody pmHdr pmBl pmBlen pmEl pmElen pmMl pmMlen pmExp pmHlen pmHead pmCost pmCharge pmOut pmMk
     pmA1 pmA2 pmA3 pmC
   exact Inv.CostP.mono
@@ -95,7 +95,7 @@ theorem pre_body (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
         (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_return _)))))))))))))))))))))))))))))))))))
     (by decide)
 
-theorem pre_cost {σ : Type} : CalleeCost σ guestCtx (nm "pre_modexp") 95000000000000000000 := by
+theorem pre_cost {σ : Type} : CalleeCost σ guestCtx (nm "pre_modexp") 43224000000000000 := by
   have hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn := by
     intro vs body cl sh hl s hs loc r hr p n args cap v hret
     obtain ⟨w,hw,how⟩ := TopBitFunction.funSpec_bounded (σ := σ) guestCtx_code vs body cl sh hl s hs loc r hr p n

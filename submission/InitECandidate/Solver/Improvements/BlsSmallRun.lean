@@ -14,6 +14,7 @@ import InitECandidate.Solver.Divm.MulmodReplayFast
 import InitECandidate.Solver.Ripemd.Cost
 import InitECandidate.Solver.Ripemd.Fast
 import InitECandidate.Solver.KeyF.IsoMap
+import InitECandidate.Solver.Improvements.FastCryptoPre
 /-! The dispatch table and its proof come from the candidate’s Apache-2.0 BlsSmallRun.
 The installed call-return branches all exit, so one handler suffices. -/
 set_option autoImplicit false
@@ -24,17 +25,53 @@ namespace BlsCompactRun
 open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
-private def small : TblState := ([(nm "pre_bls_pairing", 21583159919757016155), (nm "pre_p256verify", 92233973522511892564), (nm "pre_bls_map_fp2_to_g2", 164262798), (nm "pre_bls_map_fp_to_g1", 8436880), (nm "pre_bls_g2_msm", 40517495584673772751), (nm "pre_bls_g2_add", 6201626), (nm "pre_bls_g1_msm", 37525219356557436842), (nm "pre_bls_g1_add", 5999312), (nm "pre_kzg_point_evaluation", 73786976569899352100), (nm "pre_blake2f", 442721857769029238823), (nm "pre_modexp", 95000000000000000000), (nm "pre_alt_bn128_pairing_check", 780973996001282114795), (nm "pre_alt_bn128_mul", 1408750928195), (nm "pre_alt_bn128_add", 274880923196), (nm "pre_identity", 4), (nm "pre_ripemd160", 36893488659593955075), (nm "pre_sha256", 221360928884514619422), (nm "pre_ecrecover", 313594649853667925925)], [], [])
+private def small : TblState :=
+  ([(nm "pre_bls_pairing", 8167749792553252),
+    (nm "pre_p256verify", 253197987549285),
+    (nm "pre_bls_map_fp2_to_g2", 164262798),
+    (nm "pre_bls_map_fp_to_g1", 8436880),
+    (nm "pre_bls_g2_msm", 12583359359057101),
+    (nm "pre_bls_g2_add", 6201626),
+    (nm "pre_bls_g1_msm", 3948320084069958),
+    (nm "pre_bls_g1_add", 5999312),
+    (nm "pre_kzg_point_evaluation", 108631130091),
+    (nm "pre_blake2f", 57982058700),
+    (nm "pre_modexp", 43224000000000000),
+    (nm "pre_alt_bn128_pairing_check", 236372082595750103),
+    (nm "pre_alt_bn128_mul", 309726972819),
+    (nm "pre_alt_bn128_add", 274880923196),
+    (nm "pre_identity", 4),
+    (nm "pre_ripemd160", 384399574774),
+    (nm "pre_sha256", 20401094723),
+    (nm "pre_ecrecover", 482493951114)], [], [])
 
 private theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
   unfold small
-  exact (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty (InitECandidate.Solver.Divm.MulmodReplayFast.ecrec_cost_fast : CalleeCost σ guestCtx (nm "pre_ecrecover") 313594649853667925925)) (CompactCostReplay.accepted (f := nm "pre_sha256") (B := 221360928884514619422) (by decide_cbv))) (InitECandidate.Solver.Ripemd.Fast.pre_ripemd160_cost_fast : CalleeCost σ guestCtx (nm "pre_ripemd160") 36893488659593955075)) (CompactCostReplay.accepted (f := nm "pre_identity") (B := 4) (by decide_cbv))) (InitECandidate.Solver.Pair.pre_alt_bn128_add_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_add") 274880923196)) (InitECandidate.Solver.Pair.pre_alt_bn128_mul_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_mul") 1408750928195)) (InitECandidate.Solver.Pair.pp_cost4 : CalleeCost σ guestCtx (nm "pre_alt_bn128_pairing_check") 780973996001282114795)) (InitECandidate.Solver.ModB.pre_cost : CalleeCost σ guestCtx (nm "pre_modexp") 95000000000000000000)) (CompactCostReplay.accepted (f := nm "pre_blake2f") (B := 442721857769029238823) (by decide_cbv))) InitECandidate.Solver.KeyF.kzgPre) InitECandidate.Solver.KeyF.IsoMap.g1AddPre_fast) InitECandidate.Solver.KeyF.g1msmPre) InitECandidate.Solver.KeyF.IsoMap.g2AddPre_fast) InitECandidate.Solver.KeyF.g2msmPre) InitECandidate.Solver.KeyF.IsoMap.mapG1Pre_fast) InitECandidate.Solver.KeyF.IsoMap.mapG2Pre_fast) (InitECandidate.Solver.Divm.MulmodReplayFast.p256_cost_fast : CalleeCost σ guestCtx (nm "pre_p256verify") 92233973522511892564)) InitECandidate.Solver.KeyF.pxPre)
+  exact (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty
+    (InitECandidate.Solver.Divm.MulmodReplayFast.ecrec_cost_fast : CalleeCost σ guestCtx (nm "pre_ecrecover") 482493951114))
+    (InitECandidate.Solver.Improvements.FastCryptoPre.pre_sha256_cost_fast : CalleeCost σ guestCtx (nm "pre_sha256") 20401094723))
+    (InitECandidate.Solver.Ripemd.Fast.pre_ripemd160_cost_fast : CalleeCost σ guestCtx (nm "pre_ripemd160") 384399574774))
+    (CompactCostReplay.accepted (f := nm "pre_identity") (B := 4) (by decide_cbv)))
+    (InitECandidate.Solver.Pair.pre_alt_bn128_add_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_add") 274880923196))
+    (InitECandidate.Solver.Pair.pre_alt_bn128_mul_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_mul") 309726972819))
+    (InitECandidate.Solver.Pair.pp_cost4 : CalleeCost σ guestCtx (nm "pre_alt_bn128_pairing_check") 236372082595750103))
+    (InitECandidate.Solver.ModB.pre_cost : CalleeCost σ guestCtx (nm "pre_modexp") 43224000000000000))
+    (InitECandidate.Solver.Improvements.FastCryptoPre.pre_blake2f_cost_fast : CalleeCost σ guestCtx (nm "pre_blake2f") 57982058700))
+    InitECandidate.Solver.KeyF.kzgPre)
+    InitECandidate.Solver.KeyF.IsoMap.g1AddPre_fast)
+    InitECandidate.Solver.KeyF.g1msmPre)
+    InitECandidate.Solver.KeyF.IsoMap.g2AddPre_fast)
+    InitECandidate.Solver.KeyF.g2msmPre)
+    InitECandidate.Solver.KeyF.IsoMap.mapG1Pre_fast)
+    InitECandidate.Solver.KeyF.IsoMap.mapG2Pre_fast)
+    (InitECandidate.Solver.Divm.MulmodReplayFast.p256_cost_fast : CalleeCost σ guestCtx (nm "pre_p256verify") 253197987549285))
+    InitECandidate.Solver.KeyF.pxPre)
 
 
 open Flapjack.Pancake.PanLang (MlS ProgHOL)
 open InitECandidate.Solver.Band
 
-def handlerBound : Nat := 780973996001282114795
+def handlerBound : Nat := 236372082595750103
 private def names : List MlS := small.1.map Prod.fst
 private def below (f : MlS) : Bool :=
   match small.1.lookup f with
@@ -58,7 +95,7 @@ private theorem dispatch_shape : dchkB names installed = true := by decide +kern
 
 /-- The installed run_precompile body invokes at most one handler. -/
 theorem run_cost {σ : Type} : CalleeCost σ guestCtx (nm "run_precompile")
-    780973996001282114796 := by
+    236372082595750104 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨ret, hc⟩ := declPair_valid (d := Guest.Software.guestFn_run_precompile)

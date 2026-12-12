@@ -1,7 +1,7 @@
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Wire.Guest
-import InitECandidate.Solver.MemSafe.Frames.FinRb
+import InitECandidate.Solver.MemSafe.Frames.FinRbFast
 import InitECandidate.Solver.MemSafe.Wire.FinCosts
 import InitECandidate.Solver.MemSafe.Rec.WireR
 import InitECandidate.Solver.MemSafe.ShardsJL.AllR
@@ -9,6 +9,7 @@ import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.MemSafe.Hooks.Rec
 import InitECandidate.Solver.MemSafe.Inc.IcsCost
 import InitECandidate.Solver.MemSafe.Frames.CfCost
+import InitECandidate.Solver.MemSafe.Frames.SrCostG
 import InitECandidate.Solver.MemSafe.Frames.IcsWire
 import InitECandidate.Solver.Dst.SetCode
 
@@ -26,7 +27,7 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 /-- The callee costs of `finish_child` for the final hook family `guestHooksR`. -/
 theorem finCosts_guestR {σ : Type} :
     Frames.FinCosts σ guestCtx Types.guestC (Hooks.guestHooksR (σ := σ)) Types.tEV Inc.IcsX [Hooks.gJn] [] finBsGuest where
-  sr := CompactChildEffects.restore_cost
+  sr := Frames.state_restore_condCostG Hooks.jHooks_guestR Rec.foldOK_guestR
   rf := calleeCost_guest (by decide_cbv)
   fh := calleeCost_guest (by decide_cbv)
   cf := Inv.CalleeCostP.mono (Frames.cf_condCost Rec.foldOK_guestR Hooks.drvCfg_guestHooksR
@@ -39,17 +40,16 @@ theorem finCosts_guestR {σ : Type} :
       fun s _ ⟨hloc, Γ, p, hG, hp, ha, hJ, hL⟩ =>
         ⟨hloc, Γ, p, hG, hp, ha, Frames.reqOK_jrs Frames.setCaps_g hG hJ, hL⟩))
     (by decide +kernel)
-  rb := Frames.rb_condCost (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
-      (InitECandidate.Solver.Walk.hFind23_cost (f := nm "htab_del") (B := 44023414832) (by decide_cbv))
+  rb := Frames.rb_condCost_fast (hF := Rec.foldOK_guestR (σ := σ)) (hT := Hooks.htabHooks_guestR)
   ie := calleeCost_guest (by decide_cbv)
   cr := calleeCost_guest (by decide_cbv)
-  sd := calleeCost_guest (by decide_cbv)
-  sp := calleeCost_guest (by decide_cbv)
+  sd := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  sp := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   ios := Inc.ios_condCost Rec.foldOK_guestR Hooks.guestHooksR_mono Hooks.lstHooks_guestR
     Hooks.htabHooks_guestR Hooks.guestHooksR_hookEV
-  au := calleeCost_guest (by decide_cbv)
+  au := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   mn := calleeCost_guest (by decide_cbv)
-  mc := calleeCost_guest (by decide_cbv)
+  mc := InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
   scr := calleeCost_guest (by decide_cbv)
   fmr := calleeCost_guest (by decide_cbv)
   pc := calleeCost_guest (by decide_cbv)

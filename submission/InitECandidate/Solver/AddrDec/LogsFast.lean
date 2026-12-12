@@ -4,11 +4,9 @@ import InitECandidate.Solver.AddrDec.Logs
 /-!
 # Tighter unconditional `keccak256` (short), `add_to_bloom` (short), and `logs_bloom`
 
-Uses `Copy.Tiny` (`memzero(200) = 45`, `memzero(136) = 35`, `memcpy(≤ 32) = 19`, `memzero(256) = 54`)
-and stride-divided constant loop bounds (`keccak_absorb_block`: `18` iterations instead of `145`;
-`keccak_f1600`: `25` iterations; `add_to_bloom` tail: `4` iterations instead of `9`) to cut short
-`add_to_bloom` from `65,738` down to `176` (`~373×` drop), dropping `logs_bloom` unconditionally from
-`2.604 × 10^{33}` down to `~7.02 × 10^{30}`.
+For the short Keccak input, `Copy.Tiny.splitCopy` charges the byte loops for only
+the bytes left by the word loops. The full byte path is priced separately.
+The block tail uses the tighter price. The receipt path retains its previous price.
 -/
 
 set_option autoImplicit false
@@ -131,7 +129,7 @@ theorem loopInitK_div_cost {X : Ctx 64} {i : MlS} {c : BitVec 64} {k : Nat} {bod
   rintro t _ rfl
   exact ⟨trivial, BitVec.ofNat 64 0, lk_set_self _ _ _, by simp; omega⟩
 
-/-! ## Tighter `keccak_f1600` (`25`), `keccak_absorb_block` (`44`), short `keccak256` (`169`), short `add_to_bloom` (`179`) -/
+/-! ## Tighter `keccak_f1600` (`25`), `keccak_absorb_block` (`44`), short `keccak256` and `add_to_bloom` -/
 
 abbrev kfPTiny : Nat := ((24 + (1 - 1)) / 1 + 1) * (0 + 1) + 0
 
@@ -189,48 +187,48 @@ theorem ka_callee_tiny : CalleeCost σ guestCtx (nm "keccak_absorb_block") kaPTi
   rw [this]
   exact ka_cost_tiny
 
-private theorem call_memzero_tiny (a : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
-    Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + tinyCopy k + 0) := by
+private theorem call_memzero_split (a : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
+    Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + splitCopy k + 0) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD (memzero_tiny (X := guestCtx) hk guestCtx_code) ?_
+  refine Inv.costP_callD (memzero_split (X := guestCtx) hk guestCtx_code) ?_
   intro s _ _ vs hvs _
   obtain ⟨v0, v1, rfl, _, h1⟩ := evs_two_inv' hvs
   rw [ev_cw] at h1; cases h1
   exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩
 
-private theorem call_memcpy_tiny (a b : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
-    Cost σ guestCtx (callD (nm "memcpy") [a, b, cw k]) (1 + tinyCopy k + 0) := by
+private theorem call_memcpy_split (a b : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
+    Cost σ guestCtx (callD (nm "memcpy") [a, b, cw k]) (1 + splitCopy k + 0) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD (memcpy_tiny (X := guestCtx) hk guestCtx_code) ?_
+  refine Inv.costP_callD (memcpy_split (X := guestCtx) hk guestCtx_code) ?_
   intro s _ _ vs hvs _
   obtain ⟨v0, v1, v2, rfl, _, _, h2⟩ := evs_three_inv' hvs
   rw [ev_cw] at h2; cases h2
   exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩
 
-abbrev smallOutTiny : Nat := max 0 (1 + tinyCopy 32 + 0)
+abbrev smallOutTiny : Nat := max 0 (1 + splitCopy 32 + 0)
 abbrev smallTailTiny : Nat :=
-  (1 + tinyCopy 136 + 0) + ((1 + tinyCopy 32 + 0) + (0 + (0 + ((1 + kaPTiny + 0) + (smallOutTiny + 0)))))
-abbrev smallPTiny : Nat := (1 + tinyCopy 200 + 0) + (0 + smallTailTiny)
+  (1 + splitCopy 136 + 0) + ((1 + splitCopy 32 + 0) + (0 + (0 + ((1 + kaPTiny + 0) + (smallOutTiny + 0)))))
+abbrev smallPTiny : Nat := (1 + splitCopy 200 + 0) + (0 + smallTailTiny)
 abbrev abTailTiny : Nat := ((6 + (2 - 1)) / 2 + 1) * (abLP + 1) + abRP
-abbrev bloomPTiny : Nat := 1 + 0 + (1 + 2 + ((1 + smallPTiny + 0) + abTailTiny))
+abbrev bloomPSplit : Nat := 1 + 0 + (1 + 2 + ((1 + smallPTiny + 0) + abTailTiny))
 
 private theorem kOutIte_tiny : Cost σ guestCtx kOutIte smallOutTiny := by
   unfold kOutIte smallOutTiny
-  refine cost_ite ?_ (call_memcpy_tiny _ _ 32 (by decide))
+  refine cost_ite ?_ (call_memcpy_split _ _ 32 (by decide))
   exact cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _) (cost_store _ _)))
 
 private theorem kTail_tiny {n : BitVec 64} (hsmall : n.toNat ≤ 32) :
     Inv.CostP σ guestCtx (fun s => s.locals.lookup (nm "rem") = some (.val (.word n))) kTail smallTailTiny := by
   unfold kTail smallTailTiny
   refine Inv.costP_seq (R := fun s => s.locals.lookup (nm "rem") = some (.val (.word n)))
-    (Inv.costP_of_cost (call_memzero_tiny _ 136 (by decide)))
+    (Inv.costP_of_cost (call_memzero_split _ 136 (by decide)))
     (fun s _ hrem _ hr => by
       have hk := keepsB_sound (σ := σ) (nm "rem") (callD (nm "memzero") [gv (nm "keccak_pad"), cw 136]) (by rfl) s (Or.inl hr)
       rwa [hk]) ?_
   have hmc : Inv.CostP σ guestCtx (fun s => s.locals.lookup (nm "rem") = some (.val (.word n)))
       (callD (nm "memcpy") [gv (nm "keccak_pad"), .op .add [lv (nm "p"), lv (nm "i")], lv (nm "rem")])
-      (1 + tinyCopy 32 + 0) := by
-    refine Inv.costP_callD (memcpy_tiny (X := guestCtx) (M := 32) (by decide) guestCtx_code) ?_
+      (1 + splitCopy 32 + 0) := by
+    refine Inv.costP_callD (memcpy_split (X := guestCtx) (M := 32) (by decide) guestCtx_code) ?_
     intro s _ hrem vs hvs _
     obtain ⟨v0, v1, v2, rfl, _, _, h2⟩ := evs_three_inv' hvs
     rw [ev_lv' hrem] at h2; cases h2
@@ -252,8 +250,8 @@ theorem small_body_tiny {n : BitVec 64} (hsmall : n.toNat ≤ 32) :
   unfold kBody smallPTiny
   refine Inv.costP_dec fun s _ hn v _ _ => ?_
   refine Inv.CostP.pre (P := LengthIs n) ?_ ?_
-  · refine Inv.costP_seq (Ba := 1 + tinyCopy 200 + 0) (Bb := 0 + smallTailTiny)
-      (Inv.costP_of_cost (call_memzero_tiny _ 200 (by decide)))
+  · refine Inv.costP_seq (Ba := 1 + splitCopy 200 + 0) (Bb := 0 + smallTailTiny)
+      (Inv.costP_of_cost (call_memzero_split _ 200 (by decide)))
       (length_kept (keepsB_sound _ _ (by rfl))) ?_
     refine Inv.costP_dec fun s _ hn v hv _ => ?_
     rw [ev_cw] at hv; cases hv
@@ -299,7 +297,7 @@ theorem small_callee_tiny : Inv.CalleeCostP σ guestCtx (nm "keccak256") (fun vs
   subst n'
   exact small_body_tiny hsmall s hctx (by unfold LengthIs; rw [hloc]; exact hb) hgood
 
-theorem bloom_callee_tiny : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun vs _ => ShortArg 2 vs) bloomPTiny := by
+theorem bloom_callee_split : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun vs _ => ShortArg 2 vs) bloomPSplit := by
   intro vs body callee rs hlookup s hctx ⟨hloc, n, hn, hsmall⟩ hgood
   rw [guestCtx_code] at hlookup
   obtain ⟨rfl, _, A, B, C, rfl, _, _, hshape, _, _, hc⟩ :=
@@ -308,8 +306,8 @@ theorem bloom_callee_tiny : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun
   simp only [argW, InitECandidate.Solver.MemSafe.wordOf, List.getElem?_cons_succ, List.getElem?_cons_zero,
     Option.some.injEq] at hn
   subst n'
-  have hbody : Inv.CostP σ guestCtx (LengthIs n) Aw.abBody bloomPTiny := by
-    unfold Aw.abBody bloomPTiny
+  have hbody : Inv.CostP σ guestCtx (LengthIs n) Aw.abBody bloomPSplit := by
+    unfold Aw.abBody bloomPSplit
     refine bind_keeps_length (x := Aw.markN) (by decide)
       (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (f := nm "heap_mark") (B := 0) (by rfl)) ?_
     refine bind_keeps_length (x := Helpers.hN) (by decide)
@@ -330,6 +328,22 @@ theorem bloom_callee_tiny : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom") (fun
         (cost_guest_costAK (by decide_cbv))
     exact Inv.costP_seq (R := fun _ => True) hhash (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost htail)
   exact hbody s hctx (by unfold LengthIs; rw [hloc]; exact hc) hgood
+
+/-- Preserve the earlier price for callers with fixed downstream budgets. -/
+abbrev bloomPTiny : Nat := 177
+
+theorem bloom_callee_tiny : Inv.CalleeCostP σ guestCtx (nm "add_to_bloom")
+    (fun vs _ => ShortArg 2 vs) bloomPTiny :=
+  bloom_callee_split.mono (by decide)
+
+private theorem call_memzero_tiny (a : ExpHOL 64) (k : Nat) (hk : k ≤ 4096) :
+    Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + tinyCopy k + 0) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD (memzero_tiny (X := guestCtx) hk guestCtx_code) ?_
+  intro s _ _ vs hvs _
+  obtain ⟨v0, v1, rfl, _, h1⟩ := evs_two_inv' hvs
+  rw [ev_cw] at h1; cases h1
+  exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩
 
 /-! ## `logs_bloom` using `bloom_callee_tiny` and `memzero_tiny 256` -/
 

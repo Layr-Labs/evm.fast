@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Divm.BlobArith2
 import InitECandidate.Solver.Divm.Blob6
 import InitECandidate.Solver.MemSafe.Alloc
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # Fast certified cost of `taylor_exponential`, `calculate_blob_gas_price`, and `op_blobbasefee`
@@ -792,7 +793,7 @@ theorem calc_blob_cost_fast : CalleeCost σ guestCtx (nm "calculate_blob_gas_pri
   exact ⟨v2, rfl⟩
 
 private def opBlobTbl : TblState :=
-  ([(nm "stack_push", 73786976294838206472), (nm "pc_add", 0), (nm "charge_gas", 0),
+  ([(nm "stack_push", 9663676433), (nm "pc_add", 0), (nm "charge_gas", 0),
     (nm "calculate_blob_gas_price", bCalcBlobFast), (nm "block_env", 0)], [], [])
 
 private theorem opBlobTbl_sound : StateSound σ guestCtx opBlobTbl :=
@@ -801,9 +802,9 @@ private theorem opBlobTbl_sound : StateSound σ guestCtx opBlobTbl :=
     calc_blob_cost_fast)
     (CompactCostReplay.accepted (f := nm "charge_gas") (B := 0) (by decide_cbv)))
     (CompactCostReplay.accepted (f := nm "pc_add") (B := 0) (by decide_cbv)))
-    (CompactCostReplay.accepted (f := nm "stack_push") (B := 73786976294838206472) (by decide_cbv))
+    (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv))
 
-abbrev bOpBlobbasefeeFast : Nat := 73786976294838206472 + bCalcBlobFast + 5
+abbrev bOpBlobbasefeeFast : Nat := 9663676433 + bCalcBlobFast + 5
 
 theorem op_blobbasefee_cost_fast : CalleeCost σ guestCtx (nm "op_blobbasefee") bOpBlobbasefeeFast :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_op_blobbasefee) opBlobTbl_sound
