@@ -96,8 +96,15 @@ theorem cw_tail_front {Bwd Bgpr Bcsr Bbmi : Nat} (hWdC : HypWdCost σ Bwd) (hGpr
     unfold ebS38
     refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
     refine cw_step_bbl hK hE0 hS2 hT2 hzt hbal2 (hQ _) (fun v => ?_)
-    refine cw_tail_mid (w := w) (t := t) (r := r) (wd0 := wd0) (ntx0 := ntx0) (nwd0 := nwd0) (pl0 := pl0) (k := k)
-      hCsr hBmi hK hE0 hS2 hT2 hzt ?_ (enT_set hEn (by decide) v)
+    refine cw_tail_mid (w := w) (t := t) (r := r) (lg := lg) (wd0 := wd0) (ntx0 := ntx0) (nwd0 := nwd0) (pl0 := pl0) (k := k)
+      hCsr hBmi hK hE0 hS2 hT2 hzt hbal2
+      (Or.inl (s1_obj hG.led.olg))
+      (Or.inl ⟨hG.led.c40, by
+        intro heq
+        have h40 : w + BitVec.ofNat 64 40 = w + BitVec.ofNat 64 64 := congrArg (fun f => match f with | Fct.cellv a _ => a | _ => 0) heq
+        have : (BitVec.ofNat 64 40 : BitVec 64) = BitVec.ofNat 64 64 := by bv_omega
+        exact absurd this (by decide)⟩)
+      ?_ (enT_set hEn (by decide) v)
     exact ⟨Or.inl (s1_gobj hG.led.gbo), Or.inl ⟨hslt, by intro h; cases h⟩, Or.inl ⟨hslr, by intro h; cases h⟩,
       Or.inl ⟨hslw, by intro h; cases h⟩, Or.inl ⟨hgwd, by intro h; cases h⟩, Or.inl ⟨hpwd, by intro h; cases h⟩,
       Or.inr rfl, hk5, hG.led.bt, hG.led.bwd⟩

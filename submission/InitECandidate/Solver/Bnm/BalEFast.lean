@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Bnm.BalE
 import InitECandidate.Solver.Bnm.HtabKeysFast
 import InitECandidate.Solver.Bnm.RlpPutFast
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.Walk.HP23B
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Improvements.FourthCapturedSignedLoop
@@ -34,7 +35,7 @@ variable {σ : Type}
 
 /-! ## 1. Stride-divided `entryLoop` and `slotBody` (`E = 40`, small-RLP `entryBody`!) -/
 
-def entryCostSmall : Nat := 5 + 20 + RlpPutFast.bRlpPutU256Fast + cL + Copy.smallCopy + 21
+def entryCostSmall : Nat := 5 + 20 + RlpPutFast.bRlpPutU256Fast + cL + Copy.Tiny.tinyCopy 50 + 21
 
 private theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx) :
     Cost σ guestCtx (entryBody bJ bCs bLp bE bC bHl 40 (AcceptedIvvhCalleeCore.nm "rlp_put_u256") [ld4 bE 8])
@@ -64,7 +65,7 @@ private theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx) :
                     (.seq (.assign .local bCs (.op .add [AcceptedIvvhCalleeCore.lv bCs, AcceptedIvvhCalleeCore.lv bHl, subE bC bCs]))
                       (.assign .local bJ (.op .add [AcceptedIvvhCalleeCore.lv bJ, AcceptedIvvhCalleeCore.cw 1]))))))))))
       ((1 + 20 + 0) + (0 + ((1 + RlpPutFast.bRlpPutU256Fast + 0) + (0 +
-        (1 + cL + ((1 + Copy.smallCopy + 0) + ((1 + 21 + 0) + (0 + 0)))))))) := by
+        (1 + cL + ((1 + Copy.Tiny.tinyCopy 50 + 0) + ((1 + 21 + 0) + (0 + 0)))))))) := by
     refine Inv.costP_seq (R := fun u => ∃ w1 : BitVec 64, w1.toNat ≤ 9 ∧ Q0 0 u ∧ u.locals.lookup bW = some (.val (.word w1)))
       (Inv.costP_of_cost (cost_call (Bh := 0) RlpPutFast.rlp_encode_word_cost (by intro _ _ _ _ h; cases h))) ?_ ?_
     · refine hoare_callA RlpPutFast.rlp_encode_word_spec
@@ -105,7 +106,7 @@ private theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx) :
     refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
       (Inv.costP_of_cost (cost_seq (cost_call (Bh := 0) RlpSmall.rlp_encode_list_header_cost (by intro _ _ _ _ h; cases h))
         (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))))
-    refine Inv.costP_callD (Copy.memcpy_small (σ := σ) guestCtx_code) ?_
+    refine Inv.costP_callD (Copy.Tiny.memcpy_tiny (σ := σ) (M := 50) (by decide) guestCtx_code) ?_
     rintro t _ rfl vs' hvs' _
     obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
     obtain ⟨_, r2, rfl, -, h2⟩ := evs_cons_inv h1
@@ -146,7 +147,7 @@ theorem entryLoop_cost_div {X : Ctx 64} (hX : DomBounded X) (hc : CalleeCosts σ
   exact cost_while_hitX_div hX hE1 hE2 (entryBody_cost hc hf) (entry_hits hel hei hcl hci hce) hs hk
 
 def outerB3 : Nat :=
-  10 + cG + cS + cU + RlpPutFast.bRlpPutU256Fast +
+  10 + cG + SortAddr.sortPrice40 + cU + RlpPutFast.bRlpPutU256Fast +
     ((2 ^ 35 + 8) / 40 + 2) * (entryCostSmall + 1) + 2 * (cL + cM + cH)
 
 theorem slotBody_cost3 (hX : DomBounded guestCtx) (hc : CalleeCosts σ guestCtx) :
@@ -158,17 +159,17 @@ theorem slotBody_cost3 (hX : DomBounded guestCtx) (hc : CalleeCosts σ guestCtx)
     exact cost_while_hitX_div hX (by decide) (by decide) (entryBody_slot_cost_small hc)
       (entry_hits (by decide) (by decide) (by decide) (by decide) (by decide)) (by rfl) (by rfl)
   have hp : Cost σ guestCtx slotBody
-      (1 + cG + ((1 + cS) + (1 + cU + ((1 + RlpPutFast.bRlpPutU256Fast) +
+      (1 + cG + ((1 + SortAddr.sortPrice40) + (1 + cU + ((1 + RlpPutFast.bRlpPutU256Fast) +
         (0 + (((2 ^ 35 + 8) / 40 + 2) * (entryCostSmall + 1) + (wrapCost + (wrapCost + 0)))))))) := by
     unfold slotBody
     exact cost_dec (cost_decCall hc.htab_get (cost_dec (cost_dec (cost_dec
-      (cost_seq (hc.sort_elems _ _ _ _ 40 (by decide) (by decide))
+      (cost_seq (SortAddr.sortCall_cost40 (by decide) (by decide))
         (cost_dec (cost_decCall hc.u256_from_be
           (cost_seq (callW_cost RlpPutFast.rlp_put_u256_cost)
             (cost_seq (cost_assign _ _ _)
               (cost_dec (cost_dec (cost_seq hi
                 (wrapS_cost hc (wrapS_cost hc (cost_assign _ _ _)))))))))))))))
-  have heq : 1 + cG + ((1 + cS) + (1 + cU + ((1 + RlpPutFast.bRlpPutU256Fast) +
+  have heq : 1 + cG + ((1 + SortAddr.sortPrice40) + (1 + cU + ((1 + RlpPutFast.bRlpPutU256Fast) +
       (0 + (((2 ^ 35 + 8) / 40 + 2) * (entryCostSmall + 1) + (wrapCost + (wrapCost + 0))))))) = outerB3 := by
     unfold outerB3 wrapCost; omega
   rw [heq] at hp
@@ -357,31 +358,50 @@ def cHHFast : Nat := 44023414832
 private theorem htab_has_fast : CalleeCost σ guestCtx (nm "htab_has") cHHFast :=
   calleeCost_of_tbl (InitECandidate.Solver.Walk.HChunk.hd23B_sound (σ := σ)).1 rfl
 
+def entryCostFast (F : Nat) : Nat := 5 + 20 + F + cL + CopyS.copyPriceT + 21
+
+private theorem entryBody_cost_fast (hc : CalleeCosts σ guestCtx) {i b lp e c hl : MlS} {E F : Nat}
+    {f2 : MlS} {args2 : List (ExpHOL 64)} (hf : AcceptedIvvhCalleeCore.CalleeBound σ guestCtx f2 F) :
+    Cost σ guestCtx (entryBody i b lp e c hl E f2 args2) (entryCostFast F) := by
+  unfold entryBody stepW wrapS entryCostFast
+  refine (cost_dec (cost_dec (cost_seq (callW_cost RlpPutFast.rlp_encode_word_cost)
+    (cost_seq (cost_assign _ _ _)
+      (cost_seq (callW_cost hf)
+        (cost_seq (cost_assign _ _ _)
+          (cost_decCall hc.rlp_list_header_len
+            (cost_seq (callD_cost CopyS.memcpy_costT)
+              (cost_seq (callD_cost RlpSmall.rlp_encode_list_header_cost)
+                (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))))))))))).mono (by omega)
+
 def listSecCostDiv (E F : Nat) : Nat :=
-  1 + cS + ((2 ^ 35 + 8) / E + 2) * (entryCost F + 1) + wrapCost
+  1 + SortAddr.sortPrice40 + ((2 ^ 35 + 8) / E + 2) * (entryCostFast F + 1) + wrapCost
 
 theorem listSec_cost_div (hc : CalleeCosts σ guestCtx) {off E F : Nat}
     {l n lp e c hl1 hl2 f2 : MlS} {args2 : List (ExpHOL 64)} {k : ProgHOL 64} {Bk : Nat}
     (hs : stepsB bI true (entryBody bI bQ lp e c hl1 E f2 args2) = true)
     (hk : keepsB lp (entryBody bI bQ lp e c hl1 E f2 args2) = true)
-    (hE1 : 1 ≤ E) (hE2 : E ≤ 4096)
+    (hE1 : 1 ≤ E) (hE2 : E ≤ 40)
     (hel : e ≠ lp) (hei : e ≠ bI) (hcl : c ≠ lp) (hci : c ≠ bI) (hce : c ≠ e)
     (hf : AcceptedIvvhCalleeCore.CalleeBound σ guestCtx f2 F)
     (hkt : Cost σ guestCtx k Bk) :
     Cost σ guestCtx (listSec off E l n lp e c hl1 hl2 f2 args2 k) (listSecCostDiv E F + Bk) := by
-  have hi := entryLoop_cost_div (n := n) guestCtx_bounded hc hf hs hk hE1 hE2 hel hei hcl hci hce
+  have hi : Cost σ guestCtx (entryLoop bI n bQ lp e c hl1 E f2 args2)
+      (((2 ^ 35 + 8) / E + 2) * (entryCostFast F + 1)) := by
+    unfold entryLoop
+    exact cost_while_hitX_div guestCtx_bounded hE1 (by omega) (entryBody_cost_fast hc hf)
+      (entry_hits hel hei hcl hci hce) hs hk
   have hp : Cost σ guestCtx (listSec off E l n lp e c hl1 hl2 f2 args2 k)
-      ((1 + cS) + (0 + (0 + (((2 ^ 35 + 8) / E + 2) * (entryCost F + 1) + (wrapCost + Bk))))) := by
+      ((1 + SortAddr.sortPrice40) + (0 + (0 + (((2 ^ 35 + 8) / E + 2) * (entryCostFast F + 1) + (wrapCost + Bk))))) := by
     unfold listSec
     exact cost_dec (cost_dec (cost_dec
-      (cost_seq (hc.sort_elems _ _ _ _ E hE1 hE2)
+      (cost_seq (SortAddr.sortCall_cost40 hE1 hE2)
         (cost_seq (cost_assign _ _ _)
           (cost_seq (cost_assign _ _ _)
             (cost_seq hi (wrapS_cost hc hkt)))))))
   exact hp.mono (by unfold listSecCostDiv; omega)
 
 def balTailCostFast : Nat :=
-  listSecCostDiv 40 cP + listSecCostDiv 16 cW + listSecCostDiv 24 cB + (1 + wrapCost)
+  listSecCostDiv 40 RlpPutFast.bRlpPutU256Fast + listSecCostDiv 16 20 + listSecCostDiv 24 cB + (1 + wrapCost)
 
 theorem balSec_cost_fast (hc : CalleeCosts σ guestCtx) :
     Cost σ guestCtx balSec balTailCostFast := by
@@ -395,12 +415,12 @@ theorem balSec_cost_fast (hc : CalleeCosts σ guestCtx) :
   have hcode : Cost σ guestCtx codeSec (listSecCostDiv 24 cB + (1 + wrapCost)) :=
     listSec_cost_div hc (by rfl) (by rfl) (by decide) (by decide)
       (by decide) (by decide) (by decide) (by decide) (by decide) hc.rlp_encode_bytes ht
-  have hnonce : Cost σ guestCtx nonceSec (listSecCostDiv 16 cW + (listSecCostDiv 24 cB + (1 + wrapCost))) :=
+  have hnonce : Cost σ guestCtx nonceSec (listSecCostDiv 16 20 + (listSecCostDiv 24 cB + (1 + wrapCost))) :=
     listSec_cost_div hc (by rfl) (by rfl) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hc.rlp_encode_word hcode
-  have hbal : Cost σ guestCtx balSec (listSecCostDiv 40 cP + (listSecCostDiv 16 cW + (listSecCostDiv 24 cB + (1 + wrapCost)))) :=
+      (by decide) (by decide) (by decide) (by decide) (by decide) RlpPutFast.rlp_encode_word_cost hcode
+  have hbal : Cost σ guestCtx balSec (listSecCostDiv 40 RlpPutFast.bRlpPutU256Fast + (listSecCostDiv 16 20 + (listSecCostDiv 24 cB + (1 + wrapCost)))) :=
     listSec_cost_div hc (by rfl) (by rfl) (by decide) (by decide)
-      (by decide) (by decide) (by decide) (by decide) (by decide) hc.rlp_put_u256 hnonce
+      (by decide) (by decide) (by decide) (by decide) (by decide) RlpPutFast.rlp_put_u256_cost hnonce
   exact hbal.mono (by unfold balTailCostFast; omega)
 
 private def filterBody : ProgHOL 64 :=
@@ -410,7 +430,7 @@ private def keysBody' : ProgHOL 64 :=
   match keysLoop with | .while _ b => b | p => p
 
 def filterBodyCostFast : Nat := 1 + cHHFast + (max (0 + 0) 0 + 0)
-def keysBodyCostFast : Nat := 1 + cU + ((1 + cP) + (0 + 0))
+def keysBodyCostFast : Nat := 1 + cU + ((1 + RlpPutFast.bRlpPutU256Fast) + (0 + 0))
 
 private theorem filterBody_cost_fast : Cost σ guestCtx filterBody filterBodyCostFast := by
   unfold filterBody filterLoop filterBodyCostFast
@@ -421,7 +441,7 @@ private theorem keysBody_cost_fast (hc : CalleeCosts σ guestCtx) :
     Cost σ guestCtx keysBody' keysBodyCostFast := by
   unfold keysBody' keysLoop keysBodyCostFast
   exact cost_decCall hc.u256_from_be
-    (cost_seq (callW_cost hc.rlp_put_u256) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
+    (cost_seq (callW_cost RlpPutFast.rlp_put_u256_cost) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
 
 /-- `filterLoop` keeps `bRk` and increases `bKept` by at most 1 per iteration (so `kept ≤ i ≤ hkCap`). -/
 private def FilterI (Out : ValueHOL 64) (N : BitVec 64) (s : PanSemStateFiniteExact 64 σ) : Prop :=
@@ -434,7 +454,7 @@ private def FilterI (Out : ValueHOL 64) (N : BitVec 64) (s : PanSemStateFiniteEx
 def keysSecCostFast : Nat :=
   1 + hkPriceFast +
     ((hkCap + 1) * (filterBodyCostFast + 1) +
-      ((1 + cS) + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))
+      ((1 + SortAddr.sortPrice40) + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))
 
 theorem keysSec_cost_fast (hc : CalleeCosts σ guestCtx) :
     Cost σ guestCtx keysSec keysSecCostFast := by
@@ -455,9 +475,9 @@ theorem keysSec_cost_fast (hc : CalleeCosts σ guestCtx) :
         (.seq (.assign .local bQ (.op .add [lv bP, cw 9]))
           (.seq (.assign .local bI (cw 0))
             (.seq keysLoop (wrapS bHl5 bP bQ balSec)))))
-      ((1 + cS) + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))) := by
+      ((1 + SortAddr.sortPrice40) + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))) := by
     refine Inv.costP_seq (R := fun u => ∃ K : BitVec 64, u.locals.lookup bKept = some (.val (.word K)) ∧ K.toNat ≤ hkCap)
-      (Inv.costP_of_cost (hc.sort_elems _ _ _ _ 32 (by decide) (by decide)))
+      (Inv.costP_of_cost (SortAddr.sortCall_cost40 (by decide) (by decide)))
       (hoare_callD (funSpec_true _) fun _ _ h _ _ _ _ _ _ _ => fun _ => h) ?_
     refine Inv.costP_seq (R := fun u => ∃ K : BitVec 64, u.locals.lookup bKept = some (.val (.word K)) ∧ K.toNat ≤ hkCap)
       (Inv.costP_of_cost (cost_assign _ _ _))
@@ -515,7 +535,7 @@ theorem keysSec_cost_fast (hc : CalleeCosts σ guestCtx) :
   · obtain ⟨N, rfl⟩ := hNw
     have hNbound : N.toNat < 2 ^ 63 → N.toNat ≤ hkCap := hRet' N rfl
     rw [← Nat.zero_add ((hkCap + 1) * (filterBodyCostFast + 1) +
-      (1 + cS + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))]
+      (1 + SortAddr.sortPrice40 + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))]
     refine Inv.costP_seq (R := FilterI Out N) (Inv.costP_of_cost (cost_assign _ _ _))
       (hoare_assign fun u _ hu vi hvi _ => fun _ => by
         subst hu; change ev _ (cw 0) = some vi at hvi; rw [ev_cw] at hvi; cases hvi
@@ -632,7 +652,7 @@ theorem keysSec_cost_fast (hc : CalleeCosts σ guestCtx) :
       rw [hrf] at hb; cases hb
       exact hNw ⟨b, rfl⟩
     rw [← Nat.zero_add ((hkCap + 1) * (filterBodyCostFast + 1) +
-      (1 + cS + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))]
+      (1 + SortAddr.sortPrice40 + (0 + (0 + ((hkCap + 1) * (keysBodyCostFast + 1) + (wrapCost + balTailCostFast))))))]
     refine Inv.costP_seq (R := fun u => u.locals.lookup bRk = some (.rStruct [Out, vN]))
       (Inv.costP_of_cost (cost_assign _ _ _))
       (hoare_assign fun u _ hu _ _ _ => fun _ => by

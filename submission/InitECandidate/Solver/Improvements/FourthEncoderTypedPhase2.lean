@@ -1,9 +1,9 @@
+import InitECandidate.Solver.MemSafe.CsrCost.TypedKeys
 import InitECandidate.Solver.Improvements.FourthEncoderTypedSuffix
 import InitECandidate.Solver.MemSafe.BalCost.Phase2
 
-/-! The actual phase-2 entry walk. The htab_keys return establishes both the
-existing 24-byte account-key count budget and the Bbl4 fact list; neither is
-assumed for arbitrary inputs. -/
+/-! The htab_keys return establishes the packed heap count bound and the Bbl4
+facts at phase-2 entry. -/
 set_option autoImplicit false
 set_option maxRecDepth 100000
 set_option maxHeartbeats 0
@@ -21,20 +21,21 @@ open FourthEncoderCallerBody FourthEncoderCallerRules
 variable {σ : Type}
 
 def phase2Bound (encoderB : Nat) : Nat :=
-  1 + 6 + (1 + keysB + FourthEncoderTypedSuffix.afterKeysBound encoderB 10485759)
+  1 + 6 + (1 + keysB + FourthEncoderTypedSuffix.afterKeysBound encoderB BuilderHeapCountFast.cap20)
 
 theorem keysStep_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a)
     (hgw : a.gw = []) (hBA : Bal.BalNN a.s0 a.Γ0) {encoderB : Nat}
     (henc : Inv.CalleeCostP σ guestCtx (nm "bal_encode_account")
       (fun vs s => AwInv a s ∧ EncoderArgs a vs s) encoderB) :
     Inv.CostP σ guestCtx (APre a (Hs [wd cTmp])) keysStep
-      (1 + keysB + FourthEncoderTypedSuffix.afterKeysBound encoderB 10485759) := by
+      (1 + keysB + FourthEncoderTypedSuffix.afterKeysBound encoderB BuilderHeapCountFast.cap20) := by
   unfold keysStep
   refine InitECandidate.Solver.Band.costP_decCall
     (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) keys_cost)
     (by intros; trivial)
-    (asp_htab_keysM hK hc (th := tHTd20) (M := 24)
-      (by decide) (by decide) (by decide) (by decide)) ?_
+    (PackedKeys.account_keys htabHooks_guestR (a := a) (fun h => csE_g hc h)
+      (asp_htab_keysM hK hc (th := tHTd20) (M := 24)
+        (by decide) (by decide) (by decide) (by decide))) ?_
   intro s hs hp vs hvs callee v st hR hctx hsh
   have hpre : ∃ T : BitVec 64, vs = [.val (.word T)] ∧ Fits a.Γ0 (.ptr tHTd20) T ∧
       (callEntryStateHOLFinite s callee).memaddrs = guestCtx.memaddrs := by
@@ -42,14 +43,8 @@ theorem keysStep_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a)
     obtain ⟨T, rfl, hT⟩ := ba_fits hc hBA hp.1 hgw e1
     exact ⟨T, rfl, hT, hs.2.1⟩
   have hret := hR (awInv_entry hK hp.1 callee) hpre v rfl
-  obtain ⟨O, N, rfl, hlo, hhi, hsz⟩ := hret.2
-  have hN : N.toNat < 2 ^ 63 → N.toNat ≤ 10485759 := by
-    intro hn
-    have hb := (hsz hn).2
-    have hbase := hK.hord.1
-    change 2701131776 ≤ a.p0.hp at hbase
-    change O.toNat + N.toNat * 24 + 8 ≤ 2952790016 at hb
-    omega
+  obtain ⟨⟨O, N, rfl, hlo, hhi, hsz⟩, hcount⟩ := hret.2
+  have hN : N.toNat < 2 ^ 63 → N.toNat ≤ BuilderHeapCountFast.cap20 := fun _ => hcount O N rfl
   apply (FourthEncoderTypedSuffix.afterKeys_cost hK hc hgw hBA (by decide) hN henc).pre
   intro t ht heq
   subst t

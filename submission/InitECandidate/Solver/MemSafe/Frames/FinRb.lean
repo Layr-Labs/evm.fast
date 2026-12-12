@@ -1,6 +1,5 @@
 import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.MemSafe.HtabEntries.Truncate
-import InitECandidate.Solver.MemSafe.CsrCost.Span
 
 /-!
 # `rollback_child_access`: its conditional cost (the `FinCosts.rb` entry)
@@ -70,28 +69,12 @@ theorem rb_tab {Γ : Gam} {s : State σ} (hG : G guestC H Γ s) {o : Obj} (ho : 
   obtain ⟨-, -, hwf, -⟩ := hw
   exact ⟨o', ho', hb, ht', hb ▸ hwf⟩
 
-omit hF hT in
-private theorem htab_truncate_costP_cap (hC : X.code.lookup = guestCode) {Bdel : Nat}
-    (hdelc : CalleeCost σ X (nm "htab_del") Bdel) :
-    Inv.CalleeCostP σ X (nm "htab_truncate")
-      (fun vs s => ∃ T n, vs = [.val (.word T), .val (.word n)] ∧
-        Spec.Inv.TableWF s T ∧ Spec.Inv.cntOf s.memory T ≤ 4127616)
-      (4127617 * (Bdel + 2)) := by
-  let W : State σ → BitVec 64 → Prop := fun s T => Spec.Inv.TableWF s T ∧ Spec.Inv.cntOf s.memory T ≤ 4127616
-  have hW : Spec.Inv.MemOnly W := fun s u T hm hma hbe ⟨h1, h2⟩ =>
-    ⟨Spec.Inv.tableWF_memOnly s u T hm hma hbe h1, by rw [hm]; exact h2⟩
-  have hdel : Spec.Inv.DelSpec σ X W := by
-    intro vs body callee rs hl s hs hloc r hr T ⟨hwf, hcnt⟩ hpos hvs v hv
-    obtain ⟨h1, h2, h3⟩ := Spec.Inv.delSpec_tableWF hC vs body callee rs hl s hs hloc r hr T hwf hpos hvs v hv
-    exact ⟨⟨h1, by omega⟩, h2, h3⟩
-  exact Spec.Inv.htab_truncate_costP_bound hC hdelc hW hdel (M := 4127616) (fun _ _ h => h.2)
-
 /-- One truncate call of the body: its cost under `PRb`, and `PRb` after it. -/
 theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : BitVec 64}
     {k th : Nat} (hk : k = 21 ∨ k = 22) (hsl : (guestC.ty tEV).slot k = .ptr th)
     (hth : th ∈ hdrTys) (j : Nat) :
     Inv.CostP σ X (PRb guestC H tEV e) (callD (nm "htab_truncate") [lLoad "child" (8 * k), lLoad "child" j])
-      (1 + 4127617 * (Bdel + 2) + 0) ∧
+      (1 + 2 ^ 59 * (Bdel + 2) + 0) ∧
     Hoare σ X (PRb guestC H tEV e) (callD (nm "htab_truncate") [lLoad "child" (8 * k), lLoad "child" j])
       (fun r t => r = none → PRb guestC H tEV e t) := by
   have hH := hF.hH
@@ -105,13 +88,12 @@ theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : 
     rw [evs_nil] at hr2
     cases hr2
     rw [ev_lLoad_eq hs.1 h1, ev_lLoad_eq hs.1 h2]
-  refine ⟨Inv.costP_callD (htab_truncate_costP_cap hF.hX hdel) fun s _ hs vs hvs callee => ?_, ?_⟩
+  refine ⟨Inv.costP_callD (Inv.htab_truncate_costP_wf hF.hX hdel) fun s _ hs vs hvs callee => ?_, ?_⟩
   · rw [hargs s hs vs hvs]
     obtain ⟨-, Γ, hG, o, ho, rfl, hot⟩ := hs
     have hGe : G guestC H Γ (callEntryStateHOLFinite s callee) := (G_locFree hH s _ _).mpr hG
-    obtain ⟨o', ho', hb', ht', hwf⟩ := rb_tab hF hT hGe ho hot hk hsl hth
-    have hcnt := CsrCost.Span.g_table_count_live_span hT hGe ho' (by rw [ht']; exact hkOf_of_tab hth)
-    exact ⟨_, _, rfl, hwf, hb' ▸ hcnt⟩
+    obtain ⟨-, -, -, -, hwf⟩ := rb_tab hF hT hGe ho hot hk hsl hth
+    exact ⟨_, _, rfl, hwf⟩
   · have hcs := csumm_htab_truncate hF hT hth
     unfold CSumm SumSpecA at hcs
     refine hoare_callD hcs fun s _ hs vs hvs callee v st hR _ => ?_
@@ -146,14 +128,14 @@ theorem rb_call {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) {e : 
 /-- **The conditional cost of `rollback_child_access`.** -/
 theorem rb_condCost {Bdel : Nat} (hdel : CalleeCost σ X (nm "htab_del") Bdel) :
     CondCost σ X guestC H (nm "rollback_child_access") (sgRb tEV) (fun _ _ _ => True)
-      (2 + 2 * (4127617 * (Bdel + 2))) := by
+      (2 + 2 * (2 ^ 59 * (Bdel + 2))) := by
   intro vs body callee rs hl
   rw [hF.hX] at hl
   obtain ⟨rfl, -, A, rfl, hsa, hla⟩ := lookupCode_one code_rb hl
   obtain ⟨e, rfl⟩ := val_of_shapeEq_one hsa
   have c1 := rb_call hF hT hdel (e := e) (k := 21) (Or.inl rfl) rfl (by decide) 264
   have c2 := rb_call hF hT hdel (e := e) (k := 22) (Or.inr rfl) rfl (by decide) 272
-  have H0 : Inv.CostP σ X (PRb guestC H tEV e) rbBody (2 + 2 * (4127617 * (Bdel + 2))) :=
+  have H0 : Inv.CostP σ X (PRb guestC H tEV e) rbBody (2 + 2 * (2 ^ 59 * (Bdel + 2))) :=
     Inv.CostP.mono (Inv.costP_seq c1.1 c1.2 (Inv.costP_seq (R := fun _ => True) c2.1
       (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _)))) (by omega)
   rintro s hs ⟨hloc, Γ, p, hG, -, ⟨-, hA⟩, -⟩ hg

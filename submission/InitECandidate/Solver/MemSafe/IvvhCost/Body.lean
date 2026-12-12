@@ -34,7 +34,7 @@ theorem cost_dec_other {n : MlS} {sh : ShapeHOL} {e : ExpHOL 64} {k : ProgHOL 64
     Inv.CostP σ guestCtx (CountEq N) (.dec n sh e k) B :=
   cost_dec_transform (fun s hs hp v hv => count_update hn hp) hk
 
-def loopBound : Nat := 42549274650067177514338319899006
+def loopBound : Nat := 2587877243132908572758653863
 
 theorem loopBound_eq : (ntxMax + 1) * (outerB + 1) + 0 = loopBound := by decide_cbv
 

@@ -83,7 +83,7 @@ theorem htab_keys_cost_fast : CalleeCost σ guestCtx (nm "htab_keys") hkPriceFas
   exact cost_dec (cost_dec (cost_decCall hAlloc
     (cost_dec (cost_dec (cost_dec (cost_seq hLoop (cost_return _)))))))
 
-abbrev sortedKeys32PriceFast : Nat := 1 + hkPriceFast + ((1 + SortAddr.sortPrice2) + 0)
+abbrev sortedKeys32PriceFast : Nat := 1 + hkPriceFast + ((1 + SortAddr.sortPrice40) + 0)
 
 theorem sorted_keys32_cost_fast : CalleeCost σ guestCtx (nm "sorted_keys32") sortedKeys32PriceFast := by
   intro vs actual callee rs lookup
@@ -92,7 +92,7 @@ theorem sorted_keys32_cost_fast : CalleeCost σ guestCtx (nm "sorted_keys32") so
   have body : actual = SortAddr.keysBody := (congrArg (fun entry => entry.2.1) (Option.some.inj hc)).symm
   rw [body]
   exact cost_decCall htab_keys_cost_fast
-    (cost_seq (SortAddr.sortCall_cost (by decide) (by decide)) (cost_return _))
+    (cost_seq (SortAddr.sortCall_cost40 (by decide) (by decide)) (cost_return _))
 
 #eval ("hkPriceFast", hkPriceFast)
 #eval ("sortedKeys32PriceFast", sortedKeys32PriceFast)

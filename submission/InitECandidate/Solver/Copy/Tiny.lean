@@ -8,7 +8,8 @@ Generalizes `Copy.Small` and `Copy.Zero` from the fixed `4096` bound to any `M �
 measure of each strided loop (`K = 32`, `K = 8`, `K = 1`) by its stride `K` and using the loop-exit
 remainder (`N - i < K`) on the following loop.
 
-For `M = 200` this gives `45` (vs `16,388`), for `M = 136` it gives `35`, and for `M = 32` it gives `19`.
+The branch-specific bounds for 200, 136 and 32 bytes are 34, 26 and 15 ticks.
+The earlier tinyCopy prices remain available for existing callers.
 -/
 
 set_option autoImplicit false
@@ -124,7 +125,41 @@ private theorem jrem_mono {N : BitVec 64} {R1 R2 : Nat} (hR : R1 ≤ R2)
   obtain ⟨hn, w, hw, hle, hr⟩ := h
   exact ⟨hn, w, hw, hle, by omega⟩
 
-private theorem skel_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096)
+/-- Price the suffix separately on each branch of a conditional. -/
+private theorem branch_seq {P : PanSemStateFiniteExact 64 σ → Prop} {c : ExpHOL 64}
+    {a b rest : ProgHOL 64} {A B : Nat}
+    (ha : Inv.CostP σ X P (.seq a rest) A)
+    (hb : Inv.CostP σ X P (.seq b rest) B) :
+    Inv.CostP σ X P (.seq (.ite c a b) rest) (max A B) := by
+  intro s hs hp
+  have he : evaluateHOLFiniteState s (.ite c a b) = evaluateHOLFiniteState s a ∨
+      evaluateHOLFiniteState s (.ite c a b) = evaluateHOLFiniteState s b ∨
+      evaluateHOLFiniteState s (.ite c a b) = (some .error, s) := by
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.ite c a b)]
+    dsimp only
+    split
+    · split
+      · exact Or.inr (Or.inl rfl)
+      · exact Or.inl rfl
+    · exact Or.inr (Or.inr rfl)
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq _ _)]
+  dsimp only
+  rcases he with h | h | h <;> rw [h]
+  · have ha' := ha.mono (Nat.le_max_left A B) s hs hp
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq a rest)] at ha'
+    exact ha'
+  · have hb' := hb.mono (Nat.le_max_right A B) s hs hp
+    rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq b rest)] at hb'
+    exact hb'
+  · intro _
+    exact Nat.le_add_right _ _
+
+/-- The word path leaves at most seven bytes for the two byte loops. -/
+abbrev splitCopy (M : Nat) : Nat :=
+  max (((M / 32 + 1) * (0 + 1) + (min M 31 / 8 + 1) * (0 + 1)) + (1 + ((min M 7 / 1 + 1) * (0 + 1) + 0)))
+      (0 + ((M / 8 + 1) * (0 + 1) + ((min M 7 / 1 + 1) * (0 + 1) + 0)))
+
+private theorem skel_split {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096)
     (mk : SK → List Nat → List (SK × Nat × ExpHOL 64))
     (hk32 : keepsB nN (blk dN iN 32 (mk .w [0, 8, 16, 24])) = true)
     (hk8 : keepsB nN (blk dN iN 8 (mk .w [0])) = true)
@@ -133,8 +168,7 @@ private theorem skel_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M
     (cond : ExpHOL 64) :
     Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N)))
       (memSkel cond mk)
-      (max ((M / 32 + 1) * (0 + 1) + ((min M 31) / 8 + 1) * (0 + 1)) 0 +
-        ((M / 8 + 1) * (0 + 1) + (((min M 7) / 1 + 1) * (0 + 1) + 0))) := by
+      (splitCopy M) := by
   unfold memSkel
   refine Inv.costP_dec fun s _ hn v hv _ => ?_
   rw [ev_cw] at hv; cases hv
@@ -143,19 +177,25 @@ private theorem skel_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M
   have h8 := loopKM (σ := σ) (X := X) (N := N) (M := min M 31) hN4 (K := 8) (by decide) (by decide) (mk .w [0]) hk8
   have h8b := loopKM (σ := σ) (X := X) (N := N) (M := M) hN4 (K := 8) (by decide) (by decide) (mk .b [0, 1, 2, 3, 4, 5, 6, 7]) hk8b
   have h1 := loop1M (σ := σ) (X := X) (N := N) (M := min M 7) hN4 (mk .b [0]) hk1
+  have ht := loopKM (σ := σ) (X := X) (N := N) (M := min (min M 31) 7) hN4
+    (K := 8) (by decide) (by decide) (mk .b [0, 1, 2, 3, 4, 5, 6, 7]) hk8b
+  have ht0 := ht.1
+  rw [Nat.div_eq_of_lt (show min (min M 31) 7 < 8 by omega)] at ht0
   refine Inv.CostP.pre (P := JRem N M) ?_ ?_
-  · refine Inv.costP_seq (R := JRem N M) (Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)) ?_ ?_
-    · refine Inv.CostP.pre (Inv.costP_seq h32.1 h32.2 h8.1) (fun t _ h => h.1)
-    · refine hoare_ite ?_ (hoare_skip fun t _ h _ => h.1)
-      refine hoare_pre (hoare_seq h32.2 (fun _ _ _ hr _ _ hn' => absurd hn' hr)
-        (hoare_pre (hoare_post h8.2 fun r t _ _ h hr => jrem_mono (by omega) (h hr)) fun _ _ h => h rfl))
-        (fun t _ h => h.1)
-    · exact Inv.costP_seq h8b.1 h8b.2 (Inv.costP_seq h1.1 h1.2 (Inv.costP_of_cost (cost_return _)))
+  · unfold splitCopy
+    refine branch_seq ?_ ?_
+    · refine Inv.costP_seq (Inv.costP_seq h32.1 h32.2 h8.1)
+        (hoare_seq h32.2 (fun _ _ _ hr _ _ hn' => absurd hn' hr)
+          (hoare_pre h8.2 fun _ _ h => h rfl)) ?_
+      refine Inv.costP_seq ht0 ?_ (Inv.costP_seq h1.1 h1.2 (Inv.costP_of_cost (cost_return _)))
+      exact hoare_post ht.2 fun r t _ _ h hr => jrem_mono (by omega) (h hr)
+    · refine Inv.costP_seq (Inv.costP_of_cost cost_skip) (hoare_skip fun _ _ h _ => h) ?_
+      exact Inv.costP_seq h8b.1 h8b.2 (Inv.costP_seq h1.1 h1.2 (Inv.costP_of_cost (cost_return _)))
   · rintro t _ rfl
     exact ⟨by simp only [setVarHOLFinite]; rw [lookup_update_ne _ _ (by decide)]; exact hn,
       BitVec.ofNat 64 0, lk_set_self _ _ _, by simp, by simp; omega⟩
 
-/-- Exact bound for `memcpy` / `memzero` when `n ≤ M` (`M ≤ 4096`). -/
+/-- Legacy bound for `memcpy` / `memzero` when `n ≤ M` (`M ≤ 4096`). -/
 abbrev tinyCopy (M : Nat) : Nat :=
   max ((M / 32 + 1) * (0 + 1) + ((min M 31) / 8 + 1) * (0 + 1)) 0 +
     ((M / 8 + 1) * (0 + 1) + (((min M 7) / 1 + 1) * (0 + 1) + 0))
@@ -166,18 +206,18 @@ def CopyPreM (M : Nat) (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 
 def ZeroPreM (M : Nat) (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ N : BitVec 64, vs[1]? = some (.val (.word N)) ∧ N.toNat ≤ M
 
-theorem copy_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
-    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memcpyBody (tinyCopy M) := by
-  unfold memcpyBody tinyCopy
-  exact skel_tiny (σ := σ) (X := X) hN hM cpL (by decide_cbv) (by decide_cbv) (by decide_cbv) (by decide_cbv) _
+theorem copy_split {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
+    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memcpyBody (splitCopy M) := by
+  unfold memcpyBody splitCopy
+  exact skel_split (σ := σ) (X := X) hN hM cpL (by decide_cbv) (by decide_cbv) (by decide_cbv) (by decide_cbv) _
 
-theorem zero_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
-    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memzeroBody (tinyCopy M) := by
-  unfold memzeroBody tinyCopy
-  exact skel_tiny (σ := σ) (X := X) hN hM zL (by decide_cbv) (by decide_cbv) (by decide_cbv) (by decide_cbv) _
+theorem zero_split {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
+    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memzeroBody (splitCopy M) := by
+  unfold memzeroBody splitCopy
+  exact skel_split (σ := σ) (X := X) hN hM zL (by decide_cbv) (by decide_cbv) (by decide_cbv) (by decide_cbv) _
 
-theorem memcpy_tiny {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
-    Inv.CalleeCostP σ X (nm "memcpy") (CopyPreM M) (tinyCopy M) := by
+theorem memcpy_split {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
+    Inv.CalleeCostP σ X (nm "memcpy") (CopyPreM M) (splitCopy M) := by
   intro vs body callee rs hl
   rw [hC] at hl
   obtain ⟨rfl, -, A, B, C, rfl, -, -, -, -, -, hC'⟩ :=
@@ -185,18 +225,40 @@ theorem memcpy_tiny {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode)
   intro s hs ⟨hloc, N, hN, hle⟩ hg
   simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hN
   subst hN
-  exact copy_tiny hle hM s hs (show s.locals.lookup nN = _ by rw [hloc]; exact hC') hg
+  exact copy_split hle hM s hs (show s.locals.lookup nN = _ by rw [hloc]; exact hC') hg
 
-theorem memzero_tiny {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
-    Inv.CalleeCostP σ X (nm "memzero") (ZeroPreM M) (tinyCopy M) := by
+theorem memzero_split {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
+    Inv.CalleeCostP σ X (nm "memzero") (ZeroPreM M) (splitCopy M) := by
   intro vs body callee rs hl
   rw [hC] at hl
   obtain ⟨rfl, -, A, B, rfl, -, -, -, hB⟩ := lookupCode_two code_memzero (by decide) hl
   intro s hs ⟨hloc, N, hN, hle⟩ hg
   simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hN
   subst hN
-  exact zero_tiny hle hM s hs (show s.locals.lookup nN = _ by rw [hloc]; exact hB) hg
+  exact zero_split hle hM s hs (show s.locals.lookup nN = _ by rw [hloc]; exact hB) hg
 
+private theorem split_le (M : Nat) : splitCopy M ≤ tinyCopy M := by
+  unfold splitCopy tinyCopy
+  omega
+
+theorem copy_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
+    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memcpyBody (tinyCopy M) := by
+  exact (copy_split hN hM).mono (split_le M)
+
+theorem zero_tiny {N : BitVec 64} {M : Nat} (hN : N.toNat ≤ M) (hM : M ≤ 4096) :
+    Inv.CostP σ X (fun s => s.locals.lookup nN = some (.val (.word N))) memzeroBody (tinyCopy M) := by
+  exact (zero_split hN hM).mono (split_le M)
+
+theorem memcpy_tiny {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
+    Inv.CalleeCostP σ X (nm "memcpy") (CopyPreM M) (tinyCopy M) := by
+  exact (memcpy_split hM hC).mono (split_le M)
+
+theorem memzero_tiny {M : Nat} (hM : M ≤ 4096) (hC : X.code.lookup = guestCode) :
+    Inv.CalleeCostP σ X (nm "memzero") (ZeroPreM M) (tinyCopy M) := by
+  exact (memzero_split hM hC).mono (split_le M)
+
+#print axioms memcpy_split
+#print axioms memzero_split
 #print axioms memcpy_tiny
 #print axioms memzero_tiny
 

@@ -6,6 +6,8 @@ import InitECandidate.Solver.Improvements.BuilderCapDeclarations
 import InitECandidate.Solver.Band6.Loop
 import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.BalR.RemoveK
+import InitECandidate.Solver.BalR.RemoveFast
+import InitECandidate.Solver.Band6.BalAddFast
 import InitECandidate.Solver.MemSafe.Bal.RemoveChange
 import InitECandidate.Solver.MemSafe.Bn.Code
 import InitECandidate.Solver.Band3.GetAcctFast2
@@ -98,7 +100,7 @@ end c1
 
 /-- `bal_remove_change(addr, which, esz, idx)` with `16 ≤ esz ≤ 4096`: `htab_get`, then the
 stride-aware `bal_list_remove_idx` (`BalR.blr_calleeK 16`). -/
-abbrev brcP : Nat := 1 + 44023414832 + (max 0 0 + ((1 + BalR.blrPK 16 + 0) + 0))
+abbrev brcP : Nat := 1 + 44023414832 + (max 0 0 + ((1 + BalR.blrPKFast 16 + 0) + 0))
 
 def BrcPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ E : BitVec 64, vs[2]? = some (.val (.word E)) ∧ 16 ≤ E.toNat ∧ E.toNat ≤ 4096
@@ -121,7 +123,7 @@ theorem brc_callee : Inv.CalleeCostP σ guestCtx (nm "bal_remove_change") BrcPre
         16 ≤ E.toNat ∧ E.toNat ≤ 4096) (Inv.costP_of_cost (cost_ite (cost_return _) cost_skip)) ?_ ?_
       · intro t _ ⟨E, hE, h1, h2⟩ _ hn
         exact ⟨E, (keepsB_sound (σ := σ) (nm "esz") _ (by decide_cbv) t (Or.inl hn)).trans hE, h1, h2⟩
-      · refine Inv.costP_seq (R := fun _ => True) (Inv.costP_callD (BalR.blr_calleeK 16 (by decide)) ?_)
+      · refine Inv.costP_seq (R := fun _ => True) (Inv.costP_callD (BalR.blr_calleeK_fast 16 (by decide)) ?_)
           (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))
         rintro t _ ⟨E, hE, h1, h2⟩ vs he _
         obtain ⟨va, vb, vc, rfl, _, hb, _⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
@@ -155,23 +157,23 @@ open InitECandidate.Solver.Walk (hFind23_cost)
 
 set_option cbv.maxSteps 4000000000 in
 theorem cost_ubEq : Cost σ guestCtx ubEq
-    (max (1 + 18446744307785269591 + 0) (1 + brcP + 0) +
-      (max (1 + 18446744307785269590 + 0) (1 + brcP + 0) +
-        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + 18446744307785269591 + 0)) (1 + brcP + 0)))) := by
+    (max (1 + bAbcFast + 0) (1 + brcP + 0) +
+      (max (1 + bAncFast + 0) (1 + brcP + 0) +
+        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + bAccFast + 0)) (1 + brcP + 0)))) := by
   unfold ubEq ubCode
-  exact cost_seq (cost_ite (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+  exact cost_seq (cost_ite (cost_call abc_cost_fast (by intro _ _ _ _ h; cases h))
       (brc_call _ _ _ 40 (by decide) (by decide)))
-    (cost_seq (cost_ite (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+    (cost_seq (cost_ite (cost_call anc_cost_fast (by intro _ _ _ _ h; cases h))
         (brc_call _ _ _ 16 (by decide) (by decide)))
       (cost_seq (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
         (cost_ite (cost_decCall (hFind23_cost (by decide_cbv))
-            (cost_call (hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h)))
+            (cost_call acc_cost_fast (by intro _ _ _ _ h; cases h)))
           (brc_call _ _ _ 24 (by decide) (by decide)))))
 
 abbrev bEq : Nat :=
-  max (1 + 18446744307785269591 + 0) (1 + brcP + 0) +
-      (max (1 + 18446744307785269590 + 0) (1 + brcP + 0) +
-        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + 18446744307785269591 + 0)) (1 + brcP + 0)))
+  max (1 + bAbcFast + 0) (1 + brcP + 0) +
+      (max (1 + bAncFast + 0) (1 + brcP + 0) +
+        ((1 + 9663676429 + 0) + max (1 + 351113576877 + (1 + bAccFast + 0)) (1 + brcP + 0)))
 
 /-- The account-loop body: `htab_item`, then the found-account update. -/
 abbrev bL1 : Nat :=

@@ -2,6 +2,8 @@ import InitECandidate.Solver.MemSafe.D0.AuthG
 import InitECandidate.Solver.Dst.Me
 import InitECandidate.Solver.MemSafe.Frames.ProSpec
 import InitECandidate.Solver.Improvements.BlsSmallRun
+import InitECandidate.Solver.Improvements.FastPrimitives
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Frames.StartX
 
@@ -33,8 +35,8 @@ variable {σ : Type}
 open AcceptedCostOverrideRules in
 /-- The prologue's unconditional callee prices (`BlsCompactFrame`'s table without `move_ether`). -/
 def prT : TblState :=
-  ([(nm "run_precompile", 780973996001282114796), (nm "precompile_index", 18446744073709551618),
-    (nm "emit_transfer_log", 824633721090), (nm "memeq", 137438953508), (nm "u256_is_zero", 0), (nm "frame_exception", 2)], [], [])
+  ([(nm "run_precompile", 236372082595750104), (nm "precompile_index", 20),
+    (nm "emit_transfer_log", 57982058616), (nm "memeq", 9663676429), (nm "u256_is_zero", 0), (nm "frame_exception", 2)], [], [])
 
 open AcceptedCostOverrideRules in
 theorem prT_sound : StateSound σ guestCtx prT :=
@@ -42,9 +44,9 @@ theorem prT_sound : StateSound σ guestCtx prT :=
     (overrideCost_sound stateSound_empty
       (CompactCostReplay.accepted (f := nm "frame_exception") (B := 2) (by decide_cbv)))
     (CompactCostReplay.accepted (f := nm "u256_is_zero") (B := 0) (by decide_cbv)))
-    (InitECandidate.Solver.Tight.tFind_cost (f := nm "memeq") (B := 137438953508) (by decide_cbv)))
-    (InitECandidate.Solver.Tight.tFind_cost (f := nm "emit_transfer_log") (B := 824633721090) (by decide_cbv)))
-    (CompactCostReplay.accepted (f := nm "precompile_index") (B := 18446744073709551618) (by decide_cbv)))
+    (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)))
+    (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)))
+    InitECandidate.Solver.Improvements.FastPrimitives.precompile_index_cost_fast)
     BlsCompactRun.run_cost
 
 theorem prc {p : ProgHOL 64} {B : Nat} (h : CompactCostReplay.price prT p = some B) :
@@ -61,8 +63,8 @@ def proRest : ProgHOL 64 :=
 theorem meCaps_g : ∀ c ∈ Dst.meCaps, c.g ≠ anyG →
     (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
 
-def bXfer : Nat := max (1 + 0 + max ((1 + Dst.bME + 0) + 962072674600) 0) 0
-def bPro : Nat := 0 + (bXfer + 799420740074991666416)
+def bXfer : Nat := max (1 + 0 + max ((1 + Dst.bME + 0) + 67645735047) 0) 0
+def bPro : Nat := 0 + (bXfer + 236372082595750126)
 
 section
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))

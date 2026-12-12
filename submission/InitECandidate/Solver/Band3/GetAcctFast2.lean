@@ -56,11 +56,11 @@ def stateGA2 : TblState :=
 theorem stateGA2_sound {σ : Type} : StateSound σ guestCtx stateGA2 :=
   ThirdNamedCostReplay.replayNamed_sound _ ga2Base_sound
 
-abbrev pGetPreStateAcct : Nat := 73360380029736256
-abbrev pGetPreTxAcct : Nat := 73360199641109595
+abbrev pGetPreStateAcct : Nat := 17954112547789
+abbrev pGetPreTxAcct : Nat := 17773723921128
 abbrev pGetCode : Nat := 351113576877
-abbrev pIdxStartAcct : Nat := 73360472371533243
-abbrev pPrepareDispatch : Nat := 293443193008708854
+abbrev pIdxStartAcct : Nat := 18046454344776
+abbrev pPrepareDispatch : Nat := 73489339954986
 
 private def outGA2 : List (MlS × Nat) :=
   [(nm "get_pre_state_account", pGetPreStateAcct),

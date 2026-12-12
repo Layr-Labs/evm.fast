@@ -44,35 +44,48 @@ section
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {BB TB : BitVec 64}
 
 /-- One of the five leading unions `htab_union_into(bs[8 j], ts[8 j])`. -/
-theorem c_union (E : MgEnt Γ0 s0 p0 BB TB) {j tt : Nat} (htt : tt ∈ hdrTys) (hjt : j < 9)
-    (hts : (guestC.ty tTS).slot j = .ptr tt) :
+theorem c_union (E : MgEnt Γ0 s0 p0 BB TB) {j tb tt : Nat}
+    (htb : tb ∈ hdrTys) (htt : tt ∈ hdrTys) (hne : tb ≠ tt)
+    (hKL : htKL tt = htKL tb) (hV : valK tt = valK tb) (hjt : j < 9)
+    (hbs : (guestC.ty tBS).slot j = .ptr tb) (hts : (guestC.ty tTS).slot j = .ptr tt) :
     Inv.CostP σ guestCtx (fun s => ∃ Γ, PI mgc Γ0 s0 p0 (fun _ _ => True) Γ s) (mgU (8 * j))
-      (1 + bUn + 0) := by
+      (1 + bUnFast + 0) := by
+  have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold mgU
-  refine Inv.costP_callD un_cost ?_
+  refine Inv.costP_callD (un_cost_G Rec.foldOK_guestR guestHooksR_mono htabHooks_guestR) ?_
   rintro s - ⟨Γ, hIV, -⟩ vs hvs callee
   obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
   obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
   rw [evs_nil] at hr2
   cases hr2
   have F := mg_facts E hIV
+  obtain ⟨B, hB, hBb, hBt, hBs⟩ := F.B
   obtain ⟨T, hT, hTb, hTt, hTs⟩ := F.T
   have e1 := lp_ev_ld (ev_add2 (ev_gv F.gb) (ev_cw _ (8 * j))) ha1
   have e2 := lp_ev_ld (ev_add2 (ev_gv F.gt) (ev_cw _ (8 * j))) ha2
   subst e1 e2
-  obtain ⟨X2, hX2, hX2b, hX2t⟩ := slot_ptr (Struct.trk_G hIV.1) hT (by omega)
+  obtain ⟨p, hp, -, -, -, hG, -⟩ := id hIV.1
+  obtain ⟨q, hq, hord, hLay, -⟩ := id hG
+  rw [hp] at hq; cases hq
+  obtain ⟨X1, hX1, hX1b, hX1t⟩ := slot_ptr hG hB (by omega)
+    (show (guestC.ty B.ty).slot j = .ptr tb by rw [hBt]; exact hbs)
+  rw [cell_eq_off B (k := 8 * j) rfl, hBb] at hX1b
+  obtain ⟨X2, hX2, hX2b, hX2t⟩ := slot_ptr hG hT (by omega)
     (show (guestC.ty T.ty).slot j = .ptr tt by rw [hTt]; exact hts)
   rw [cell_eq_off T (k := 8 * j) rfl, hTb] at hX2b
-  refine ⟨_, _, rfl, ?_⟩
-  have h := cnt_of_G (Struct.trk_G hIV.1) hX2 hX2t htt
-  rw [hX2b] at h
-  exact h
+  have hDS : X1.base ≠ X2.base := fun e => by
+    have hb := Frames.base_unique hLay hX1 hX2 e
+    subst hb; exact hne (hX1t.symm.trans hX2t)
+  exact ⟨X1.base, X2.base, Γ, p, tb, tt, X1, X2, by rw [hX1b, hX2b],
+    Struct.G_congr (s := s) hH rfl rfl rfl rfl hG, (Frames.ptrsOf_congr rfl).trans hp,
+    htb, htt, hKL, hV, hX1, hX2, hX1t, hX2t, rfl, rfl, hDS⟩
 
 /-- The inner union `htab_union_into(binner, s.2)`. -/
 theorem c_union3 (E : MgEnt Γ0 s0 p0 BB TB) {OW BW CW IW a b c ma mb : BitVec 64} :
     Inv.CostP σ guestCtx (fun s => ∃ Γ, PI mgc Γ0 s0 p0 (LD OW BW CW IW a b c ma mb) Γ s)
-      (callD (nm "htab_union_into") [lv (nm "binner"), .rfield 2 (lv (nm "s"))]) (1 + bUn + 0) := by
-  refine Inv.costP_callD un_cost ?_
+      (callD (nm "htab_union_into") [lv (nm "binner"), .rfield 2 (lv (nm "s"))]) (1 + bUnFast + 0) := by
+  have hH := (Rec.foldOK_guestR (σ := σ)).hH
+  refine Inv.costP_callD (un_cost_G Rec.foldOK_guestR guestHooksR_mono htabHooks_guestR) ?_
   rintro s - ⟨Γ, hIV, BN, hLL, hFc⟩ vs hvs callee
   obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
   obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
@@ -84,16 +97,24 @@ theorem c_union3 (E : MgEnt Γ0 s0 p0 BB TB) {OW BW CW IW a b c ma mb : BitVec 6
     ev_rfield_wv (ws := [a, b, c]) (by rw [ev_lv]; exact hLL (nm "s", wv [a, b, c]) (by simp [psC, psB, psA])) (i := 2) (by simp)
   rw [hx] at ha2
   cases ha2
+  obtain ⟨p, hp, -, -, -, hG, -⟩ := id hIV.1
+  obtain ⟨q, hq, hord, hLay, -⟩ := id hG
+  rw [hp] at hq; cases hq
+  obtain ⟨X1, hX1, hX1b, hX1t⟩ := hFc.2
   obtain ⟨X2, hX2, hX2b, hX2t⟩ := hFc.1.1.2.2
-  refine ⟨BN, c, rfl, ?_⟩
-  have h := cnt_of_G (Struct.trk_G hIV.1) hX2 hX2t (by decide)
-  rw [hX2b] at h
-  exact h
+  have hDS : X1.base ≠ X2.base := fun e => by
+    have hb := Frames.base_unique hLay hX1 hX2 e
+    subst hb
+    have : tHTb32 ≠ tHTh32 := by decide
+    exact this (hX1t.symm.trans hX2t)
+  exact ⟨X1.base, X2.base, Γ, p, tHTb32, tHTh32, X1, X2, by rw [hX1b, hX2b],
+    Struct.G_congr (s := s) hH rfl rfl rfl rfl hG, (Frames.ptrsOf_congr rfl).trans hp,
+    by decide, by decide, by decide, by decide, hX1, hX2, hX1t, hX2t, rfl, rfl, hDS⟩
 
 theorem c_dec (E : MgEnt Γ0 s0 p0 BB TB) {OW BW CW IW a b c ma mb : BitVec 64} :
     Inv.CostP σ guestCtx (fun s => ∃ Γ, PI mgc Γ0 s0 p0 (LB OW BW CW IW a b c ma mb) Γ s)
       (.dec (nm "binner") .one (cw 0) (.seq mgBin (callD (nm "htab_union_into") [lv (nm "binner"), .rfield 2 (lv (nm "s"))])))
-      (bBin + (1 + bUn + 0)) := by
+      (bBin + (1 + bUnFast + 0)) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   refine Inv.costP_dec fun s hs ⟨Γ, hIV, hLL, hFb⟩ v hv hsh => ?_
   rw [ev_cw] at hv
@@ -110,7 +131,7 @@ theorem c_dec (E : MgEnt Γ0 s0 p0 BB TB) {OW BW CW IW a b c ma mb : BitVec 64} 
 
 def bGet : Nat := 44023414832
 
-def bThen : Nat := 1 + bGet + (bBin + (1 + bUn + 0))
+def bThen : Nat := 1 + bGet + (bBin + (1 + bUnFast + 0))
 
 theorem c_then (E : MgEnt Γ0 s0 p0 BB TB) {OW BW CW IW a b c : BitVec 64} :
     Inv.CostP σ guestCtx (fun s => ∃ Γ, PI mgc Γ0 s0 p0 (fun Γ t => L1 OW BW CW IW Γ t ∧
@@ -306,33 +327,33 @@ theorem c_rest (E : MgEnt Γ0 s0 p0 BB TB) :
   · exact (lk_set_ne _ _ (show nm "i" ≠ nm "cap" by decide)).trans (lk_set_self _ _ _)
   · exact lk_set_self _ _ _
 
-def bMerge : Nat := 5 * (1 + bUn + 0) + bLoop
+def bMerge : Nat := 5 * (1 + bUnFast + 0) + bLoop
 
-theorem bMerge_eq : bMerge = 3073324256444297568479621 := by decide
+theorem bMerge_eq : bMerge = 536900935920731784581 := by decide
 
 theorem c_body (E : MgEnt Γ0 s0 p0 BB TB)
     (hG : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp : ptrsOf s0 = some p0) :
     Inv.CostP σ guestCtx (fun s => s = s0) mgBody bMerge := by
   have walk : Inv.CostP σ guestCtx (fun s => ∃ Γ, PI mgc Γ0 s0 p0 (fun _ _ => True) Γ s) mgBody
-      ((1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + bLoop))))) := by
+      ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + bLoop))))) := by
     unfold mgBody
-    refine Inv.costP_seq (c_union E (j := 3) (tt := tHTh52) (by decide) (by decide) (by decide))
+    refine Inv.costP_seq (c_union E (j := 3) (tb := tHTb52) (tt := tHTh52) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (Band6.inv_of_hoareG (mg_union E (j := 3) (th := tHTb52) (tt := tHTh52)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
-    refine Inv.costP_seq (c_union E (j := 1) (tt := tHTh20) (by decide) (by decide) (by decide))
+    refine Inv.costP_seq (c_union E (j := 1) (tb := tHTb20) (tt := tHTh20) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (Band6.inv_of_hoareG (mg_union E (j := 1) (th := tHTb20) (tt := tHTh20)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
-    refine Inv.costP_seq (c_union E (j := 5) (tt := tHTh52) (by decide) (by decide) (by decide))
+    refine Inv.costP_seq (c_union E (j := 5) (tb := tHTb52) (tt := tHTh52) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (Band6.inv_of_hoareG (mg_union E (j := 5) (th := tHTb52) (tt := tHTh52)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
-    refine Inv.costP_seq (c_union E (j := 2) (tt := tHTh20) (by decide) (by decide) (by decide))
+    refine Inv.costP_seq (c_union E (j := 2) (tb := tHTb20) (tt := tHTh20) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (Band6.inv_of_hoareG (mg_union E (j := 2) (th := tHTb20) (tt := tHTh20)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
-    refine Inv.costP_seq (c_union E (j := 6) (tt := tHTc32) (by decide) (by decide) (by decide))
+    refine Inv.costP_seq (c_union E (j := 6) (tb := tHTbc32) (tt := tHTc32) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
       (Band6.inv_of_hoareG (mg_union E (j := 6) (th := tHTbc32) (tt := tHTc32)
       (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))) ?_
     exact c_rest E
-  have eq : (1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + ((1 + bUn + 0) + bLoop))))
+  have eq : (1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + ((1 + bUnFast + 0) + bLoop))))
       = bMerge := by unfold bMerge; omega
   rw [eq] at walk
   refine Inv.CostP.pre walk (fun s _ hs => ?_)

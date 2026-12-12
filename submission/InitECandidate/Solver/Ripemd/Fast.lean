@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Ripemd.Block
 import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.Copy.Zero
+import InitECandidate.Solver.Improvements.FastCryptoPre
 
 /-!
 # Fast `ripemd160` and `pre_ripemd160` via stride-64 memory-domain hit bound
@@ -294,22 +295,65 @@ private theorem rLoop_cost :
   · rw [hsl]
     exact Nat.mul_le_mul_right _ (by omega)
 
-/-- Price `REST` using `Walk.hFind23` (`memcpy = 9.66B`), `rb_callee` (`422`), and `Tight.state`. -/
+/-- Price `REST` using `Walk.hFind23` (`memzero`/`memcpy` = `9.66B`), `rb_callee` (`422`),
+and `FastCryptoPre.cost_assign_while_inc_lessC (c := 5)` for the 5-word output loop. -/
 private def restState : TblState :=
-  overrideCost (overrideCost InitECandidate.Solver.Tight.state
+  overrideCost (overrideCost (overrideCost InitECandidate.Solver.Tight.state
     (nm "ripemd160_block") rbP)
-    (nm "memcpy") 9663676429
+    (nm "memcpy") 9663676429)
+    (nm "memzero") 9663676429
 
 private theorem restState_sound : StateSound σ guestCtx restState :=
-  overrideCost_sound (overrideCost_sound
+  overrideCost_sound (overrideCost_sound (overrideCost_sound
     InitECandidate.Solver.Tight.state_sound rb_callee)
+    (Walk.hFind23_cost (by decide_cbv)))
     (Walk.hFind23_cost (by decide_cbv))
 
-abbrev rFastP : Nat :=
-  0 + (0 + (0 + (0 + (0 + (((2 ^ 35 + 8 + 63) / 64 + 1) * (1 + rbP + 0 + 1) + 36893488294521734022)))))
+private def rmdS1 : ProgHOL 64 := fst (decB REST)
+private def rmdS2 : ProgHOL 64 := fst (snd (decB REST))
+private def rmdS3 : ProgHOL 64 := fst (snd (snd (decB REST)))
+private def rmdD2 : ProgHOL 64 := snd (snd (snd (decB REST)))
+private def rmdS4 : ProgHOL 64 := fst (decB rmdD2)
+private def rmdS5 : ProgHOL 64 := fst (snd (decB rmdD2))
+private def rmdS6 : ProgHOL 64 := fst (snd (snd (decB rmdD2)))
+private def rmdS7 : ProgHOL 64 := fst (snd (snd (snd (decB rmdD2))))
+private def rmdTail : ProgHOL 64 := snd (snd (snd (snd (decB rmdD2))))
+private def rmdOutW : ProgHOL 64 := wb (fst (snd rmdTail))
 
-private theorem rest_body_cost : Cost σ guestCtx REST 36893488294521734022 :=
-  CompactCostReplay.program_cost restState_sound (by decide_cbv)
+private theorem e_REST : REST = .dec (nm "rem") .one (.op .sub [.var .local (nm "n"), .var .local (nm "i")])
+    (.seq rmdS1 (.seq rmdS2 (.seq rmdS3 (.dec (nm "total") .one (cw 64)
+      (.seq rmdS4 (.seq rmdS5 (.seq rmdS6 (.seq rmdS7
+        (.seq (.assign .local (nm "i") (cw 0))
+          (.seq (.while (.cmp .less (.var .local (nm "i")) (cw 5)) rmdOutW)
+            (.return (cw 0)))))))))))) := rfl
+
+private theorem rmdTail_cost :
+    Cost σ guestCtx (.seq (.assign .local (nm "i") (cw 0))
+      (.seq (.while (.cmp .less (.var .local (nm "i")) (cw 5)) rmdOutW) (.return (cw 0)))) 12 := by
+  have h1 : Cost σ guestCtx rmdOutW 1 :=
+    CompactCostReplay.program_cost restState_sound (by decide_cbv)
+  have hret : Cost σ guestCtx (.return (cw 0)) 0 := cost_return _
+  have hmain := InitECandidate.Solver.Improvements.FastCryptoPre.cost_assign_while_inc_lessC
+    (σ := σ) (i := nm "i") (c := 5) (by decide) h1
+    (noContB_sound _ (by decide_cbv)) (stepsB_sound _ true _ (by decide_cbv)) hret
+  exact Cost.mono hmain (by decide)
+
+abbrev restFastP : Nat :=
+  9663676430 + (9663676430 + (0 + (0 + (3 + (423 + (423 + 12))))))
+
+private theorem rest_body_cost : Cost σ guestCtx REST restFastP := by
+  rw [e_REST]
+  exact cost_dec (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS1) (by decide_cbv))
+    (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS2) (by decide_cbv))
+      (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS3) (by decide_cbv))
+        (cost_dec (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS4) (by decide_cbv))
+          (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS5) (by decide_cbv))
+            (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS6) (by decide_cbv))
+              (cost_seq (CompactCostReplay.program_cost restState_sound (p := rmdS7) (by decide_cbv))
+                rmdTail_cost))))))))
+
+abbrev rFastP : Nat :=
+  0 + (0 + (0 + (0 + (0 + (((2 ^ 35 + 8 + 63) / 64 + 1) * (1 + rbP + 0 + 1) + restFastP)))))
 
 theorem ripemd160_cost_fast : CalleeCost σ guestCtx (nm "ripemd160") rFastP := by
   intro vs actual callee rs lookup

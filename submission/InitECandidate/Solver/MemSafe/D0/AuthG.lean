@@ -310,8 +310,8 @@ theorem sdSet_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State �
   exact sdSC_cost hfs hk3 hG0 hxa1 hxc1 hl3 hbuf
 
 def bSdAuth : Nat :=
-  1 + 73360604441777740 + (2 + (1 + 44023414832 + (180388626656 +
-    (1 + 73360380029736256 + (1 + 351113576877 + (1 + 0 + (1 + 9663676429 +
+  1 + Band3.GetAcctFast.pAcctExists + (2 + (1 + 44023414832 + (180388626656 +
+    (1 + Band3.GetAcctFast2.pGetPreStateAcct + (1 + 351113576877 + (1 + 0 + (1 + 9663676429 +
       (max (1 + Dst.bSC + 0) bSdSet + (1 + Dst.bIN + 0)))))))))
 
 /-- **`sdAuth`** under the frame invariant (mirrors `sd_auth`). -/
@@ -466,7 +466,7 @@ theorem sdAfter_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {t : State 
       (fits_ext hrun.2.2.2.1 hS) hbuf2 u hu rfl hg
   · exact (Inv.costP_of_cost (stc (by decide_cbv))).pre (fun _ _ _ => trivial)
 
-def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (17155545351295370754503 + bSdAfter))))
+def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (19081230611901 + bSdAfter))))
 
 /-- **One loop iteration** under the frame invariant (mirrors `sd_iter`). -/
 theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State σ}

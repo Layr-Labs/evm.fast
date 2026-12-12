@@ -1,4 +1,4 @@
-import InitECandidate.Solver.MemSafe.Wg.CostGpr3
+import InitECandidate.Solver.MemSafe.Wg.GprAmort
 
 /-!
 # Wg: `HypGprCost`
@@ -89,10 +89,15 @@ theorem cw_gpr_walk {Bcsr : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, Keep
   have e_o3 : Eout (nm "o3") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o3]
   have e_o4 : Eout (nm "o4") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o4]
   refine cw_seq (R := fun t => ∃ iv, DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) ?_ ?_
-  · refine cw_pre (cw_leaf cost_gprS8 (gp_outer_loop e_j e_log e_isdep e_sig e_nd e_logs e_nl e_lp e_nr hT0)) ?_
-    intro t _ ht
-    refine ⟨wdep, BitVec.ofNat 64 0, BitVec.ofNat 64 0, 8, ⟨by simp, by simp, by norm_num⟩, ?_⟩
-    exact pa_enExt ht (enExt_depset (Ecur := Eout) (y := nm "i") (by decide) (by decide) (by decide) _ wdep _ _)
+  · refine ⟨costP_gprS8_amort.pre ?_, hoare_pre (gp_outer_loop e_j e_log e_isdep e_sig e_nd e_logs e_nl e_lp e_nr hT0) ?_⟩
+    · intro t _ ht
+      obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := ht
+      refine ⟨⟨p, ebRun_ptrs hr, ebRun_ord hr⟩, BitVec.ofNat 64 0, BitVec.ofNat 64 0, ?_, ?_, by simp, by decide⟩
+      · exact hlk (nm "dep_n") _ (by simp (config := { decide := true }) [Env.set])
+      · exact hlk (nm "dep_cap") _ (by simp (config := { decide := true }) [Env.set])
+    · intro t _ ht
+      refine ⟨wdep, BitVec.ofNat 64 0, BitVec.ofNat 64 0, 8, ⟨by simp, by simp, by norm_num⟩, ?_⟩
+      exact pa_enExt ht (enExt_depset (Ecur := Eout) (y := nm "i") (by decide) (by decide) (by decide) _ wdep _ _)
   · refine cw_exists (P := fun iv t => DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) fun iv => ?_
     unfold gprS28
     have h1 : (EnC Eout (nm "i") iv) (nm "dep") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dep]

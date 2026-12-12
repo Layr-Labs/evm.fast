@@ -26,7 +26,7 @@ theorem state2_sound {σ : Type} : StateSound σ guestCtx state2 :=
     (overrideCost_sound (overrideCost_sound Walk.HChunk.hd22_sound BlobFast.calc_blob_cost_fast)
       Band3.GetAcctFast.get_account_cost)
 
-abbrev checkPrice6 : Nat := 18522228728457775644
+abbrev checkPrice6 : Nat := 18448886302540587177
 
 theorem check_cost2 {σ : Type} : CalleeCost σ guestCtx (nm "check_transaction") checkPrice6 :=
   calleeCost_of_tbl (state2_sound (σ := σ)).1 (by decide_cbv)

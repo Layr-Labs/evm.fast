@@ -167,6 +167,15 @@ theorem ms8_condCostW {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   subst hw'
   have e0 : m + BitVec.ofNat 64 0 = m := by simp
   rw [e0]
+  have hkl' : kl = klen := by
+    simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+      ValueHOL.val.injEq, HolWordLab.word.injEq] at hkl
+    exact hkl.symm
+  subst hkl'
+  have hL64 : L.toNat ≤ 64 := by
+    by_cases h0 : rd (callEntryStateHOLFinite s callee').memory (m + BitVec.ofNat 64 8) = 0
+    · have := hsec2 h0; omega
+    · have := hsec1 h0; omega
   refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _)))
   · -- delete
@@ -188,17 +197,8 @@ theorem ms8_condCostW {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
     have hKN' : Mpt.KeyNib (callEntryStateHOLFinite u callee2).be (callEntryStateHOLFinite u callee2).memory nb L
         (BitVec.ofNat 64 0) := by
       rw [hum, hub, hbe]; exact hKN
-    exact Band.delPre_of_G (MemSafe.G_congr hF.hH hum hug hud hub hG') hroot' hKN'
+    exact ⟨Band.delPre_of_G (MemSafe.G_congr hF.hH hum hug hud hub hG') hroot' hKN', L, rfl, hL64⟩
   · -- insert (`InsNd.insert_cost_nd`)
-    have hkl' : kl = klen := by
-      simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
-        ValueHOL.val.injEq, HolWordLab.word.injEq] at hkl
-      exact hkl.symm
-    subst hkl'
-    have hL64 : L.toNat ≤ 64 := by
-      by_cases h0 : rd (callEntryStateHOLFinite s callee').memory (m + BitVec.ofNat 64 8) = 0
-      · have := hsec2 h0; omega
-      · have := hsec1 h0; omega
     refine Inv.costP_call (Bh := 0) insert_cost_nd ?_ (by intro _ _ _ _ h; cases h)
     rintro u _ ⟨hu, hc⟩ vs2 hvs2 callee2
     have hl_root : u.locals.lookup (nm "root") = some (.val (.word (rd st.memory m))) := by

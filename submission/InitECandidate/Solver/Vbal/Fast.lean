@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Vbal.Outer
+import InitECandidate.Solver.Walk.H23A
 
 /-!
 # Stride-8 divided bounds for `validate_block_access_list_gas_limit`
@@ -39,10 +40,15 @@ private theorem div8_drop {o : Nat} (ho : o < 2 ^ 35 + 8) :
       rw [Nat.le_div_iff_mul_le (by decide)]; omega
     omega
 
+abbrev ibPriceFast : Nat := 44023414834
+
+private theorem ib_cost_fast : Cost σ guestCtx ibBody ibPriceFast :=
+  InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
+
 theorem loop_costP_fast (M0 : BitVec 64 → HolWordLab 64) (SR : BitVec 64) (v : ValueHOL 64) :
     AcceptedLoopRules.CostP σ guestCtx (LI M0 SR v)
       (.while (.cmp .less (.var .local (nm "j")) (.var .local (nm "rcap"))) ibBody)
-      ((stride8Cap + 1) * (ibPrice + 1)) := by
+      ((stride8Cap + 1) * (ibPriceFast + 1)) := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded
   have hLs : L + alignSlack 64 ≤ 2 ^ 64 := by unfold addrStepMax at hL; omega
   have hsl : alignSlack 64 = 8 := by decide
@@ -68,7 +74,7 @@ theorem loop_costP_fast (M0 : BitVec 64 → HolWordLab 64) (SR : BitVec 64) (v :
       omega
     exact ⟨J, hJ, hJ', inc, by omega, by rw [hmem]; exact hI.1⟩
   refine AcceptedLoopRules.costP_while μ stride8Cap ?_ (fun _ => rfl)
-    (AcceptedLoopRules.costP_of_cost ib_cost) ?_ ?_ ?_
+    (AcceptedLoopRules.costP_of_cost ib_cost_fast) ?_ ?_ ?_
   · rintro t ⟨h1, h2, h3, h4, J, h5, h6⟩
     exact ⟨h1, h2, h3, h4, J, h5, h6⟩
   · rintro t ht ⟨hI, hc⟩ tracked exit
@@ -102,7 +108,7 @@ theorem loop_costP_fast (M0 : BitVec 64 → HolWordLab 64) (SR : BitVec 64) (v :
     rw [hsl] at hoff
     exact div8_drop (by omega)
 
-theorem inner_cost_fast : Cost σ guestCtx innerS ((stride8Cap + 1) * (ibPrice + 1)) := by
+theorem inner_cost_fast : Cost σ guestCtx innerS ((stride8Cap + 1) * (ibPriceFast + 1)) := by
   apply AcceptedLoopRules.cost_of_costP_true
   rw [innerS_shape]
   refine AcceptedLoopRules.costP_dec fun s _ _ v hv _ => ?_
@@ -127,7 +133,7 @@ theorem inner_cost_fast : Cost σ guestCtx innerS ((stride8Cap + 1) * (ibPrice +
   · simp only [setVarHOLFinite, FUPDATE]
     exact lookup_update_self _ _ _
 
-abbrev obPriceFast : Nat := 1 + 0 + (max (0 + (0 + (0 + ((stride8Cap + 1) * (ibPrice + 1))))) 0 + 0)
+abbrev obPriceFast : Nat := 1 + 0 + (max (0 + (0 + (0 + ((stride8Cap + 1) * (ibPriceFast + 1))))) 0 + 0)
 
 theorem ob_cost_fast : Cost σ guestCtx obBody obPriceFast := by
   unfold obBody

@@ -89,7 +89,7 @@ private theorem upsert_loop_hit {k : Nat} {t : PanSemStateFiniteExact 64 σ}
     exact ⟨R, I, hR, hI, Or.inl (ht.2.1 ▸ hm)⟩
   · simp at h1
 
-private theorem upsert_while_cost {k : Nat} (hk1 : 1 ≤ k) (hk2 : k ≤ 4096) :
+theorem upsert_while_cost {k : Nat} (hk1 : 1 ≤ k) (hk2 : k ≤ 4096) :
     Inv.CostP σ guestCtx (fun s => s.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 k))))
       (.while upsertCond upsertLoopBody) (((2 ^ 35 + 8) / k + 2) * (0 + 1)) := by
   obtain ⟨L, hL, ⟨lo, hdom⟩, -, hL35⟩ := guestCtx_bounded

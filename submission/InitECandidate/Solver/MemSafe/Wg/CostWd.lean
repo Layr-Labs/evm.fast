@@ -31,7 +31,7 @@ def bWdLoop : Nat := (5719505 + 1) * (bWdBody + 1)
 /-- The conditional bound of `incorporate_tx_into_block` with the typed merge count. -/
 def bInc : Nat :=
   1 + Band6.bUB + 0 +
-    ((1 + 3073324256444297568479621 + 0) + 0)
+    ((1 + 536900935920731784581 + 0) + 0)
 
 private theorem incPrice_eq : MergeIncorporate.price = bInc := by
   unfold MergeIncorporate.price bInc
