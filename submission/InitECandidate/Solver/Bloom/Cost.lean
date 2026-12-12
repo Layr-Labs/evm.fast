@@ -1,4 +1,5 @@
 import InitECandidate.Solver.AddrDec.Logs
+import InitECandidate.Solver.AddrDec.LogsFast
 import InitECandidate.Solver.Bloom.Frame
 import InitECandidate.Solver.MemSafe.Rcpt.Env2
 import InitECandidate.Solver.Spec.Mpt.Leaves.FinKeccak
@@ -336,17 +337,17 @@ theorem hoare_outer (hE : BEnv s0 M L O ks kp p) (k : Nat) :
 
 /-! ## Costs -/
 
-abbrev addPrice : Nat := InitECandidate.Solver.Keccak.bloomP
-abbrev zeroPrice : Nat := 73786976294838206468
+abbrev addPrice : Nat := InitECandidate.Solver.AddrDec.LogsFast.bloomPTiny
+abbrev zeroPrice : Nat := InitECandidate.Solver.Copy.Tiny.tinyCopy 256
 abbrev innerPrice : Nat := (1 + addPrice) + 0
 abbrev innerLoopPrice : Nat := (2 ^ 20 + 1) * (innerPrice + 1)
 abbrev outerPrice3 : Nat := (1 + addPrice) + (innerLoopPrice + 0)
-abbrev bloomPrice3 : Nat := (1 + zeroPrice) + ((2 ^ 25 + 1) * (outerPrice3 + 1) + 0)
+abbrev bloomPrice3 : Nat := (1 + zeroPrice + 0) + ((2 ^ 25 + 1) * (outerPrice3 + 1) + 0)
 
 theorem invoke_short (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
     Cost σ guestCtx (inv "add_to_bloom" [lx "out", entry, cw n]) (1 + addPrice) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD InitECandidate.Solver.Keccak.bloom_callee ?_
+  refine Inv.costP_callD InitECandidate.Solver.AddrDec.LogsFast.bloom_callee_tiny ?_
   intro s _ _ vs he _
   obtain ⟨a, b, c, rfl, _, _, hc⟩ :=
     InitECandidate.Solver.Spec.Mpt.Leaves.evs_three_inv' he
@@ -462,11 +463,15 @@ theorem body_costP {s0 : St σ} {L O ks kp : BitVec 64} {p : Ptrs} (hE : BEnv s0
     (hlo : s0.locals.lookup (nm "out") = some (.val (.word O)))
     (hll : s0.locals.lookup (nm "logs") = some (.val (.word L))) :
     Inv.CostP σ guestCtx (fun t => t = s0) body bloomPrice3 := by
-  have hz : CalleeCost σ guestCtx (nm "memzero") zeroPrice :=
-    calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by rfl)
+  have hz : Inv.CostP σ guestCtx (fun _ => True) (inv "memzero" [lx "out", cw 256]) (1 + zeroPrice + 0) := by
+    refine Inv.costP_callD (InitECandidate.Solver.Copy.Tiny.memzero_tiny (M := 256) (by decide) guestCtx_code) ?_
+    intro u _ _ vs' hvs' _
+    obtain ⟨_, b, rfl, _, hb⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_two_inv' hvs'
+    rw [ev_cw] at hb; cases hb
+    exact ⟨BitVec.ofNat 64 256, rfl, by decide⟩
   unfold body
   refine Inv.costP_seq (R := fun t => t.locals = s0.locals ∧ HE s0 s0.memory L t)
-    (Inv.costP_of_cost (cost_call (Bh := 0) hz (by intro _ _ _ _ he; cases he))) ?_ ?_
+    (hz.pre fun _ _ _ => trivial) ?_ ?_
   · refine hoare_callD ((Spec.Mpt.Leaves.footD_memzero guestCtx_code MemSafe.Helpers.alignedDom_guestCtx
       Spec.Mpt.Leaves.domTop_guestCtx).and (MemSafe.WaveHelpers.funSpec_aligned MemSafe.Helpers.alignedDom_guestCtx _))
       fun t _ ht vs hvs callee v st ⟨hR, hal⟩ _ => ?_

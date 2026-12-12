@@ -76,7 +76,7 @@ private def ssReplay : TblState :=
 private theorem ssReplay_sound : StateSound σ guestCtx ssReplay :=
   ThirdNamedCostReplay.replayNamed_sound ["set_storage"] ssTbl_sound
 
-def pSetStorage : Nat := 73361116616628435
+def pSetStorage : Nat := 18690699439968
 
 theorem set_storage_cost_fast : CalleeCost σ guestCtx (nm "set_storage") pSetStorage :=
   calleeCost_of_tbl (ssReplay_sound (σ := σ)).1 (by decide_cbv)
@@ -109,9 +109,18 @@ theorem ossSuf_cost_fast : Cost σ guestCtx ossSuf ossSufBFast := by
                 (cost_seq (hcD _ set_storage_cost_fast)
                   (cost_seq (hcD _ hcPc) (cost_return _))))))))))))))))
 
+def bIwFast : Nat := 63350767694
+def bWskFast : Nat := 199715979516
+
+private theorem iw_cost_fast : CalleeCost σ guestCtx (nm "is_warm_storage_key") bIwFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
+private theorem wsk_cost_fast : CalleeCost σ guestCtx (nm "warm_storage_key") bWskFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
 def ossBFast : Nat :=
-  1 + 0 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + 0 + (1 + bIw + (max 0 0 + (1 + 0 + (1 + 0 + 0 +
-    (1 + 0 + 0 + (max (1 + bWsk + 0) 0 + (1 + gsoB + (1 + gsB + ossSufBFast)))))))))))
+  1 + 0 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + 0 + (1 + bIwFast + (max 0 0 + (1 + 0 + (1 + 0 + 0 +
+    (1 + 0 + 0 + (max (1 + bWskFast + 0) 0 + (1 + gsoB + (1 + gsB + ossSufBFast)))))))))))
 
 set_option linter.unusedVariables false in
 theorem oss_condCost_fast {M : Nat}
@@ -183,8 +192,7 @@ theorem oss_condCost_fast {M : Nat}
       · exact ⟨T, lk_set_self _ _ _, hT⟩
     refine costP_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
       (PreC := fun _ _ => True) cs_iw
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "is_warm_storage_key") (B := bIw) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost iw_cost_fast)
       (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p hG _ hA vs hvs callee =>
         ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
@@ -231,8 +239,7 @@ theorem oss_condCost_fast {M : Nat}
         auxL_core hH hG hA hargsOK capOK_cg (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl)) ?_
     refine costP_seq_ite_S (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
       (costP_callD_S (sg := ⟨[.any, .any], [], [], true⟩) (PreC := fun _ _ => True)
-        (Inv.calleeCostP_of_calleeCost
-          (InitECandidate.Solver.Tight.tFind_cost (f := nm "warm_storage_key") (B := bWsk) (by decide_cbv)))
+        (Inv.calleeCostP_of_calleeCost wsk_cost_fast)
         (fun _ _ _ _ _ _ => trivial))
       (Inv.costP_of_cost cost_skip)
       (hoare_callD_S hH cs_wsk
@@ -266,8 +273,133 @@ theorem oss_condCost_fast {M : Nat}
       exact Inv.costP_of_cost ossSuf_cost_fast
   exact main s hs ⟨Γ, p, hG, hp, opA_init hp hpre, by simp⟩ hg
 
+def oslSufBFast : Nat := (1 + 9663676433 + 0) + ((1 + 0 + 0) + 0)
+
+theorem oslSuf_cost_fast : Cost σ guestCtx oslSuf oslSufBFast := by
+  have hcPush : CalleeCost σ guestCtx (nm "stack_push") 9663676433 :=
+    InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  have hcPc : CalleeCost σ guestCtx (nm "pc_add") 0 := ssH23_cost (by simp [ssH23Pairs])
+  unfold oslSuf oslSufBFast
+  exact cost_seq (cost_call hcPush (by intro _ _ _ _ h; cases h))
+    (cost_seq (cost_call hcPc (by intro _ _ _ _ h; cases h)) (cost_return _))
+
+def oslBFast : Nat :=
+  1 + 0 + (1 + bTb + 0 + (1 + bIwFast + (max (1 + 0 + 0) ((1 + 0 + 0) + (1 + bWskFast + 0)) +
+    (1 + gsB + oslSufBFast))))
+
+set_option linter.unusedVariables false in
+theorem osl_condCost_fast {M : Nat}
+    (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR)) :
+    CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_sload") (Frames.sg0 [])
+      (Frames.PreOpX guestC tEV tCK Frames.GP Frames.GR M) oslBFast := by
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, -, -⟩ := lookupCode_gen code_osl hl
+  rintro s hs ⟨hloc, Γ, p, hG, hp, hargs, hpre⟩ hg
+  have main : Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [])) oslBody
+      oslBFast := by
+    unfold oslBody oslBFast
+    refine costP_decCall_S hH (Aux' := AuxL []) (PreC := fun _ _ => True) cs_pop
+      (Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (f := nm "stack_pop") (B := 0) rfl))
+      (fun _ _ _ _ _ _ => trivial)
+      (fun s _ Γ p hG _ hA vs hvs callee =>
+        ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_stop hG hA⟩)
+      (fun s st callee Γ p Γ' p' vs v hsh hG hA hvs hargsOK hcore hq =>
+        auxL_core hH hG hA hargsOK capOK_stop (gw_nil rfl) hcore _ rfl rfl (by simp)) ?_
+    refine costP_dec_G hH (Aux' := AuxL [(nm "key", 32)]) ?_ ?_
+    · intro s hs0 Γ p hG hp hA v hv hsh
+      have hG' := hG
+      obtain ⟨-, -, -, -, -, -, hGl, -⟩ := hG
+      obtain ⟨w, hw⟩ : ∃ w, gword s (nm "evm_key_buf") = some w := by
+        obtain ⟨u, hu, -⟩ := hGl (nm "evm_key_buf") (.ptr tB32) gt_evm_key_buf
+        exact ⟨u, hu⟩
+      have hl := Frames.gword_some hw
+      have hv' : s.globals.lookup (nm "evm_key_buf") = some v := hv
+      rw [hl] at hv'
+      cases hv'
+      refine ⟨opA_congr rfl rfl hA.1, fun q hq => ?_⟩
+      simp only [List.mem_singleton] at hq
+      subst hq
+      exact ⟨w, lk_set_self _ _ _, key_bufOK' hG' hp hw⟩
+    refine costP_seq_callD_S hH (Aux' := AuxL [(nm "key", 32)]) (PreC := fun _ _ => True) cs_tb
+      (Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (f := nm "u256_to_be32") (B := bTb) rfl))
+      (fun _ _ _ _ _ _ => trivial)
+      (fun s _ Γ p hG hp hA vs hvs callee => by
+        obtain ⟨A, hAl, hb⟩ := hA.2 (nm "key", 32) (by simp)
+        exact ⟨argsOK_any_buf rfl hAl hb hvs, reqOK_nil⟩)
+      (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore hq =>
+        auxL_core hH hG hA hargsOK capOK_nil (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl)) ?_
+    refine costP_dec_G hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)]) ?_ ?_
+    · intro s hs0 Γ p hG hp hA v hv hsh
+      obtain ⟨T, rfl, hT⟩ := tgt_eval hA.1 hv
+      refine ⟨opA_congr rfl rfl hA.1, fun q hq => ?_⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+      rcases hq with rfl | rfl
+      · obtain ⟨A, hAl, hb⟩ := hA.2 (nm "key", 32) (by simp)
+        exact ⟨A, by rw [lk_set_ne _ _ (by decide)]; exact hAl, hb⟩
+      · exact ⟨T, lk_set_self _ _ _, hT⟩
+    refine costP_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
+      (PreC := fun _ _ => True) cs_iw
+      (Inv.calleeCostP_of_calleeCost iw_cost_fast)
+      (fun _ _ _ _ _ _ => trivial)
+      (fun s _ Γ p hG _ hA vs hvs callee =>
+        ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
+      (fun s st callee Γ p Γ' p' vs v hsh hG hA hvs hargsOK hcore hq =>
+        auxL_core hH hG hA hargsOK capOK_iw (gw_nil rfl) hcore _ rfl rfl
+          (fun q hq => by
+            simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+            rcases hq with rfl | rfl <;> exact lk_sv (by decide) _ _ _)) ?_
+    have cgC : ∀ n : Nat, Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ))
+        (AuxL [(nm "key", 32), (nm "target", 20)])) (callD (nm "charge_gas") [cw n]) (1 + 0 + 0) :=
+      fun n => costP_callD_S (sg := ⟨[.any], [], [], false⟩) (PreC := fun _ _ => True)
+        (Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (f := nm "charge_gas") (B := 0) rfl))
+        (fun _ _ _ _ _ _ => trivial)
+    have cgH : ∀ n : Nat, Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ))
+        (AuxL [(nm "key", 32), (nm "target", 20)])) (callD (nm "charge_gas") [cw n])
+        (fun r t => r = none → PGt guestC (Hooks.guestHooksR (σ := σ))
+          (AuxL [(nm "key", 32), (nm "target", 20)]) t) :=
+      fun n => hoare_callD_S hH cs_cg
+        (fun s _ Γ p hG _ hA vs hvs callee =>
+          ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_cg hG hA⟩)
+        (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore hq =>
+          auxL_core hH hG hA hargsOK capOK_cg (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl))
+    have wskC : Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ))
+        (AuxL [(nm "key", 32), (nm "target", 20)]))
+        (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")]) (1 + bWskFast + 0) :=
+      costP_callD_S (sg := ⟨[.any, .any], [], [], true⟩) (PreC := fun _ _ => True)
+        (Inv.calleeCostP_of_calleeCost wsk_cost_fast)
+        (fun _ _ _ _ _ _ => trivial)
+    have wskH : Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ))
+        (AuxL [(nm "key", 32), (nm "target", 20)]))
+        (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")])
+        (fun r t => r = none → PGt guestC (Hooks.guestHooksR (σ := σ))
+          (AuxL [(nm "key", 32), (nm "target", 20)]) t) :=
+      hoare_callD_S hH cs_wsk
+        (fun s _ Γ p hG _ hA vs hvs callee =>
+          ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_wsk hG hA⟩)
+        (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore hq =>
+          auxL_core hH hG hA hargsOK capOK_wsk (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl))
+    refine costP_seq_ite_S (Aux' := AuxL [(nm "key", 32), (nm "target", 20)]) (cgC 100)
+      (Inv.costP_seq (R := PGt guestC (Hooks.guestHooksR (σ := σ))
+        (AuxL [(nm "key", 32), (nm "target", 20)])) (cgC 2100) (cgH 2100) wskC)
+      (cgH 100)
+      (Spec.hoare_seq (cgH 2100) (fun r t _ hne _ _ h => absurd h hne)
+        (hoare_pre wskH (fun s _ h => h rfl))) ?_
+    refine Band.costP_decCall (gs_condCost (σ := σ) hGT) ?_ (funSpec_true _) ?_
+    · intro s _ hP vs hvs callee
+      obtain ⟨Γ, p, hG, hp, hA⟩ := hP
+      obtain ⟨A, hAl, hb⟩ := hA.2 (nm "target", 20) (by simp)
+      exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+        argsOK_buf_any rfl hAl hb hvs, Frames.jrNZ_congr (s := s) rfl hA.1.1⟩
+    · intro _ _ _ _ _ _ _ _ _ _ _
+      exact Inv.costP_of_cost oslSuf_cost_fast
+  exact main s hs ⟨Γ, p, hG, hp, opA_init hp hpre, by simp⟩ hg
+
 #eval ("pSetStorage", pSetStorage)
 #eval ("ossBFast", ossBFast)
+#eval ("oslBFast", oslBFast)
 #print axioms oss_condCost_fast
+#print axioms osl_condCost_fast
 
 end InitECandidate.Solver.Band3

@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Band3.WsShort
+import InitECandidate.Solver.Band3.WsShortFast16
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
@@ -27,8 +27,8 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 
 private def seedGA : TblState :=
-  ([(nm "ws_get_account_optional", Band3.gaoP),
-    (nm "ws_storage_root_of", Band3.rootP),
+  ([(nm "ws_get_account_optional", Band3.WsShortFast16.gaoP16),
+    (nm "ws_storage_root_of", Band3.WsShortFast16.rootP16),
     (nm "htab_set", 180388626654),
     (nm "memeq", 9663676429),
     (nm "htab_get", 44023414832),
@@ -102,13 +102,13 @@ private theorem seedGA_sound {σ : Type} : StateSound σ guestCtx seedGA := by
   change StateSound σ guestCtx
     (overrideCost (overrideCost (overrideCost (seedH23Pairs, [], [])
       (nm "htab_set") 180388626654)
-      (nm "ws_storage_root_of") Band3.rootP)
-      (nm "ws_get_account_optional") Band3.gaoP)
+      (nm "ws_storage_root_of") Band3.WsShortFast16.rootP16)
+      (nm "ws_get_account_optional") Band3.WsShortFast16.gaoP16)
   exact overrideCost_sound
     (overrideCost_sound
       (overrideCost_sound (tblSound_of_all seedH23_all) (InitECandidate.Solver.Walk.hs_cost3 (σ := σ)))
-      (Band3.root_cost (σ := σ)))
-    (Band3.gao_cost (σ := σ))
+      (Band3.WsShortFast16.root_cost16 (σ := σ)))
+    (Band3.WsShortFast16.gao_cost16 (σ := σ))
 
 def namesGA : List String :=
   ["ws_account_has_storage", "account_has_storage",
@@ -125,20 +125,20 @@ def stateGA : TblState :=
 theorem stateGA_sound {σ : Type} : StateSound σ guestCtx stateGA :=
   ThirdNamedCostReplay.replayNamed_sound namesGA seedGA_sound
 
-abbrev pGetPreStateAcctOpt : Nat := 73360380029736250
-abbrev pGetAcctOpt : Nat := 73360604441777739
-abbrev pGetAcct : Nat := 73360604441777745
-abbrev pExtCodeOf : Nat := 73360955555354624
-abbrev pAcctExists : Nat := 73360604441777740
-abbrev pAcctExistsEmpty : Nat := 73360614105454172
-abbrev pIsAcctAlive : Nat := 73360614105454172
-abbrev pAcctDeployable : Nat := 146720867433655037
-abbrev pCalcDelegCost : Nat := 73361009242445893
-abbrev pOpBalance : Nat := 73360838517495685
-abbrev pOpSelfbalance : Nat := 73360614105454182
-abbrev pOpExtcodehash : Nat := 73360882540910499
-abbrev pOpExtcodesize : Nat := 73361189631072565
-abbrev pOpExtcodecopy : Nat := 73361218622101886
+abbrev pGetPreStateAcctOpt : Nat := 17954112547783
+abbrev pGetAcctOpt : Nat := 18178524589272
+abbrev pGetAcct : Nat := 18178524589278
+abbrev pExtCodeOf : Nat := 18529638166157
+abbrev pAcctExists : Nat := 18178524589273
+abbrev pAcctExistsEmpty : Nat := 18188188265705
+abbrev pIsAcctAlive : Nat := 18188188265705
+abbrev pAcctDeployable : Nat := 36015599278103
+abbrev pCalcDelegCost : Nat := 18583325257426
+abbrev pOpBalance : Nat := 18412600307218
+abbrev pOpSelfbalance : Nat := 18188188265715
+abbrev pOpExtcodehash : Nat := 18456623722032
+abbrev pOpExtcodesize : Nat := 18763713884098
+abbrev pOpExtcodecopy : Nat := 18792704913419
 
 private def outGA : List (MlS × Nat) :=
   [(nm "get_pre_state_account_optional", pGetPreStateAcctOpt),

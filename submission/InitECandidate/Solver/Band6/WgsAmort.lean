@@ -1,5 +1,9 @@
 import InitECandidate.Solver.Band6.KeepStCntBal
 import InitECandidate.Solver.Band6.UbC3
+import InitECandidate.Solver.Band3.WsShortFastG
+import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Walk.HtabSet3
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.MemSafe.Dn.Final
 import InitECandidate.Solver.MemSafe.Bal.GetPreStor
 import InitECandidate.Solver.MemSafe.Bal.IdxStor
@@ -188,9 +192,9 @@ def WgsAmortPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
     G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p
 
 def bWgsAmort : Nat :=
-  1 + Band3.bRoot + (1 + Band3.bMemeq + (1 + bWstAmort + Band3.wgsSufB))
+  1 + Band3.WsShortFastG.rootPFastG + (1 + Band3.bMemeq + (1 + bWstAmort + Band3.WsShortFastG.wgsSufBFast))
 
-private theorem bWgsAmort_le : bWgsAmort ≤ Band3.wgsB := by decide
+private theorem bWgsAmort_le : bWgsAmort ≤ Band3.wgsB := by decide +kernel
 
 theorem wgs_amort :
     AmortCalleeCostP σ guestCtx (nm "ws_get_storage") WgsAmortPre bWgsAmort Band3.wgsB := by
@@ -199,10 +203,10 @@ theorem wgs_amort :
   have hS := MemSafe.Dn.staged_of_tv (σ := σ) MemSafe.Dn.vty_tVAL MemSafe.Dn.nval_tVAL
   have hRootAm : AmortCalleeCostP σ guestCtx (nm "ws_storage_root_of")
       (fun _ s => ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p)
-      Band3.bRoot Band3.bRoot :=
+      Band3.WsShortFastG.rootPFastG Band3.WsShortFastG.rootPFastG :=
     amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost (Band3.WsShortFast.root_cost_fast (σ := σ)))
-      (fun _ _ _ => trivial)
+      (Band3.WsShortFastG.root_cost_G (σ := σ))
+      (fun _ _ h => h)
       (FunSpec.mono wsr_keep_stCnt fun _ _ _ _ h ⟨Γ, p, hG, hp⟩ v hv => h Γ p hG hp v hv)
   have hMemeqAm : AmortCalleeCostP σ guestCtx (nm "memeq") (fun _ _ => True)
       Band3.bMemeq Band3.bMemeq :=
@@ -226,14 +230,10 @@ theorem wgs_amort :
         ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p)
       Band3.wgsBody bWgsAmort Band3.wgsB := by
     unfold Band3.wgsBody
-    refine AmortCostP.mono (Bn := 1 + Band3.bRoot + (1 + Band3.bMemeq + (1 + bWstAmort + Band3.wgsSufB)))
-      (Ba := max (1 + Band3.bRoot) (1 + Band3.bRoot + max (1 + Band3.bMemeq)
-        (1 + Band3.bMemeq + max (1 + Wit.wstB) (1 + bWstAmort + Band3.wgsSufB)))) ?_
-      (by unfold bWgsAmort; omega)
-      (by
-        unfold Band3.wgsB
-        have hle : bWstAmort ≤ Wit.wstB := by decide
-        omega)
+    refine AmortCostP.mono (Bn := 1 + Band3.WsShortFastG.rootPFastG + (1 + Band3.bMemeq + (1 + bWstAmort + Band3.WsShortFastG.wgsSufBFast)))
+      (Ba := max (1 + Band3.WsShortFastG.rootPFastG) (1 + Band3.WsShortFastG.rootPFastG + max (1 + Band3.bMemeq)
+        (1 + Band3.bMemeq + max (1 + Wit.wstB) (1 + bWstAmort + Band3.WsShortFastG.wgsSufBFast)))) ?_
+      (by decide +kernel) (by decide +kernel)
     refine amort_decCall hRootAm
       (fun s _ ⟨_, Γ, p, hG, hp⟩ _ _ cal =>
         ⟨Γ, p, Struct.G_congr (s := s) hH rfl rfl rfl rfl hG, (Frames.ptrsOf_congr rfl).trans hp⟩)
@@ -320,7 +320,7 @@ theorem wgs_amort :
       have hp_u3 : ptrsOf u3 = some p3 := (Frames.ptrsOf_congr rfl).trans hc3.2.1
       have hkey3 : u3.locals.lookup (nm "key") = some (.val (.word K')) :=
         (lk_set_ne _ _ (by decide)).trans hkey2
-      refine amort_of_cost_keepStCnt (Inv.costP_of_cost Band3.wgsSuf_cost) fun t ht ht_eq hgt hNt => ?_
+      refine amort_of_cost_keepStCnt (Inv.costP_of_cost Band3.WsShortFastG.wgsSuf_cost_fast) fun t ht ht_eq hgt hNt => ?_
       rcases ht_eq.symm with rfl
       rcases hNt with hnone | ⟨v, hv⟩
       · exact absurd hnone (wgsSuf_ne_none u3 ht trivial (by rw [hnone]; trivial))
@@ -332,30 +332,74 @@ theorem wgs_amort :
 def GptsAmortPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ Bal.GsPre vs s Γ
 
-def bGptsAmort : Nat :=
-  1 + Band3.bStor + (1 + Band3.bRpsr + (1 + bWgsAmort))
+abbrev bStorFast : Nat := 88046829666
+abbrev bRpsrFast : Nat := 180388626655
+abbrev bGetFast : Nat := 44023414832
+abbrev bMc32Fast : Nat := Copy.Tiny.tinyCopy 32
 
-private theorem bGptsAmort_le : bGptsAmort ≤ Band5.gptsB := by decide
+private def wgsH23List : List (MlS × Nat) :=
+  [(nm "stor_lookup", bStorFast), (nm "record_pre_state_read", bRpsrFast), (nm "htab_get", bGetFast)]
+
+private theorem wgsH23List_all :
+    wgsH23List.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by
+  decide_cbv
+
+private theorem wgsH23_cost {f : MlS} {B : Nat} (h : (f, B) ∈ wgsH23List) :
+    CalleeCost σ guestCtx f B :=
+  InitECandidate.Solver.Walk.hFind23_cost (beq_iff_eq.mp (List.all_eq_true.mp wgsH23List_all (f, B) h))
+
+abbrev bIsSufFast : Nat :=
+  1 + 2 + (0 + ((1 + 2 + 0) + ((1 + Copy.Tiny.tinyCopy 20 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) + ((1 + Walk.hsP3 + 0) + 0)))))
+
+private theorem isSuf_cost_fast : Cost σ guestCtx Band5.isSuf bIsSufFast := by
+  have hAlloc : CalleeCost σ guestCtx (nm "alloc") 2 :=
+    CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv)
+  have hStle : CalleeCost σ guestCtx (nm "st_le64") 2 :=
+    Wire.calleeCost_guest (f := nm "st_le64") (B := 2) rfl
+  refine Inv.cost_of_costP_true ?_
+  unfold Band5.isSuf Band5.isStLe Band5.isCpAddr Band5.isCpKey bIsSufFast
+  refine Band.costP_decCallT hAlloc fun _ _ _ _ _ => ?_
+  refine Inv.costP_seq (R := fun _ => True) (Inv.costP_of_cost (cost_store _ _)) (fun _ _ _ _ _ => trivial) ?_
+  refine Inv.costP_seq (R := fun _ => True) (Inv.costP_of_cost (cost_call (Bh := 0) hStle (by intro _ _ _ _ h; cases h)))
+    (fun _ _ _ _ _ => trivial) ?_
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) ?_
+  · refine Inv.costP_callD (Copy.Tiny.memcpy_tiny (M := 20) (by decide) guestCtx_code) fun s _ _ vs' hvs' _ => ?_
+    obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+    obtain ⟨_, r2, rfl, -, h2⟩ := evs_cons_inv h1
+    obtain ⟨_, r3, rfl, h3, -⟩ := evs_cons_inv h2
+    rw [ev_cw] at h3; cases h3
+    exact ⟨BitVec.ofNat 64 20, rfl, by decide⟩
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) ?_
+  · refine Inv.costP_callD (Copy.Tiny.memcpy_tiny (M := 32) (by decide) guestCtx_code) fun s _ _ vs' hvs' _ => ?_
+    obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+    obtain ⟨_, r2, rfl, -, h2⟩ := evs_cons_inv h1
+    obtain ⟨_, r3, rfl, h3, -⟩ := evs_cons_inv h2
+    rw [ev_cw] at h3; cases h3
+    exact ⟨BitVec.ofNat 64 32, rfl, by decide⟩
+  exact Inv.costP_of_cost (cost_seq (cost_call (Bh := 0) Walk.hs_cost3 (by intro _ _ _ _ h; cases h)) (cost_return _))
+
+def bGptsAmort : Nat :=
+  1 + bStorFast + (1 + bRpsrFast + (1 + bWgsAmort))
+
+private theorem bGptsAmort_le : bGptsAmort ≤ Band5.gptsB := by decide +kernel
 
 theorem gpts_amort :
     AmortCalleeCostP σ guestCtx (nm "get_pre_tx_storage") GptsAmortPre bGptsAmort Band5.gptsB := by
   have hF := Rec.foldOK_guestR (σ := σ)
   have hH := hF.hH
   have hStorAm : AmortCalleeCostP σ guestCtx (nm "stor_lookup") (fun _ _ => True)
-      Band3.bStor Band3.bStor :=
+      bStorFast bStorFast :=
     amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "stor_lookup") (B := Band3.bStor) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost (wgsH23_cost (by simp [wgsH23List])))
       (fun _ _ _ => trivial)
       (FunSpec.mono (pure_keep_stCnt (by decide_cbv)) fun _ _ _ _ h _ _ _ => h)
   have hRpsrAm : AmortCalleeCostP σ guestCtx (nm "record_pre_state_read")
       (fun vs s => ∃ Γ p ADDR, vs = [.val (.word ADDR)] ∧
         G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
         Bal.BsNN s Γ ∧ Bal.SrcKey Γ ADDR 20 tHTb20)
-      Band3.bRpsr Band3.bRpsr :=
+      bRpsrFast bRpsrFast :=
     amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "record_pre_state_read") (B := Band3.bRpsr) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost (wgsH23_cost (by simp [wgsH23List])))
       (fun _ _ _ => trivial)
       (FunSpec.mono rpsr_keep_stCnt fun _ _ _ _ h ⟨Γ, p, ADDR, hvs, hG, hp, hBs, hkey⟩ v hv =>
         h Γ p ADDR hvs hG hp hBs hkey v hv)
@@ -375,11 +419,10 @@ theorem gpts_amort :
       Band5.gptsBody bGptsAmort Band5.gptsB := by
     unfold Band5.gptsBody
     refine AmortCostP.mono
-      (Bn := 1 + Band3.bStor + ((1 + Band3.bRpsr) + (1 + bWgsAmort + 0)))
-      (Ba := max (1 + Band3.bStor) (1 + Band3.bStor + max (1 + Band3.bRpsr)
-        ((1 + Band3.bRpsr) + max (1 + Band3.wgsB) (1 + bWgsAmort + 0)))) ?_
-      (by unfold bGptsAmort; omega)
-      (by unfold Band5.gptsB; have := bWgsAmort_le; omega)
+      (Bn := 1 + bStorFast + ((1 + bRpsrFast) + (1 + bWgsAmort + 0)))
+      (Ba := max (1 + bStorFast) (1 + bStorFast + max (1 + bRpsrFast)
+        ((1 + bRpsrFast) + max (1 + Band3.wgsB) (1 + bWgsAmort + 0)))) ?_
+      (by decide +kernel) (by decide +kernel)
     refine amort_decCall hStorAm (fun _ _ _ _ _ _ => trivial)
       ((Bal.sa_of_cs Bal.sl_cs).and (Bal.funSpec_bal_gw4 hF.hX (f := nm "stor_lookup") (by decide_cbv)))
       ?_
@@ -432,9 +475,9 @@ def IskAmortPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ Bal.IsPre vs s Γ
 
 def bIskAmort : Nat :=
-  1 + 2 + (1 + Band5.bMc + (1 + Band5.bMc + (1 + Band5.bGet + (1 + bGptsAmort + Band5.sufB))))
+  1 + 2 + (1 + bMc32Fast + (1 + bMc32Fast + (1 + bGetFast + (1 + bGptsAmort + bIsSufFast))))
 
-private theorem bIskAmort_le : bIskAmort ≤ Band5.isB := by decide
+private theorem bIskAmort_le : bIskAmort ≤ Band5.isB := by decide +kernel
 
 private theorem tB64_ne_ws_ht : tB64 ≠ tWSR ∧ tB64 ≠ tHTh32 := ⟨by decide, by decide⟩
 
@@ -475,20 +518,20 @@ private theorem stle_amort_call {KB : BitVec 64} {P : State σ → Prop}
     (Frames.ptrsOf_congr rfl).trans hp, hoK, hKb, hKt⟩
 
 /-- `memcpy(kb + off, src, n)` with `off + n ≤ 64` where `oK ∈ Γ, oK.ty = tB64` keeps `stCnt` and costs ≤ `bMc`. -/
-private theorem mc_kb_amort_call {KB : BitVec 64} {off n : Nat} (hon : off + n ≤ 64)
+private theorem mc_kb_amort_call {KB : BitVec 64} {off n : Nat} (hon : off + n ≤ 64) (hn32 : n ≤ 32)
     {src : ExpHOL 64} {P : State σ → Prop}
     (hP : ∀ s, P s → s.locals.lookup (nm "kb") = some (.val (.word KB)) ∧
       ∃ Γ p oK, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
         oK ∈ Γ ∧ oK.base = KB ∧ oK.ty = tB64) :
-    AmortCostP σ guestCtx P (callD (nm "memcpy") [Band5.kbAdd off, src, cw n]) (1 + Band5.bMc) (1 + Band5.bMc) := by
+    AmortCostP σ guestCtx P (callD (nm "memcpy") [Band5.kbAdd off, src, cw n]) (1 + bMc32Fast) (1 + bMc32Fast) := by
   have hF := Rec.foldOK_guestR (σ := σ)
   refine amort_callD (PreC := fun vs s => ∃ v2 Γ p oK,
       vs = [.val (.word (KB + BitVec.ofNat 64 off)), v2, .val (.word (BitVec.ofNat 64 n))] ∧
       G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ oK ∈ Γ ∧ oK.base = KB ∧ oK.ty = tB64)
     (amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Tight.tFind_cost (f := nm "memcpy") (B := Band5.bMc) (by decide_cbv)))
-      (fun _ _ _ => trivial)
+      (Copy.Tiny.memcpy_tiny (M := 32) (by decide) guestCtx_code)
+      (fun vs _ ⟨v2, _, _, _, hvs, _⟩ => ⟨BitVec.ofNat 64 n, by rw [hvs]; rfl, by
+        rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hn32⟩)
       (FunSpec.mono (MemSafe.Helpers.foot_memcpy guestCtx_code hF.hal)
         fun vs s r t hfoot ⟨v2, Γ, p, oK, hvs, hG, hp, hoK, hKb, hKt⟩ v hv => by
           obtain ⟨p', hp', hord, hL, -⟩ := id hG
@@ -535,10 +578,9 @@ theorem isk_amort :
     MemSafe.Dn.csumm_wgs_Fin (MemSafe.Dn.staged_of_tv MemSafe.Dn.vty_tVAL MemSafe.Dn.nval_tVAL)
       MemSafe.Dn.cfg_hWSz MemSafe.Dn.cfg_hWS4
   have hGetAm : AmortCalleeCostP σ guestCtx (nm "htab_get") (fun _ _ => True)
-      Band5.bGet Band5.bGet :=
+      bGetFast bGetFast :=
     amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "htab_get") (B := Band5.bGet) (by decide_cbv)))
+      (Inv.calleeCostP_of_calleeCost (wgsH23_cost (by simp [wgsH23List])))
       (fun _ _ _ => trivial)
       (FunSpec.mono (pure_keep_stCnt (by decide_cbv)) fun _ _ _ _ h _ _ _ => h)
   intro vs body callee rs hlk
@@ -588,11 +630,10 @@ theorem isk_amort :
   have main : AmortCostP σ guestCtx (fun s => s = s0) Band5.isBody bIskAmort Band5.isB := by
     unfold Band5.isBody
     refine AmortCostP.mono
-      (Bn := (1 + 2) + ((1 + Band5.bMc) + ((1 + Band5.bMc) + (1 + Band5.bGet + (1 + bGptsAmort + Band5.sufB)))))
-      (Ba := max (1 + 2) ((1 + 2) + max (1 + Band5.bMc) ((1 + Band5.bMc) + max (1 + Band5.bMc)
-        ((1 + Band5.bMc) + max (1 + Band5.bGet) (1 + Band5.bGet + max (1 + Band5.gptsB) (1 + bGptsAmort + Band5.sufB)))))) ?_
-      (by unfold bIskAmort; omega)
-      (by unfold Band5.isB; have := bGptsAmort_le; omega)
+      (Bn := (1 + 2) + ((1 + bMc32Fast) + ((1 + bMc32Fast) + (1 + bGetFast + (1 + bGptsAmort + bIsSufFast)))))
+      (Ba := max (1 + 2) ((1 + 2) + max (1 + bMc32Fast) ((1 + bMc32Fast) + max (1 + bMc32Fast)
+        ((1 + bMc32Fast) + max (1 + bGetFast) (1 + bGetFast + max (1 + Band5.gptsB) (1 + bGptsAmort + bIsSufFast)))))) ?_
+      (by decide +kernel) (by decide +kernel)
     refine amort_dec fun s _ hs v hv _ => ?_
     rcases hs.symm with rfl
     have hkb_ev : ev s0 (.var .global (nm "bal_key_buf")) = some (.val (.word KB)) :=
@@ -609,12 +650,12 @@ theorem isk_amort :
       (hStepInv Band5.cs_stle (by decide_cbv) fun s Γ p oK hkb hG hp hoK hKb hKt vs' hvs' =>
         Band5.argsOK_st (Band5.b64_buf64 hG hp ⟨oK, hoK, hKb, hKt⟩) hkb hvs') ?_
     -- Step 2: `memcpy(kb + 8, addr, 20)`
-    refine amort_seq (R := Inv) (mc_kb_amort_call (off := 8) (n := 20) (by omega) hP_kb)
+    refine amort_seq (R := Inv) (mc_kb_amort_call (off := 8) (n := 20) (by omega) (by omega) hP_kb)
       (hStepInv Band5.cs_mc (by decide_cbv) fun s Γ p oK hkb hG hp hoK hKb hKt vs' hvs' =>
         Band5.argsOK_mc (Band5.b64_buf64 hG hp ⟨oK, hoK, hKb, hKt⟩)
           (Band5.buf64_noOvf hG hp (Band5.b64_buf64 hG hp ⟨oK, hoK, hKb, hKt⟩)) (by omega) hkb hvs') ?_
     -- Step 3: `memcpy(kb + 28, key, 32)`
-    refine amort_seq (R := Inv) (mc_kb_amort_call (off := 28) (n := 32) (by omega) hP_kb)
+    refine amort_seq (R := Inv) (mc_kb_amort_call (off := 28) (n := 32) (by omega) (by omega) hP_kb)
       (hStepInv Band5.cs_mc (by decide_cbv) fun s Γ p oK hkb hG hp hoK hKb hKt vs' hvs' =>
         Band5.argsOK_mc (Band5.b64_buf64 hG hp ⟨oK, hoK, hKb, hKt⟩)
           (Band5.buf64_noOvf hG hp (Band5.b64_buf64 hG hp ⟨oK, hoK, hKb, hKt⟩)) (by omega) hkb hvs') ?_
@@ -679,7 +720,7 @@ theorem isk_amort :
         change (match st2.globals.lookup (nm "bal_idx_stor") with | some (.val (.word w)) => some w | _ => none) = _
         rw [hgw2 _ (by decide), hIb2]; exact hIg1'
       -- Step 7: `isSuf` (`rec := alloc(32); isRecBody`)
-      refine amort_of_cost_keepStCnt (Spec.Inv.costP_of_cost Band5.cost_suf) fun t ht ht_eq hgt hNt => ?_
+      refine amort_of_cost_keepStCnt (Spec.Inv.costP_of_cost isSuf_cost_fast) fun t ht ht_eq hgt hNt => ?_
       rcases ht_eq.symm with rfl
       rcases hNt with hnone | ⟨vret, hvret⟩
       · exact absurd hnone (isSuf_ne_none u2 ht trivial (by rw [hnone]; trivial))
@@ -772,16 +813,16 @@ theorem ir_amort {a2 b2 c2 a3 b3 c3 IDX : BitVec 64} :
       (FunSpec.mono asw_keep_stCnt fun _ _ _ _ h ⟨Γ, p, hG, hp, hpre⟩ v hv => h Γ p hG hp hpre v hv)
   have hRswAm : AmortCalleeCostP σ guestCtx (nm "remove_storage_write")
       (fun vs s => ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ Bal.RsPre vs s Γ)
-      BalR.rswP BalR.rswP :=
+      BalR.rswPFast BalR.rswPFast :=
     amortCallee_of_cost_keepStCnt
-      (Inv.calleeCostP_of_calleeCost BalR.rsw_callee)
+      (Inv.calleeCostP_of_calleeCost BalR.rsw_callee_fast)
       (fun _ _ _ => trivial)
       (FunSpec.mono rsw_keep_stCnt fun _ _ _ _ h ⟨Γ, p, hG, hp, hpre⟩ v hv => h Γ p hG hp hpre v hv)
   unfold ubInnerRest bIR
   refine AmortCostP.mono
-    (Bn := 1 + 0 + max (1 + bAswFast) (1 + BalR.rswP))
-    (Ba := max (1 + 0) (1 + 0 + max (1 + bAswFast) (1 + BalR.rswP))) ?_
-    (by omega) (by omega)
+    (Bn := 1 + 0 + max (1 + bAswFast) (1 + BalR.rswPFast))
+    (Ba := max (1 + 0) (1 + 0 + max (1 + bAswFast) (1 + BalR.rswPFast))) ?_
+    (by decide +kernel) (by decide +kernel)
   refine amort_dec fun s _ ⟨hs2, he, hidx, Γ, p, hG, hp, hBal, hk2, hk3⟩ vpost hvpost hsh => ?_
   obtain ⟨ws, hws, rfl⟩ := eq_wv_of_shapeEq' (k := 4) (by
     have := (shapeEqHOL_eq_true _ _).mp hsh; exact (shapeEqHOL_eq_true _ _).mpr this.symm)

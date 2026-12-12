@@ -1,9 +1,11 @@
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Divm.MulmodReplay
+import InitECandidate.Solver.Divm.MulmodReplayFast
 import InitECandidate.Solver.Divm.OpsReplay
 import InitECandidate.Solver.MemSafe.D0.SdCode
 import InitECandidate.Solver.Improvements.ThirdSourceAnalyzer
 import InitECandidate.Solver.TxAl.Replay
+import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.Band3.GetAcctFast2
 
 /-!
@@ -42,13 +44,14 @@ theorem cost_costA_st {st : TblState} (hs : StateSound σ guestCtx st) {p : Prog
   exact costA_sound ht hef hefz' guestCtx_bounded (Arith.guestArithTbls guestCtx_code)
     (InitECandidate.Solver.Spec.p256Rule guestCtx_code) p B h
 
-/-- The transaction-replay table (walk table with the tight secp256k1 recovery + fast account reads),
+/-- The transaction-replay table (walk table with fast secp256k1 recovery, fast keccak256, + fast account reads),
 `recover_authority` replayed over it. -/
 def st : TblState := ThirdNamedCostReplay.replayNamed ["fn_mul", "recover_authority", "validate_authorization_checks"]
-  (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
+  (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
     InitECandidate.Solver.Walk.HChunk.hd23I
-    (nm "secp256k1_recover") InitECandidate.Solver.TxAl.recP)
-    (nm "secp256k1_ecrecover") InitECandidate.Solver.TxAl.ecrP)
+    (nm "secp256k1_recover") InitECandidate.Solver.Divm.MulmodReplayFast.recPFast)
+    (nm "secp256k1_ecrecover") InitECandidate.Solver.Divm.MulmodReplayFast.ecrPFast)
+    (nm "keccak256") InitECandidate.Solver.Tight.KeccakFast.bKeccakFast)
     (nm "get_account_optional") InitECandidate.Solver.Band3.GetAcctFast.pGetAcctOpt)
     (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct)
     (nm "account_exists") InitECandidate.Solver.Band3.GetAcctFast.pAcctExists)
@@ -59,10 +62,11 @@ def st : TblState := ThirdNamedCostReplay.replayNamed ["fn_mul", "recover_author
 theorem st_sound {σ : Type} : StateSound σ guestCtx st :=
   ThirdNamedCostReplay.replayNamed_sound _
     (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
-      (overrideCost_sound (overrideCost_sound (overrideCost_sound
+      (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
         InitECandidate.Solver.Walk.HChunk.hd23I_sound
-        InitECandidate.Solver.TxAl.rec_cost)
-        InitECandidate.Solver.TxAl.ecr_cost)
+        InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_recover_cost_fast)
+        InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_ecrecover_cost_fast)
+        InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast)
         InitECandidate.Solver.Band3.GetAcctFast.get_account_optional_cost)
         InitECandidate.Solver.Band3.GetAcctFast.get_account_cost)
         InitECandidate.Solver.Band3.GetAcctFast.account_exists_cost)

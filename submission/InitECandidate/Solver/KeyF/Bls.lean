@@ -1,6 +1,7 @@
 import InitECandidate.Solver.KeyF.Fin
 import InitECandidate.Solver.Bnm.BlsW
 import InitECandidate.Solver.Bnm.PairX
+import InitECandidate.Solver.Bnm.HitDiv
 
 /-!
 # BLS12-381 MSM / pairing, KZG and map-to-curve handlers over the `costF` table
@@ -25,9 +26,9 @@ open AcceptedCostOverrideRules
 
 variable {σ : Type}
 
-abbrev g2msmP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + ((2 ^ 35 + 9) * (105472497 + 1) + 6013751))))
-abbrev g1msmP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + ((2 ^ 35 + 9) * (18385797 + 1) + 5963742))))
-abbrev pxP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + (49173 + ((2 ^ 35 + 9) * (91281714 + 1) + 43538793)))))
+abbrev g2msmP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + (((2 ^ 35 + 8) / 288 + 2) * (105472497 + 1) + 6013751))))
+abbrev g1msmP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + (((2 ^ 35 + 8) / 160 + 2) * (18385797 + 1) + 5963742))))
+abbrev pxP : Nat := 1 + 0 + (1 + 2 + (1 + 2 + (1 + 2 + (49173 + (((2 ^ 35 + 8) / 384 + 2) * (91281714 + 1) + 43538793)))))
 
 theorem g2msmF : CalleeCost σ guestCtx (nm "bls_g2_msm_exec") g2msmP := by
   apply ScalarFour.installedCost (p := declPair Guest.Software.guestFn_bls_g2_msm_exec)
@@ -38,9 +39,12 @@ theorem g2msmF : CalleeCost σ guestCtx (nm "bls_g2_msm_exec") g2msmP := by
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv)) (cost_dec
-      (cost_seq (Bnm.cost_while_dl (d := nm "d") (base := nm "data") (i := nm "i") (K := 288) (ok := nm "ok")
-      (f := nm "g2_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g2d_spec guestCtx_code) (by decide)
-      (by decide) (by decide) (by decide) (costT (B := 105472497) (by decide_cbv)) (by decide_cbv) (by decide_cbv))
+      (cost_seq (Bnm.cost_while_hit_div (base := nm "data") (i := nm "i") (k := 288)
+        (by decide) (by decide) (costT (B := 105472497) (by decide_cbv))
+        (Bnm.dl_hits (d := nm "d") (base := nm "data") (i := nm "i") (K := 288) (ok := nm "ok")
+          (f := nm "g2_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g2d_spec guestCtx_code)
+          (by decide) (by decide))
+        (by decide_cbv) (by decide_cbv))
       (costT (B := 6013751) (by decide_cbv))))))))
 
 theorem g1msmF : CalleeCost σ guestCtx (nm "bls_g1_msm_exec") g1msmP := by
@@ -52,9 +56,12 @@ theorem g1msmF : CalleeCost σ guestCtx (nm "bls_g1_msm_exec") g1msmP := by
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv)) (cost_dec
-      (cost_seq (Bnm.cost_while_dl (d := nm "d") (base := nm "data") (i := nm "i") (K := 160) (ok := nm "ok")
-      (f := nm "g1_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g1d_spec guestCtx_code) (by decide)
-      (by decide) (by decide) (by decide) (costT (B := 18385797) (by decide_cbv)) (by decide_cbv) (by decide_cbv))
+      (cost_seq (Bnm.cost_while_hit_div (base := nm "data") (i := nm "i") (k := 160)
+        (by decide) (by decide) (costT (B := 18385797) (by decide_cbv))
+        (Bnm.dl_hits (d := nm "d") (base := nm "data") (i := nm "i") (K := 160) (ok := nm "ok")
+          (f := nm "g1_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g1d_spec guestCtx_code)
+          (by decide) (by decide))
+        (by decide_cbv) (by decide_cbv))
       (costT (B := 5963742) (by decide_cbv))))))))
 
 theorem pxF : CalleeCost σ guestCtx (nm "bls_pairing_exec") pxP := by
@@ -67,9 +74,12 @@ theorem pxF : CalleeCost σ guestCtx (nm "bls_pairing_exec") pxP := by
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_decCall (tblF (f := nm "alloc") (B := 2) (by decide_cbv))
       (cost_seq (costT (B := 49173) (by decide_cbv)) (cost_dec
-      (cost_seq (Bnm.cost_while_dl (d := nm "d") (base := nm "data") (i := nm "i") (K := 384) (ok := nm "ok")
-      (f := nm "g1_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g1d_spec guestCtx_code) (by decide)
-      (by decide) (by decide) (by decide) (costT (B := 91281714) (by decide_cbv)) (by decide_cbv) (by decide_cbv))
+      (cost_seq (Bnm.cost_while_hit_div (base := nm "data") (i := nm "i") (k := 384)
+        (by decide) (by decide) (costT (B := 91281714) (by decide_cbv))
+        (Bnm.dl_hits (d := nm "d") (base := nm "data") (i := nm "i") (K := 384) (ok := nm "ok")
+          (f := nm "g1_decode") (args := [ExpHOL.var .local (nm "p")]) (Bnm.g1d_spec guestCtx_code)
+          (by decide) (by decide))
+        (by decide_cbv) (by decide_cbv))
       (costT (B := 43538793) (by decide_cbv)))))))))
 
 #print axioms g2msmF

@@ -37,9 +37,9 @@ theorem bundle_ofX_R {σ : Type} {M Bop Bfin : Nat}
       (PreFinX guestC tEV tCK GP GR M) Bfin) :
     BundleX σ guestCtx guestC Hooks.guestHooksR tEV tCK M GP GR Bop 2
       (max (1 + srBGuest + 0) 0 + 0) Bfin :=
-  bundle_ofX guestCtx_code Hooks.frameCfg_guestHooksR
+  bundle_ofXG Hooks.frameCfg_guestHooksR
     (HtabEntries.csumm_state_restoreG Hooks.jHooks_guestR Rec.foldOK_guestR) opSum opCost finSum finCost
-    (keepsFp_guest (by decide_cbv)) CompactChildEffects.restore_cost
+    (keepsFp_guest (by decide_cbv)) (state_restore_condCostG Hooks.jHooks_guestR Rec.foldOK_guestR)
 
 /-- **`run_frames`' conditional cost on the extension for `guestHooksR`**. -/
 theorem run_frames_condCost_ofX_R {σ : Type} {M Bop Bfin : Nat}
