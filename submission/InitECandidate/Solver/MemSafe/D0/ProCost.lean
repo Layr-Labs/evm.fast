@@ -6,6 +6,9 @@ import InitECandidate.Solver.Improvements.FastPrimitives
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.MemSafe.Frames.StartX
+import InitECandidate.Solver.Improvements.RunG
+import InitECandidate.Solver.MemSafe.Calls.All
+import InitECandidate.Solver.MemSafe.Frames.ProJL
 
 /-!
 # `frame_prologue` under the frame invariant
@@ -64,7 +67,71 @@ theorem meCaps_g : ∀ c ∈ Dst.meCaps, c.g ≠ anyG →
     (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
 
 def bXfer : Nat := max (1 + 0 + max ((1 + Dst.bME + 0) + 67645735047) 0) 0
-def bPro : Nat := 0 + (bXfer + 236372082595750126)
+
+/-! ## `proRest` with the running message's `MSG_DATA_N < 2^32`
+
+`run_precompile` is priced by `BlsCompactRun.run_costG` (the pairing check bounded by
+`MSG_DATA_N / 192 < 2^32 / 192`), at `PG` (a fact about the memory and the `ev` global). -/
+
+open InitECandidate.Solver.Pair.GasPp (PG)
+
+theorem pg_congr {s t : State σ} (hm : t.memory = s.memory)
+    (hg : t.globals.lookup nmEv = s.globals.lookup nmEv) (h : PG s) : PG t := by
+  obtain ⟨E, hE, hn⟩ := h
+  refine ⟨E, ?_, by rw [hm]; exact hn⟩
+  unfold gword at hE ⊢
+  rw [hg]; exact hE
+
+def piFns : EntryList :=
+  [fnEntry Guest.Software.guestFn_precompile_index, fnEntry Guest.Software.guestFn_is_zero_bytes]
+
+theorem piFns_valid : ∀ e ∈ piFns, guestCode e.1 = some e.2 := by
+  intro e he
+  simp only [piFns, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl
+  · exact entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 822) (by decide)) ⟨_, rfl⟩
+  · exact entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 19) (by decide)) ⟨_, rfl⟩
+
+theorem pi_mw : FunSpec σ guestCtx (nm "precompile_index") (fun _ s _ t => t.memory = s.memory) :=
+  funSpec_mw (by rw [guestCtx_code]; exact closed_of_entries (chk := mwFreeB) piFns_valid (by decide_cbv))
+    (by decide_cbv)
+
+theorem pi_gw : FunSpec σ guestCtx (nm "precompile_index")
+    (fun _ s _ t => t.globals.lookup nmEv = s.globals.lookup nmEv) :=
+  funSpec_gw (by rw [guestCtx_code]; exact closed_of_entries (chk := gwFreeB nmEv) piFns_valid (by decide_cbv))
+    (by decide_cbv)
+
+def bRestG : Nat := 43224000000000023
+
+theorem proPre_costG : Inv.CostP σ guestCtx (fun u => PG u) proPre
+    (max (1 + InitECandidate.Solver.Improvements.FastPrimitives.precompileIndexPFast +
+      max (max (1 + BlsCompactRun.runB + 0) 0 + 0) 0) 0) := by
+  unfold proPre
+  refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+  refine Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True)
+    InitECandidate.Solver.Improvements.FastPrimitives.precompile_index_cost_fast)
+    (fun _ _ _ _ _ _ => trivial) (pi_mw.and pi_gw) ?_
+  intro s _ hs vs _ callee v st ⟨hm, hg⟩ _ _
+  refine Inv.CostP.pre (P := fun u => PG u) ?_ fun t _ ht => ?_
+  · refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+    refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+      (Inv.costP_of_cost (cost_return _))
+    refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
+    exact Inv.costP_callD BlsCompactRun.run_costG (fun u _ hu _ _ _ => hu.1.1)
+  · subst ht
+    exact pg_congr (s := s) hm hg hs.1
+
+theorem proRest_costG : Inv.CostP σ guestCtx (fun u => PG u) proRest bRestG := by
+  unfold proRest
+  refine Inv.costP_dec fun s _ hs v _ _ => ?_
+  refine Inv.CostP.pre (P := fun u => PG u) ?_ fun t _ ht => by subst ht; exact hs
+  refine (Inv.costP_seq (R := fun _ => True) proPre_costG (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq cost_skip (cost_return _)))).mono ?_
+  unfold bRestG BlsCompactRun.runB BlsCompactRun.handlerBoundG
+    InitECandidate.Solver.Improvements.FastPrimitives.precompileIndexPFast
+  omega
+
+def bPro : Nat := 0 + (bXfer + bRestG)
 
 section
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))
@@ -110,6 +177,26 @@ theorem proXfer_cost (hfs : fs = (e, c) :: rest) {u0 : State σ} (hu : KP HJ gwJ
   exact ⟨argsOK_me (hB 16 (by simp [msgXOffs])) (hB 32 (by simp [msgXOffs])),
     fun callee => reqOK_jrs meCaps_g ((G_locFree hH u2 _ _).mpr hG) (jrNZ_congr rfl hu2.1)⟩
 
+/-- At a `KP` state the running message's `MSG_DATA_N` (a `bnd` slot) is below `2^32`. -/
+theorem pg_of_kp (hfs : fs = (e, c) :: rest) {u : State σ} (hu : KP HJ gwJ Γ0 s0 p0 fs e mg u) :
+    PG u := by
+  obtain ⟨-, Γ1, p1, hrun, hch, hE, -, -⟩ := hu
+  have hG := hrun.2.2.2.2.2.1
+  have hp := hrun.2.1
+  obtain ⟨o, ⟨-, -, hob⟩, hoe⟩ := evRun_of_chainL (hfs ▸ hch)
+  obtain ⟨⟨Mo, hMo, hMb, hMt, hsz⟩, -⟩ := gp_head hfs hp hE
+  obtain ⟨q, hq, hord, hL, hFl, -⟩ := hG
+  refine ⟨e, by rw [← hoe]; exact hob, ?_⟩
+  have h12 := hFl Mo hMo 12 (by unfold Obj.HasSlot; omega)
+  have hb : (guestC.ty Mo.ty).slot 12 = .bnd := by
+    rcases hMt with h | h <;> rw [h]
+    · exact Types.msg_dataN_bnd.1
+    · exact Types.msg_dataN_bnd.2
+  rw [hb] at h12
+  have hmb : Mo.base = fld u.memory e 112 := hMb
+  rw [← hmb]
+  exact h12
+
 /-- **`frame_prologue`'s body** under the frame invariant (mirrors `pro_body`). -/
 theorem proBody_cost (hfs : fs = (e, c) :: rest)
     (hs0 : KP HJ gwJ Γ0 s0 p0 fs e (fld s0.memory e 112) s0) :
@@ -129,8 +216,14 @@ theorem proBody_cost (hfs : fs = (e, c) :: rest)
   have hu1 := kp_locals hH hs0 (setVarHOLFinite (nm "msg") (.val (.word (fld s0.memory e 112))) s0).locals
   have hm1 : (setVarHOLFinite (nm "msg") (.val (.word (fld s0.memory e 112))) s0).locals.lookup (nm "msg") =
       some (.val (.word (fld s0.memory e 112))) := lk_set_self _ _ _
-  refine Inv.costP_seq (R := fun _ => True) (proXfer_cost hfs hu1 hm1) (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (prc (p := proRest) (by decide_cbv)))
+  refine Inv.costP_seq (R := fun u => PG u) (proXfer_cost hfs hu1 hm1) ?_ proRest_costG
+  intro s hs hp ht hr
+  have hFC := Hooks.frameCfg_guestHooksR (σ := σ)
+  have H := Frames.hoare_of_hoareG (pro_xfer hFC (Frames.proCallees_guestR Calls.preHyps_guestR)
+    hfs hu1 hm1) s hs hp ht
+  rcases H with ⟨-, hk, -⟩ | ⟨h0, -⟩
+  · exact pg_of_kp hfs hk
+  · exact absurd hr h0
 
 end
 

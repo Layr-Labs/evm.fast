@@ -13,7 +13,7 @@ open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 
-def bPmcPLit : Nat := 7125228468805732984912606
+def bPmcPLit : Nat := 3762142349109209315384881
 
 theorem bPmcP_eq : bPmcP = bPmcPLit := by
   unfold bPmcP bPmcPLit
@@ -64,142 +64,142 @@ theorem cbk_pucS27 : cbdP pucS27 = 8292838881509787147992161 := by
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28]
   try decide_cbv
 
-theorem cbk_pucS26 : cbdP pucS26 = 15418067350315520132904768 := by
+theorem cbk_pucS26 : cbdP pucS26 = 12054981230618996463377043 := by
   unfold pucS26
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27]
   try decide_cbv
 
-theorem cbk_pucS25 : cbdP pucS25 = 15418067350315520132904768 := by
+theorem cbk_pucS25 : cbdP pucS25 = 12054981230618996463377043 := by
   unfold pucS25
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26]
   try decide_cbv
 
-theorem cbk_pucS24 : cbdP pucS24 = 15418067350315520132904768 := by
+theorem cbk_pucS24 : cbdP pucS24 = 12054981230618996463377043 := by
   unfold pucS24
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25]
   try decide_cbv
 
-theorem cbk_pucS23 : cbdP pucS23 = 15418067350315520132904781 := by
+theorem cbk_pucS23 : cbdP pucS23 = 12054981230618996463377056 := by
   unfold pucS23
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24]
   try decide_cbv
 
-theorem cbk_pucS22 : cbdP pucS22 = 15418067350315520132904781 := by
+theorem cbk_pucS22 : cbdP pucS22 = 12054981230618996463377056 := by
   unfold pucS22
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23]
   try decide_cbv
 
-theorem cbk_pucS21 : cbdP pucS21 = 15418067350315520132904794 := by
+theorem cbk_pucS21 : cbdP pucS21 = 12054981230618996463377069 := by
   unfold pucS21
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22]
   try decide_cbv
 
-theorem cbk_pucS20 : cbdP pucS20 = 15418067350315520132904794 := by
+theorem cbk_pucS20 : cbdP pucS20 = 12054981230618996463377069 := by
   unfold pucS20
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21]
   try decide_cbv
 
-theorem cbk_pucS19 : cbdP pucS19 = 15418067350315520132904794 := by
+theorem cbk_pucS19 : cbdP pucS19 = 12054981230618996463377069 := by
   unfold pucS19
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20]
   try decide_cbv
 
-theorem cbk_pucS18 : cbdP pucS18 = 15418067350315520132904794 := by
+theorem cbk_pucS18 : cbdP pucS18 = 12054981230618996463377069 := by
   unfold pucS18
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19]
   try decide_cbv
 
-theorem cbk_pucS17 : cbdP pucS17 = 15418067350315520132904794 := by
+theorem cbk_pucS17 : cbdP pucS17 = 12054981230618996463377069 := by
   unfold pucS17
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18]
   try decide_cbv
 
-theorem cbk_pucS16 : cbdP pucS16 = 15418067350315520132904794 := by
+theorem cbk_pucS16 : cbdP pucS16 = 12054981230618996463377069 := by
   unfold pucS16
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17]
   try decide_cbv
 
-theorem cbk_pucS15 : cbdP pucS15 = 15418067350315520132904794 := by
+theorem cbk_pucS15 : cbdP pucS15 = 12054981230618996463377069 := by
   unfold pucS15
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16]
   try decide_cbv
 
-theorem cbk_pucS14 : cbdP pucS14 = 15418067350315520132904794 := by
+theorem cbk_pucS14 : cbdP pucS14 = 12054981230618996463377069 := by
   unfold pucS14
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15]
   try decide_cbv
 
-theorem cbk_pucS13 : cbdP pucS13 = 15418067350315520132904794 := by
+theorem cbk_pucS13 : cbdP pucS13 = 12054981230618996463377069 := by
   unfold pucS13
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14]
   try decide_cbv
 
-theorem cbk_pucS12 : cbdP pucS12 = 15418067350315520132904794 := by
+theorem cbk_pucS12 : cbdP pucS12 = 12054981230618996463377069 := by
   unfold pucS12
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13]
   try decide_cbv
 
-theorem cbk_pucS11 : cbdP pucS11 = 15418067350315520132904794 := by
+theorem cbk_pucS11 : cbdP pucS11 = 12054981230618996463377069 := by
   unfold pucS11
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12]
   try decide_cbv
 
-theorem cbk_pucS10 : cbdP pucS10 = 15418067350315520132904794 := by
+theorem cbk_pucS10 : cbdP pucS10 = 12054981230618996463377069 := by
   unfold pucS10
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11]
   try decide_cbv
 
-theorem cbk_pucS9 : cbdP pucS9 = 15418067350315520132904794 := by
+theorem cbk_pucS9 : cbdP pucS9 = 12054981230618996463377069 := by
   unfold pucS9
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10]
   try decide_cbv
 
-theorem cbk_pucS8 : cbdP pucS8 = 15418141137291814971111267 := by
+theorem cbk_pucS8 : cbdP pucS8 = 12055055017595291301583542 := by
   unfold pucS8
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9]
   try decide_cbv
 
-theorem cbk_pucS7 : cbdP pucS7 = 15418141137291814971111267 := by
+theorem cbk_pucS7 : cbdP pucS7 = 12055055017595291301583542 := by
   unfold pucS7
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8]
   try decide_cbv
 
-theorem cbk_pucS6 : cbdP pucS6 = 15418141137291814971111267 := by
+theorem cbk_pucS6 : cbdP pucS6 = 12055055017595291301583542 := by
   unfold pucS6
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7]
   try decide_cbv
 
-theorem cbk_pucS5 : cbdP pucS5 = 15418141137291814971111267 := by
+theorem cbk_pucS5 : cbdP pucS5 = 12055055017595291301583542 := by
   unfold pucS5
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6]
   try decide_cbv
 
-theorem cbk_pucS4 : cbdP pucS4 = 15418141137291814971111267 := by
+theorem cbk_pucS4 : cbdP pucS4 = 12055055017595291301583542 := by
   unfold pucS4
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6, cbk_pucS5]
   try decide_cbv
 
-theorem cbk_pucS3 : cbdP pucS3 = 15418141137291814971111267 := by
+theorem cbk_pucS3 : cbdP pucS3 = 12055055017595291301583542 := by
   unfold pucS3
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6, cbk_pucS5, cbk_pucS4]
   try decide_cbv
 
-theorem cbk_pucS2 : cbdP pucS2 = 15418214924268109809317740 := by
+theorem cbk_pucS2 : cbdP pucS2 = 12055128804571586139790015 := by
   unfold pucS2
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6, cbk_pucS5, cbk_pucS4, cbk_pucS3]
   try decide_cbv
 
-theorem cbk_pucS1 : cbdP pucS1 = 15418214924286639447483898 := by
+theorem cbk_pucS1 : cbdP pucS1 = 12055128804590115777956173 := by
   unfold pucS1
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6, cbk_pucS5, cbk_pucS4, cbk_pucS3, cbk_pucS2]
   try decide_cbv
 
-theorem cbk_pucS0 : cbdP pucS0 = 15418214924286639447484006 := by
+theorem cbk_pucS0 : cbdP pucS0 = 12055128804590115777956281 := by
   unfold pucS0
   try simp only [callD, cbdP, tblP_inc, tblP_pmc, bPmcP_eq, cbk_pucC, cbk_pucD, cbk_pucB, cbk_pucA, cbk_pucS31, cbk_pucS30, cbk_pucS29, cbk_pucS28, cbk_pucS27, cbk_pucS26, cbk_pucS25, cbk_pucS24, cbk_pucS23, cbk_pucS22, cbk_pucS21, cbk_pucS20, cbk_pucS19, cbk_pucS18, cbk_pucS17, cbk_pucS16, cbk_pucS15, cbk_pucS14, cbk_pucS13, cbk_pucS12, cbk_pucS11, cbk_pucS10, cbk_pucS9, cbk_pucS8, cbk_pucS7, cbk_pucS6, cbk_pucS5, cbk_pucS4, cbk_pucS3, cbk_pucS2, cbk_pucS1]
   try decide_cbv
 
-def bPucLit : Nat := 15418214924286639447484006
+def bPucLit : Nat := 12055128804590115777956281
 
 theorem bPuc_eq : bPuc = bPucLit := by
   unfold bPuc bPucLit pucBody

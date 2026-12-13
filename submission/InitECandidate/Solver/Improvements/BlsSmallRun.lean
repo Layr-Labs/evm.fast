@@ -25,7 +25,7 @@ namespace BlsCompactRun
 open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
-private def small : TblState :=
+def small : TblState :=
   ([(nm "pre_bls_pairing", 8167749792553252),
     (nm "pre_p256verify", 253197987549285),
     (nm "pre_bls_map_fp2_to_g2", 164262798),
@@ -45,7 +45,7 @@ private def small : TblState :=
     (nm "pre_sha256", 20401094723),
     (nm "pre_ecrecover", 482493951114)], [], [])
 
-private theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
+theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
   unfold small
   exact (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound stateSound_empty
     (InitECandidate.Solver.Divm.MulmodReplayFast.ecrec_cost_fast : CalleeCost σ guestCtx (nm "pre_ecrecover") 482493951114))
@@ -72,7 +72,7 @@ open Flapjack.Pancake.PanLang (MlS ProgHOL)
 open InitECandidate.Solver.Band
 
 def handlerBound : Nat := 236372082595750103
-private def names : List MlS := small.1.map Prod.fst
+def names : List MlS := small.1.map Prod.fst
 private def below (f : MlS) : Bool :=
   match small.1.lookup f with
   | some b => Nat.ble b handlerBound
@@ -89,9 +89,9 @@ private theorem handler {σ : Type} {f : MlS} (hf : f ∈ names) :
     exact (calleeCost_of_tbl (small_sound (σ := σ)).1 hb).mono' (Nat.le_of_ble_eq_true h)
   · cases h
 
-private abbrev installed := (declPair Guest.Software.guestFn_run_precompile).2.2
+abbrev installed := (declPair Guest.Software.guestFn_run_precompile).2.2
 
-private theorem dispatch_shape : dchkB names installed = true := by decide +kernel
+theorem dispatch_shape : dchkB names installed = true := by decide +kernel
 
 /-- The installed run_precompile body invokes at most one handler. -/
 theorem run_cost {σ : Type} : CalleeCost σ guestCtx (nm "run_precompile")
