@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 import InitECandidate.Solver.Vbal.Fast
 import InitECandidate.Solver.AddrDec.LogsFast
 import InitECandidate.Solver.MemSafe.Aw.Bloom
@@ -9,13 +10,9 @@ import InitECandidate.Solver.MemSafe.Hooks.Rec
 /-!
 # Conditional costs of `validate_block_access_list_gas_limit` and `logs_bloom` under `G` (`FastTailCost`)
 
-1. `vbal_condCostG`: under `G` and `bal_accounts : tHTd20`, `cap = lds 1 (bal_accounts + 24) ≤ 4,127,616`
-   (`CsrCost.Span.g_table_count_live_span`), replacing `Vbal.Fast`'s `2^32 + 2` outer-loop bound
-   (`1,040×` drop: `812.1 × 10^{27}` → `0.781 × 10^{27}`).
-2. `logs_bloom_condCostG`: under `G`, `logs ∈ Γ` (`tLSTh`), and `Aw.Below Γ O.toNat` (`BlmR O`),
-   `memzero(O, 256)` preserves `logs + 8` and `Hooks.lstHooks_guestR` bounds `n = lds 1 (logs + 8) ≤ 31,457,280`,
-   replacing `AddrDec.LogsFast`'s `2^32 + 2` outer-loop bound
-   (`136.5×` drop: `7,090.9 × 10^{27}` → `52.5 × 10^{27}`).
+The access-list validator reads the account count from a heap table. Reuse
+the packed table limit at entry. The bloom uses the branch-specific Keccak
+copy bound for each address and topic and keeps the original loop limits.
 -/
 
 set_option autoImplicit false
@@ -91,7 +88,7 @@ def VbalPreG (_ : List (ValueHOL 64)) (s : State σ) : Prop :=
     ∃ o ∈ Γ, o.ty = tHTd20 ∧ gword s (nm "bal_accounts") = some o.base
 
 abbrev cVbalG : Nat :=
-  (4127616 + 1) * (InitECandidate.Solver.Vbal.Fast.obPriceFast + 1) +
+  (BuilderHeapCountFast.cap20 + 1) * (InitECandidate.Solver.Vbal.Fast.obPriceFast + 1) +
     18446744073709551620
 
 theorem vbal_condCostG :
@@ -101,9 +98,9 @@ theorem vbal_condCostG :
   obtain ⟨rfl, -, -⟩ := lookupCode_one InitECandidate.Solver.Vbal.code_vb hl
   unfold InitECandidate.Solver.Vbal.vbBody
   intro s hs ⟨_, Γ, hG, o, ho, hot, hgb⟩ hg
-  have hCapLe : (rd s.memory (o.base + BitVec.ofNat 64 24)).toNat ≤ 4127616 :=
-    InitECandidate.Solver.MemSafe.CsrCost.Span.g_table_count_live_span Hooks.htabHooks_guestR hG ho
-      (by rw [hot]; decide)
+  have hCapLe : (rd s.memory (o.base + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap20 :=
+    BuilderHeapCountFast.g_table_count_heap20 Hooks.htabHooks_guestR hG ho
+      (by rw [hot]; decide) (by rw [hot]; rfl) (by rw [hot]; decide)
   have hKeepCap : Keeps σ (nm "cap") InitECandidate.Solver.Vbal.obBody :=
     keepsB_sound (nm "cap") InitECandidate.Solver.Vbal.obBody (by decide_cbv)
   have hP : Inv.CostP σ guestCtx
@@ -147,16 +144,16 @@ def LogsBloomPreG (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
 
 abbrev lbMaxN : Nat := (heapEnd - heapBase) / 8
 
-abbrev lbInnerB : Nat := (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPTiny) + 0
-abbrev lbOuterB : Nat := (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPTiny) + (2 ^ 63 * (lbInnerB + 1) + 0)
+abbrev lbInnerB : Nat := (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPSplit) + 0
+abbrev lbOuterB : Nat := (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPSplit) + (2 ^ 63 * (lbInnerB + 1) + 0)
 abbrev cLogsBloomG : Nat :=
   (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 256 + 0) + ((lbMaxN + 1) * (lbOuterB + 1) + 0)
 
 private theorem invoke_short_tiny' (entry : ExpHOL 64) (n : Nat) (hn : n ≤ 32) :
     Cost σ guestCtx (callD (nm "add_to_bloom") [lv (nm "out"), entry, cw n])
-      (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPTiny) := by
+      (1 + InitECandidate.Solver.AddrDec.LogsFast.bloomPSplit) := by
   apply Inv.cost_of_costP_true
-  refine Inv.costP_callD InitECandidate.Solver.AddrDec.LogsFast.bloom_callee_tiny ?_
+  refine Inv.costP_callD InitECandidate.Solver.AddrDec.LogsFast.bloom_callee_split ?_
   intro s _ _ vs he _
   obtain ⟨a, r1, rfl, -, h1⟩ := evs_cons_inv he
   obtain ⟨b, r2, rfl, -, h2⟩ := evs_cons_inv h1
