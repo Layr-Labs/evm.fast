@@ -237,7 +237,7 @@ private theorem noBrk_ubL2Body : Copy.NoBrk (σ := σ) ubL2Body := by
 
 /-! ## Amortized slot body, slot loop, and `ubLoop2` -/
 
-def bInnerN : Nat := 1 + WgsAmort.bIskAmort + bIR
+def bInnerN : Nat := 1 + WgsAmort.bIskAmort + WgsAmort.bIRG
 def bInnerA : Nat := max (1 + Band5.isB) bInnerN
 
 def bL2IN : Nat := 1 + 0 + bInnerN
@@ -271,8 +271,8 @@ theorem c_inner_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {F : Gam 
     AmortCostP σ guestCtx (PE ubc Γ0 s0 p0 E F) ubInner bInnerN bInnerA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   rw [ubInner_eq]
-  refine AmortCostP.mono (Bn := 1 + WgsAmort.bIskAmort + bIR)
-    (Ba := max (1 + Band5.isB) (1 + WgsAmort.bIskAmort + bIR)) ?_
+  refine AmortCostP.mono (Bn := 1 + WgsAmort.bIskAmort + WgsAmort.bIRG)
+    (Ba := max (1 + Band5.isB) (1 + WgsAmort.bIskAmort + WgsAmort.bIRG)) ?_
     (by unfold bInnerN; omega) (by unfold bInnerA bInnerN; omega)
   refine amort_decCall (WgsAmort.isk_amort (σ := σ)) ?_ (Bal.sumSpec_idx_start_storage hgs) ?_
   · intro s _ ⟨Γ, hIV, hLL, hFF⟩ vs hvs callee
