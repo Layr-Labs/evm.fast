@@ -247,7 +247,7 @@ theorem heapFresh_lst_new :
 
 /-! ## 2. `bal_ensure_account` -/
 
-private theorem ea_fresh_store {s0 : State σ} {p0 : Ptrs} {ADDR AD : BitVec 64}
+theorem ea_fresh_store {s0 : State σ} {p0 : Ptrs} {ADDR AD : BitVec 64}
     (hAD : ∀ c, AD.toNat ≤ c → c < AD.toNat + 40 → ¬ p0.Allocated c)
     (hADhi : AD.toNat + 40 ≤ MemSafe.heapEnd)
     (k : Nat) (hk : k < 5) (x : MlS) :

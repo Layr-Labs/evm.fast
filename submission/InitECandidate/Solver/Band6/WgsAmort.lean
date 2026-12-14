@@ -75,11 +75,11 @@ theorem amort_guard_return {P : State σ → Prop} {c e : ExpHOL 64} {k : ProgHO
   exact (amort_seq h0 hR hk).mono (by omega) (by omega)
 
 /-- Structural non-`none` completion helper for suffixes ending in `.return`. -/
-private theorem ne_none_return {e : ExpHOL 64} :
+theorem ne_none_return {e : ExpHOL 64} :
     Hoare σ guestCtx (fun _ => True) (.return e) (fun r _ => r ≠ none) :=
   hoare_return fun _ _ _ _ _ => by simp
 
-private theorem ne_none_seq {a b : ProgHOL 64}
+theorem ne_none_seq {a b : ProgHOL 64}
     (hb : Hoare σ guestCtx (fun _ => True) b (fun r _ => r ≠ none)) :
     Hoare σ guestCtx (fun _ => True) (.seq a b) (fun r _ => r ≠ none) :=
   hoare_seq (R := fun r _ => r = none ∨ r ≠ none)
@@ -87,20 +87,20 @@ private theorem ne_none_seq {a b : ProgHOL 64}
     (fun _ _ _ hr _ _ => hr)
     (hoare_pre hb (fun _ _ _ => trivial))
 
-private theorem ne_none_decCall {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)}
+theorem ne_none_decCall {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)}
     {k : ProgHOL 64} (hk : Hoare σ guestCtx (fun _ => True) k (fun r _ => r ≠ none)) :
     Hoare σ guestCtx (fun _ => True) (.decCall x sh f args k) (fun r _ => r ≠ none) :=
   Mpt.Leaves.hoare_decCallL (funSpec_true _) (fun _ _ _ h => h)
     (fun _ _ _ _ _ _ _ _ _ _ _ => hoare_pre hk (fun _ _ _ => trivial))
 
-private theorem wgsSuf_ne_none :
+theorem wgsSuf_ne_none :
     Hoare σ guestCtx (fun _ => True) Band3.wgsSuf (fun r _ => r ≠ none) := by
   unfold Band3.wgsSuf
   exact ne_none_decCall (ne_none_decCall (ne_none_seq (ne_none_decCall
     (ne_none_seq (ne_none_seq (ne_none_decCall (ne_none_seq (ne_none_seq
       (ne_none_decCall ne_none_return)))))))))
 
-private theorem isSuf_ne_none :
+theorem isSuf_ne_none :
     Hoare σ guestCtx (fun _ => True) Band5.isSuf (fun r _ => r ≠ none) := by
   unfold Band5.isSuf
   exact ne_none_decCall (ne_none_seq (ne_none_seq (ne_none_seq (ne_none_seq
@@ -194,7 +194,7 @@ def WgsAmortPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
 def bWgsAmort : Nat :=
   1 + Band3.WsShortFastG.rootPFastG + (1 + Band3.bMemeq + (1 + bWstAmort + Band3.WsShortFastG.wgsSufBFast))
 
-private theorem bWgsAmort_le : bWgsAmort ≤ Band3.wgsB := by decide +kernel
+theorem bWgsAmort_le : bWgsAmort ≤ Band3.wgsB := by decide +kernel
 
 theorem wgs_amort :
     AmortCalleeCostP σ guestCtx (nm "ws_get_storage") WgsAmortPre bWgsAmort Band3.wgsB := by
@@ -337,21 +337,21 @@ abbrev bRpsrFast : Nat := 180388626655
 abbrev bGetFast : Nat := 44023414832
 abbrev bMc32Fast : Nat := Copy.Tiny.tinyCopy 32
 
-private def wgsH23List : List (MlS × Nat) :=
+def wgsH23List : List (MlS × Nat) :=
   [(nm "stor_lookup", bStorFast), (nm "record_pre_state_read", bRpsrFast), (nm "htab_get", bGetFast)]
 
-private theorem wgsH23List_all :
+theorem wgsH23List_all :
     wgsH23List.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by
   decide_cbv
 
-private theorem wgsH23_cost {f : MlS} {B : Nat} (h : (f, B) ∈ wgsH23List) :
+theorem wgsH23_cost {f : MlS} {B : Nat} (h : (f, B) ∈ wgsH23List) :
     CalleeCost σ guestCtx f B :=
   InitECandidate.Solver.Walk.hFind23_cost (beq_iff_eq.mp (List.all_eq_true.mp wgsH23List_all (f, B) h))
 
 abbrev bIsSufFast : Nat :=
   1 + 2 + (0 + ((1 + 2 + 0) + ((1 + Copy.Tiny.tinyCopy 20 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) + ((1 + Walk.hsP3 + 0) + 0)))))
 
-private theorem isSuf_cost_fast : Cost σ guestCtx Band5.isSuf bIsSufFast := by
+theorem isSuf_cost_fast : Cost σ guestCtx Band5.isSuf bIsSufFast := by
   have hAlloc : CalleeCost σ guestCtx (nm "alloc") 2 :=
     CompactCostReplay.accepted (f := nm "alloc") (B := 2) (by decide_cbv)
   have hStle : CalleeCost σ guestCtx (nm "st_le64") 2 :=
@@ -381,7 +381,7 @@ private theorem isSuf_cost_fast : Cost σ guestCtx Band5.isSuf bIsSufFast := by
 def bGptsAmort : Nat :=
   1 + bStorFast + (1 + bRpsrFast + (1 + bWgsAmort))
 
-private theorem bGptsAmort_le : bGptsAmort ≤ Band5.gptsB := by decide +kernel
+theorem bGptsAmort_le : bGptsAmort ≤ Band5.gptsB := by decide +kernel
 
 theorem gpts_amort :
     AmortCalleeCostP σ guestCtx (nm "get_pre_tx_storage") GptsAmortPre bGptsAmort Band5.gptsB := by
@@ -477,12 +477,12 @@ def IskAmortPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
 def bIskAmort : Nat :=
   1 + 2 + (1 + bMc32Fast + (1 + bMc32Fast + (1 + bGetFast + (1 + bGptsAmort + bIsSufFast))))
 
-private theorem bIskAmort_le : bIskAmort ≤ Band5.isB := by decide +kernel
+theorem bIskAmort_le : bIskAmort ≤ Band5.isB := by decide +kernel
 
-private theorem tB64_ne_ws_ht : tB64 ≠ tWSR ∧ tB64 ≠ tHTh32 := ⟨by decide, by decide⟩
+theorem tB64_ne_ws_ht : tB64 ≠ tWSR ∧ tB64 ≠ tHTh32 := ⟨by decide, by decide⟩
 
 /-- `st_le64(kb, _)` where `oK ∈ Γ, oK.ty = tB64` keeps `stCnt` and costs ≤ 2. -/
-private theorem stle_amort_call {KB : BitVec 64} {P : State σ → Prop}
+theorem stle_amort_call {KB : BitVec 64} {P : State σ → Prop}
     (hP : ∀ s, P s → s.locals.lookup (nm "kb") = some (.val (.word KB)) ∧
       ∃ Γ p oK, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
         oK ∈ Γ ∧ oK.base = KB ∧ oK.ty = tB64) :
@@ -518,7 +518,7 @@ private theorem stle_amort_call {KB : BitVec 64} {P : State σ → Prop}
     (Frames.ptrsOf_congr rfl).trans hp, hoK, hKb, hKt⟩
 
 /-- `memcpy(kb + off, src, n)` with `off + n ≤ 64` where `oK ∈ Γ, oK.ty = tB64` keeps `stCnt` and costs ≤ `bMc`. -/
-private theorem mc_kb_amort_call {KB : BitVec 64} {off n : Nat} (hon : off + n ≤ 64) (hn32 : n ≤ 32)
+theorem mc_kb_amort_call {KB : BitVec 64} {off n : Nat} (hon : off + n ≤ 64) (hn32 : n ≤ 32)
     {src : ExpHOL 64} {P : State σ → Prop}
     (hP : ∀ s, P s → s.locals.lookup (nm "kb") = some (.val (.word KB)) ∧
       ∃ Γ p oK, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧

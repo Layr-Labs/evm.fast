@@ -18,10 +18,10 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_129 : cbd ptS129 = 8376191677757329003800030 := by
+theorem cbk_129 : cbd ptS129 = 229086186852033254417886 := by
   (conv_lhs => rw [ptS129, cbd, cbk_131, cbk_130, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_128 : cbd ptS128 = 8376191677757329003800030 := by
+theorem cbk_128 : cbd ptS128 = 229086186852033254417886 := by
   (conv_lhs => rw [ptS128, cbd, cbk_129]) <;> decide +kernel
 
 theorem cbk_127 : cbd ptS127 = 148614608519869 := by
@@ -29,7 +29,7 @@ theorem cbk_127 : cbd ptS127 = 148614608519869 := by
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_126 : cbd ptS126 = 8376191677757329003800030 := by
+theorem cbk_126 : cbd ptS126 = 229086186852033254417886 := by
   (conv_lhs => rw [ptS126, cbd, cbk_128]) <;> decide +kernel
 
 theorem cbk_125 : cbd ptS125 = 148614608519869 := by
@@ -37,28 +37,28 @@ theorem cbk_125 : cbd ptS125 = 148614608519869 := by
   try simp only [callD, cbd]
   decide +kernel
 
-theorem cbk_124 : cbd ptS124 = 8376191677905943612319899 := by
+theorem cbk_124 : cbd ptS124 = 229086187000647862937755 := by
   (conv_lhs => rw [ptS124, cbd, cbk_127, cbk_126]) <;> decide +kernel
 
-theorem cbk_123 : cbd ptS123 = 8376191678054558220839768 := by
+theorem cbk_123 : cbd ptS123 = 229086187149262471457624 := by
   (conv_lhs => rw [ptS123, cbd, cbk_125, cbk_124]) <;> decide +kernel
 
-theorem cbk_122 : cbd ptS122 = 8376191678054558220839786 := by
+theorem cbk_122 : cbd ptS122 = 229086187149262471457642 := by
   have callPrice : tbl (nm "fee_mul") = 17 := by decide +kernel
   (conv_lhs => rw [ptS122, cbd, callPrice, cbk_123]) <;> decide +kernel
 
-theorem cbk_121 : cbd ptS121 = 8376191678054558220839787 := by
+theorem cbk_121 : cbd ptS121 = 229086187149262471457643 := by
   have callPrice : tbl (nm "u256_sub") = 0 := by decide +kernel
   (conv_lhs => rw [ptS121, cbd, callPrice, cbk_122]) <;> decide +kernel
 
-theorem cbk_120 : cbd ptS120 = 8376191678054558220839805 := by
+theorem cbk_120 : cbd ptS120 = 229086187149262471457661 := by
   have callPrice : tbl (nm "fee_mul") = 17 := by decide +kernel
   (conv_lhs => rw [ptS120, cbd, callPrice, cbk_121]) <;> decide +kernel
 
-theorem cbk_119 : cbd ptS119 = 8376191678054558220839805 := by
+theorem cbk_119 : cbd ptS119 = 229086187149262471457661 := by
   (conv_lhs => rw [ptS119, cbd, cbk_120]) <;> decide +kernel
 
-theorem cbk_118 : cbd ptS118 = 8376191678054558220839806 := by
+theorem cbk_118 : cbd ptS118 = 229086187149262471457662 := by
   have callPrice : tbl (nm "max") = 0 := by decide +kernel
   (conv_lhs => rw [ptS118, cbd, callPrice, cbk_119]) <;> decide +kernel
 

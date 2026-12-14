@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Band6.WgsAmort
+import InitECandidate.Solver.HpAm.Isk
 import InitECandidate.Solver.Copy.Memeq
 import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 
@@ -25,6 +25,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Stor
 open InitECandidate.Solver.Wit.WstAmort
 open InitECandidate.Solver.Band6.KeepStCnt
 open InitECandidate.Solver.Band6.WgsAmort
+open InitECandidate.Solver.HpAm
 
 variable {σ : Type}
 
@@ -37,9 +38,9 @@ private theorem cdecE_amort (hH : HooksLawful guestC (guestHooksR (σ := σ)))
     {n : MlS} {sh : ShapeHOL} {e : ExpHOL 64} {body : ProgHOL 64}
     {E : Env} {F : Gam → Prop} (G : ValueHOL 64 → Prop) {Bn Ba : Nat}
     (hfact : ∀ Γ s v, PI cs Γ0 s0 p0 (LE E F) Γ s → ev s e = some v → G v)
-    (hbody : ∀ v, G v → AmortCostP σ guestCtx (PE cs Γ0 s0 p0 (E.set n v) F) body Bn Ba) :
-    AmortCostP σ guestCtx (PE cs Γ0 s0 p0 E F) (.dec n sh e body) Bn Ba := by
-  refine amort_dec fun s _ hp v hv _ => ?_
+    (hbody : ∀ v, G v → AmortH σ guestCtx (PE cs Γ0 s0 p0 (E.set n v) F) body Bn Ba) :
+    AmortH σ guestCtx (PE cs Γ0 s0 p0 E F) (.dec n sh e body) Bn Ba := by
+  refine amh_dec fun s _ hp v hv _ => ?_
   obtain ⟨Γ, hIV, hLL, hFF⟩ := hp
   refine (hbody v (hfact Γ s v ⟨hIV, hLL, hFF⟩ hv)).pre fun t _ ht => ?_
   rcases ht.symm with rfl
@@ -50,10 +51,10 @@ private theorem cdec_cap_amort (hH : HooksLawful guestC (guestHooksR (σ := σ))
     {Bn Ba C : Nat} (hn : E n = none)
     (hload : ∀ Γ s v, PI cs Γ0 s0 p0 (LE E F) Γ s → ev s e = some v →
       ∃ cw : BitVec 64, v = .val (.word cw) ∧ cw.toNat ≤ C)
-    (hbody : AmortCostP σ guestCtx
+    (hbody : AmortH σ guestCtx
       (fun s => PE cs Γ0 s0 p0 E F s ∧ BoundedInitializedLoop.LocalCap n C s) body Bn Ba) :
-    AmortCostP σ guestCtx (PE cs Γ0 s0 p0 E F) (.dec n .one e body) Bn Ba := by
-  refine amort_dec fun s _ hp v hv _ => ?_
+    AmortH σ guestCtx (PE cs Γ0 s0 p0 E F) (.dec n .one e body) Bn Ba := by
+  refine amh_dec fun s _ hp v hv _ => ?_
   obtain ⟨Γ, hIV, hLL, hFF⟩ := hp
   obtain ⟨cw, rfl, hcw⟩ := hload Γ s v ⟨hIV, hLL, hFF⟩ hv
   refine hbody.pre fun t _ ht => ?_
@@ -69,11 +70,11 @@ private theorem cdecE_keep_cap_amort (hH : HooksLawful guestC (guestHooksR (σ :
     {E : Env} {F : Gam → Prop} {Bn Ba C : Nat} (G : ValueHOL 64 → Prop)
     (hne : n ≠ cap)
     (hfact : ∀ Γ s v, PI cs Γ0 s0 p0 (LE E F) Γ s → ev s e = some v → G v)
-    (hbody : ∀ v, G v → AmortCostP σ guestCtx
+    (hbody : ∀ v, G v → AmortH σ guestCtx
       (fun s => PE cs Γ0 s0 p0 (E.set n v) F s ∧ BoundedInitializedLoop.LocalCap cap C s) body Bn Ba) :
-    AmortCostP σ guestCtx
+    AmortH σ guestCtx
       (fun s => PE cs Γ0 s0 p0 E F s ∧ BoundedInitializedLoop.LocalCap cap C s) (.dec n sh e body) Bn Ba := by
-  refine amort_dec fun s _ hp v hv _ => ?_
+  refine amh_dec fun s _ hp v hv _ => ?_
   obtain ⟨⟨Γ, hIV, hLL, hFF⟩, cw, hc, hcw⟩ := hp
   refine (hbody v (hfact Γ s v ⟨hIV, hLL, hFF⟩ hv)).pre fun t _ ht => ?_
   rcases ht.symm with rfl
@@ -86,17 +87,32 @@ private theorem citemE_amort (hH : HooksLawful guestC (guestHooksR (σ := σ))) 
     (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0)
     (hF : MonoF F) (ht : E tabv = some (.val (.word TW))) (hi : E iv = some (.val (.word IW)))
     (hTab : ∀ Γ, F Γ → ∃ S ∈ Γ, S.base = TW ∧ S.ty = th0)
-    (hk : ∀ v, AmortCostP σ guestCtx (PE cs Γ0 s0 p0 (E.set rn v) (fun Γ => F Γ ∧ ItemG th0 v Γ)) k Bkn Bka) :
-    AmortCostP σ guestCtx (PE cs Γ0 s0 p0 E F)
+    (hk : ∀ v, AmortH σ guestCtx (PE cs Γ0 s0 p0 (E.set rn v) (fun Γ => F Γ ∧ ItemG th0 v Γ)) k Bkn Bka) :
+    AmortH σ guestCtx (PE cs Γ0 s0 p0 E F)
       (.decCall rn (.comb [.one, .one, .one]) (nm "htab_item") [lv tabv, lv iv] k)
       (1 + 0 + Bkn) (max (1 + 0) (1 + 0 + Bka)) := by
   have hF' := Rec.foldOK_guestR (σ := σ)
-  have hItemAm : AmortCalleeCostP σ guestCtx (nm "htab_item") (fun _ _ => True) 0 0 :=
-    amortCallee_of_cost_keepStCnt
+  have hItemAm : AmortCalleeH σ guestCtx (nm "htab_item")
+      (fun vs s => ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
+        ArgsOK guestC Γ p itemSg.params vs ∧ ItemPre vs s Γ) 0 0 :=
+    amhCallee_of_amort (amortCallee_of_cost_keepStCnt
       (Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (f := nm "htab_item") (B := 0) rfl))
       (fun _ _ _ => trivial)
-      (FunSpec.mono (pure_keep_stCnt (by decide_cbv)) fun _ _ _ _ h _ _ _ => h)
-  refine amort_decCall hItemAm (fun _ _ _ _ _ _ => trivial)
+      (FunSpec.mono (pure_keep_stCnt (by decide_cbv)) fun _ _ _ _ h _ _ _ => h))
+      (FunSpec.mono (hpMono_sumSpecA (sumSpec_htab_item_src (σ := σ))) fun _ _ _ _ h hpre v hv => (h hpre v hv).1)
+  refine amh_decCall hItemAm (fun s _ ⟨Γ, hIV, hLL, hFF⟩ vs hvs callee => by
+      have hP : PI cs Γ0 s0 p0 (LE E F) Γ s := ⟨hIV, hLL, hFF⟩
+      obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
+      obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
+      rw [evs_nil] at hr2; cases hr2
+      rw [le_ev hP.2 ht] at ha1
+      rw [le_ev hP.2 hi] at ha2
+      cases ha1; cases ha2
+      obtain ⟨pT, hpT, -⟩ := id hP.1.1
+      obtain ⟨S, hS0, hSb, hSt⟩ := hTab Γ hP.2.2
+      exact ⟨Γ, pT, Struct.G_congr (s := s) hH rfl rfl rfl rfl (Struct.trk_G hIV.1),
+        (Frames.ptrsOf_congr rfl).trans hpT, argsOK_allAny (by simp [itemSg]) rfl,
+        ⟨S, hS0, by rw [hSt]; exact hth, by rw [hSt]; exact hhp, IW, by rw [hSb]⟩⟩)
     (FunSpec.and (sumRel_fun (sumSpec_htab_item_src (σ := σ))) (FunSpec.and (Frames.funSpec_dom _)
       (funSpec_bal_gw4 hF'.hX (f := nm "htab_item") (by decide_cbv)))) ?_
   intro s hs ⟨Γ, hIV, hLL, hFF⟩ vs hvs callee v st ⟨hS, ⟨hd, hbe⟩, hgw⟩ hsh
@@ -237,7 +253,7 @@ private theorem noBrk_ubL2Body : Copy.NoBrk (σ := σ) ubL2Body := by
 
 /-! ## Amortized slot body, slot loop, and `ubLoop2` -/
 
-def bInnerN : Nat := 1 + WgsAmort.bIskAmort + bIR
+def bInnerN : Nat := 1 + HpAm.bIskH + HpAm.bIRT
 def bInnerA : Nat := max (1 + Band5.isB) bInnerN
 
 def bL2IN : Nat := 1 + 0 + bInnerN
@@ -250,7 +266,7 @@ def bL2BN : Nat := 1 + 0 + bILN
 def bL2BA : Nat := max (1 + 0) (1 + 0 + bILA)
 
 def bL2 : Nat :=
-  Wit.WstAmort.wstCap * Wit.WstAmort.wstUnit +
+  HpAm.hPotMax +
     max ((BuilderHeapCountFast.cap20) * (bL2BN + 1)) ((BuilderHeapCountFast.cap20) * (bL2BN + 1) + bL2BA)
 
 private theorem bInnerN_le_A : bInnerN ≤ bInnerA := Nat.le_max_right _ _
@@ -268,13 +284,13 @@ theorem c_inner_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {F : Gam 
     (he : E (nm "e") = some (wv [a3, b3, c3]))
     (hidx : E (nm "idx") = some (.val (.word IDX)))
     (hk : ∀ Γ, F Γ → SrcKey Γ b2 20 tHTb20 ∧ SrcKey Γ b2 20 tHTd20 ∧ SrcKey Γ b3 32 tHTl32) :
-    AmortCostP σ guestCtx (PE ubc Γ0 s0 p0 E F) ubInner bInnerN bInnerA := by
+    AmortH σ guestCtx (PE ubc Γ0 s0 p0 E F) ubInner bInnerN bInnerA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   rw [ubInner_eq]
-  refine AmortCostP.mono (Bn := 1 + WgsAmort.bIskAmort + bIR)
-    (Ba := max (1 + Band5.isB) (1 + WgsAmort.bIskAmort + bIR)) ?_
+  refine AmortH.mono (Bn := 1 + HpAm.bIskH + HpAm.bIRT)
+    (Ba := max (1 + Band5.isB) (1 + HpAm.bIskH + HpAm.bIRT)) ?_
     (by unfold bInnerN; omega) (by unfold bInnerA bInnerN; omega)
-  refine amort_decCall (WgsAmort.isk_amort (σ := σ)) ?_ (Bal.sumSpec_idx_start_storage hgs) ?_
+  refine amh_decCall (HpAm.isk_amh (σ := σ)) ?_ (Bal.sumSpec_idx_start_storage hgs) ?_
   · intro s _ ⟨Γ, hIV, hLL, hFF⟩ vs hvs callee
     obtain rfl := evs_det hvs (evs_cons_mk (le_rf (i := 1) (ws := [a2, b2, c2]) ⟨hLL, hFF⟩ hs2 (by simp))
       (evs_cons_mk (le_rf (i := 1) (ws := [a3, b3, c3]) ⟨hLL, hFF⟩ he (by simp)) evs_nil))
@@ -298,7 +314,7 @@ theorem c_inner_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {F : Gam 
       exact ⟨T1, hT1, hT1t.trans hT0t, by
         unfold gword at hbal ⊢
         rw [hgw1 _ (by decide), hT1b, hT0b]; exact hbal⟩
-    refine (WgsAmort.ir_amort (a2 := a2) (b2 := b2) (c2 := c2) (a3 := a3) (b3 := b3) (c3 := c3)
+    refine (HpAm.ir_amh (a2 := a2) (b2 := b2) (c2 := c2) (a3 := a3) (b3 := b3) (c3 := c3)
       (IDX := IDX)).pre fun t _ ht => ?_
     rcases ht.symm with rfl
     refine ⟨(lk_set_ne _ _ (by decide)).trans (hLL _ _ hs2),
@@ -314,20 +330,20 @@ theorem c_l2_inner_body_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {
     {CIN : BitVec 64}
     (hk : ∀ Γ, F Γ → (SrcKey Γ b2 20 tHTb20 ∧ SrcKey Γ b2 20 tHTd20) ∧ ∃ S ∈ Γ, S.base = CIN ∧ S.ty = tHTh32)
     (JW : BitVec 64) :
-    AmortCostP σ guestCtx (PE ubc Γ0 s0 p0 (EJ E CIN JW) F) ubL2Inner bL2IN bL2IA := by
+    AmortH σ guestCtx (PE ubc Γ0 s0 p0 (EJ E CIN JW) F) ubL2Inner bL2IN bL2IA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubL2Inner
-  refine AmortCostP.mono (Bn := 1 + 0 + (bInnerN + 0)) (Ba := max (1 + 0) (1 + 0 + max bInnerA (bInnerN + 0))) ?_
+  refine AmortH.mono (Bn := 1 + 0 + (bInnerN + 0)) (Ba := max (1 + 0) (1 + 0 + max bInnerA (bInnerN + 0))) ?_
     (by unfold bL2IN; omega) (by unfold bL2IA; have := bInnerN_le_A; omega)
   refine citemE_amort hH (rn := nm "e") (tabv := nm "inner") (iv := nm "j") (th0 := tHTh32) (TW := CIN) (IW := JW)
     (by decide) (by decide) Ent.hord Ent.hL hF ?_ ?_ (fun Γ h => (hk Γ h).2) ?_
   · simp (config := {decide := true}) [EJ, Env.set]
   · simp (config := {decide := true}) [EJ, Env.set]
   intro v
-  refine AmortCostP.mono (Bn := max bInnerN 0 + 0) (Ba := max (max bInnerA 0) (max bInnerN 0 + 0)) ?_
+  refine AmortH.mono (Bn := max bInnerN 0 + 0) (Ba := max (max bInnerA 0) (max bInnerN 0 + 0)) ?_
     (by omega) (by have := bInnerN_le_A; omega)
-  refine amort_seq (R := fun _ => True) (amort_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
-    amort_assign_local
+  refine amh_seq (R := fun _ => True) (amh_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
+    amh_assign_local
   · intro s' hs' ⟨⟨Γ, hIV, hLL, hFF⟩, hc⟩ hg
     obtain ⟨a3, b3, c3, hv, hItem⟩ := hFF.2
     subst hv
@@ -343,19 +359,19 @@ theorem c_l2_inner_body_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {
       (by simp (config := {decide := true}) [EJ, Env.set, hidx])
       (fun Γ' h => ⟨(hk Γ' h.1.1).1.1, (hk Γ' h.1.1).1.2, h.2⟩)
     exact T s' hs' ⟨Γ, hIV, hLL, ⟨hFF, k3⟩⟩ hg
-  · exact amort_skip
+  · exact amh_skip
 
 /-- Amortized slot loop. -/
 theorem c_inner_loop_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {F : Gam → Prop} (hF : MonoF F)
     (hfr : ∀ x ∈ ubNames3, E x = none) {a2 b2 c2 IDX CIN : BitVec 64}
     (hs2 : E (nm "s2") = some (wv [a2, b2, c2])) (hidx : E (nm "idx") = some (.val (.word IDX)))
     (hk : ∀ Γ, F Γ → (SrcKey Γ b2 20 tHTb20 ∧ SrcKey Γ b2 20 tHTd20) ∧ ∃ S ∈ Γ, S.base = CIN ∧ S.ty = tHTh32) :
-    AmortCostP σ guestCtx (fun s => PE ubc Γ0 s0 p0 (EJ E CIN (BitVec.ofNat 64 0)) F s ∧
+    AmortH σ guestCtx (fun s => PE ubc Γ0 s0 p0 (EJ E CIN (BitVec.ofNat 64 0)) F s ∧
       BoundedInitializedLoop.LocalCap (nm "icap") (BuilderHeapCountFast.cap32) s)
       (.while (.cmp .less (lvv "j") (lvv "icap")) ubL2Inner) bILN bILA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   have hfe : E (nm "e") = none := hfr _ (by simp [ubNames3])
-  refine (amort_while_local_cap (I := fun s => ∃ JW, PE ubc Γ0 s0 p0 (EJ E CIN JW) F s)
+  refine (amh_while_local_cap (I := fun s => ∃ JW, PE ubc Γ0 s0 p0 (EJ E CIN JW) F s)
     (i := nm "j") (cap := nm "icap") (C := BuilderHeapCountFast.cap32) (body := ubL2Inner)
     (by decide)
     (fun s ⟨JW, h⟩ => ⟨JW, pe_clk hH h⟩)
@@ -377,7 +393,7 @@ theorem c_then2_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} {F : Gam 
     (hfr : ∀ x ∈ ubNames3, E x = none) {a2 b2 c2 IDX : BitVec 64}
     (hs2 : E (nm "s2") = some (wv [a2, b2, c2])) (hidx : E (nm "idx") = some (.val (.word IDX)))
     (hk : ∀ Γ, F Γ → (SrcKey Γ b2 20 tHTb20 ∧ SrcKey Γ b2 20 tHTd20) ∧ Fits Γ (.ptr tHTh32) c2) :
-    AmortCostP σ guestCtx (PE ubc Γ0 s0 p0 E F) ubThen2 bILN bILA := by
+    AmortH σ guestCtx (PE ubc Γ0 s0 p0 E F) ubThen2 bILN bILA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubThen2
   refine cdecE_amort hH (G := fun v => v = .val (.word c2)) ?_ ?_
@@ -413,20 +429,20 @@ variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
 
 theorem c_l2_body_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} (hfr : ∀ x ∈ ubNames4, E x = none)
     {IDX : BitVec 64} (hidx : E (nm "idx") = some (.val (.word IDX))) (OW IW : BitVec 64) :
-    AmortCostP σ guestCtx (PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW)) ubL2Body bL2BN bL2BA := by
+    AmortH σ guestCtx (PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW)) ubL2Body bL2BN bL2BA := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubL2Body
-  refine AmortCostP.mono (Bn := 1 + 0 + (bILN + 0)) (Ba := max (1 + 0) (1 + 0 + max bILA (bILN + 0))) ?_
+  refine AmortH.mono (Bn := 1 + 0 + (bILN + 0)) (Ba := max (1 + 0) (1 + 0 + max bILA (bILN + 0))) ?_
     (by unfold bL2BN; omega) (by unfold bL2BA; have := bILN_le_A; omega)
   refine citemE_amort hH (rn := nm "s2") (tabv := nm "outer") (iv := nm "i") (th0 := tHTt20) (TW := OW) (IW := IW)
     (by decide) (by decide) Ent.hord Ent.hL (fl2_mono OW) ?_ ?_ (fun Γ h => h) ?_
   · simp (config := {decide := true}) [EL2, Env.set]
   · simp (config := {decide := true}) [EL2, Env.set]
   intro v
-  refine AmortCostP.mono (Bn := max bILN 0 + 0) (Ba := max (max bILA 0) (max bILN 0 + 0)) ?_
+  refine AmortH.mono (Bn := max bILN 0 + 0) (Ba := max (max bILA 0) (max bILN 0 + 0)) ?_
     (by omega) (by have := bILN_le_A; omega)
-  refine amort_seq (R := fun _ => True) (amort_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
-    amort_assign_local
+  refine amh_seq (R := fun _ => True) (amh_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
+    amh_assign_local
   · intro s' hs' ⟨⟨Γ, hIV, hLL, hFF⟩, hc⟩ hg
     obtain ⟨a2, b2, c2, hv, hItem⟩ := hFF.2
     subst hv
@@ -453,7 +469,7 @@ theorem c_l2_body_amort (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} (hfr : 
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp (config := {decide := true}) [EL2, Env.set] <;> exact hfr _ (by simp [ubNames4, ubNames3])
     · simp (config := {decide := true}) [EL2, Env.set, hidx]
-  · exact amort_skip
+  · exact amh_skip
 
 theorem c_loop2 (_hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR))
     (Ent : UbEnt Γ0 s0 p0) (hgs : HGS σ) {E : Env} (hfr : ∀ x ∈ ubNames4, E x = none)
@@ -462,8 +478,8 @@ theorem c_loop2 (_hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWS
       BoundedInitializedLoop.LocalCap (nm "cap") (BuilderHeapCountFast.cap20) s) ubLoop2 bL2 := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubLoop2 bL2
-  refine amort_to_costP ?_
-  refine (amort_while_local_cap (I := fun s => ∃ IW, PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW) s)
+  refine amh_to_costP ?_
+  refine (amh_while_local_cap (I := fun s => ∃ IW, PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW) s)
     (i := nm "i") (cap := nm "cap") (C := BuilderHeapCountFast.cap20) (body := ubL2Body)
     (by decide)
     (fun s ⟨IW, h⟩ => ⟨IW, pe_clk hH h⟩)
