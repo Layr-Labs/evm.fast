@@ -167,10 +167,11 @@ theorem ctl_p3 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64)
     have regular6 : nm "lst_new" ≠ nm "increment_nonce" := by decide
     have regular7 : nm "lst_new" ≠ nm "set_account_balance" := by decide
     have regular8 : nm "lst_new" ≠ nm "create_ether" := by decide
+    have regular9 : nm "lst_new" ≠ nm "get_account" := by decide
     refine Or.inr ?_
     simp only [ptS144, InitECandidate.Solver.Walk.costFinH23, InitECandidate.Solver.Walk.tblH23, Wg.costFin, costA, cbd, tbl,
       lookup, if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5,
-      if_neg regular6, if_neg regular7, if_neg regular8, Option.map_some,
+      if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9, Option.map_some,
       Option.getD_some]
     cases InitECandidate.Solver.Walk.hFind23 (nm "lst_new") <;> rfl
   refine cw_seqN (P1 := Qm) (hc := logInitCost) ?_ ?_

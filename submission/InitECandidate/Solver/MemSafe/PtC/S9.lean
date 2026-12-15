@@ -26,6 +26,11 @@ theorem cw_ex2 {E : PtE σ} {En : Env} {S : FS} {wm : BitVec 64} {c : ProgHOL 64
     CW' (fun t => ∃ v32 v96 v120 : BitVec 64, PA E En (Sb S wm v32 v96 v120 t0) t) c B Q :=
   cw_pre_ex fun s _ ⟨a, d, b, hp⟩ => ⟨_, hp, h a d b⟩
 
+theorem cw_seqCost {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {a b : ProgHOL 64}
+    (ha : HN P a P1) (hb : CW' P1 b (cbd b) Q) (hc : Cost σ guestCtx a (cbd a)) :
+    CW' P (.seq a b) (cbd (.seq a b)) Q :=
+  Eb.cw_seq ⟨Inv.costP_of_cost hc, ha⟩ hb
+
 theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w wt wa ak nv nkv wm we : BitVec 64} {nbl : Nat}
     {L : List (Nat × BitVec 64)}
@@ -38,27 +43,39 @@ theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultEx
       CW' (PA E En (Sc S wm v32 v96 v120 (rd E.s0.memory (E.tx + BitVec.ofNat 64 152)))) ptS108 (cbd ptS108) QT) :
     CW' (PA E En S) ptS105 (cbd ptS105) QT := by
   have htx := K.A.C0.tx
-  have branchCost : CostLeaf ptS107 := by
+  have branchCost : Cost σ guestCtx ptS107 (cbd ptS107) := by
     have tableEntry (f : MlS) (present : (Shards.finalState.1.lookup f).isSome = true)
         (regular : f ≠ nm "encode_receipt") (regular2 : f ≠ nm "recover_sender_with_chain_id")
         (regular3 : f ≠ nm "encode_transaction")
         (regular4 : f ≠ nm "check_transaction") (regular5 : f ≠ nm "calculate_blob_gas_price")
         (regular6 : f ≠ nm "increment_nonce") (regular7 : f ≠ nm "set_account_balance")
-        (regular8 : f ≠ nm "create_ether") :
+        (regular8 : f ≠ nm "create_ether") (regular9 : f ≠ nm "get_account") :
         InitECandidate.Solver.Walk.tblH23 f = some (tbl f) := by
       obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
       simp only [InitECandidate.Solver.Walk.tblH23, tbl, lookup, if_neg regular, if_neg regular2, if_neg regular3,
-        if_neg regular4, if_neg regular5, if_neg regular6, if_neg regular7, if_neg regular8]
+        if_neg regular4, if_neg regular5, if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9]
       cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
-    have getCost := tableEntry (nm "get_account") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    refine Or.inr ?_
-    simp only [ptS107, ptS187, ptS192, ptS193, ptS195, ptS194, ptS196, ptS197, ptS198, ptS199,
-      ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Walk.costFinH23, Wg.costFin, costA, cbd,
-      getCost, allocCost, addrCost, Option.map_some, Option.getD_some]
+    have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    have c192 : CostLeaf ptS192 := by
+      refine Or.inr ?_
+      simp only [ptS192, ptS193, ptS195, ptS194, ptS196, ptS197, ptS198, ptS199,
+        callD, InitECandidate.Solver.Walk.costFinH23, Wg.costFin, costA, cbd,
+        allocCost, addrCost, Option.map_some, Option.getD_some]
+    have c186 : CostLeaf ptS186 := by
+      first
+        | exact Or.inl (by decide_cbv)
+        | exact Or.inr (by decide_cbv)
+        | (refine Or.inr ?_
+           simp only [ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Walk.costFinH23,
+             Wg.costFin, costA, cbd, Option.map_some, Option.getD_some])
+    have c187 : Cost σ guestCtx ptS187 (cbd ptS187) := by
+      unfold ptS187
+      exact cost_decCall (calleeCost_tbl (σ := σ) (f := nm "get_account")) (cost_cbd c192)
+    unfold ptS107
+    exact cost_ite c187 (cost_cbd c186)
   unfold ptS105
-  refine cw_seqN (hc := branchCost)
+  refine cw_seqCost (hc := branchCost)
     (P1 := fun t => ∃ v32 v96 v120 : BitVec 64, PA E En (Sb S wm v32 v96 v120 (rd E.s0.memory (E.tx + BitVec.ofNat 64 152))) t)
     (hn_ite (P := PA E En S) (c := .cmp .equal (.load .one (.op .add [lv (nm "tx"), cw 152])) (cw 0)) ?_ ?_) ?_
   · by_cases hTO : rd E.s0.memory (E.tx + BitVec.ofNat 64 152) = 0

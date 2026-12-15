@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.TxAl.Replay
+import InitECandidate.Solver.TxAl.ReplayFast
 import InitECandidate.Solver.AddrDec.Receipt
 import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Divm.BlobFast
@@ -12,6 +13,7 @@ import InitECandidate.Solver.MemSafe.Wg.CostWd
 import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.Dst.Sab
 import InitECandidate.Solver.MemSafe.PtC.LogPushLoop
+import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # PtC: the cost kit, part 2 (the structural bound `cbd`)
@@ -40,13 +42,14 @@ def bPmc : Nat := 2104663873880038327259825
 def tbl (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
   | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
-      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.recoverPrice
+      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.Fast.recoverPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
+      else if f = nm "get_account" then InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B

@@ -76,7 +76,7 @@ theorem cbk_108 : cbd ptS108 = 2333768507773554896895765 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "m")), (cw 136)]) (cw 1)) = 0 := by decide_cbv
   (conv_lhs => rw [ptS108, cbd, leftCost, cbk_109, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_107 : cbd ptS107 = 620290216572241808767198 := by
+theorem cbk_107 : cbd ptS107 = 3154393255180142391249 := by
   (conv_lhs => rw [ptS107, cbd, cbk_187, cbk_186]) <;> decide +kernel
 
 theorem cbk_106 : cbd ptS106 = 2333768507773554896895765 := by

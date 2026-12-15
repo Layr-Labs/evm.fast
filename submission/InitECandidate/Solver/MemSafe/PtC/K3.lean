@@ -116,7 +116,7 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.recover_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.Fast.recover_cost (σ := σ)))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
@@ -138,13 +138,25 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ)))
+  by_cases h6 : f = nm "get_account"
+  · subst f
+    have gne1 : nm "get_account" ≠ nm "encode_receipt" := by decide
+    have gne2 : nm "get_account" ≠ nm "recover_sender_with_chain_id" := by decide
+    have gne3 : nm "get_account" ≠ nm "encode_transaction" := by decide
+    have gne4 : nm "get_account" ≠ nm "check_transaction" := by decide
+    have gne5 : nm "get_account" ≠ nm "calculate_blob_gas_price" := by decide
+    have gne6 : nm "get_account" ≠ nm "increment_nonce" := by decide
+    have gne7 : nm "get_account" ≠ nm "set_account_balance" := by decide
+    have gne8 : nm "get_account" ≠ nm "create_ether" := by decide
+    simpa [tbl, hB, gne1, gne2, gne3, gne4, gne5, gne6, gne7, gne8] using
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Band3.GetAcctFast.get_account_cost (σ := σ)))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost hh)
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
 
@@ -163,7 +175,7 @@ theorem calleeCost_tbl {f : MlS}
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (InitECandidate.Solver.TxAl.recover_cost (σ := σ))
+      (InitECandidate.Solver.TxAl.Fast.recover_cost (σ := σ))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
@@ -185,13 +197,25 @@ theorem calleeCost_tbl {f : MlS}
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ))
+  by_cases h6 : f = nm "get_account"
+  · subst f
+    have gne1 : nm "get_account" ≠ nm "encode_receipt" := by decide
+    have gne2 : nm "get_account" ≠ nm "recover_sender_with_chain_id" := by decide
+    have gne3 : nm "get_account" ≠ nm "encode_transaction" := by decide
+    have gne4 : nm "get_account" ≠ nm "check_transaction" := by decide
+    have gne5 : nm "get_account" ≠ nm "calculate_blob_gas_price" := by decide
+    have gne6 : nm "get_account" ≠ nm "increment_nonce" := by decide
+    have gne7 : nm "get_account" ≠ nm "set_account_balance" := by decide
+    have gne8 : nm "get_account" ≠ nm "create_ether" := by decide
+    simpa [tbl, hB, gne1, gne2, gne3, gne4, gne5, gne6, gne7, gne8] using
+      (InitECandidate.Solver.Band3.GetAcctFast.get_account_cost (σ := σ))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact InitECandidate.Solver.Walk.hFind23_cost hh
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Wire.calleeCost_guest (Wire.tbLe_of_eq hB)
 
