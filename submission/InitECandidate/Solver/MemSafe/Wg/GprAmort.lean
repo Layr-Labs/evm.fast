@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Band2.HpAmort
 import InitECandidate.Solver.MemSafe.Wg.CostGpr3
+import InitECandidate.Solver.Copy.MemeqTiny
 
 /-!
 # Wg: Heap-potential amortized cost of `gprS8` (deposit-buffer loop in `process_general_purpose_requests`)
@@ -1069,6 +1070,16 @@ private theorem memeq_small_hpCallee :
   have heqP : InitECandidate.Solver.KeyL.eqP = 16388 := by decide_cbv
   omega
 
+private theorem memeq_tiny_hpCallee {M : Nat} (hM : M ≤ 4096) :
+    HpCalleeP σ guestCtx (nm "memeq") (InitECandidate.Solver.KeyF.PreB 2 M)
+      (InitECandidate.Solver.Copy.Tiny.tinyCopy M) := by
+  intro vs body callee rs hl s hs hloc hpre r hr hg
+  have hclk := InitECandidate.Solver.Copy.Tiny.memeq_tiny (σ := σ) (M := M) hM
+    vs body callee rs hl s hs ⟨hloc, hpre⟩ (by rw [hr]; exact hg)
+  have hgl := memeq_globKeep vs body callee rs hl s hs (by rw [hr]; exact hg)
+  have hpot : hpPot (evaluateHOLFiniteState s body).2 = hpPot s := hpPot_globals hgl
+  omega
+
 /-! ## 3. Amortized `gprS24`, `gprS16`, `gprS14`, `gprS8` -/
 
 /-- Loop invariant for `gprS8`/`gprS14`: ordered heap pointers and bounded deposit buffer capacity. -/
@@ -1425,9 +1436,9 @@ private theorem gprS21_hoare : HoareG σ guestCtx GprHpInv gprS21 (fun r t => r 
 private theorem memeq_spec_gl : FunSpec σ guestCtx (nm "memeq") (fun _ s r st => Good (some r) → st.globals = s.globals) :=
   fun vs body callee rs hl s hs _ r hr hg => memeq_globKeep vs body callee rs hl s hs (by rw [hr]; exact hg)
 
-private theorem gprS20_hpCost : HpCostP σ guestCtx GprHpInv gprS20 (1 + 16388 + (19 + (1 + eddPrice))) := by
+private theorem gprS20_hpCost : HpCostP σ guestCtx GprHpInv gprS20 (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 32 + (19 + (1 + eddPrice))) := by
   unfold gprS20
-  refine hpCostP_decCall memeq_small_hpCallee ?_ memeq_spec_gl ?_
+  refine hpCostP_decCall (memeq_tiny_hpCallee (σ := σ) (M := 32) (by decide)) ?_ memeq_spec_gl ?_
   · intro s _ _ vs hvs _
     obtain ⟨v1, vs1, rfl, -, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2, vs2, rfl, -, hr2⟩ := evs_cons_inv hr1
@@ -1488,21 +1499,21 @@ private theorem gprS20_hoare : HoareG σ guestCtx GprHpInv gprS20 (fun r t => r 
             | «break» => intro hg; exact absurd rfl hg.2
             | «continue» => intro hg; exact absurd rfl hg.2
 
-private theorem gprS19_hpCost : HpCostP σ guestCtx GprHpInv gprS19 (1 + 16388 + (19 + (1 + eddPrice))) :=
+private theorem gprS19_hpCost : HpCostP σ guestCtx GprHpInv gprS19 (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 32 + (19 + (1 + eddPrice))) :=
   hpCostP_mono (hpCostP_ite (hpCostP_pre gprS20_hpCost (fun _ _ h => h.1)) hpCostP_skip) (by omega)
 
 private theorem gprS19_hoare : HoareG σ guestCtx GprHpInv gprS19 (fun r t => r = none → GprHpInv t) := by
   unfold gprS19
   exact hoareG_ite (hoareG_pre gprS20_hoare (fun _ _ h => h.1)) (hoareG_skip fun _ _ h _ => h.1)
 
-private theorem gprS18_hpCost : HpCostP σ guestCtx GprHpInv gprS18 (1 + 16388 + (19 + (1 + eddPrice))) :=
+private theorem gprS18_hpCost : HpCostP σ guestCtx GprHpInv gprS18 (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 32 + (19 + (1 + eddPrice))) :=
   hpCostP_mono (hpCostP_ite (hpCostP_pre gprS19_hpCost (fun _ _ h => h.1)) hpCostP_skip) (by omega)
 
 private theorem gprS18_hoare : HoareG σ guestCtx GprHpInv gprS18 (fun r t => r = none → GprHpInv t) := by
   unfold gprS18
   exact hoareG_ite (hoareG_pre gprS19_hoare (fun _ _ h => h.1)) (hoareG_skip fun _ _ h _ => h.1)
 
-private theorem gprS17_hpCost : HpCostP σ guestCtx GprHpInv gprS17 (1 + 16388 + (19 + (1 + eddPrice))) := by
+private theorem gprS17_hpCost : HpCostP σ guestCtx GprHpInv gprS17 (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 32 + (19 + (1 + eddPrice))) := by
   unfold gprS17
   exact hpCostP_mono (hpCostP_seq (R := fun _ => True) gprS18_hpCost (fun _ _ _ _ _ => trivial) hpCostP_assign_local) (by omega)
 
@@ -1515,12 +1526,12 @@ private theorem gprS17_hoare : HoareG σ guestCtx GprHpInv gprS17 (fun r t => r 
       by simp only [setVarHOLFinite]; rw [lookup_update_ne _ _ (by decide)]; exact hdn,
       by simp only [setVarHOLFinite]; rw [lookup_update_ne _ _ (by decide)]; exact hdc, h1, h2⟩
 
-/-- Amortized inner-loop body cost (`115,052` ticks vs `9,663,791,465` before!). -/
-abbrev bG16Amort : Nat := 115052
+/-- Amortized inner-loop body cost (`474` ticks). -/
+abbrev bG16Amort : Nat := 474
 
 theorem gprS16_hpCost : HpCostP σ guestCtx GprHpInv gprS16 bG16Amort := by
   unfold gprS16
-  refine hpCostP_mono (B1 := 1 + 16388 + (1 + 16388 + (19 + (1 + eddPrice)))) (hpCostP_decCall memeq_small_hpCallee ?_ memeq_spec_gl ?_) (by decide)
+  refine hpCostP_mono (B1 := 1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 20 + (1 + InitECandidate.Solver.Copy.Tiny.tinyCopy 32 + (19 + (1 + eddPrice)))) (hpCostP_decCall (memeq_tiny_hpCallee (σ := σ) (M := 20) (by decide)) ?_ memeq_spec_gl ?_) (by decide)
   · intro s _ _ vs hvs _
     obtain ⟨v1, vs1, rfl, -, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2, vs2, rfl, -, hr2⟩ := evs_cons_inv hr1

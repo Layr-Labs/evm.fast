@@ -116,7 +116,7 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.Fast.recover_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.recover_cost (σ := σ)))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
@@ -138,25 +138,38 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ)))
-  by_cases h6 : f = nm "get_account"
+  by_cases h6 : f = nm "keccak256"
   · subst f
-    have gne1 : nm "get_account" ≠ nm "encode_receipt" := by decide
-    have gne2 : nm "get_account" ≠ nm "recover_sender_with_chain_id" := by decide
-    have gne3 : nm "get_account" ≠ nm "encode_transaction" := by decide
-    have gne4 : nm "get_account" ≠ nm "check_transaction" := by decide
-    have gne5 : nm "get_account" ≠ nm "calculate_blob_gas_price" := by decide
-    have gne6 : nm "get_account" ≠ nm "increment_nonce" := by decide
-    have gne7 : nm "get_account" ≠ nm "set_account_balance" := by decide
-    have gne8 : nm "get_account" ≠ nm "create_ether" := by decide
-    simpa [tbl, hB, gne1, gne2, gne3, gne4, gne5, gne6, gne7, gne8] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Band3.GetAcctFast.get_account_cost (σ := σ)))
+    have kne1 : nm "keccak256" ≠ nm "encode_receipt" := by decide
+    have kne2 : nm "keccak256" ≠ nm "recover_sender_with_chain_id" := by decide
+    have kne3 : nm "keccak256" ≠ nm "encode_transaction" := by decide
+    have kne4 : nm "keccak256" ≠ nm "check_transaction" := by decide
+    have kne5 : nm "keccak256" ≠ nm "calculate_blob_gas_price" := by decide
+    have kne6 : nm "keccak256" ≠ nm "increment_nonce" := by decide
+    have kne7 : nm "keccak256" ≠ nm "set_account_balance" := by decide
+    have kne8 : nm "keccak256" ≠ nm "create_ether" := by decide
+    simpa [tbl, hB, kne1, kne2, kne3, kne4, kne5, kne6, kne7, kne8] using
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast (σ := σ)))
+  by_cases h7 : f = nm "compute_contract_address"
+  · subst f
+    have cne1 : nm "compute_contract_address" ≠ nm "encode_receipt" := by decide
+    have cne2 : nm "compute_contract_address" ≠ nm "recover_sender_with_chain_id" := by decide
+    have cne3 : nm "compute_contract_address" ≠ nm "encode_transaction" := by decide
+    have cne4 : nm "compute_contract_address" ≠ nm "check_transaction" := by decide
+    have cne5 : nm "compute_contract_address" ≠ nm "calculate_blob_gas_price" := by decide
+    have cne6 : nm "compute_contract_address" ≠ nm "increment_nonce" := by decide
+    have cne7 : nm "compute_contract_address" ≠ nm "set_account_balance" := by decide
+    have cne8 : nm "compute_contract_address" ≠ nm "create_ether" := by decide
+    have cne9 : nm "compute_contract_address" ≠ nm "keccak256" := by decide
+    simpa [tbl, hB, cne1, cne2, cne3, cne4, cne5, cne6, cne7, cne8, cne9] using
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Tight.CreateFast.cca_cost_fast (σ := σ)))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, h7, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost hh)
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, h7, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
 
@@ -175,7 +188,7 @@ theorem calleeCost_tbl {f : MlS}
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (InitECandidate.Solver.TxAl.Fast.recover_cost (σ := σ))
+      (InitECandidate.Solver.TxAl.recover_cost (σ := σ))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
@@ -197,25 +210,38 @@ theorem calleeCost_tbl {f : MlS}
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4] using
       (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ))
-  by_cases h6 : f = nm "get_account"
+  by_cases h6 : f = nm "keccak256"
   · subst f
-    have gne1 : nm "get_account" ≠ nm "encode_receipt" := by decide
-    have gne2 : nm "get_account" ≠ nm "recover_sender_with_chain_id" := by decide
-    have gne3 : nm "get_account" ≠ nm "encode_transaction" := by decide
-    have gne4 : nm "get_account" ≠ nm "check_transaction" := by decide
-    have gne5 : nm "get_account" ≠ nm "calculate_blob_gas_price" := by decide
-    have gne6 : nm "get_account" ≠ nm "increment_nonce" := by decide
-    have gne7 : nm "get_account" ≠ nm "set_account_balance" := by decide
-    have gne8 : nm "get_account" ≠ nm "create_ether" := by decide
-    simpa [tbl, hB, gne1, gne2, gne3, gne4, gne5, gne6, gne7, gne8] using
-      (InitECandidate.Solver.Band3.GetAcctFast.get_account_cost (σ := σ))
+    have kne1 : nm "keccak256" ≠ nm "encode_receipt" := by decide
+    have kne2 : nm "keccak256" ≠ nm "recover_sender_with_chain_id" := by decide
+    have kne3 : nm "keccak256" ≠ nm "encode_transaction" := by decide
+    have kne4 : nm "keccak256" ≠ nm "check_transaction" := by decide
+    have kne5 : nm "keccak256" ≠ nm "calculate_blob_gas_price" := by decide
+    have kne6 : nm "keccak256" ≠ nm "increment_nonce" := by decide
+    have kne7 : nm "keccak256" ≠ nm "set_account_balance" := by decide
+    have kne8 : nm "keccak256" ≠ nm "create_ether" := by decide
+    simpa [tbl, hB, kne1, kne2, kne3, kne4, kne5, kne6, kne7, kne8] using
+      (InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast (σ := σ))
+  by_cases h7 : f = nm "compute_contract_address"
+  · subst f
+    have cne1 : nm "compute_contract_address" ≠ nm "encode_receipt" := by decide
+    have cne2 : nm "compute_contract_address" ≠ nm "recover_sender_with_chain_id" := by decide
+    have cne3 : nm "compute_contract_address" ≠ nm "encode_transaction" := by decide
+    have cne4 : nm "compute_contract_address" ≠ nm "check_transaction" := by decide
+    have cne5 : nm "compute_contract_address" ≠ nm "calculate_blob_gas_price" := by decide
+    have cne6 : nm "compute_contract_address" ≠ nm "increment_nonce" := by decide
+    have cne7 : nm "compute_contract_address" ≠ nm "set_account_balance" := by decide
+    have cne8 : nm "compute_contract_address" ≠ nm "create_ether" := by decide
+    have cne9 : nm "compute_contract_address" ≠ nm "keccak256" := by decide
+    simpa [tbl, hB, cne1, cne2, cne3, cne4, cne5, cne6, cne7, cne8, cne9] using
+      (InitECandidate.Solver.Tight.CreateFast.cca_cost_fast (σ := σ))
   cases hh : InitECandidate.Solver.Walk.hFind23 f with
   | some B' =>
-    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B' := by simp [tbl, hB, h, h2, h3, h4, h5, h6, h7, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact InitECandidate.Solver.Walk.hFind23_cost hh
   | none =>
-    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, hneIN, hneSAB, hneCE, hh]
+    have : tbl f = B := by simp [tbl, hB, h, h2, h3, h4, h5, h6, h7, hneIN, hneSAB, hneCE, hh]
     rw [this]
     exact Wire.calleeCost_guest (Wire.tbLe_of_eq hB)
 

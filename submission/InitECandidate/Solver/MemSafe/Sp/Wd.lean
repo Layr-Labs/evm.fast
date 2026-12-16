@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Sp.Mid
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Wg.Wd1
 import InitECandidate.Solver.Improvements.BoundedInitializedLoop
 
@@ -27,9 +28,9 @@ variable {σ : Type}
 
 /-- The withdrawal loop: at most `5719505` iterations (the withdrawal array, `44` bytes per entry, lies in
 one object of the typed heap, of at most `heapEnd - heapBase = 251658240` bytes). -/
-def bLoopPh : Nat := 5719505 * (350488137400481480750 + 1)
+def bLoopPh : Nat := 5719505 * (191126045165 + 1)
 
-theorem costFin_phWdBody : costFin phWdBody = some 350488137400481480750 := by decide_cbv
+theorem costFin_phWdBody : Walk.costFinH23 phWdBody = some 191126045165 := by decide_cbv
 
 /-- The withdrawal count of a payload object is at most `251658240 / 44`. -/
 theorem pl_nwd_le {Γ : Gam} {s : State σ} (hG : G Types.guestC (Hooks.guestHooksR (σ := σ)) Γ s) {o : Obj}
@@ -241,7 +242,7 @@ theorem ch_wd2 {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) (hgw : a.sg.gw = [])
     rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp
   refine ch_seq ⟨hoareG_pre (ph_wdLoop ha haC hCb haH hfp hsp hgr hWd hN rfl) fun s _ h => ⟨BitVec.ofNat 64 0, h⟩,
     Inv.CostP.pre (BoundedInitializedLoop.costP_while_local_cap (I := fun _ => True) (i := nm "i") (cap := nm "nwd")
-      (C := 5719505) (fun _ _ => trivial) (Inv.costP_of_cost (cost_guest_costA costFin_phWdBody))
+      (C := 5719505) (fun _ _ => trivial) (Inv.costP_of_cost (Walk.cost_guest_costAH23 costFin_phWdBody))
       (fun _ _ _ _ _ => trivial) (noContB_sound _ (by decide_cbv)) (stepsB_sound (nm "i") true _ (by decide_cbv))
       (keepsB_sound (nm "nwd") _ (by decide_cbv))) ?_⟩ ?_
   · intro s _ h

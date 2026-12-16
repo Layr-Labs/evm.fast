@@ -23,14 +23,15 @@ open InitECandidate.Solver.MemSafe
 variable {σ : Type}
 
 def cVh : Nat := InitECandidate.Solver.Vh.vhPrice
-def cHh : Nat := 4132070674984840725659
+def cHh : Nat := InitECandidate.Solver.Divm.Vhd.hhPrice
 def cVhd : Nat := InitECandidate.Solver.Divm.Vhd.vhdPrice
 def cCgl : Nat := 18446744073709551620
 def cNdb : Nat := InitECandidate.Solver.MemSafe.Ini.ndbPrice
-def cIvvh : Nat := 2587877243132908572758653863
+def cIvvh : Nat := 2524168085673471256453594023
 
 theorem cc_vh : CalleeCost σ guestCtx (nm "validate_headers") cVh := InitECandidate.Solver.Vh.vh_cost
-theorem cc_hh : CalleeCost σ guestCtx (nm "header_hash") cHh := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+theorem cc_hh : CalleeCost σ guestCtx (nm "header_hash") cHh :=
+  InitECandidate.Solver.Divm.Vhd.header_hash_cost
 theorem cc_vhd : CalleeCost σ guestCtx (nm "validate_header") cVhd :=
   InitECandidate.Solver.Divm.Vhd.validate_header_cost
 theorem cc_cgl : CalleeCost σ guestCtx (nm "check_gas_limit") cCgl := Wire.calleeCost_guest (by rfl)

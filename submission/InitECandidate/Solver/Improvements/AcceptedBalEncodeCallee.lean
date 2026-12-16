@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Bnm.RlpSmall
 import InitECandidate.Solver.Improvements.BoundedCopySortCost
 import InitECandidate.Solver.SortAddr.Final
 import InitECandidate.Solver.Improvements.AcceptedBalEncodeIdentity
@@ -37,7 +38,7 @@ theorem accepted_callees {σ : Type} : CalleeCosts σ guestCtx where
   rlp_encode_word := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   rlp_list_header_len := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   memcpy := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
-  rlp_encode_list_header := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
+  rlp_encode_list_header := InitECandidate.Solver.Bnm.RlpSmall.rlp_encode_list_header_cost
   rlp_encode_bytes := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)
   sorted_keys32 := InitECandidate.Solver.SortAddr.keys_cost2
   htab_keys := calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)

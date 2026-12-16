@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Band3.GetAcctFast
 import InitECandidate.Solver.MemSafe.Puc.Final
 import InitECandidate.Solver.MemSafe.PtC.K3
@@ -26,7 +27,7 @@ open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 30000002`. -/
-def bPmcP : Nat := 3762142349109209315384881
+def bPmcP : Nat := 3727095641611634133090234
 
 /-- Walk-table overrides of table entries. -/
 def ovP : List (MlS × Nat) := [(nm "ext_code_of", InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf)]
@@ -36,7 +37,9 @@ def tblP (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
   | some B => match ovP.lookup f with
     | some C => C
-    | none => B
+    | none => match InitECandidate.Solver.Walk.hFind23 f with
+      | some B' => B'
+      | none => B
   | none => if f = nm "process_message_call" then bPmcP else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- The structural bound of a program of the spine. -/
@@ -51,19 +54,29 @@ def cbdP : ProgHOL 64 → Nat
 
 /-! ## Leaves -/
 
-theorem cost_cbd {c : ProgHOL 64} (h : Wg.costFin c = some (cbdP c)) : Cost σ guestCtx c (cbdP c) :=
-  Wg.cost_guest_costA h
+/-- A leaf priced by the accepted analyzer or by the analyzer over the improved table. -/
+def CostLeaf (c : ProgHOL 64) : Prop :=
+  Wg.costFin c = some (cbdP c) ∨ InitECandidate.Solver.Walk.costFinH23 c = some (cbdP c)
+
+theorem cost_cbd {c : ProgHOL 64} (h : CostLeaf c) : Cost σ guestCtx c (cbdP c) := by
+  rcases h with h | h
+  · exact Wg.cost_guest_costA h
+  · exact InitECandidate.Solver.Walk.cost_guest_costAH23 h
 
 theorem cw_hnN {P P1 : State σ → Prop} {c : ProgHOL 64} (hn : HN P c P1)
-    (hc : Wg.costFin c = some (cbdP c) := by decide_cbv) : CW' P c (cbdP c) (fun r t => r = none ∧ P1 t) :=
+    (hc : CostLeaf c := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
+    CW' P c (cbdP c) (fun r t => r = none ∧ P1 t) :=
   ⟨Inv.costP_of_cost (cost_cbd hc), hn⟩
 
 theorem cw_leafN {P : State σ → Prop} {c : ProgHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
-    (hh : Hoare σ guestCtx P c Q) (hc : Wg.costFin c = some (cbdP c) := by decide_cbv) : CW' P c (cbdP c) Q :=
+    (hh : Hoare σ guestCtx P c Q)
+    (hc : CostLeaf c := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
+    CW' P c (cbdP c) Q :=
   ⟨Inv.costP_of_cost (cost_cbd hc), hh⟩
 
 theorem cw_seqN {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {a b : ProgHOL 64}
-    (ha : HN P a P1) (hb : CW' P1 b (cbdP b) Q) (hc : Wg.costFin a = some (cbdP a) := by decide_cbv) :
+    (ha : HN P a P1) (hb : CW' P1 b (cbdP b) Q)
+    (hc : CostLeaf a := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
     CW' P (.seq a b) (cbdP (.seq a b)) Q :=
   Eb.cw_seq (cw_hnN ha hc) hb
 
@@ -90,9 +103,15 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     obtain ⟨rfl, rfl⟩ := hf'
     exact Inv.calleeCostP_of_calleeCost InitECandidate.Solver.Band3.GetAcctFast.ext_code_of_cost
   | none =>
-  have : tblP f = B := by simp [tblP, hB, ho]
-  rw [this]
-  exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
+    cases hh : InitECandidate.Solver.Walk.hFind23 f with
+    | some B' =>
+      have : tblP f = B' := by simp [tblP, hB, ho, hh]
+      rw [this]
+      exact Inv.calleeCostP_of_calleeCost (InitECandidate.Solver.Walk.hFind23_cost hh)
+    | none =>
+      have : tblP f = B := by simp [tblP, hB, ho, hh]
+      rw [this]
+      exact Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (Wire.tbLe_of_eq hB))
 
 
 /-! ## Binders of the walk `PA` -/

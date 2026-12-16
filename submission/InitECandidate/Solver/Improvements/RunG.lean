@@ -5,7 +5,7 @@ import InitECandidate.Solver.Pair.GasPp
 # `run_precompile` with the pairing check priced under a gas bound
 
 Every handler except `pre_alt_bn128_pairing_check` keeps its unconditional price from
-`BlsCompactRun.small` (now at most `handlerBoundG = 43224000000000000`, the `pre_modexp` price);
+`BlsCompactRun.small` (now at most `handlerBoundG = 39006776980007605`, the `pre_modexp` price);
 the pairing check is priced by `GasPp.pp_costG M` when the running message has
 `MSG_DATA_N < 2^32` (`GasPp.PG`, a fact about the memory and the globals, so it holds at each
 handler's entry).
@@ -24,7 +24,7 @@ open InitECandidate.Solver.Band
 open AcceptedCostOverrideRules
 
 /-- The largest price of the handlers other than the pairing check. -/
-def handlerBoundG : Nat := 43224000000000000
+def handlerBoundG : Nat := 39006776980007605
 
 def belowG (f : MlS) : Bool :=
   f == nm "pre_alt_bn128_pairing_check" ||

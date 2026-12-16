@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band7.Ms8
+import InitECandidate.Solver.Bnm.RlpPutFast
 import InitECandidate.Solver.InsW.Ms8W
 import InitECandidate.Solver.Band7.Root
 import InitECandidate.Solver.Band7.Loop
@@ -94,11 +95,12 @@ theorem argsOK_any5 {C : Cfg} {Γ : Gam} {p : Ptrs} {a b c d e : ValueHOL 64} :
 def NonEmpty (m0 : Mem) (A N : BitVec 64) : Prop :=
   ∀ j : BitVec 64, j.toNat < N.toNat → rd m0 (A + j * 16#64) ≠ 0 ∧ rd m0 (A + (j * 16#64 + 8#64)) ≠ 0
 
-def bRlpW : Nat := 36893488147419103236
+def bRlpW : Nat := 20
 def bSet : Nat := 1 + InitECandidate.Solver.InsW.msPriceW + 0
 def bBody : Nat := 1 + bRlpW + (bSet + 0)
 
-theorem cc_rlp : CalleeCost σ guestCtx (nm "rlp_encode_word") bRlpW := Wire.calleeCost_guest (by rfl)
+theorem cc_rlp : CalleeCost σ guestCtx (nm "rlp_encode_word") bRlpW :=
+  InitECandidate.Solver.Bnm.RlpPutFast.rlp_encode_word_cost
 
 /-- `mpt_set(m, mpt_key_scratch, klen, SLICE(i))`, then `i = i + 1`. -/
 theorem c_set {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) (hCb : a.Cb = Types.guestC)

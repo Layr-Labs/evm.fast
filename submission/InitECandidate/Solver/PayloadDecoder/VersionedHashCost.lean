@@ -25,7 +25,7 @@ private theorem outerSound {σ : Type} : StateSound σ guestCtx outerTable :=
     (CompactCostReplay.accepted (f := nm "tx_is_blob") (B := 0) (by decide_cbv))
 
 /-- `costAX` (the versioned-hash loop bounded by its strided loads) over that table; was `1.4 × 10^39`. -/
-def outerPrice : Nat := 2542310416258518912374723085767
+def outerPrice : Nat := 2535301201317917335036599581632
 
 theorem outerCost {σ : Type} : Cost σ guestCtx ivOuter outerPrice :=
   InitECandidate.Solver.AddrX.cost_of_costAX outerSound (by decide_cbv)

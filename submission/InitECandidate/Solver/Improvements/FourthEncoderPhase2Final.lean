@@ -13,7 +13,7 @@ open InitECandidate.Solver.MemSafe.BalEnc
 variable {σ : Type}
 
 def phase2BoundTight : Nat :=
-  4024589461193117144046452891
+  3567105778383163153759420571
 open InitECandidate.Solver.MemSafe.BalCost FourthEncoderPhase2Prices
 
 /-- Shared arithmetic for the sort, size loop, allocator, encoding loop, and tail. -/

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Init.Main8
+import InitECandidate.Solver.Copy.Zero
 
 /-!
 # Init: `main`'s walk, part 9 (the whole body after the inits, with cost)
@@ -28,12 +29,12 @@ def dropSeq : Nat → ProgHOL 64 → ProgHOL 64
 /-- The part of `main` after the 14 init calls. -/
 def mainRest : ProgHOL 64 := dropSeq 14 mainBody
 
-def bTail : Nat := 1 + tbN "serialize_result" + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))
+def bTail : Nat := 1 + 9663676433 + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))
 def bVerify (Bv : Nat) : Nat := 1 + Bv + bTail
 def bHtrV (Bv : Nat) : Nat := (1 + InitECandidate.Solver.CallLd.NprFast.nprPriceFast + 0) + bVerify Bv
 def bRoot (Bv : Nat) : Nat := 1 + tbN "alloc" + bHtrV Bv
-def bDec (Bv : Nat) : Nat := (1 + tbN "decode_host_input" + bTail) + bRoot Bv
-def bMz (Bv : Nat) : Nat := (1 + tbN "memzero" + 0) + bDec Bv
+def bDec (Bv : Nat) : Nat := (1 + 866996971498708664536 + bTail) + bRoot Bv
+def bMz (Bv : Nat) : Nat := (1 + 16388 + 0) + bDec Bv
 def bRest (Bv : Nat) : Nat := 1 + tbN "alloc" + (1 + tbN "alloc" + bMz Bv)
 
 abbrev lvv (x : String) : ExpHOL 64 := .var .local (nm x)
@@ -68,13 +69,22 @@ theorem mainRest_eq : mainRest = mainRestE := by
   conv => rhs; cbv
   rfl
 
+private theorem memzero32_cost (dst : ExpHOL 64) :
+    Cost σ guestCtx (callD (nm "memzero") [dst, cw 32]) (1 + Copy.smallCopy + 0) := by
+  apply Inv.cost_of_costP_true
+  refine Inv.costP_callD (Copy.memzero_small (σ := σ) guestCtx_code) ?_
+  intro s _ _ vs hvs _
+  obtain ⟨_, v2, rfl, -, h2⟩ := Inv.evs_two_inv hvs
+  rw [ev_cw] at h2; cases h2
+  exact ⟨BitVec.ofNat 64 32, rfl, by decide⟩
+
 theorem cost_rest {Bv : Nat}
     (hV : CondCost σ guestCtx guestC (HR σ) (nm "verify_stateless_new_payload") Band.sgSi VerPre Bv) :
     Inv.CostP σ guestCtx WIp mainRest (bRest Bv) := by
   rw [mainRest_eq]
   refine cost_alloc_wi (hav := by rfl) ?_
   refine cost_alloc_wi (hav := by rfl) ?_
-  refine Inv.costP_seq (R := WIp) (Inv.costP_of_cost (cost_tb "memzero" tb_mz)) hoare_mz ?_
+  refine Inv.costP_seq (R := WIp) (Inv.costP_of_cost (memzero32_cost (lvv "z32"))) hoare_mz ?_
   refine cost_decs ?_
   refine cost_decode_step ?_
   refine cost_root_step ?_

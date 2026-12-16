@@ -70,8 +70,15 @@ def P6Ev (msg child : BitVec 64) (s : State σ) : Prop :=
   s.locals.lookup (nm "msg") = some (.val (.word msg)) ∧
   s.locals.lookup (nm "child") = some (.val (.word child))
 
-/-- `pcmK6` bound using `Wire.finCosts_guestR.cf` instead of all-states `bCF`. -/
-def bK6Fast : Nat := 1 + Wire.finBsGuest.cf + CompactEntryCosts.bHdl + 1 + CompactEntryCosts.bSR
+/-- `state_restore` under the `G ∧ JrNZ` facts carried by `P6` and `P6Ev`. -/
+def bSRFast : Nat := Frames.srBG
+
+def bHdlFast : Nat := bSRFast + 3
+
+def bThnFast : Nat := 1 + Wire.finBsGuest.cf + bHdlFast
+
+/-- `pcmK6` bound using `Wire.finCosts_guestR.cf` and the conditional `state_restore` price. -/
+def bK6Fast : Nat := 1 + Wire.finBsGuest.cf + bHdlFast + 1 + bSRFast
 
 /-- `process_create_message`'s bound. -/
 def pcmB (M Bop : Nat) : Nat :=
@@ -108,15 +115,55 @@ theorem j3T_call {f : MlS}
   exact ⟨⟨Γ', p', (G_locFree hH st s.locals st.clock).mpr hG', (ptrsOf_congr rfl).trans hp',
     hfo', htg', bufOK_runT hGe hrun hb⟩, hl1, hl2⟩
 
+/-- `state_restore(snapshot)` under the journal invariant. -/
+theorem sr_snapshot_costP :
+    Inv.CostP σ guestCtx (fun s => ∃ Γ, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ JrNZ s)
+      (callD (nm "state_restore") [lv (nm "snapshot")]) (1 + bSRFast + 0) := by
+  refine Inv.costP_callD (Wire.finCosts_guestR (σ := σ)).sr fun s _ ⟨Γ, hG, hJ⟩ vs hvs callee => ?_
+  obtain ⟨v, vs', rfl, -, hvs'⟩ := evs_cons_inv hvs
+  rw [evs_nil] at hvs'; cases hvs'
+  have hG0 := hG
+  obtain ⟨p, hp, -⟩ := hG0
+  exact ⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hG, (ptrsOf_congr rfl).trans hp,
+    argsOK_any (sgA_any 1 [Hooks.gJn]) (by simp [sgA]), jrNZ_congr rfl hJ⟩
+
+/-- The `create_finish` exception handler under the journal invariant. -/
+theorem cost_pcmHandler :
+    Inv.CostP σ guestCtx (fun s => ∃ Γ, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ JrNZ s)
+      pcmHandler bHdlFast := by
+  unfold pcmHandler
+  refine Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) sr_snapshot_costP
+    (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (CompactEntryCosts.cost_callD' CompactEntryCosts.cc_refill _)
+      (cost_seq (CompactEntryCosts.cost_callD' CompactEntryCosts.cc_halt _)
+        (cost_seq (cost_store _ _) (cost_store _ _)))))) ?_
+  unfold bHdlFast
+  omega
+
+/-- Every tracked result of the then-branch is a return, never normal completion. -/
+theorem pcmThen_nn {P : State σ → Prop} :
+    Hoare σ guestCtx P pcmThen (fun r _ => r ≠ none) := by
+  have ht : ∀ (P : State σ → Prop) (p : ProgHOL 64),
+      Hoare σ guestCtx P p (fun _ _ => True) := fun _ _ _ _ _ _ => trivial
+  unfold pcmThen
+  refine hoare_dec fun _ _ _ _ _ _ => ?_
+  refine hoare_seq (R := fun _ _ => True) (ht _ _)
+    (fun _ _ _ hr _ _ => hr) ?_
+  refine hoare_dec fun _ _ _ _ _ _ => ?_
+  refine hoare_seq (R := fun _ _ => True) (ht _ _)
+    (fun _ _ _ hr _ _ => hr) ?_
+  refine hoare_seq (R := fun _ _ => True) (ht _ _)
+    (fun _ _ _ hr _ _ => hr) ?_
+  exact hoare_return fun _ _ _ _ _ => by simp
+
 theorem cost_pcmThen {child : BitVec 64} :
-    Inv.CostP σ guestCtx (P6 msg child) pcmThen
-      (1 + Wire.finBsGuest.cf + CompactEntryCosts.bHdl) := by
+    Inv.CostP σ guestCtx (P6 msg child) pcmThen bThnFast := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   unfold pcmThen
   refine Inv.costP_dec fun s hs hP v hv hsh => ?_
   obtain ⟨⟨Γ, p, hG, hp, ⟨o, ho, hob, hot⟩, hJ, htg⟩, hlm, hlc⟩ := hP
-  refine Inv.CostP.mono (Inv.costP_seq (R := P6Ev msg child) (Bb := 1 + Wire.finBsGuest.cf + CompactEntryCosts.bHdl)
-    (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_) (by omega)
+  refine Inv.CostP.mono (Inv.costP_seq (R := P6Ev msg child) (Bb := bThnFast)
+    (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_) (by unfold bThnFast; omega)
   · refine hoare_of_hoareG (hoareG_assignK fun t _ ht v' hv' _ => ?_)
     subst ht
     have hlc1 : (setVarHOLFinite (nm "parent") v s).locals.lookup (nm "child") =
@@ -151,45 +198,86 @@ theorem cost_pcmThen {child : BitVec 64} :
       (jrNZ_congr rfl hJ)
     exact ⟨⟨Γ, p, hGu, hp1, ⟨o, ho, hot, by rw [hob]; exact hge⟩, hJu, htg⟩, hlm1, hlc1⟩
   · refine Inv.costP_dec fun s2 hs2 hP2 v2 hv2 hsh2 => ?_
-    refine Inv.CostP.mono (Inv.costP_seq (R := fun _ => True)
-      (Inv.costP_call (Wire.finCosts_guestR (σ := σ)).cf ?_ fun r hid hv hp h => by
-        simp only [Option.some.injEq, Prod.mk.injEq] at h
-        obtain ⟨-, -, -, rfl⟩ := h
-        exact CompactEntryCosts.cost_hdl)
+    have hcall : Inv.CostP σ guestCtx
+        (fun t => t = setVarHOLFinite (nm "err") v2 s2)
+        (.call (some (none, some (nm "EvmErr", nm "err", pcmHandler))) (nm "create_finish")
+          [lv (nm "msg"), lv (nm "child")]) (1 + Wire.finBsGuest.cf + bHdlFast) := by
+      refine Frames.costP_call_handlerP (Wire.finCosts_guestR (σ := σ)).cf
+        (sumSpecO_rel Frames.cf_guestR) ?_ ?_ cost_pcmHandler
+      · intro t _ ht vs hvs callee
+        subst ht
+        obtain ⟨⟨Γ2, p2, hG2, hp2, ⟨o2, ho2⟩, hJ2, htg2⟩, hlm2, hlc2⟩ := hP2
+        have hlm3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "msg") =
+            some (.val (.word msg)) := (lk_set_ne _ _ (by decide)).trans hlm2
+        have hlc3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "child") =
+            some (.val (.word child)) := (lk_set_ne _ _ (by decide)).trans hlc2
+        rw [evs_cons (ev_lv_eq hlm3) (evs_cons (ev_lv_eq hlc3) evs_nil)] at hvs
+        cases hvs
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ2
+            (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) :=
+          (G_locFree hH s2 _ _).mpr hG2
+        have hpe : ptrsOf (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) = some p2 :=
+          (ptrsOf_congr rfl).trans hp2
+        refine ⟨Γ2, p2, hGe, hpe, argsOK_any (by simp [sgA]) rfl, ⟨o2, ho2⟩, jrNZ_congr rfl hJ2, ?_⟩
+        intro m hm p' hp'
+        simp only [List.head?_cons, Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hm
+        subst hm
+        have hpp' : p' = p2 := Option.some.inj (hp'.symm.trans hpe)
+        subst hpp'
+        exact Ptx.cfOK_of_tgtB (Ptx.ordered_of_G hGe hpe) (Ptx.layout_of_G hGe hpe) htg2
+      · intro t _ ht vs hvs callee v st hR
+        subst ht
+        obtain ⟨⟨Γ2, p2, hG2, hp2, ⟨o2, ho2⟩, hJ2, htg2⟩, hlm2, hlc2⟩ := hP2
+        have hlm3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "msg") =
+            some (.val (.word msg)) := (lk_set_ne _ _ (by decide)).trans hlm2
+        have hlc3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "child") =
+            some (.val (.word child)) := (lk_set_ne _ _ (by decide)).trans hlc2
+        rw [evs_cons (ev_lv_eq hlm3) (evs_cons (ev_lv_eq hlc3) evs_nil)] at hvs
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ2
+            (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) :=
+          (G_locFree hH s2 _ _).mpr hG2
+        have hpe : ptrsOf (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) = some p2 :=
+          (ptrsOf_congr rfl).trans hp2
+        have hcf : ∀ m, ([.val (.word msg), .val (.word child)] : List (ValueHOL 64)).head? = some (.val (.word m)) →
+            ∀ q, ptrsOf (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) = some q →
+              CfOK guestC Γ2 (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee).memory q m := by
+          intro m hm p' hp'
+          simp only [List.head?_cons, Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hm
+          subst hm
+          have hpp' : p' = p2 := Option.some.inj (hp'.symm.trans hpe)
+          subst hpp'
+          exact Ptx.cfOK_of_tgtB (Ptx.ordered_of_G hGe hpe) (Ptx.layout_of_G hGe hpe) htg2
+        cases hvs
+        obtain ⟨Γ', p1, p2', hc, -, -⟩ := hR (by simp [Good]) (not_abortive_evm v) Γ2 hGe
+          ⟨p2, hpe, argsOK_any (by simp [sgA]) rfl⟩
+          ⟨⟨o2, ho2⟩, jrNZ_congr rfl hJ2, hcf⟩
+        exact ⟨Γ', (G_locFree hH st _ _).mpr (sumCore_G hc),
+            jrNZ_locals (jrNZ_sumCore (by decide) (by decide) hc
+              (jrNZ_congr rfl hJ2)) _⟩
+    exact Inv.CostP.mono (Inv.costP_seq (R := fun _ => True) hcall
       (fun _ _ _ _ _ => trivial)
-      (Inv.costP_of_cost (cost_seq (cost_assign _ _ _) (cost_return _)))) (by omega)
-    intro t _ ht vs hvs callee
-    subst ht
-    obtain ⟨⟨Γ2, p2, hG2, hp2, ⟨o2, ho2⟩, hJ2, htg2⟩, hlm2, hlc2⟩ := hP2
-    have hlm3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "msg") =
-        some (.val (.word msg)) := (lk_set_ne _ _ (by decide)).trans hlm2
-    have hlc3 : (setVarHOLFinite (nm "err") v2 s2).locals.lookup (nm "child") =
-        some (.val (.word child)) := (lk_set_ne _ _ (by decide)).trans hlc2
-    rw [evs_cons (ev_lv_eq hlm3) (evs_cons (ev_lv_eq hlc3) evs_nil)] at hvs
-    cases hvs
-    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ2
-        (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) :=
-      (G_locFree hH s2 _ _).mpr hG2
-    have hpe : ptrsOf (callEntryStateHOLFinite (setVarHOLFinite (nm "err") v2 s2) callee) = some p2 :=
-      (ptrsOf_congr rfl).trans hp2
-    refine ⟨Γ2, p2, hGe, hpe, argsOK_any (by simp [sgA]) rfl, ⟨o2, ho2⟩, jrNZ_congr rfl hJ2, ?_⟩
-    intro m hm p' hp'
-    simp only [List.head?_cons, Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hm
-    subst hm
-    have hpp' : p' = p2 := Option.some.inj (hp'.symm.trans hpe)
-    subst hpp'
-    exact Ptx.cfOK_of_tgtB (Ptx.ordered_of_G hGe hpe) (Ptx.layout_of_G hGe hpe) htg2
+      (Inv.costP_of_cost (cost_seq (cost_assign _ _ _) (cost_return _)))) (by unfold bThnFast; omega)
 
 theorem cost_pcmK6 {child : BitVec 64} :
     Inv.CostP σ guestCtx (P6 msg child) pcmK6 bK6Fast := by
+  have hnormal : Hoare σ guestCtx (P6 msg child)
+      (.ite (.cmp .equal (ldW (nm "child") 160) (cw 0)) pcmThen .skip)
+      (fun r t => r = none → ∃ Γ, G guestC (Hooks.guestHooksR (σ := σ)) Γ t ∧ JrNZ t) := by
+    refine hoare_ite (hoare_post (hoare_pre (pcmThen_nn (P := P6 msg child))
+      (fun _ _ h => h.1)) ?_) (hoare_skip ?_)
+    · intro r t _ _ h hr
+      exact absurd hr h
+    · intro s _ h hr
+      obtain ⟨⟨Γ, p, hG, hp, ho, hJ, htg⟩, hlm, hlc⟩ := h.1
+      exact ⟨Γ, hG, hJ⟩
   unfold pcmK6 pcmK7
-  refine Inv.CostP.mono (Inv.costP_seq (R := fun _ => True)
+  refine Inv.CostP.mono (Inv.costP_seq
+    (R := fun s => ∃ Γ, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ JrNZ s)
     (Inv.costP_ite ((cost_pcmThen msg (child := child)).pre fun s _ h => h.1)
-      (Inv.costP_of_cost cost_skip))
-    (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (cost_seq (CompactEntryCosts.cost_callD' CompactEntryCosts.cc_sr _)
-      (cost_return _)))) ?_
-  unfold bK6Fast
+      (Inv.costP_of_cost cost_skip)) hnormal
+    (Inv.costP_seq (R := fun _ => True) sr_snapshot_costP
+      (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _)))) ?_
+  unfold bK6Fast bThnFast
   omega
 
 theorem pcm_k5 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)

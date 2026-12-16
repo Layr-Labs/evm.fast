@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Init.Pinit
 import InitECandidate.Solver.MemSafe.Sp.Kit
 import InitECandidate.Solver.MemSafe.Ra.AttFinal
 import InitECandidate.Solver.MemSafe.Dhi.Main
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # Init: `main`'s cost walk, part 1 (table costs, the tail and the `verify` step)
@@ -49,8 +50,9 @@ theorem cost_tail {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a b : Exp
       (.decCall n sh (nm "serialize_result") args
         (.seq (.storeByte a b) (.seq (.call (some (none, none)) (nm "output_write") args2)
           (.seq (.extCall (nm "halt") c1 c2 c3 c4) (.return e)))))
-      (1 + tbN "serialize_result" + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))) := by
-  refine Band.costP_decCallT (calleeCost_tb "serialize_result" tb_ser) (fun s hs hp v st => ?_)
+      (1 + 9663676433 + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))) := by
+  refine Band.costP_decCallT (Walk.hFind23_cost (f := nm "serialize_result") (B := 9663676433) (by decide_cbv))
+    (fun s hs hp v st => ?_)
   refine Inv.costP_of_cost ?_
   exact cost_seq (cost_storeByte _ _) (cost_seq (cost_tb "output_write" tb_ow)
     (cost_seq (cost_extCall _ _ _ _ _) (cost_return _)))

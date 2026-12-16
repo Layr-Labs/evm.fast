@@ -66,13 +66,13 @@ private theorem acFin_cost : Cost σ guestCtx acFin 0 := by
   exact (cost_dec (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
     (cost_seq (cost_store _ _) (cost_assign _ _ _))))).mono (by omega)
 
-private theorem slotsPrice : Cost σ guestCtx acSlots 1716805149057 :=
+private theorem slotsPrice : Cost σ guestCtx acSlots 1459280126337 :=
   decoder_fixed_cost (lst := nm "slots") (buf := nm "keys") (i := nm "j") (v := nm "k")
     (cap := 15728640) (tail := acFin)
     (by decide) (by decide) (by decide) (by decide) (by decide)
     sliceReturns slicesPrice allocPrice acFin_cost
 
-private theorem accessBody : Cost σ guestCtx acLoop 4606378566765 := by
+private theorem accessBody : Cost σ guestCtx acLoop 4348853544045 := by
   have hitem : CalleeCost σ guestCtx (nm "rlp_item") 715414032566 :=
     (show InitECandidate.Solver.Rlp.TwFast16.bRiOrd = 715414032566 by decide) ▸
       InitECandidate.Solver.Rlp.TwFast16.ri_callee_ord
@@ -96,7 +96,7 @@ private theorem fromBody {f : MlS} {p : ProgHOL 64} {params shape B}
   exact hp
 
 theorem accessCost : CalleeCost σ guestCtx (nm "decode_access_list")
-    72452075530088265014 := by
+    68401556899208541494 := by
   apply fromBody code_decode_access_list
   exact decoder_cost (lst := nm "lst") (buf := nm "recs") (i := nm "i") (size := 24)
     (body := acLoop) (tail := acRet) (by decide) (by decide) sliceReturns slicesPrice allocPrice
@@ -134,7 +134,7 @@ theorem authorizationCost : CalleeCost σ guestCtx (nm "decode_authorizations")
     (stepsB_sound _ true _ (by decide)) authBody (cost_return _)
 
 theorem blobCost : CalleeCost σ guestCtx (nm "decode_blob_hashes")
-    1716805149057 := by
+    1459280126337 := by
   apply fromBody code_decode_blob_hashes
   exact decoder_fixed_cost (lst := nm "lst") (buf := nm "buf") (i := nm "i") (v := nm "h")
     (cap := 15728640) (tail := bhRet)

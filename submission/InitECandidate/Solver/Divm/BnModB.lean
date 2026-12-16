@@ -1,6 +1,8 @@
 import InitECandidate.Solver.Divm.BnBFast
+import InitECandidate.Solver.Divm.NfBase
 import InitECandidate.Solver.MemSafe.Bn2.Mod
 import InitECandidate.Solver.Walk.HFind
+import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.FourthConditionalCallCost
 import InitECandidate.Solver.Improvements.BoundedCountdown
 
@@ -24,24 +26,6 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe.Helpers
 
 variable {σ : Type}
-
-theorem ret_ne_none (s : PanSemStateFiniteExact 64 σ) (e : ExpHOL 64) :
-    (evaluateHOLFiniteState s (.return e)).1 ≠ none := by
-  rw [evaluateHOLFiniteState_eq_evaluate_def]
-  dsimp only
-  split
-  · simp
-  · split <;> simp
-
-theorem seq_none_right {s : PanSemStateFiniteExact 64 σ} {a k : ProgHOL 64}
-    (h : (evaluateHOLFiniteState s (.seq a k)).1 = none) :
-    (evaluateHOLFiniteState (evaluateHOLFiniteState s a).2 k).1 = none := by
-  revert h
-  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq a k)]
-  dsimp only
-  cases h1 : (evaluateHOLFiniteState s a).1 with
-  | none => intro h; exact h
-  | some r => intro h; simp [h1] at h
 
 /-- `bn_mod`'s precondition: word `u`, `m ≤ 512`. -/
 def PreBm (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
@@ -77,7 +61,7 @@ theorem dl_callee_512 : Inv.CalleeCostP σ guestCtx (nm "digits_len") PreDl512 5
   exact hM5
 
 abbrev dlP : Nat := 512
-abbrev cpP : Nat := 137438953508
+abbrev cpP : Nat := 9663676429
 abbrev bmPrice : Nat := 1 + dlP + (max ((1 + cpP + 0) + ((1 + cpP + 0) + 0)) 0 + ((1 + bnbExactFast + 0) + 0))
 
 theorem bm_costP : Inv.CostP σ guestCtx Ent InitECandidate.Solver.MemSafe.Bn2.modBody bmPrice := by
@@ -98,9 +82,9 @@ theorem bm_costP : Inv.CostP σ guestCtx Ent InitECandidate.Solver.MemSafe.Bn2.m
   refine Inv.costP_seq (R := Aft) ?_ ?_ ?_
   · refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
     · refine Inv.costP_of_cost (cost_seq (cost_call (Bh := 0)
-        (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+        (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
         (cost_seq (cost_call (Bh := 0)
-        (calleeCost_of_tbl (InitECandidate.Solver.Walk.tblH_sound (σ := σ)) (by decide_cbv)) (by intro _ _ _ _ h; cases h))
+        (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h))
         (cost_return _)))
   · intro t _ hmm _ hn
     revert hn

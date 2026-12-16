@@ -19,7 +19,7 @@ open InitECandidate.Solver.MemSafe.Hooks InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Trie
 variable {σ : Type}
 
-def capMax : Nat := 4127616
+def capMax : Nat := BuilderHeapCountFast.cap32
 
 def cb : ProgHOL 64 → Nat
   | .decCall _ _ f _ k => 1 + tb f + cb k

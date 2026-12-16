@@ -5,6 +5,7 @@ import InitECandidate.Solver.MemSafe.Alloc
 import InitECandidate.Solver.MemSafe.Aw.Write
 import InitECandidate.Solver.MemSafe.Struct.Eval
 import InitECandidate.Solver.Band.Rules
+import InitECandidate.Solver.Bnm.RlpSmall
 
 /-! Typed prefix of the actual account encoder. It retains the original
 callee costs and existing above-writer specifications; only the sorted-key
@@ -66,7 +67,7 @@ theorem body_identity : AcceptedBalEncodeCore.balBody = prefixBody := by rfl
 
 def keysB : Nat := 1 + InitECandidate.Solver.Bnm.sortedKeys32PriceFast + FourthBalEncodeContinuation.storageCost
 def markB : Nat := 1 + 0 + keysB
-def prefixB : Nat := 1 + AcceptedBalEncodeCore.cB + markB
+def prefixB : Nat := 1 + InitECandidate.Solver.Bnm.RlpSmall.rebFastPrice + markB
 
 theorem params_update {a : AwE σ} {s st : State σ} {x : MlS} {value : ValueHOL 64}
     (hp : Params a s)
@@ -162,7 +163,8 @@ theorem after_write_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
 theorem writer_stage_cost {a : AwE σ} (hK : AwOK a) (hc : PrefixFacts a)
     (hcost : AcceptedBalEncodeCore.CalleeCosts σ guestCtx) :
     Inv.CostP σ guestCtx (First a) writerStage prefixB := by
-  refine InitECandidate.Solver.Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcost.rlp_encode_bytes)
+  refine InitECandidate.Solver.Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True)
+    InitECandidate.Solver.Bnm.RlpSmall.rlp_encode_bytes_fast_cost)
     (by intros; trivial) (asp_writer hK
       (footRet_encode_bytesA InitECandidate.Solver.SourceCost.guestCtx_code alignedDom_guestCtx domBelow_guestCtx)) ?_
   intro s hs hp vs hvs callee value st hR hctx hshape

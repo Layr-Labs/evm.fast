@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Bnm.Reb
-import InitECandidate.Solver.Copy.Small
+import InitECandidate.Solver.Copy.Tiny
+import InitECandidate.Solver.Copy.Tail
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 
 /-!
@@ -534,11 +535,104 @@ theorem rlp_encode_bytes_small_cost :
     exact hcp.mono (by decide)
   exact hbody s hs hn hg
 
+abbrev rebTinyPrice : Nat := 41
+abbrev rebTiny4096Price : Nat := 676
+
+private theorem rlp_encode_bytes_tiny_aux {M : Nat} (hM : M ≤ 4096) :
+    Inv.CalleeCostP σ guestCtx (nm "rlp_encode_bytes") (Copy.Tiny.CopyPreM M)
+      (22 + Copy.Tiny.tinyCopy M) := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, C, rfl, -, -, -, -, -, hC⟩ :=
+    lookupCode_three code_reb (by decide) (by decide) (by decide) hl
+  intro s hs ⟨hloc, N, hN, hle⟩ hg
+  simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hN
+  subst hN
+  have hn : s.locals.lookup (nm "n") = some (.val (.word N)) := by rw [hloc]; exact hC
+  have hbody : Inv.CostP σ guestCtx (fun t => t.locals.lookup (nm "n") = some (.val (.word N)))
+      rebBody (22 + Copy.Tiny.tinyCopy M) := by
+    unfold rebBody
+    have hcp : Inv.CostP σ guestCtx (fun t => t.locals.lookup (nm "n") = some (.val (.word N)))
+        (ProgHOL.seq (ProgHOL.ite (ExpHOL.cmp .equal (ExpHOL.var .local (nm "n")) ((cw 1))) (ProgHOL.dec (nm "b") .one (ExpHOL.loadByte (ExpHOL.var .local (nm "src"))) (ProgHOL.ite (ExpHOL.cmp .lower (ExpHOL.var .local (nm "b")) ((cw 128))) (ProgHOL.seq (ProgHOL.storeByte (ExpHOL.var .local (nm "dst")) (ExpHOL.var .local (nm "b"))) (ProgHOL.return ((cw 1)))) (ProgHOL.skip))) (ProgHOL.skip)) (ProgHOL.decCall (nm "h") .one (nm "rlp_write_header") [ExpHOL.var .local (nm "dst"), (cw 128), ExpHOL.var .local (nm "n")] (ProgHOL.seq (ProgHOL.call (some (none, none)) (nm "memcpy") [ExpHOL.op .add [ExpHOL.var .local (nm "dst"), ExpHOL.var .local (nm "h")], ExpHOL.var .local (nm "src"), ExpHOL.var .local (nm "n")]) (ProgHOL.return (ExpHOL.op .add [ExpHOL.var .local (nm "h"), ExpHOL.var .local (nm "n")])))))
+        (max (max (0 + 0) 0) 0 + (1 + 20 + (1 + Copy.Tiny.tinyCopy M + 0))) := by
+      refine Inv.costP_seq (R := fun t => t.locals.lookup (nm "n") = some (.val (.word N)))
+        (Inv.costP_of_cost (cost_ite (cost_dec (cost_ite (cost_seq (cost_storeByte _ _) (cost_return _)) cost_skip)) cost_skip))
+        ?_ ?_
+      · intro t _ htn _ hr
+        have hk := keepsB_sound (σ := σ) (nm "n")
+          (.ite (.cmp .equal (.var .local (nm "n")) (cw 1))
+            (.dec (nm "b") .one (.loadByte (.var .local (nm "src")))
+              (.ite (.cmp .lower (.var .local (nm "b")) (cw 128))
+                (.seq (.storeByte (.var .local (nm "dst")) (.var .local (nm "b"))) (.return (cw 1)))
+                .skip))
+            .skip) (by decide) t (Or.inl hr)
+        exact hk.trans htn
+      · refine Spec.Mpt.costP_decCall rlp_write_header_cost (funSpec_true _) ?_
+        intro t _ htn _ _ _ v1 st1 _ _
+        refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))
+        refine Inv.costP_callD (Copy.Tiny.memcpy_tiny (M := M) hM guestCtx_code) ?_
+        intro u _ hu vs2 hvs2 _
+        subst hu
+        obtain ⟨a, r1, rfl, -, h2⟩ := evs_cons_inv hvs2
+        obtain ⟨b, r2, rfl, -, h3⟩ := evs_cons_inv h2
+        obtain ⟨c, r3, rfl, hc3, h4⟩ := evs_cons_inv h3
+        rw [evs_nil] at h4; cases h4
+        have hun : (setVarHOLFinite (nm "h") v1 { st1 with locals := t.locals }).locals.lookup (nm "n") =
+            some (.val (.word N)) := by
+          rw [lk_set_ne _ _ (by decide)]; exact htn
+        rw [show ev (setVarHOLFinite (nm "h") v1 { st1 with locals := t.locals }) (.var .local (nm "n")) =
+            some (.val (.word N)) from hun] at hc3
+        cases hc3
+        exact ⟨N, rfl, hle⟩
+    exact hcp.mono (by omega)
+  exact hbody s hs hn hg
+
+theorem rlp_encode_bytes_tiny_cost :
+    Inv.CalleeCostP σ guestCtx (nm "rlp_encode_bytes") (Copy.Tiny.CopyPreM 32) rebTinyPrice := by
+  simpa [rebTinyPrice, Copy.Tiny.tinyCopy] using
+    (rlp_encode_bytes_tiny_aux (σ := σ) (M := 32) (by decide))
+
+theorem rlp_encode_bytes_tiny4096_cost :
+    Inv.CalleeCostP σ guestCtx (nm "rlp_encode_bytes") Copy.CopyPre rebTiny4096Price := by
+  change Inv.CalleeCostP σ guestCtx (nm "rlp_encode_bytes") (Copy.Tiny.CopyPreM 4096) rebTiny4096Price
+  simpa [rebTiny4096Price, Copy.Tiny.tinyCopy] using
+    (rlp_encode_bytes_tiny_aux (σ := σ) (M := 4096) (by decide))
+
+
+/-- Unconditional `rlp_encode_bytes`: header plus the generic tight `memcpy` bound. -/
+abbrev rebFastPrice : Nat := 1 + 20 + (1 + CopyS.copyPriceT)
+
+theorem rebFastPrice_eq : rebFastPrice = 9663676451 := by decide
+
+theorem rlp_encode_bytes_fast_cost : CalleeCost σ guestCtx (nm "rlp_encode_bytes") rebFastPrice := by
+  intro vs actual callee rs hl
+  obtain ⟨ps, hc⟩ := lookupCode_some hl
+  rw [guestCtx_code, code_reb] at hc
+  have hact : actual = rebBody := (congrArg (fun e => e.2.1) (Option.some.inj hc)).symm
+  rw [hact]
+  apply Inv.cost_of_costP_true
+  unfold rebBody
+  have hcp : Inv.CostP σ guestCtx (fun _ => True)
+      (ProgHOL.seq (ProgHOL.ite (ExpHOL.cmp .equal (ExpHOL.var .local (nm "n")) ((cw 1))) (ProgHOL.dec (nm "b") .one (ExpHOL.loadByte (ExpHOL.var .local (nm "src"))) (ProgHOL.ite (ExpHOL.cmp .lower (ExpHOL.var .local (nm "b")) ((cw 128))) (ProgHOL.seq (ProgHOL.storeByte (ExpHOL.var .local (nm "dst")) (ExpHOL.var .local (nm "b"))) (ProgHOL.return ((cw 1)))) (ProgHOL.skip))) (ProgHOL.skip)) (ProgHOL.decCall (nm "h") .one (nm "rlp_write_header") [ExpHOL.var .local (nm "dst"), (cw 128), ExpHOL.var .local (nm "n")] (ProgHOL.seq (ProgHOL.call (some (none, none)) (nm "memcpy") [ExpHOL.op .add [ExpHOL.var .local (nm "dst"), ExpHOL.var .local (nm "h")], ExpHOL.var .local (nm "src"), ExpHOL.var .local (nm "n")]) (ProgHOL.return (ExpHOL.op .add [ExpHOL.var .local (nm "h"), ExpHOL.var .local (nm "n")])))))
+      (max (max (0 + 0) 0) 0 + (1 + 20 + (1 + CopyS.copyPriceT + 0))) := by
+    refine Inv.costP_seq (R := fun _ => True)
+      (Inv.costP_of_cost (cost_ite (cost_dec (cost_ite (cost_seq (cost_storeByte _ _) (cost_return _)) cost_skip)) cost_skip))
+      (fun _ _ _ _ _ => trivial) ?_
+    refine Spec.Mpt.costP_decCall rlp_write_header_cost (funSpec_true _) ?_
+    intro t _ _ _ _ _ v1 st1 _ _
+    refine Inv.costP_seq (R := fun _ => True)
+      (Inv.costP_of_cost (cost_call (Bh := 0) CopyS.memcpy_costT (by intro _ _ _ _ h; cases h)))
+      (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return _))
+  exact hcp.mono (by decide)
+
+#print axioms rlp_encode_bytes_fast_cost
 #print axioms rlp_be_len_cost
 #print axioms rlp_be_len_spec
 #print axioms rlp_put_be_small
 #print axioms rlp_write_header_cost
 #print axioms rlp_encode_list_header_cost
 #print axioms rlp_encode_bytes_small_cost
+#print axioms rlp_encode_bytes_tiny_cost
+#print axioms rlp_encode_bytes_tiny4096_cost
 
 end InitECandidate.Solver.Bnm.RlpSmall

@@ -36,7 +36,7 @@ def small : TblState :=
     (nm "pre_bls_g1_add", 5999312),
     (nm "pre_kzg_point_evaluation", 108631130091),
     (nm "pre_blake2f", 57982058700),
-    (nm "pre_modexp", 43224000000000000),
+    (nm "pre_modexp", 39006776980007605),
     (nm "pre_alt_bn128_pairing_check", 236372082595750103),
     (nm "pre_alt_bn128_mul", 309726972819),
     (nm "pre_alt_bn128_add", 274880923196),
@@ -55,7 +55,7 @@ theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
     (InitECandidate.Solver.Pair.pre_alt_bn128_add_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_add") 274880923196))
     (InitECandidate.Solver.Pair.pre_alt_bn128_mul_cost_fast : CalleeCost σ guestCtx (nm "pre_alt_bn128_mul") 309726972819))
     (InitECandidate.Solver.Pair.pp_cost4 : CalleeCost σ guestCtx (nm "pre_alt_bn128_pairing_check") 236372082595750103))
-    (InitECandidate.Solver.ModB.pre_cost : CalleeCost σ guestCtx (nm "pre_modexp") 43224000000000000))
+    (InitECandidate.Solver.ModB.pre_cost : CalleeCost σ guestCtx (nm "pre_modexp") 39006776980007605))
     (InitECandidate.Solver.Improvements.FastCryptoPre.pre_blake2f_cost_fast : CalleeCost σ guestCtx (nm "pre_blake2f") 57982058700))
     InitECandidate.Solver.KeyF.kzgPre)
     InitECandidate.Solver.KeyF.IsoMap.g1AddPre_fast)

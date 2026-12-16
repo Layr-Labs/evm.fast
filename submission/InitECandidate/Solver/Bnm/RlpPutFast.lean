@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Bnm.RlpSmall
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.MemSafe.Rec.PutU
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Divm.IncLoop
@@ -462,6 +463,41 @@ theorem rlp_put_u256_cost : CalleeCost σ guestCtx (nm "rlp_put_u256") bRlpPutU2
     refine Spec.Mpt.costP_decCall u256_to_be_min_cost u256_to_be_min_spec fun _ _ _ _ _ _ v _ hR _ => ?_
     obtain ⟨n, rfl, hn32⟩ := hR v rfl
     refine FourthConditionalCallCost.costP_decCall RlpSmall.rlp_encode_bytes_small_cost ?_
+      (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ _ => ?_
+    · rintro u _ rfl vs' hvs' _
+      obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+      obtain ⟨_, r2, rfl, -, h2⟩ := evs_cons_inv h1
+      obtain ⟨c, r3, rfl, hc3, h3⟩ := evs_cons_inv h2
+      rw [evs_nil] at h3; cases h3
+      rw [ev_lv, lk_set_self] at hc3; cases hc3
+      exact ⟨n, rfl, by omega⟩
+    · exact Inv.costP_of_cost (cost_seq (cost_call (Bh := 0) cHeapRel (by intro _ _ _ _ h; cases h))
+        (cost_return _))
+  exact hcp.mono (by decide)
+
+abbrev bRlpPutU256Tiny : Nat := 120
+
+theorem rlp_put_u256_tiny_cost : CalleeCost σ guestCtx (nm "rlp_put_u256") bRlpPutU256Tiny := by
+  intro vs actual callee rs hl
+  obtain ⟨ps, hc⟩ := lookupCode_some hl
+  rw [guestCtx_code, code_rlp_put_u256] at hc
+  have hact : actual = putUBody := (congrArg (fun e => e.2.1) (Option.some.inj hc)).symm
+  rw [hact]
+  apply Inv.cost_of_costP_true
+  unfold putUBody
+  have hcp : Inv.CostP σ guestCtx (fun _ => True)
+      (.decCall (nm "mark") .one (nm "heap_mark") []
+        (.decCall (nm "tmp") .one (nm "alloc") [cw 32]
+          (.decCall (nm "n") .one (nm "u256_to_be_min") [lv (nm "v"), lv (nm "tmp")]
+            (.decCall (nm "w") .one (nm "rlp_encode_bytes") [lv (nm "dst"), lv (nm "tmp"), lv (nm "n")]
+              (.seq (.call (some (none, none)) (nm "heap_release") [lv (nm "mark")])
+                (.return (lv (nm "w"))))))))
+      (1 + 0 + (1 + 2 + (1 + 72 + (1 + RlpSmall.rebTinyPrice + ((1 + 0 + 0) + 0))))) := by
+    refine Spec.Mpt.costP_decCall cHeapMark (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ => ?_
+    refine Spec.Mpt.costP_decCall cAlloc2 (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ => ?_
+    refine Spec.Mpt.costP_decCall u256_to_be_min_cost u256_to_be_min_spec fun _ _ _ _ _ _ v _ hR _ => ?_
+    obtain ⟨n, rfl, hn32⟩ := hR v rfl
+    refine FourthConditionalCallCost.costP_decCall RlpSmall.rlp_encode_bytes_tiny_cost ?_
       (funSpec_true _) fun _ _ _ _ _ _ _ _ _ _ _ => ?_
     · rintro u _ rfl vs' hvs' _
       obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'

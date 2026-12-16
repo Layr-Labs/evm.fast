@@ -95,15 +95,15 @@ theorem preMr_of_heap {a : Act σ} (haC : a.C = Types.guestC) (haH : a.H = Hooks
     hA, m, out, rfl, hf⟩
 
 /-- `mpt_from_witness`'s conditional precondition: the witness fact of `DwPre`. -/
-theorem cc_mfw : Inv.CalleeCostP σ guestCtx (nm "mpt_from_witness") Band2.MfwPre Band2.mfwB :=
-  Band2.mpt_from_witness_costP
+theorem cc_mfw : Inv.CalleeCostP σ guestCtx (nm "mpt_from_witness") Band2.MfwPre Band2.mfwBFast :=
+  Band2.mpt_from_witness_costP_fast
 
 theorem mfw_map (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) (h : MemSafe.Trie.MfwPre vs s Γ) :
     Band2.MfwPre vs s := by
   obtain ⟨DB, RH, S, rfl, h1⟩ := h
   exact ⟨_, _, _, rfl, h1.1⟩
 
-theorem tb_mfw : tb (nm "mpt_from_witness") = Band2.mfwB := by
+theorem tb_mfw : tb (nm "mpt_from_witness") = Band2.mfwBFast := by
   unfold tb; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 end InitECandidate.Solver.Band7

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Bnm.El3
+import InitECandidate.Solver.Bnm.RlpPutFast
 import InitECandidate.Solver.Bloom.Cost
 import InitECandidate.Solver.MemSafe.Rcpt.Main6
 import InitECandidate.Solver.MemSafe.Ini.Kec
@@ -155,7 +156,7 @@ theorem tbR_sound : TblSound σ guestCtx tbR :=
 
 abbrev rcptTail : Nat := 74149762441590670253896
 abbrev rcptPrice3 : Nat :=
-  1 + 18446744073709551617 + (1 + 2 + (0 + (0 + (34359738446 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) +
+  1 + 18446744073709551617 + (1 + 2 + (0 + (0 + (21 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) +
     rcptTail)))))))
 
 theorem lk_upd_ne {m : Lc} {x y : MlS} {v : ValueHOL 64} (h : x ≠ y) : (m.update (x, v)).lookup y = m.lookup y :=
@@ -219,7 +220,7 @@ def erMid : ProgHOL 64 :=
       (.seq (MemSafe.Aw.callW (nm "rlp_encode_word") [lv MemSafe.Aw.pN, lv MemSafe.Aw.cgN])
         (.seq (.assign .local MemSafe.Aw.pN (.op .add [lv MemSafe.Aw.pN, lv (nm "w")])) MemSafe.Aw.erBloom)))
 
-abbrev midPrice : Nat := 0 + (0 + (34359738446 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) + rcptTail)))))
+abbrev midPrice : Nat := 0 + (0 + (21 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) + rcptTail)))))
 
 theorem mid_costP {s t5 : St σ} {Lg CG ks kp : BitVec 64} {p0 : Ptrs} (hR : REnv s Lg ks kp p0)
     {P : BitVec 64} {B : Nat} (hMI : MI s p0 t5)
@@ -260,7 +261,7 @@ theorem mid_costP {s t5 : St σ} {Lg CG ks kp : BitVec 64} {p0 : Ptrs} (hR : REn
   refine Inv.costP_seq (R := fun t => MI s p0 t ∧ ∃ v, t.locals =
       ((t5.locals.update (nm "w", .val (.word (BitVec.ofNat 64 1)))).update
         (MemSafe.Aw.pN, .val (.word (P + BitVec.ofNat 64 1)))).update (nm "w", v))
-    (Inv.costP_of_cost (CallLd.costG_sound tbR_sound (B := 34359738446) (by decide_cbv))) ?_ ?_
+    (Inv.costP_of_cost (cost_call (Bh := 0) InitECandidate.Solver.Bnm.RlpPutFast.rlp_encode_word_cost (by intro _ _ _ _ h; cases h))) ?_ ?_
   · refine hoare_callA (MemSafe.Helpers.footRet_rlp_encode_word guestCtx_code MemSafe.Helpers.alignedDom_guestCtx)
       fun t _ ⟨hMI', hl'⟩ vs hvs c v st hR' _ _ => ?_
     intro _

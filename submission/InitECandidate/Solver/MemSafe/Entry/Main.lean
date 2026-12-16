@@ -57,7 +57,7 @@ theorem d0Handler_nn (s : State σ) : (evaluateHOLFiniteState s d0Handler).1 ≠
 
 /-! ## Table costs -/
 
-def bFO : Nat := 239807672958224171065
+def bFO : Nat := EntryFreshCallees.foB
 def bD0 : Nat := D0.authorizationDepthPrice
 def bFS : Nat :=
   1519058619963580483919569147301215169394811446181349804834174

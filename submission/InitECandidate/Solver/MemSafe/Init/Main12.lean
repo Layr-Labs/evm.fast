@@ -56,6 +56,14 @@ theorem cost_evm_init : Cost σ guestCtx (ic "evm_init") (1 + 317283998097224813
   cost_call (Walk.hFind23_cost (f := nm "evm_init") (B := 3172839980972248138190) (by decide_cbv))
     (by intro _ _ _ _ h; cases h)
 
+theorem cost_header_init : Cost σ guestCtx (ic "header_init") (1 + 9663676433 + 0) :=
+  cost_call (Walk.hFind23_cost (f := nm "header_init") (B := 9663676433) (by decide_cbv))
+    (by intro _ _ _ _ h; cases h)
+
+theorem cost_fork_init : Cost σ guestCtx (ic "fork_init") (1 + 18446744093036904593 + 0) :=
+  cost_call (Walk.hFind23_cost (f := nm "fork_init") (B := 18446744093036904593) (by decide_cbv))
+    (by intro _ _ _ _ h; cases h)
+
 theorem cost_main_body {Bv : Nat}
     (hV : CondCost σ guestCtx guestC (HR σ) (nm "verify_stateless_new_payload") Band.sgSi VerPre Bv) :
     Inv.CostP σ guestCtx PInit mainBody (bPre Bv) := by
@@ -71,9 +79,9 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_bls (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_rmd (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_b2 (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_hdr (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_hdr cost_header_init ?_
   refine step_init fs_evm cost_evm_init ?_
-  refine step_init fs_fork (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_fork cost_fork_init ?_
   rw [pn13_nil, ← mainRest_eq]
   exact cost_rest hV
 

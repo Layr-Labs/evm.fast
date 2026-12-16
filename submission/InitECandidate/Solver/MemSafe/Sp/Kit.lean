@@ -1,11 +1,14 @@
 import InitECandidate.Solver.MemSafe.Exb.Ph
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.MemSafe.Wg.CostBase
 import InitECandidate.Solver.MemSafe.Frames.FinCost
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.CrhSmall
 import InitECandidate.Solver.MemSafe.EerFast
+import InitECandidate.Solver.Copy.Tiny
+import InitECandidate.Solver.Spec.Mpt.Leaves.Common
 
 /-!
 # Sp: the `payload_header` cost walk, kit
@@ -112,13 +115,29 @@ set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
 
 def cMz : Nat := 9663676429
-def cKec : Nat := 3154393236879211233689
+def cKec : Nat := Tight.KeccakFast.bKeccakFast
 
 theorem cost_memzero {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "memzero") args) (1 + cMz + 0) :=
   cost_call (Walk.hFind23_cost (f := nm "memzero") (B := cMz) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
 
+theorem cost_memzero_split (a : ExpHOL 64) (k c : Nat) (hk : k ≤ 4096)
+    (hc : InitECandidate.Solver.Copy.Tiny.splitCopy k = c) :
+    Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + c + 0) := by
+  have hCP : Inv.CostP σ guestCtx (fun _ => True) (callD (nm "memzero") [a, cw k])
+      (1 + InitECandidate.Solver.Copy.Tiny.splitCopy k + 0) := by
+    refine Inv.costP_callD
+      (InitECandidate.Solver.Copy.Tiny.memzero_split (X := guestCtx) (M := k) hk guestCtx_code) ?_
+    intro s _ _ vs hvs _
+    obtain ⟨v0, v1, rfl, _, h1⟩ := InitECandidate.Solver.Spec.Mpt.Leaves.evs_two_inv' hvs
+    rw [ev_cw] at h1
+    cases h1
+    exact ⟨BitVec.ofNat 64 k, rfl, by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]⟩
+  have hcost : Cost σ guestCtx (callD (nm "memzero") [a, cw k]) (1 + c + 0) := by
+    simpa [hc] using Inv.cost_of_costP_true hCP
+  exact hcost
+
 theorem cost_keccak {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "keccak256") args) (1 + cKec + 0) :=
-  cost_call (Walk.hFind23_cost (f := nm "keccak256") (B := cKec) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
+  cost_call (Bh := 0) Tight.KeccakFast.keccak256_cost_fast (by intro _ _ _ _ h; cases h)
 
 theorem chS {P : State σ → Prop} {a e : ExpHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (.store a e) Q) : CH P (.store a e) Q 0 := ch_leaf h (cost_store _ _)
@@ -129,6 +148,13 @@ theorem chSB {P : State σ → Prop} {a e : ExpHOL 64} {Q : Option (PanSemResult
 theorem chMz {P : State σ → Prop} {args : List (ExpHOL 64)} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (callD (nm "memzero") args) Q) : CH P (callD (nm "memzero") args) Q (1 + cMz + 0) :=
   ch_leaf h cost_memzero
+
+theorem chMzSplit {P : State σ → Prop} {a : ExpHOL 64} {k c : Nat}
+    {Q : Option (PanSemResultExact 64) → State σ → Prop}
+    (hk : k ≤ 4096) (hc : InitECandidate.Solver.Copy.Tiny.splitCopy k = c)
+    (h : HoareG σ guestCtx P (callD (nm "memzero") [a, cw k]) Q) :
+    CH P (callD (nm "memzero") [a, cw k]) Q (1 + c + 0) :=
+  ch_leaf h (cost_memzero_split a k c hk hc)
 
 theorem chKec {P : State σ → Prop} {args : List (ExpHOL 64)} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (callD (nm "keccak256") args) Q) : CH P (callD (nm "keccak256") args) Q (1 + cKec + 0) :=

@@ -18,7 +18,7 @@ open InitECandidate.Solver.MemSafe.Dn InitECandidate.Solver.MemSafe.Exb
 
 variable {σ : Type}
 
-def bPreE (Bmid : Nat) : Nat := (1 + 2 + ((1 + cMz + 0) + (0 + (0 + (1 + 2 + (1 + 2 + (0 + ((1 + cKec + 0) + (0 + (0 + (0 + (1 + 2 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (1 + 2 + ((1 + cMz + 0) + (0 + (0 + (1 + 2 + (0 + (0 + (0 + (0 + (1 + 2 + (0 + (1 + 2 + (0 + (0 + Bmid)))))))))))))))))))))))))))))))))))))
+def bPreE (Bmid : Nat) : Nat := (1 + 2 + ((1 + 40 + 0) + (0 + (0 + (1 + 2 + (1 + 2 + (0 + ((1 + cKec + 0) + (0 + (0 + (0 + (1 + 2 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (0 + (1 + 2 + ((1 + 12 + 0) + (0 + (0 + (1 + 2 + (0 + (0 + (0 + (0 + (1 + 2 + (0 + (1 + 2 + (0 + (0 + Bmid)))))))))))))))))))))))))))))))))))))
 
 /-- **The body.** -/
 theorem ch_pre_all {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC) (hCb : a.Cb = Types.guestC)
@@ -62,7 +62,7 @@ theorem ch_pre_all {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guest
     exact Trie.lv_new hL (by ph_freshL) _
   refine ch_pre (ch_allocH ha haC hCb haH (kv := [(nm "raw", Wv RAW), (nm "pl", Wv PL), (nm "si", Wv SI)]) (PL := PL) (C := RAW + BitVec.ofNat 64 32) (by ph_freshL) ?_) (fun s _ h => ?pre1)
   intro H
-  refine ch_seq (chMz <| ph_memzero ha haC hCb haH hfp hsp (x := nm "h") (B := H) (n := 248) (by norm_num) (by simp)
+  refine ch_seq (chMzSplit (a := lv (nm "h")) (k := 248) (c := 40) (by decide) (by decide) <| ph_memzero ha haC hCb haH hfp hsp (x := nm "h") (B := H) (n := 248) (by norm_num) (by simp)
     (fun _ _ _ _ h => h.fH) (fun _ _ _ _ _ _ _ => trivial)) ?_
   refine ch_seq (chS <| ph_stH ha hfp hsp (off := 0) (by omega) (by simp) (fun _ _ _ _ _ _ _ => trivial)) ?_
   refine ch_seq (chS <| ph_stH ha hfp hsp (off := 8) (by omega) (by simp) (fun _ _ _ _ _ _ _ => trivial)) ?_
@@ -126,7 +126,7 @@ theorem ch_pre_all {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guest
   refine ch_seq (chS <| ph_stH ha hfp hsp (off := 144) (by omega) (by simp) (hck2 H 144 (by omega))) ?_
   refine ch_alloc ha haC hCb haH hfp hsp (x := nm "z8") (n := 8) (by ph_freshL) (by norm_num) (by norm_num) ?_
   intro Z8
-  refine ch_seq (chMz <| ph_memzero ha haC hCb haH hfp hsp (x := nm "z8") (B := Z8) (n := 8) (by norm_num) (by simp)
+  refine ch_seq (chMzSplit (a := lv (nm "z8")) (k := 8) (c := 12) (by decide) (by decide) <| ph_memzero ha haC hCb haH hfp hsp (x := nm "z8") (B := Z8) (n := 8) (by norm_num) (by simp)
     (fun _ _ _ _ h => h.fbs (Z8, 8) (by simp)) ?_) ?_
   · intro s st Γ q hh hE hmd
     rw [← hE.ck]

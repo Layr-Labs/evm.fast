@@ -29,14 +29,15 @@ theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (
     (regular6 : f ≠ nm "increment_nonce" := by decide)
     (regular7 : f ≠ nm "set_account_balance" := by decide)
     (regular8 : f ≠ nm "create_ether" := by decide)
-    (regular9 : f ≠ nm "get_account" := by decide)
+    (regular9 : f ≠ nm "keccak256" := by decide)
+    (regular10 : f ≠ nm "compute_contract_address" := by decide)
     (present : (Shards.finalState.1.lookup f).isSome = true := by decide +kernel) :
     CostLeaf (.call (some (dst, none)) f args) := by
   obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
   refine Or.inr ?_
   simp only [InitECandidate.Solver.Walk.costFinH23, costA, cbd, tbl, InitECandidate.Solver.Walk.tblH23, lookup,
     if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5,
-    if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9, Option.map_some]
+    if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9, if_neg regular10, Option.map_some]
   cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
 
 theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}

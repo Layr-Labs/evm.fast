@@ -1,11 +1,11 @@
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.TxAl.Replay
-import InitECandidate.Solver.TxAl.ReplayFast
 import InitECandidate.Solver.AddrDec.Receipt
 import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Tight.CreateFast
 import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
 import InitECandidate.Solver.Walk.H23A
@@ -13,7 +13,6 @@ import InitECandidate.Solver.MemSafe.Wg.CostWd
 import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.Dst.Sab
 import InitECandidate.Solver.MemSafe.PtC.LogPushLoop
-import InitECandidate.Solver.Band3.GetAcctFast
 
 /-!
 # PtC: the cost kit, part 2 (the structural bound `cbd`)
@@ -36,27 +35,28 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 2104663873880038327259825
+def bPmc : Nat := 2084404621319079054077549
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
   | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
-      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.Fast.recoverPrice
+      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.recoverPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
-      else if f = nm "get_account" then InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
+      else if f = nm "keccak256" then InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
+      else if f = nm "compute_contract_address" then InitECandidate.Solver.Tight.CreateFast.bCcaFast
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 278563213661741
+def deletionBodyPrice : Nat := 128818745802821
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
@@ -68,7 +68,7 @@ private def deletionGuard : ExpHOL 64 → Bool
   | _ => false
 
 /-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain with stride 52). -/
-def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (32778 + 1) + 0
+def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (30 + 1) + 0
 
 def alLoopPrice : Nat := (10485760 + 1) * (alBodyPrice + 1)
 
@@ -81,7 +81,7 @@ private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool
 def warmBodyPrice : Nat := 180388626655
 def warmPreLoopPrice : Nat := 18 * (warmBodyPrice + 1)
 def warmAddrLoopPrice : Nat := 10485761 * (warmBodyPrice + 1)
-def warmKeyLoopPrice : Nat := 51622202 * (warmBodyPrice + 1)
+def warmKeyLoopPrice : Nat := 4839581 * (warmBodyPrice + 1)
 
 private def warmPreGuard : ExpHOL 64 → Bool
   | .cmp .less (.var .local i) (.const w) => i == nm "i" && w == BitVec.ofNat 64 18

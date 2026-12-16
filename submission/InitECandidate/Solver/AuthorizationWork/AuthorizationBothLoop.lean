@@ -23,7 +23,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.D0
 local notation "HJ" => (Hooks.guestHooksR)
 local notation "gwJ" => [Hooks.gJn]
 
-def authorizationIterPrice : Nat := 353556934078876
+def authorizationIterPrice : Nat := 203812466219956
 
 theorem authorizationIterPrice_eq : InitECandidate.Solver.MemSafe.D0.bSdIter = authorizationIterPrice := by
   decide_cbv

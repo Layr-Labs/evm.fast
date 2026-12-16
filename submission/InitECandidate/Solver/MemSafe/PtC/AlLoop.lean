@@ -3,11 +3,13 @@ import InitECandidate.Solver.SortAddr.Hit
 import InitECandidate.Solver.MemSafe.PtC.K2
 import InitECandidate.Solver.MemSafe.Ptx.PtL15
 import InitECandidate.Solver.KeyL.Ins
+import InitECandidate.Solver.Copy.Tiny
 
 /-!
 # `process_transaction`: the access-list key copy loop is bounded by the memory domain
 
-The inner body is priced with short `memcpy` lengths (`KeyL.costK`, `Copy.memcpy_small`).
+The inner body is priced with the exact literal-length `Copy.Tiny.memcpy_split` bounds for its
+two `memcpy` lengths (`20` and `32`).
 
 `while i < nal { var acc2 = …; var ns = …; var j = 0; while j < ns { memcpy(al_keys + 52 k, …, 20);
 memcpy(…, 32); k = k + 1; j = j + 1 } … }`: a completed inner iteration's first `memcpy` (length `20`)
@@ -57,15 +59,42 @@ theorem al_hits : InitECandidate.Solver.Bnm.HitsAt (σ := σ) (nm "al_keys") (nm
   have h1' : (evaluateHOLFiniteState t ptS215).1 = none := h1
   exact H t ht rfl (by rw [h1']; trivial) h1'
 
-/-- The inner body (`memcpy(al_keys + 52 k, …, 20); memcpy(…, 32); k = k + 1; j = j + 1`) with the short-copy
-price of `Copy.memcpy_small` for the two literal lengths (`KeyL.costK`; was `274877907018`). -/
-theorem c213 : Cost σ guestCtx ptS213 32778 :=
-  Inv.cost_of_costP_true (Inv.CostP.pre
-    (KeyL.costK_sound KeyL.tU0 (KeyL.tCof KeyL.tcl0) Walk.HChunk.hd22_sound.1 (KeyL.tCof_sound KeyL.tcl0_ok)
-      ptS213 [] 32778 (by decide_cbv))
-    (fun _ _ _ f hf => by simp at hf))
+/-- The first inner-body call `memcpy(al_keys + 52 k, …, 20)` priced with the exact
+length-20 `Copy.Tiny.splitCopy` bound (13). -/
+theorem c215 : Cost σ guestCtx ptS215 (1 + Copy.Tiny.splitCopy 20 + 0) := by
+  unfold ptS215 callD
+  refine Inv.cost_of_costP_true (Inv.costP_callD
+    (Copy.Tiny.memcpy_split (σ := σ) (X := guestCtx) (M := 20) (by decide) guestCtx_code) ?_)
+  intro s _ _ vs' hvs' _
+  obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs'
+  obtain ⟨a1, r1, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨a2, r2, rfl, e2, -⟩ := evs_cons_inv h2
+  rw [ev_cw] at e2; cases e2
+  exact ⟨BitVec.ofNat 64 20, rfl, by decide⟩
 
-theorem c212 : Cost σ guestCtx ptS212 (((2 ^ 35 + 8) / 52 + 2) * (32778 + 1)) :=
+/-- The second inner-body call `memcpy(…, …, 32)` priced with the exact length-32
+`Copy.Tiny.splitCopy` bound (15). -/
+theorem c217 : Cost σ guestCtx ptS217 (1 + Copy.Tiny.splitCopy 32 + 0) := by
+  unfold ptS217 callD
+  refine Inv.cost_of_costP_true (Inv.costP_callD
+    (Copy.Tiny.memcpy_split (σ := σ) (X := guestCtx) (M := 32) (by decide) guestCtx_code) ?_)
+  intro s _ _ vs' hvs' _
+  obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs'
+  obtain ⟨a1, r1, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨a2, r2, rfl, e2, -⟩ := evs_cons_inv h2
+  rw [ev_cw] at e2; cases e2
+  exact ⟨BitVec.ofNat 64 32, rfl, by decide⟩
+
+/-- The inner body (`memcpy(al_keys + 52 k, …, 20); memcpy(…, 32); k = k + 1; j = j + 1`) with the
+exact-length `Copy.Tiny.splitCopy` bounds for the two literal lengths (30; was `32778`). -/
+theorem c213 : Cost σ guestCtx ptS213 30 := by
+  have h : Cost σ guestCtx ptS213
+      ((1 + Copy.Tiny.splitCopy 20 + 0) + ((1 + Copy.Tiny.splitCopy 32 + 0) + (0 + 0))) := by
+    unfold ptS213 ptS214 ptS216
+    exact cost_seq c215 (cost_seq c217 (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
+  exact h.mono (by decide)
+
+theorem c212 : Cost σ guestCtx ptS212 (((2 ^ 35 + 8) / 52 + 2) * (30 + 1)) :=
   InitECandidate.Solver.Bnm.cost_while_hit_div (base := nm "al_keys") (i := nm "k") (k := 52)
     (by decide) (by decide) c213 al_hits (by decide_cbv) (by decide_cbv)
 

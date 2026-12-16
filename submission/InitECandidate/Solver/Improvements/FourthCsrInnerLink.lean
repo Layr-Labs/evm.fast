@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.CsrCost.Span
 import InitECandidate.Solver.MemSafe.Trans
+import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 
 /-! The live-span bound for a typed table in the current heap. -/
 set_option autoImplicit false
@@ -30,6 +31,54 @@ theorem count_of_heap_fits {a : Act σ} {Γ : Gam} {q : Ptrs} {s : State σ} {T 
   rw [haC, haH] at hg
   exact count_of_G_fits hooks hg hko hfit
 
+theorem count_of_G_fits20 {Γ : Gam} {s : State σ} {T : BitVec 64} {th : Nat}
+    (hooks : HtabEntries.HtabHooks H) (hG : G guestC H Γ s) (hko : hkOf th = .tab)
+    (hreg : (guestC.ty th).region = .heap) (hkl : htKL th = 20)
+    (hfit : Fits Γ (.ptr th) T) :
+    (rd s.memory (T + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap20 := by
+  obtain ⟨o, ho, hb, ht⟩ := hfit
+  have h := BuilderHeapCountFast.g_table_count_heap20 hooks hG ho
+    (by rw [ht]; exact hko) (by rw [ht]; exact hreg) (by rw [ht]; exact hkl)
+  have hr : InitECandidate.Solver.Spec.Inv.rd s.memory (T + BitVec.ofNat 64 24) =
+      InitECandidate.Solver.MemSafe.rd s.memory (T + BitVec.ofNat 64 24) := by
+    cases s.memory (T + BitVec.ofNat 64 24)
+    rfl
+  simpa only [InitECandidate.Solver.Spec.Inv.CNT, InitECandidate.Solver.Spec.Inv.hdr, hb, hr] using h
+
+theorem count_of_heap_fits20 {a : Act σ} {Γ : Gam} {q : Ptrs} {s : State σ} {T : BitVec 64} {th : Nat}
+    (hooks : HtabEntries.HtabHooks H) (haC : a.C = guestC) (haH : a.H = H)
+    (hh : Heap a Γ q s) (hko : hkOf th = .tab)
+    (hreg : (guestC.ty th).region = .heap) (hkl : htKL th = 20)
+    (hfit : Fits Γ (.ptr th) T) :
+    (rd s.memory (T + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap20 := by
+  have hg := hh.1
+  rw [haC, haH] at hg
+  exact count_of_G_fits20 hooks hg hko hreg hkl hfit
+
+theorem count_of_G_fits32 {Γ : Gam} {s : State σ} {T : BitVec 64} {th : Nat}
+    (hooks : HtabEntries.HtabHooks H) (hG : G guestC H Γ s) (hko : hkOf th = .tab)
+    (hreg : (guestC.ty th).region = .heap) (hkl : htKL th = 32)
+    (hfit : Fits Γ (.ptr th) T) :
+    (rd s.memory (T + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap32 := by
+  obtain ⟨o, ho, hb, ht⟩ := hfit
+  have h := BuilderHeapCountFast.g_table_count_heap32 hooks hG ho
+    (by rw [ht]; exact hko) (by rw [ht]; exact hreg) (by rw [ht]; exact hkl)
+  have hr : InitECandidate.Solver.Spec.Inv.rd s.memory (T + BitVec.ofNat 64 24) =
+      InitECandidate.Solver.MemSafe.rd s.memory (T + BitVec.ofNat 64 24) := by
+    cases s.memory (T + BitVec.ofNat 64 24)
+    rfl
+  simpa only [InitECandidate.Solver.Spec.Inv.CNT, InitECandidate.Solver.Spec.Inv.hdr, hb, hr] using h
+
+theorem count_of_heap_fits32 {a : Act σ} {Γ : Gam} {q : Ptrs} {s : State σ} {T : BitVec 64} {th : Nat}
+    (hooks : HtabEntries.HtabHooks H) (haC : a.C = guestC) (haH : a.H = H)
+    (hh : Heap a Γ q s) (hko : hkOf th = .tab)
+    (hreg : (guestC.ty th).region = .heap) (hkl : htKL th = 32)
+    (hfit : Fits Γ (.ptr th) T) :
+    (rd s.memory (T + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap32 := by
+  have hg := hh.1
+  rw [haC, haH] at hg
+  exact count_of_G_fits32 hooks hg hko hreg hkl hfit
+
 /-- The retained pointer typing persists through the existing allocation
 extension relation; it can be threaded as the generic K parameter. -/
 def InnerFits (inner : BitVec 64) (Γ : Gam) : Prop := Fits Γ (.ptr tHTb32) inner
@@ -41,8 +90,8 @@ theorem inner_fits_stable {inner : BitVec 64} {Γ Γ' : Gam}
 theorem inner_count_of_heap {a : Act σ} {Γ : Gam} {q : Ptrs} {s : State σ}
     {inner : BitVec 64} (hooks : HtabEntries.HtabHooks H) (haC : a.C = guestC) (haH : a.H = H)
     (hh : Heap a Γ q s) (h : InnerFits inner Γ) :
-    (rd s.memory (inner + BitVec.ofNat 64 24)).toNat ≤ 4127616 :=
-  count_of_heap_fits hooks haC haH hh (by decide) h
+    (rd s.memory (inner + BitVec.ofNat 64 24)).toNat ≤ BuilderHeapCountFast.cap32 :=
+  count_of_heap_fits32 hooks haC haH hh (by decide) (by decide) (by decide) h
 
 #print axioms count_of_G_fits
 #print axioms count_of_heap_fits

@@ -2,6 +2,7 @@ import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Improvements.FourthCapturedSignedLoop
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 import InitECandidate.Solver.CallLd.Walk
+import InitECandidate.Solver.Tight.KeccakFast
 
 /-!
 # `validate_headers`: both loops bounded by the guarded count
@@ -21,6 +22,7 @@ namespace InitECandidate.Solver.Vh
 open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
+open AcceptedCostOverrideRules
 
 private def v (s : String) : ExpHOL 64 := lv (nm s)
 private def arrAt (k : Nat) : ExpHOL 64 :=
@@ -69,10 +71,21 @@ theorem toInv {P : PanSemStateFiniteExact 64 σ → Prop} {p : ProgHOL 64} {B : 
 theorem hcA : CalleeCost σ guestCtx (nm "alloc") 2 :=
   calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)
 
-abbrev B1 : Nat := 3283521182652084440172
+private def b1Tbl : TblState :=
+  ([(nm "decode_header", 129127945772873206481),
+    (nm "keccak256", InitECandidate.Solver.Tight.KeccakFast.bKeccakFast)], [], [])
+
+private theorem b1Tbl_sound : StateSound σ guestCtx b1Tbl :=
+  overrideCost_sound (overrideCost_sound stateSound_empty
+    InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast)
+    (InitECandidate.Solver.Walk.hFind23_cost
+      (f := nm "decode_header") (B := 129127945772873206481) (by decide_cbv))
+
+abbrev B1 : Nat := 129127945823718089573
 abbrev B2 : Nat := 9663676430
 
-theorem hb1 : Cost σ guestCtx body1 B1 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
+theorem hb1 : Cost σ guestCtx body1 B1 :=
+  CompactCostReplay.program_cost b1Tbl_sound (by decide_cbv)
 theorem hb2 : Cost σ guestCtx body2 B2 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
 
 theorem keep1 : ∀ s : PanSemStateFiniteExact 64 σ, LoopExit (evaluateHOLFiniteState s body1).1 →

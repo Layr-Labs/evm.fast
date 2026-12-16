@@ -44,34 +44,26 @@ theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultEx
     CW' (PA E En S) ptS105 (cbd ptS105) QT := by
   have htx := K.A.C0.tx
   have branchCost : Cost σ guestCtx ptS107 (cbd ptS107) := by
-    have tableEntry (f : MlS) (present : (Shards.finalState.1.lookup f).isSome = true)
-        (regular : f ≠ nm "encode_receipt") (regular2 : f ≠ nm "recover_sender_with_chain_id")
-        (regular3 : f ≠ nm "encode_transaction")
-        (regular4 : f ≠ nm "check_transaction") (regular5 : f ≠ nm "calculate_blob_gas_price")
-        (regular6 : f ≠ nm "increment_nonce") (regular7 : f ≠ nm "set_account_balance")
-        (regular8 : f ≠ nm "create_ether") (regular9 : f ≠ nm "get_account") :
-        InitECandidate.Solver.Walk.tblH23 f = some (tbl f) := by
-      obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
-      simp only [InitECandidate.Solver.Walk.tblH23, tbl, lookup, if_neg regular, if_neg regular2, if_neg regular3,
-        if_neg regular4, if_neg regular5, if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9]
-      cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
-    have allocCost := tableEntry (nm "alloc") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have addrCost := tableEntry (nm "compute_contract_address") (by decide +kernel) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    have c192 : CostLeaf ptS192 := by
-      refine Or.inr ?_
-      simp only [ptS192, ptS193, ptS195, ptS194, ptS196, ptS197, ptS198, ptS199,
-        callD, InitECandidate.Solver.Walk.costFinH23, Wg.costFin, costA, cbd,
-        allocCost, addrCost, Option.map_some, Option.getD_some]
     have c186 : CostLeaf ptS186 := by
       first
         | exact Or.inl (by decide_cbv)
         | exact Or.inr (by decide_cbv)
-        | (refine Or.inr ?_
-           simp only [ptS186, ptS188, ptS189, ptS190, ptS191, callD, InitECandidate.Solver.Walk.costFinH23,
-             Wg.costFin, costA, cbd, Option.map_some, Option.getD_some])
+    have c194 : CostLeaf ptS194 := by
+      first
+        | exact Or.inl (by decide_cbv)
+        | exact Or.inr (by decide_cbv)
+    have c195 : Cost σ guestCtx ptS195 (cbd ptS195) := by
+      unfold ptS195
+      exact cost_call InitECandidate.Solver.Tight.CreateFast.cca_cost_fast (by intro _ _ _ _ h; cases h)
+    have c193 : Cost σ guestCtx ptS193 (cbd ptS193) := by
+      unfold ptS193
+      exact cost_seq c195 (cost_cbd c194)
+    have c192 : Cost σ guestCtx ptS192 (cbd ptS192) := by
+      unfold ptS192
+      exact cost_decCall (calleeCost_tbl (σ := σ) (f := nm "alloc")) c193
     have c187 : Cost σ guestCtx ptS187 (cbd ptS187) := by
       unfold ptS187
-      exact cost_decCall (calleeCost_tbl (σ := σ) (f := nm "get_account")) (cost_cbd c192)
+      exact cost_decCall (calleeCost_tbl (σ := σ) (f := nm "get_account")) c192
     unfold ptS107
     exact cost_ite c187 (cost_cbd c186)
   unfold ptS105

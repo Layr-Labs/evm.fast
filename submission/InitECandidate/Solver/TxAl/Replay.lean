@@ -1,5 +1,6 @@
 import InitECandidate.Solver.TxAl.Cost
 import InitECandidate.Solver.Bnm.TxPutFast
+import InitECandidate.Solver.Bnm.TxLenFast
 import InitECandidate.Solver.Divm.MulmodReplay
 import InitECandidate.Solver.Tight.Replay
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
@@ -64,11 +65,30 @@ theorem recover_cost {σ : Type} :
 
 #print axioms recover_cost
 
-abbrev encodePrice : Nat := 38723405279484230322345
+def encodeReplayNames : List String :=
+  ["tx_encode_bound", "tx_encode_generic", "encode_transaction"]
+
+def encodeState : TblState :=
+  ThirdNamedCostReplay.replayNamed encodeReplayNames
+    (overrideCost (overrideCost (overrideCost (overrideCost state
+      (nm "access_list_payload_len") InitECandidate.Solver.Bnm.TxLenFast.alpPriceFast)
+      (nm "auth_list_payload_len") InitECandidate.Solver.Bnm.TxLenFast.aulPriceFast)
+      (nm "tx_put_access_list") InitECandidate.Solver.Bnm.TxLenFast.apPriceFast)
+      (nm "tx_put_authorizations") InitECandidate.Solver.Bnm.TxLenFast.authPriceFast)
+
+theorem encodeState_sound {σ : Type} : StateSound σ guestCtx encodeState :=
+  ThirdNamedCostReplay.replayNamed_sound encodeReplayNames
+    (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
+      state_sound InitECandidate.Solver.Bnm.TxLenFast.access_list_payload_len_fast_cost)
+      InitECandidate.Solver.Bnm.TxLenFast.auth_list_payload_len_fast_cost)
+      InitECandidate.Solver.Bnm.TxLenFast.ap_costFast)
+      InitECandidate.Solver.Bnm.TxLenFast.tx_put_authorizations_fast_cost)
+
+abbrev encodePrice : Nat := 198917411046637684034
 
 theorem encode_cost {σ : Type} :
     CalleeCost σ guestCtx (nm "encode_transaction") encodePrice :=
-  calleeCost_of_tbl (state_sound (σ := σ)).1 (by decide_cbv)
+  calleeCost_of_tbl (encodeState_sound (σ := σ)).1 (by decide_cbv)
 
 #print axioms encode_cost
 

@@ -104,7 +104,8 @@ theorem cw_copy {A : TlA σ} {out : BitVec 64} {En : Env} (P : TPre A out)
   have hEo' : (En.set (nm "system_ret") (.val (.word w))) (nm "out") = some (.val (.word out)) := by
     rw [env_set_ne _ _ (by decide)]; exact hEo
   refine Eb.cw_post (Eb.cw_pre (P := PAg (TLb A out w n0.toNat) (En.set (nm "system_ret") (.val (.word w))))
-    (cw_seqN (hn_memcpy P (e := .load .one (.op .add [lv (nm "out"), cw 40])) hEw hEn')
+    (cw_seqN (hc := Or.inr (by decide_cbv))
+      (hn_memcpy P (e := .load .one (.op .add [lv (nm "out"), cw 40])) hEw hEn')
       (cw_hnN (hn_stOut P hEo' hEw))) ?_) ?_
   · intro t _ ht
     subst ht

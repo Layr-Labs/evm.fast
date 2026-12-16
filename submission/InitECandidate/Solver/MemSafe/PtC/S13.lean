@@ -72,11 +72,15 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
     have regularFrame7 : nm "frame_mem_release" ≠ nm "set_account_balance" := by decide
     have regularScratch8 : nm "scratch_release" ≠ nm "create_ether" := by decide
     have regularFrame8 : nm "frame_mem_release" ≠ nm "create_ether" := by decide
+    have regularScratch9 : nm "scratch_release" ≠ nm "keccak256" := by decide
+    have regularFrame9 : nm "frame_mem_release" ≠ nm "keccak256" := by decide
+    have regularScratch10 : nm "scratch_release" ≠ nm "compute_contract_address" := by decide
+    have regularFrame10 : nm "frame_mem_release" ≠ nm "compute_contract_address" := by decide
     refine Or.inr ?_
     simp only [ptS174, ptS175, callD, InitECandidate.Solver.Walk.costFinH23, InitECandidate.Solver.Walk.tblH23,
       Wg.costFin, costA, cbd, tbl, scratch, frame,
       if_neg regularScratch, if_neg regularFrame, if_neg regularScratch2, if_neg regularFrame2, if_neg regularScratch3, if_neg regularFrame3, if_neg regularScratch4, if_neg regularFrame4,
-      if_neg regularScratch5, if_neg regularFrame5, if_neg regularScratch6, if_neg regularFrame6, if_neg regularScratch7, if_neg regularFrame7, if_neg regularScratch8, if_neg regularFrame8, Option.map_some,
+      if_neg regularScratch5, if_neg regularFrame5, if_neg regularScratch6, if_neg regularFrame6, if_neg regularScratch7, if_neg regularFrame7, if_neg regularScratch8, if_neg regularFrame8, if_neg regularScratch9, if_neg regularFrame9, if_neg regularScratch10, if_neg regularFrame10, Option.map_some,
       Option.getD_some]
     cases InitECandidate.Solver.Walk.hFind23 (nm "scratch_release") <;>
       cases InitECandidate.Solver.Walk.hFind23 (nm "frame_mem_release") <;> rfl

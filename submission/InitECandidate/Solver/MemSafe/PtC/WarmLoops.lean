@@ -9,7 +9,7 @@ Each warm-up loop calls `htab_set(...)` and increments `i = i + 1` without touch
 - `ptS95` (`while i < 18`): at most `18` iterations (`warmPreLoopPrice`).
 - `ptS98` (`while i < nal + 1`): `nal ≤ 10485760` (`nalOK_le_cap`), so at most `10485761` iterations (`warmAddrLoopPrice`).
 - `ptS103` (`while i < nkeys`): `ak + akN nkeys ≤ heapEnd` and `heapBase ≤ ak`, with `52 * nkeys + 8 ≤ akN nkeys`,
-  so `nkeys ≤ 51622202` (`warmKeyLoopPrice`).
+  so `nkeys ≤ 4839581` (`warmKeyLoopPrice`).
 -/
 
 set_option autoImplicit false
@@ -131,7 +131,7 @@ theorem costP_warmKey {E : PtE σ} {En : Env} {S : FS} {ak nkv : BitVec 64}
     Inv.CostP σ guestCtx (PA E (En.set (nm "i") (.val (.word 0))) S) ptS103 (cbd ptS103) := by
   rw [cbdWarmKey]
   unfold ptS103 warmKeyLoopPrice
-  let I (s : State σ) := nkv.toNat ≤ 51622202 ∧ ∃ x : BitVec 64, x.toNat ≤ nkv.toNat ∧
+  let I (s : State σ) := nkv.toNat ≤ 4839581 ∧ ∃ x : BitVec 64, x.toNat ≤ nkv.toNat ∧
     s.locals.lookup (nm "i") = some (.val (.word x)) ∧
     s.locals.lookup (nm "nkeys") = some (.val (.word nkv))
   let μ (s : State σ) := match s.locals.lookup (nm "i") with
@@ -140,14 +140,14 @@ theorem costP_warmKey {E : PtE σ} {En : Env} {S : FS} {ak nkv : BitVec 64}
   have hstep : Steps σ (nm "i") (· + 1) ptS200 := by
     simpa [stepFun] using stepsB_sound (σ := σ) (nm "i") true ptS200 (by decide_cbv)
   have hkeep : Keeps σ (nm "nkeys") ptS200 := keepsB_sound (σ := σ) (nm "nkeys") ptS200 (by decide_cbv)
-  have hlt_of : ∀ (s : State σ) (x : BitVec 64), nkv.toNat ≤ 51622202 → x.toNat ≤ nkv.toNat →
+  have hlt_of : ∀ (s : State σ) (x : BitVec 64), nkv.toNat ≤ 4839581 → x.toNat ≤ nkv.toNat →
       s.locals.lookup (nm "i") = some (.val (.word x)) →
       s.locals.lookup (nm "nkeys") = some (.val (.word nkv)) →
       CondTrue s (.cmp .less (lv (nm "i")) (lv (nm "nkeys"))) → x.toNat < nkv.toNat := by
     intro s x hcap hx hi hkn hc
     exact cond_lt_gen (evI_lv hi) (evI_lv hkn) (by omega) (by omega) hc
   refine Inv.CostP.pre (P := I)
-    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 51622202
+    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 4839581
       (fun _ h => h) (fun _ => rfl)
       (Inv.costP_of_cost (cWarmBody _)) ?_ ?_ ?_ ?_) ?_
   · intro s _ ⟨⟨hcap, x, hx, hi, hkn⟩, hc⟩ _ hr

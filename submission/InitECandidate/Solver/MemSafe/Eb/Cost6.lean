@@ -2,7 +2,9 @@ import InitECandidate.Solver.Vbal.Fast
 import InitECandidate.Solver.AddrDec.LogsFast
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.Tight.Find
+import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.PayloadDecoder.TransactionCost
+import InitECandidate.Solver.Copy.Memeq
 import InitECandidate.Solver.MemSafe.Eb.Cost5
 import InitECandidate.Solver.MemSafe.BalCost.Main
 import InitECandidate.Solver.MemSafe.CrhSmall
@@ -24,9 +26,9 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 variable {σ : Type}
 
 def cAlloc : Nat := 2
-def cMemzero : Nat := 137438953508
-def cMemeq : Nat := 137438953508
-def cKeccak : Nat := 3154393236879211233689
+def cMemzero : Nat := 9663676429
+def cMemeq : Nat := 9663676429
+def cKeccak : Nat := InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
 def cMax : Nat := 0
 def cLstNew : Nat := 6
 def cTrack : Nat := 0
@@ -39,12 +41,16 @@ def cSft : Nat := 107
 def cDecTx : Nat := PayloadDecoder.transactionPrice
 
 theorem cc_cAlloc : CalleeCost σ guestCtx (nm "alloc") cAlloc := Wire.calleeCost_guest (by rfl)
-theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
-theorem cc_cMemeq : CalleeCost σ guestCtx (nm "memeq") cMemeq :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero := by
+  unfold cMemzero
+  rw [← InitECandidate.Solver.CopyS.copyPriceT_eq]
+  exact InitECandidate.Solver.CopyS.memzero_costT
+theorem cc_cMemeq : CalleeCost σ guestCtx (nm "memeq") cMemeq := by
+  unfold cMemeq
+  rw [← InitECandidate.Solver.CopyS.copyPriceT_eq]
+  exact InitECandidate.Solver.CopyS.memeq_costT
 theorem cc_cKeccak : CalleeCost σ guestCtx (nm "keccak256") cKeccak :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
 theorem cc_cMax : CalleeCost σ guestCtx (nm "max") cMax := Wire.calleeCost_guest (by rfl)
 theorem cc_cLstNew : CalleeCost σ guestCtx (nm "lst_new") cLstNew := Wire.calleeCost_guest (by rfl)
 theorem cc_cTrack : CalleeCost σ guestCtx (nm "track_ancestor_access") cTrack := Wire.calleeCost_guest (by rfl)

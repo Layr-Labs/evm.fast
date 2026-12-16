@@ -1,5 +1,7 @@
 import InitECandidate.Solver.Band3.OpSstore
 import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.Band3.GetStorageOriginalG
+import InitECandidate.Solver.Band3.GetStorageG
 
 /-!
 # Fast `op_sstore` (`Band3/OpSstoreFast.lean`)
@@ -120,7 +122,7 @@ private theorem wsk_cost_fast : CalleeCost σ guestCtx (nm "warm_storage_key") b
 
 def ossBFast : Nat :=
   1 + 0 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + 0 + (1 + bIwFast + (max 0 0 + (1 + 0 + (1 + 0 + 0 +
-    (1 + 0 + 0 + (max (1 + bWskFast + 0) 0 + (1 + gsoB + (1 + gsB + ossSufBFast)))))))))))
+    (1 + 0 + 0 + (max (1 + bWskFast + 0) 0 + (1 + gsoBFast + (1 + gsBFast + ossSufBFast)))))))))))
 
 set_option linter.unusedVariables false in
 theorem oss_condCost_fast {M : Nat}
@@ -249,7 +251,7 @@ theorem oss_condCost_fast {M : Nat}
           auxL_core hH hG hA hargsOK capOK_wsk (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl)))
       (Spec.hoare_skip (fun s _ h _ => h)) ?_
     refine costP_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)]) hGSO'
-      (gso_condCost (σ := σ) hGT) ?_
+      (gso_condCost_fast (σ := σ) hGT) ?_
       (fun s _ Γ p hG hp hA vs hvs callee => by
         obtain ⟨A, hAl, hb⟩ := hA.2 (nm "target", 20) (by simp)
         exact ⟨argsOK_buf_any rfl hAl hb hvs, reqOK_anyG rpsrCaps_any⟩)
@@ -263,7 +265,7 @@ theorem oss_condCost_fast {M : Nat}
       obtain ⟨A, hAl, hb⟩ := hA.2 (nm "target", 20) (by simp)
       exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
         argsOK_buf_any rfl hAl hb hvs, trivial⟩
-    refine Band.costP_decCall (gs_condCost (σ := σ) hGT) ?_ (funSpec_true _) ?_
+    refine Band.costP_decCall (gs_condCost_fast (σ := σ) hGT) ?_ (funSpec_true _) ?_
     · intro s _ hP vs hvs callee
       obtain ⟨Γ, p, hG, hp, hA⟩ := hP
       obtain ⟨A, hAl, hb⟩ := hA.2 (nm "target", 20) (by simp)
@@ -285,7 +287,7 @@ theorem oslSuf_cost_fast : Cost σ guestCtx oslSuf oslSufBFast := by
 
 def oslBFast : Nat :=
   1 + 0 + (1 + bTb + 0 + (1 + bIwFast + (max (1 + 0 + 0) ((1 + 0 + 0) + (1 + bWskFast + 0)) +
-    (1 + gsB + oslSufBFast))))
+    (1 + gsBFast + oslSufBFast))))
 
 set_option linter.unusedVariables false in
 theorem osl_condCost_fast {M : Nat}
@@ -386,7 +388,7 @@ theorem osl_condCost_fast {M : Nat}
       (cgH 100)
       (Spec.hoare_seq (cgH 2100) (fun r t _ hne _ _ h => absurd h hne)
         (hoare_pre wskH (fun s _ h => h rfl))) ?_
-    refine Band.costP_decCall (gs_condCost (σ := σ) hGT) ?_ (funSpec_true _) ?_
+    refine Band.costP_decCall (gs_condCost_fast (σ := σ) hGT) ?_ (funSpec_true _) ?_
     · intro s _ hP vs hvs callee
       obtain ⟨Γ, p, hG, hp, hA⟩ := hP
       obtain ⟨A, hAl, hb⟩ := hA.2 (nm "target", 20) (by simp)

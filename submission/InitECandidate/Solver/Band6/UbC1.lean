@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.Improvements.BuilderHeapCount
+import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Improvements.BuilderCapDeclarations
 import InitECandidate.Solver.Band6.Loop
@@ -200,9 +201,9 @@ section c2
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
 
 /-- The account loop. -/
-theorem c_loop1 (Ent : UbEnt Γ0 s0 p0) (IDX AW CW : BitVec 64) (hCW : CW.toNat ≤ BuilderHeapCount.cap) :
+theorem c_loop1 (Ent : UbEnt Γ0 s0 p0) (IDX AW CW : BitVec 64) (hCW : CW.toNat ≤ BuilderHeapCountFast.cap20) :
     Inv.CostP σ guestCtx (PE ubc Γ0 s0 p0 (EL IDX AW CW (BitVec.ofNat 64 0)) (FL AW)) ubLoop1
-      ((BuilderHeapCount.cap) * (bL1 + 1)) := by
+      ((BuilderHeapCountFast.cap20) * (bL1 + 1)) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubLoop1
   refine Inv.CostP.pre (BoundedInitializedLoop.costP_while_local_cap (I := fun s => ∃ IW, PE ubc Γ0 s0 p0 (EL IDX AW CW IW) (FL AW) s)

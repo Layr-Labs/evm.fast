@@ -8,6 +8,7 @@ import InitECandidate.Solver.MemSafe.Trie.CsrFinal
 import InitECandidate.Solver.Band7.Bmi1
 import InitECandidate.Solver.Band7.Ms8
 import InitECandidate.Solver.InsW.Ms8W
+import InitECandidate.Solver.MemSafe.MptE.AccountFast
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
@@ -42,8 +43,7 @@ private def tbH23 : List (MlS × Nat) :=
    (nm "htab_copy", 38654705732),
    (nm "rlp_encode_bytes", 44023414876),
    (nm "memcpy", 9663676429),
-   (nm "memzero", 9663676429),
-   (nm "encode_account", 18446744240139534710)]
+   (nm "memzero", 9663676429)]
 
 set_option cbv.maxSteps 4000000000 in
 private theorem tbH23_ok : tbH23.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by decide_cbv
@@ -94,7 +94,8 @@ def tbL : List (MlS × Nat) :=
    (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast),
    (nm "ws_get_account_optional", InitECandidate.Solver.Band3.WsShortFast.gaoPFast),
    (nm "cache_get_root", cacheGetRootP),
-   (nm "mpt_get", 324518553855198145851500668127010)] ++ tbH23
+   (nm "mpt_get", 324518553855198145851500668127010),
+   (nm "encode_account", InitECandidate.Solver.MemSafe.MptE.eaPriceFast)] ++ tbH23
 
 theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost σ guestCtx f B := by
   unfold tbL at h
@@ -113,6 +114,8 @@ theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost �
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact cache_get_root_cost
   split at h
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact mpt_get_cost
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.MemSafe.MptE.encode_account_cost_fast
   exact tbH23_sound h
 
 /-- The table lookup behind `tb`: `tbL`, else the accepted table. -/
@@ -125,7 +128,7 @@ def tbX (f : MlS) : Option Nat :=
 def tb (f : MlS) : Nat :=
   if f = nm "mpt_set" then InsW.msPriceW
   else if f = nm "mpt_root" then Band2.mrB
-  else if f = nm "mpt_from_witness" then Band2.mfwB
+  else if f = nm "mpt_from_witness" then Band2.mfwBFast
   else (tbX f).getD 0
 
 /-- The bound the cost rules produce for a program. -/

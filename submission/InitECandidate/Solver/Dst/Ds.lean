@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Stor4.Get
 import InitECandidate.Solver.MemSafe.CsrCost.Span
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Htab.FastG
+import InitECandidate.Solver.Improvements.BuilderHeapCountFast
 import InitECandidate.Solver.MemSafe.HtabEntries.Item
 import InitECandidate.Solver.MemSafe.ShardsJL.AllR
 
@@ -397,10 +398,13 @@ theorem chk_cost : Cost σ guestCtx dsChk 0 :=
 
 def CC : Nat := 4127616
 
+/-- Tighter `tHTh32` count bound from `BuilderHeapCountFast` (heap table, key length 32). -/
+abbrev CC32 : Nat := BuilderHeapCountFast.cap32
+
 /-- Fast cost of one `destroy_storage` loop iteration under `G`: `31,459,054` ticks (`6,348×` drop!). -/
 abbrev bBodyFast : Nat := 1 + 0 + (max (1 + bSkMakeFast + (1 + bSetFast + 0)) 0 + 0)
 
-def bInner : Nat := CC * (bBodyFast + 1) + bTail
+def bInner : Nat := CC32 * (bBodyFast + 1) + bTail
 
 private theorem dsLoopBody_cost_G :
     Inv.CostP σ guestCtx (fun t => ∃ Γ, G guestC (HRd σ) Γ t) dsLoopBody bBodyFast := by
@@ -499,12 +503,12 @@ private theorem dsLoopBody_pres_G :
   · refine hoare_assignK fun t _ ⟨Γ', hG'⟩ _ _ _ => ⟨Γ', G_congr hH rfl rfl rfl rfl hG'⟩
 
 private theorem while_costP_G :
-    Inv.CostP σ guestCtx (fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsWhile (CC * (bBodyFast + 1)) := by
+    Inv.CostP σ guestCtx (fun t => LI CC32 t ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsWhile (CC32 * (bBodyFast + 1)) := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
-  have hC : CC < 2 ^ 63 := by unfold CC; norm_num
+  have hC : CC32 < 2 ^ 63 := by unfold CC32; norm_num
   unfold dsWhile
   refine AcceptedExactWhileCost.costP_while_exact
-    (I := fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) mu CC
+    (I := fun t => LI CC32 t ∧ ∃ Γ, G guestC (HRd σ) Γ t) mu CC32
     (fun s ⟨h1, Γ, hG⟩ => ⟨h1, Γ, G_congr hH rfl rfl rfl rfl hG⟩) (fun _ => rfl)
     (dsLoopBody_cost_G.pre fun _ _ ⟨⟨_, hG⟩, _⟩ => hG) ?_ ?_ ?_ ?_
   · intro s hs ⟨⟨hI, hG⟩, hc⟩ _ hr
@@ -519,10 +523,10 @@ private theorem while_costP_G :
     have := (body_step hC s hI hc hr).2
     omega
 
-/-- From `m = <a, b>` with `M(b + 24) ≤ 4127616` and `G`: `inner = b; cap = M(b + 24); i = 0; loop; tail`. -/
+/-- From `m = <a, b>` with `M(b + 24) ≤ CC32` and `G`: `inner = b; cap = M(b + 24); i = 0; loop; tail`. -/
 theorem inner_costP :
     Inv.CostP σ guestCtx (fun t => (∃ a b : BitVec 64, t.locals.lookup (nm "m") = some (wv [a, b]) ∧
-      Inv.CNT t.memory b ≤ CC) ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsInner bInner := by
+      Inv.CNT t.memory b ≤ CC32) ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsInner bInner := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   unfold dsInner bInner
   refine Inv.costP_dec ?_
@@ -620,7 +624,7 @@ theorem ds_cost (sg : Sig) (Pre : List (ValueHOL 64) → State σ → Gam → Pr
         (setVarHOLFinite (nm "m") (wv [a, b]) { st with locals := (setVarHOLFinite (nm "outer") (.val (.word T)) s).locals }) :=
       G_congr_lk hH hmem hg hma hbe hG
     refine Inv.costP_seq (R := fun t => (∃ a b : BitVec 64, t.locals.lookup (nm "m") = some (wv [a, b]) ∧
-        Inv.CNT t.memory b ≤ CC) ∧ ∃ Γ, G guestC (HRd σ) Γ t) (Inv.costP_of_cost chk_cost) ?_ inner_costP
+        Inv.CNT t.memory b ≤ CC32) ∧ ∃ Γ, G guestC (HRd σ) Γ t) (Inv.costP_of_cost chk_cost) ?_ inner_costP
     -- the check: a normal exit means `a ≠ 0`
     unfold dsChk
     refine hoare_ite (hoare_return fun _ _ _ _ _ h => by simp at h) (hoare_skip ?_)
@@ -638,10 +642,11 @@ theorem ds_cost (sg : Sig) (Pre : List (ValueHOL 64) → State σ → Gam → Pr
     have ha : a ≠ 0 := equal_false hxy
     obtain ⟨o, ho, hob, hot⟩ := hfb ha
     refine ⟨⟨a, b, lk_set_self _ _ _, ?_⟩, Γ, hGst⟩
-    have hcnt := CsrCost.Span.g_table_count_live_span Hooks.htabHooks_guestR hG ho
+    have hcnt := BuilderHeapCountFast.g_table_count_heap32 Hooks.htabHooks_guestR hG ho
       (by rw [hot]; exact Hooks.hkOf_of_tab (by decide))
+      (by rw [hot]; rfl) (by rw [hot]; decide)
     rw [hob] at hcnt
-    show Inv.CNT st.memory b ≤ CC
+    show Inv.CNT st.memory b ≤ CC32
     rw [hmem]; exact hcnt
 
 #eval ("bDS", bDS)

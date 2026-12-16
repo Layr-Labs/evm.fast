@@ -37,7 +37,8 @@ theorem stage_cap {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC
   have hv' := HtabEntries.ld_w (ev_add2 (Trie.lv_ev hL hsw) (ev_cw s 24)) hv
   subst hv'
   let CP := rd s.memory (SW + BitVec.ofNat 64 24)
-  have hCP : CP.toNat ≤ capMax := count_of_heap_fits haC haH hh (by decide) hE.1.2.2.1
+  have hCP : CP.toNat ≤ capMax :=
+    count_of_heap_fits20 haC haH hh (by decide) (by decide) (by decide) hE.1.2.2.1
   have hL1 : Trie.LV ((nm "cap", .val (.word CP)) :: B)
       (setVarHOLFinite (nm "cap") (.val (.word CP)) s).locals :=
     Trie.lv_cons (Trie.lv_set hL (fun p hp => hfr p hp _ (by simp)) _) (by simp [setVarHOLFinite, FUPDATE])

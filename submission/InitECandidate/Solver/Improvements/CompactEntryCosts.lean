@@ -85,11 +85,12 @@ theorem cost_k6 : Cost σ guestCtx pcmK6 bK6 := by
 /-! ## `process_message_call` -/
 
 def bALLOC : Nat := 2
-def bMZ : Nat := 73786976294838206468
+def bMZ : Nat := 9663676429
 def bDEP : Nat := InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable
 
 theorem cc_alloc : CalleeCost σ guestCtx (nm "alloc") bALLOC := Wire.calleeCost_guest rfl
-theorem cc_mz : CalleeCost σ guestCtx (nm "memzero") bMZ := Wire.calleeCost_guest rfl
+theorem cc_mz : CalleeCost σ guestCtx (nm "memzero") bMZ :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
 theorem cc_dep : CalleeCost σ guestCtx (nm "account_deployable") bDEP :=
   InitECandidate.Solver.Band3.GetAcctFast.account_deployable_cost
 theorem cc_fsgu : CalleeCost σ guestCtx (nm "frame_state_gas_used") 0 := Wire.calleeCost_guest rfl

@@ -189,11 +189,11 @@ theorem loop_cost : Inv.CostP σ guestCtx (Hold Lt) mxLoop ((8247 + 1) * (iterP 
 
 
 theorem case_cost : Inv.CostP σ guestCtx (Hold Lt) mxCase
-    (max ((1 + 137438953508 + 0) + max 0 0) ((1 + 137438953508 + 0) + (8247 + 1) * (iterP + 1))) := by
+    (max ((1 + 9663676429 + 0) + max 0 0) ((1 + 9663676429 + 0) + (8247 + 1) * (iterP + 1))) := by
   unfold mxCase
-  refine Inv.costP_ite (Inv.costP_of_cost (cost_seq (callC (tc (f := nm "memzero") (B := 137438953508) (by decide_cbv)) _)
+  refine Inv.costP_ite (Inv.costP_of_cost (cost_seq (callC (InitECandidate.Solver.Walk.hFind23_cost (f := nm "memzero") (B := 9663676429) (by decide_cbv)) _)
       (cost_ite cost_skip (cost_store _ _))))
-    (Inv.CostP.pre (seqK (L := Lt) (callC (tc (f := nm "memcpy") (B := 137438953508) (by decide_cbv)) _) (by decide_cbv) loop_cost)
+    (Inv.CostP.pre (seqK (L := Lt) (callC (InitECandidate.Solver.Walk.hFind23_cost (f := nm "memcpy") (B := 9663676429) (by decide_cbv)) _) (by decide_cbv) loop_cost)
       (fun s _ h => h.1))
 
 theorem dl_v {s : PanSemStateFiniteExact 64 σ} {L : LF} (hmd : (nm "md", isW) ∈ L) (hnmd : (nm "nmd", s256) ∈ L)
@@ -255,7 +255,7 @@ private theorem decCallAP {L : LF} {F : Option (ValueHOL 64) → Prop} {x f : Ml
   exact hold_cons (by rw [lk_set_self]; exact hpost s hL vs hvs callee v st hR) (hold_set hx v hL)
 
 theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CostP σ guestCtx (Hold L0) mxBody 43222000000000000 := by
+    Inv.CostP σ guestCtx (Hold L0) mxBody 39006054732778395 := by
   unfold mxBody mxN mxAllocs mxW mxT
   exact Inv.CostP.mono
     (decCallK (by decide_cbv) (tc (f := nm "heap_mark") (B := 0) (by decide_cbv))
@@ -274,7 +274,7 @@ theorem body_cost (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
         rw [← e1]; exact lk_of_hold (by simp) h)
       (InitECandidate.Solver.MemSafe.Helpers.funSpec_digits_len guestCtx_code)
       (fun s h vs hvs callee v st hR => dl_v (by simp) (by simp) h hvs hR)
-    (seqK (cost_ite (cost_seq (callC (tc (f := nm "memzero") (B := 137438953508) (by decide_cbv)) _)
+    (seqK (cost_ite (cost_seq (callC (InitECandidate.Solver.Walk.hFind23_cost (f := nm "memzero") (B := 9663676429) (by decide_cbv)) _)
       (cost_seq (callC (tc (f := nm "heap_release") (B := 0) (by decide_cbv)) _) (cost_return _))) cost_skip) (by decide_cbv)
     (decA (F := s256) (by decide_cbv) (fun s h v hv => by
         obtain ⟨M, hM, hM1⟩ := lk_of_hold (x := nm "blen") (F := smallNat 1024) (by simp [L0]) h
@@ -300,7 +300,7 @@ def MxPre (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   smallNat 1024 vs[1]? ∧ smallNat 1024 vs[3]? ∧ smallNat 1024 vs[5]?
 
 theorem mx_callee (hbit : FunSpec σ guestCtx (nm "be_top_bit") bitReturn) :
-    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre 43222000000000000 := by
+    Inv.CalleeCostP σ guestCtx (nm "modexp") MxPre 39006054732778395 := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hall⟩ := InitECandidate.Solver.MemSafe.lookupCode_gen code_modexp hl

@@ -2,6 +2,7 @@ import InitECandidate.Solver.MemSafe.Wg.Code
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Pair.Izb
 import InitECandidate.Solver.Copy.Memeq
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.Improvements.CompactCostReplay
 import InitECandidate.Solver.Improvements.FastPrimitives
 import InitECandidate.Solver.KeyF.TabCore
@@ -114,14 +115,17 @@ private theorem eddTU_sound {σ : Type} : StateSound σ guestCtx eddTU :=
     (CompactCostReplay.accepted (f := nm "ld_be64") (B := 1) (by decide_cbv))
 
 private def eddCond : InitECandidate.Solver.KeyF.Cond :=
-  (nm "is_zero_bytes", 1, 24, 25) :: InitECandidate.Solver.KeyF.c0
+  (nm "memcpy", 2, 96, InitECandidate.Solver.Copy.Tiny.splitCopy 96) ::
+    (nm "is_zero_bytes", 1, 24, 25) :: InitECandidate.Solver.KeyF.c0
 
 private theorem eddCond_ok {σ : Type} : InitECandidate.Solver.KeyF.CondOk σ eddCond :=
   InitECandidate.Solver.KeyF.condOk_cons
-    (InitECandidate.Solver.Improvements.FastPrimitives.izb_cost_small (C := 24) (by decide))
-    InitECandidate.Solver.KeyF.c0_ok
+    (InitECandidate.Solver.Copy.Tiny.memcpy_split (M := 96) (by decide) guestCtx_code)
+    (InitECandidate.Solver.KeyF.condOk_cons
+      (InitECandidate.Solver.Improvements.FastPrimitives.izb_cost_small (C := 24) (by decide))
+      InitECandidate.Solver.KeyF.c0_ok)
 
-abbrev eddPrice : Nat := 82253
+abbrev eddPrice : Nat := 418
 
 theorem edd_cost {σ : Type} : CalleeCost σ guestCtx (nm "extract_deposit_data") eddPrice := by
   intro vs body callee rs hl
@@ -146,7 +150,7 @@ private theorem g16TU_sound {σ : Type} : StateSound σ guestCtx g16TU :=
     edd_cost
 
 /-- One log of the inner loop of `process_general_purpose_requests` at the new price. -/
-theorem cost_g16E {σ : Type} : Cost σ guestCtx gprS16 9663791465 :=
+theorem cost_g16E {σ : Type} : Cost σ guestCtx gprS16 9663709630 :=
   priceSL_sound g16TU_sound.1 (InitECandidate.Solver.KeyF.tCL_sound InitECandidate.Solver.KeyF.c0_ok) _ _ (by decide_cbv)
 
 end InitECandidate.Solver.MemSafe.Wg

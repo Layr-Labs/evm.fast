@@ -2,6 +2,7 @@ import InitECandidate.Solver.PayloadDecoder.CappedSliceLoop
 import InitECandidate.Solver.PayloadDecoder.FastRlpOrd
 import InitECandidate.Solver.MemSafe.Rec.TxItem
 import InitECandidate.Solver.Copy.Small
+import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.Rlp.Rrl
 import InitECandidate.Solver.Rlp.Hdr
 import InitECandidate.Solver.Walk.HP22
@@ -20,7 +21,7 @@ Crushes `decode_access_list`, `decode_authorizations`, and `decode_blob_hashes` 
    (`it.0 == 0`) took branches 1–3 only and cost `≤ 15`; any other outcome cost `≤ 25,838,523,259,146`.
 3. `tx_fixed_bytes_costR`: any normal return of `tx_fixed_bytes` verified `it.0 == 0` so it cost
    `≤ 16`; any exception cost `≤ 25,838,523,259,147`.
-4. `fixedBytesLoop_cost`: applies (1), (3), and `Copy.memcpy_small` (`32 ≤ 4096`, cost `16,388`)
+4. `fixedBytesLoop_cost`: applies (1), (3), and `Copy.Tiny.memcpy_split` at literal `32` (`32 ≤ 4096`, cost `15`)
    to both `acInner` (`decode_access_list` slots) and `dbhLoop` (`decode_blob_hashes`), dropping
    each from `4.086 × 10^{20}` to `~2.61 × 10^{13}` (**`15.6 million×` drop**).
 5. `tx_scalar_word_cost`: `tx_scalar_word` checks `if 8 < f.1 { throw TxErr }` before looping
@@ -537,9 +538,9 @@ theorem tx_fixed_bytes_costR :
                 unfold bRiUOfRes bRiStrU bRiUncond; split <;> omega
               change s0.clock ≤ st1.clock + (1 + bRiUncond); omega
 
-/-! ## 4. Fast `acInner` and `dbhLoop` via early-exit loop + `tx_fixed_bytes_costR` + `Copy.memcpy_small` -/
+/-! ## 4. Fast `acInner` and `dbhLoop` via early-exit loop + `tx_fixed_bytes_costR` + `Copy.Tiny.memcpy_split` -/
 
-def bFixedIterCont : Nat := 1 + bTxfNorm + (1 + InitECandidate.Solver.Copy.smallCopy + 0)
+def bFixedIterCont : Nat := 1 + bTxfNorm + (1 + InitECandidate.Solver.Copy.Tiny.splitCopy 32 + 0)
 def bFixedIterExit : Nat := 1 + bTxfExit
 
 theorem fixedBytesLoop_cost {lst buf i v : MlS} {cap T : Nat} {tail : ProgHOL 64}
@@ -564,9 +565,9 @@ theorem fixedBytesLoop_cost {lst buf i v : MlS} {cap T : Nat} {tail : ProgHOL 64
   have hmc : Inv.CostP σ guestCtx (fun _ => True)
       (.seq (callD (nm "memcpy") [.op .add [lv buf, .panop .mul [lv i, cw 32]], lv v, cw 32])
         (.assign .local i (.op .add [lv i, cw 1])))
-      (1 + InitECandidate.Solver.Copy.smallCopy + 0) := by
+      (1 + InitECandidate.Solver.Copy.Tiny.splitCopy 32 + 0) := by
     refine Inv.costP_seq (R := fun _ => True)
-      (Inv.costP_callD (InitECandidate.Solver.Copy.memcpy_small guestCtx_code) ?_)
+      (Inv.costP_callD (InitECandidate.Solver.Copy.Tiny.memcpy_split (σ := σ) (X := guestCtx) (M := 32) (by decide) guestCtx_code) ?_)
       (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_assign _ _ _))
     intro s _ _ vs' hvs' _
     obtain ⟨a0, r0, rfl, -, h1⟩ := evs_cons_inv hvs'

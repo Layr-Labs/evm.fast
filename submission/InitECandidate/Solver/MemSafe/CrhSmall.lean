@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Walk.HFind23
+import InitECandidate.Solver.Improvements.FastCryptoPre
 import InitECandidate.Solver.Improvements.BoundedInitializedLoop
 import InitECandidate.Solver.Spec.Inv.Memcpy
 import InitECandidate.Solver.Band.Rules
@@ -6,9 +7,9 @@ import InitECandidate.Solver.Band.Rules
 /-!
 # Conditional cost of `compute_requests_hash(arr, n, out)` for `n ≤ 5`
 
-Bounds the `while i < n` loop by `5` iterations instead of `2^64`, using `Walk.hFind23_cost` for `sha256`
-(`73,786,976,314,165,559,336`), dropping the bound from `4.08 × 10^39` (in `Sp`) and `1.36 × 10^39` (in `Eb`)
-to `442,721,857,884,993,356,032` (`4.43 × 10^20`).
+Bounds the `while i < n` loop by `5` iterations instead of `2^64`, using `FastCryptoPre.sha256_cost_fast`
+(`20,401,094,715`), dropping the bound from `4.08 × 10^39` (in `Sp`) and `1.36 × 10^39` (in `Eb`)
+to `122,406,568,306` (`1.22 × 10^11`).
 -/
 
 set_option autoImplicit false
@@ -22,7 +23,7 @@ open Flapjack Flapjack.PanSemStateFiniteExact
 open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
-private def sha256P : Nat := 73786976314165559336
+private def sha256P : Nat := InitECandidate.Solver.Improvements.FastCryptoPre.sha256PFast
 
 private def crhLoopBody : ProgHOL 64 :=
   .seq
@@ -60,14 +61,14 @@ theorem code_crh : guestCode (nm "compute_requests_hash") =
 def crhSmallB : Nat :=
   1 + 0 + (1 + 2 + (5 * (((1 + sha256P + 0) + 0) + 1) + ((1 + sha256P + 0) + ((1 + 0 + 0) + 0))))
 
-theorem crhSmallB_eq : crhSmallB = 442721857884993356032 := rfl
+theorem crhSmallB_eq : crhSmallB = 122406568306 := rfl
 
 def CrhSmallPre {σ : Type} (vs : List (ValueHOL 64)) (_ : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ A N O : BitVec 64, vs = [.val (.word A), .val (.word N), .val (.word O)] ∧ N.toNat ≤ 5
 
 private theorem sha256_call_cost {σ : Type} {args : List (ExpHOL 64)} :
     Cost σ guestCtx (.call (some (none, none)) (nm "sha256") args) (1 + sha256P + 0) :=
-  cost_call (Walk.hFind23_cost (f := nm "sha256") (B := sha256P) (by decide_cbv))
+  cost_call InitECandidate.Solver.Improvements.FastCryptoPre.sha256_cost_fast
     (by intro _ _ _ _ h; cases h)
 
 private theorem heap_release_call_cost {σ : Type} {args : List (ExpHOL 64)} :

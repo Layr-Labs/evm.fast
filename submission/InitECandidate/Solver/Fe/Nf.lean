@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Divm.BnModB
+import InitECandidate.Solver.Divm.NfBase
 
 /-! `nf p`: `p` ends in `return` on every path through `seq` / `dec` / `decCall` / `ite`, so it never completes
 normally (`nf_sound`). -/

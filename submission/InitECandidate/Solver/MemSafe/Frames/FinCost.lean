@@ -128,7 +128,7 @@ theorem dl_costDec {s0 : State σ} {lw : List (MlS × BitVec 64)} {n : MlS} {e :
   · rw [lk_set_ne _ _ (fun h => hn (by rw [h]; exact List.mem_map_of_mem hxw))]; exact hlw xw hxw
 
 /-- Call with exception handler whose cost uses a postcondition `Q` established by `FunSpec` on `.exception hid v`. -/
-private theorem costP_call_handlerP {P Q : State σ → Prop} {hid hv : MlS} {hp : ProgHOL 64}
+theorem costP_call_handlerP {P Q : State σ → Prop} {hid hv : MlS} {hp : ProgHOL 64}
     {f : MlS} {args : List (ExpHOL 64)}
     {Pre : List (ValueHOL 64) → State σ → Prop}
     {R : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop} {Bf Bh : Nat}
