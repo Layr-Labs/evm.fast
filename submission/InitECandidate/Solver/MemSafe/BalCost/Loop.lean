@@ -4,6 +4,7 @@ import InitECandidate.Solver.Spec.Inv.CostI
 import InitECandidate.Solver.MemSafe.BalEnc.BblDefs
 import InitECandidate.Solver.MemSafe.BalEnc.KeysO
 import InitECandidate.Solver.MemSafe.BalCost.Analyzer
+import InitECandidate.Solver.MemSafe.BalCost.SizeFast
 
 set_option maxRecDepth 100000
 set_option cbv.maxSteps 4000000000
@@ -179,13 +180,11 @@ theorem enc_steps {σ : Type} : Steps σ cI (· + 1) encBody :=
 theorem enc_keeps {σ : Type} : Keeps σ cAddrs encBody :=
   keepsB_sound cAddrs encBody (by decide +kernel)
 
-def sizeB : Nat := (InitECandidate.Solver.MemSafe.BalCost.Analyzer.costFin sizeBody).getD 0
+def sizeB : Nat := InitECandidate.Solver.MemSafe.BalCost.SizeFast.sizeBFast
 def encB : Nat := 2 + AcceptedBalEncodeCore.cG + AcceptedBalEncodeCore.tighterCost
 
-theorem cost_size {σ : Type} : Cost σ guestCtx sizeBody sizeB := by
-  have hs : (InitECandidate.Solver.MemSafe.BalCost.Analyzer.costFin sizeBody).isSome = true := by decide_cbv
-  obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp hs
-  simpa [sizeB, hB] using (InitECandidate.Solver.MemSafe.BalCost.Analyzer.cost_guest_costA (σ := σ) hB)
+theorem cost_size {σ : Type} : Cost σ guestCtx sizeBody sizeB :=
+  InitECandidate.Solver.MemSafe.BalCost.SizeFast.cost_size_fast
 
 theorem cost_enc {σ : Type} : Cost σ guestCtx encBody encB := by
   have hget : CalleeCost σ guestCtx (nm "htab_get") AcceptedBalEncodeCore.cG :=

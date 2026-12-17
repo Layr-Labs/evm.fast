@@ -24,7 +24,7 @@ variable {σ : Type}
 
 /-- `op_create`'s callee prices: the table entries, and `generic_create` under `PreGCR`. -/
 structure CrCosts (σ : Type) (Bgc : Nat) : Prop where
-  gc : ∀ M, CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_create")
+  gc : ∀ M, M ≤ 30000002 → CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_create")
     (sgA 4 (nmEv :: nmCC :: ([Hooks.gJn] ++ [] ++ [Hooks.gJn]))) (PreGCR M) Bgc
   pc : CalleeCost σ guestCtx (nm "pc_add") 0
   ret0 : Cost σ guestCtx (.return (cw 0)) 0
@@ -54,7 +54,7 @@ def bCrC (Bgc : Nat) : Nat :=
 section create
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
   {rest : List Frame}
-variable [Fact (ChainOf s0 fs)]
+variable [Fact (ChainOf s0 fs)] [Fact (Phi s0 ≤ 30000002)]
 
 local notation "KC" => KCall Γ0 s0 p0 fs
 local notation "QC" => QCall Γ0 s0
@@ -137,7 +137,7 @@ theorem hcq_gcr {Bgc : Nat} (hCr : CrCosts σ Bgc) (hP : PreHyps σ) (hfs : fs =
           rw [hpe, Option.some.injEq] at hp
           subst hp
           exact hB ca (List.mem_singleton_self ca)⟩⟩
-  refine hcq_decCall (Q := QC) hspec (hCr.gc (Phi u0 + 2)) (fun ro t l h => qcall_loc h l) hpreC ?_ ?_
+  refine hcq_decCall (Q := QC) hspec (hCr.gc (Phi u0 + 2) (by have := (Fact.out : Phi s0 ≤ 30000002); omega)) (fun ro t l h => qcall_loc h l) hpreC ?_ ?_
   · intro vs hvs callee r stt hR habn r' hr' hna
     cases hr'
     obtain ⟨Γ', hG', -, hJ', hret, hexc, hKe, hrk, hrke, hbk, -⟩ := key vs hvs callee r stt hR (good_of_abn habn) hna

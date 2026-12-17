@@ -36,7 +36,7 @@ def dcBodyB (Bgc : Nat) : Nat :=
 section proof
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
   {rest : List Frame}
-variable [Fact (ChainOf s0 fs)]
+variable [Fact (ChainOf s0 fs)] [Fact (Phi s0 ≤ 30000002)]
 
 local notation "KC" => KCall Γ0 s0 p0 fs
 local notation "QC" => QCall Γ0 s0
@@ -132,7 +132,7 @@ theorem hcq_gcDV (hP : PreHyps σ) (hfs : fs = (e, c) :: rest) {rn : MlS} {args 
       exact ⟨h1, by omega⟩
     · obtain ⟨h1, h2, -⟩ := hq2 v hv
       exact ⟨h1, by omega⟩
-  refine hcq_decCall (Q := QC) hspec (hcg _) (fun ro t l h => qcall_loc h l) (fun vs hvs callee => hpreC vs hvs callee) ?_ ?_
+  refine hcq_decCall (Q := QC) hspec (hcg (Phi u0 + gas.toNat + 2) (by have := (Fact.out : Phi s0 ≤ 30000002); omega)) (fun ro t l h => qcall_loc h l) (fun vs hvs callee => hpreC vs hvs callee) ?_ ?_
   · intro vs hvs callee r stt hR habn r' hr' hna
     cases hr'
     obtain ⟨Γ', hG', -, hJ', hret, hexc, hKe, hrk, hrke, hbk, -⟩ := key vs hvs callee r stt hR (good_of_abn habn) hna
@@ -704,7 +704,7 @@ theorem hdc_body (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ
 end proof
 
 theorem op_delegatecall_condCost (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc)
-    {M : Nat} (hM : M < 2 ^ 64) :
+    {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_delegatecall") (sg0 [])
       (PreOpX guestC tEV tCK GP GR M) (dcBodyB Bgc) := by
   obtain ⟨_, hcode⟩ : PairValid (declPair Guest.Software.guestFn_op_delegatecall) :=
@@ -720,6 +720,7 @@ theorem op_delegatecall_condCost (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Na
   have hk0 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ s0 p fs 0 s0 :=
     ⟨⟨hJ, Γ, p, runT_refl hG hps0, hch, hE⟩, by omega, Or.inl rfl⟩
   haveI : Fact (ChainOf s0 fs) := ⟨hch.chain⟩
+  haveI : Fact (Phi s0 ≤ 30000002) := ⟨le_trans hΦM hM⟩
   rw [dcBody_eq]
   exact (hdc_body hP hCH hcg hfs (by omega) (by unfold act; rw [if_pos hrdy]) (kcall_of_gk hk0)).2
     s0 hs0 rfl

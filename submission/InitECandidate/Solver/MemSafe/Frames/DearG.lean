@@ -41,28 +41,28 @@ theorem preHyps_g : PreHyps σ := fhypsB_of_stage.preHyps
 
 def bGcG : Nat := bBodyC bScG
 
-theorem gc_cost_guest : Calls.GcC σ bGcG := fun M =>
+theorem gc_cost_guest : Calls.GcC σ bGcG := fun M hM =>
   gc_condCost Rec.foldOK_guestR Hooks.drvCfg_guestHooksR Hooks.guestHooksR_guest
     Hooks.rdHooks_guestR msgHook_guestR (Wire.keepsFp_guest (by decide_cbv))
     (Wire.keepsFp_guest (by decide_cbv)) (sc_sumSpecX_guestRh preHyps_g)
-    ⟨fun h => Walk.cost_guest_costAH23 h, fun h => Walk.hFind23_cost h, sc_cost_guest preHyps_g⟩
+    ⟨fun h => Walk.cost_guest_costAH23 h, fun h => Walk.hFind23_cost h, sc_cost_guest preHyps_g hM⟩
 
 def bGcrG : Nat := bBodyG Dst.bIN bScG
 
-theorem gcr_cost_guest {M : Nat} :
+theorem gcr_cost_guest {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_create")
       (sgA 4 (nmEv :: nmCC :: ([Hooks.gJn] ++ [] ++ [Hooks.gJn]))) (PreGCR M) bGcrG :=
   gcr_condCost Hooks.drvCfg_guestHooksR Rec.foldOK_guestR Hooks.guestHooksR_guest msgHook_guestR
     (gcrCallees_guestR preHyps_g)
     ⟨fun h => Walk.cost_guest_costAH23 h, fun h => Walk.hFind23_cost h,
       condCost_weak (Dst.in_cost (σ := σ)) fun _ _ _ hG hJ => reqOK_jrs incCaps_g hG hJ,
-      sc_cost_guest preHyps_g,
+      sc_cost_guest preHyps_g hM,
       Band3.GetAcctFast.account_deployable_cost,
       Band3.GetAcctFast.is_account_alive_cost,
       Band3.GetAcctFast.get_account_cost⟩
 
 theorem crCosts_g : Ops7.CrCosts σ bGcrG where
-  gc := fun _ => gcr_cost_guest
+  gc := fun _ hM => gcr_cost_guest hM
   pc := Walk.hFind23_cost (by decide_cbv)
   ret0 := Walk.cost_guest_costAH23 (by decide_cbv)
   sw := Walk.hFind23_cost (by decide_cbv)
@@ -92,7 +92,7 @@ def bStaticG : Nat := Calls.scBodyB bGcG
 def bDelegateG : Nat := Calls.dcBodyB bGcG
 
 section
-variable {M : Nat} (hM : M < 2 ^ 64)
+variable {M : Nat} (hM : M ≤ 30000002)
 include hM
 
 theorem create_g : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_create") (sg0 [])

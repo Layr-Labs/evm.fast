@@ -192,7 +192,7 @@ theorem cost_pcmK6 {child : BitVec 64} :
   unfold bK6Fast
   omega
 
-theorem pcm_k5 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_k5 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3T M msg tgt) pcmK5 (bk5 M Bop) := by
@@ -201,7 +201,7 @@ theorem pcm_k5 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (sh := .one) (args := [lv (nm "msg")]) (k := pcmK6)
     (Pre := fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
       ArgsOK guestC Γ p (sg1 []).params vs ∧ PmPre M vs s Γ)
-    (AuthorizationBothEntry.pm_condCost hF hD0 hM hop) ?_ (Entry2.pm_post_closed hM) ?_
+    (AuthorizationBothEntry.pm_condCost hF hD0 hM hop) ?_ (Entry2.pm_post_closed (M := M) (by omega)) ?_
   · intro s hs hP vs hvs callee
     obtain ⟨⟨Γ, p, hG, hp, hfo, htg, hb⟩, hl1, hl2⟩ := hP
     rw [evs_cons (ev_lv_eq hl1) evs_nil] at hvs
@@ -224,7 +224,7 @@ theorem pcm_k5 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     exact ⟨⟨Γ', p', (G_locFree hH st _ _).mpr hG', (ptrsOf_congr rfl).trans hp',
       hob, jrNZ_congr rfl hJ, htg'⟩, (lk_set_ne _ _ (by decide)).trans hl1, lk_set_self _ _ _⟩
 
-theorem pcm_k4 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_k4 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3T M msg tgt) pcmK4 (bk4 M Bop) :=
@@ -239,7 +239,7 @@ theorem pcm_k4 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
         reqOK_jrs incCaps_g hGe (jrNZ_congr rfl hfo.2.2.2.2.1)⟩)
     (j3T_call M msg tgt stSum_inc) (pcm_k5 M msg tgt hF hD0 hM hop)
 
-theorem pcm_k3 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_k3 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3T M msg tgt) pcmK3 (bk3 M Bop) :=
@@ -248,7 +248,7 @@ theorem pcm_k3 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
       (fun _ _ _ _ _ _ => trivial))
     (j3T_call M msg tgt (stSum_mac guestCtx_code tabJL_guestR)) (pcm_k4 M msg tgt hF hD0 hM hop)
 
-theorem pcm_k2 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_k2 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (J3T M msg tgt) pcmK2 (bk2 M Bop) :=
@@ -261,7 +261,7 @@ theorem pcm_k2 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
         (ptrsOf_congr rfl).trans hp, argsOK_sgB hb, trivial⟩)
     (j3T_call M msg tgt stSum_ds) (pcm_k3 M msg tgt hF hD0 hM hop)
 
-theorem pcm_k1 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_k1 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLT M msg) pcmK1 (bk2 M Bop) := by
@@ -276,7 +276,7 @@ theorem pcm_k1 (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (ptrsOf_congr rfl).trans hp, hfo, htg, hfo.1.2 p hp 32 (by simp [msgXOffs])⟩,
     by rw [lk_set_ne _ _ (by decide)]; exact hl, lk_set_self _ _ _⟩
 
-theorem pcm_body (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_body (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLT M msg) pcmBody (bk0 M Bop) := by
@@ -301,7 +301,7 @@ end main
 
 /-- **`process_create_message`'s conditional cost** (band item #25), with `create_finish` priced
 conditionally under `Ptx.TgtB`. -/
-theorem pcm_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M < 2 ^ 64)
+theorem pcm_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_create_message")

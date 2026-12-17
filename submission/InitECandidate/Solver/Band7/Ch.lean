@@ -3,6 +3,7 @@ import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.Band7.U256MinFast
+import InitECandidate.Solver.Band7.EncodeAccountFast
 import InitECandidate.Solver.Band3.WsShortFast
 import InitECandidate.Solver.MemSafe.Trie.CsrFinal
 import InitECandidate.Solver.Band7.Bmi1
@@ -89,6 +90,7 @@ private theorem mpt_get_cost : CalleeCost σ guestCtx (nm "mpt_get") 32451855385
 /-- Fast literal override table for `Band7.tb`. -/
 def tbL : List (MlS × Nat) :=
   [(nm "u256_to_be_min", U256MinFast.bU256Min),
+   (nm "encode_account", EncodeAccountFast.bEncodeAccountFast),
    (nm "keccak256", InitECandidate.Solver.Tight.KeccakFast.bKeccakFast),
    (nm "htab_set", InitECandidate.Solver.Walk.hsP3),
    (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast),
@@ -101,6 +103,8 @@ theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost �
   simp only [List.cons_append, List.nil_append, List.lookup] at h
   split at h
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact U256MinFast.u256_to_be_min_cost
+  split at h
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact EncodeAccountFast.encode_account_cost_fast
   split at h
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
   split at h

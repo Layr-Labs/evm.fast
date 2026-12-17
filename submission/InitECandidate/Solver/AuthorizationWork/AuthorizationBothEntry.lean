@@ -99,12 +99,12 @@ def P2 (s : State σ) : Prop :=
 theorem snapCallee : Inv.CalleeCostP σ guestCtx (nm "state_snapshot") (fun _ _ => True) 0 :=
   Inv.calleeCostP_of_calleeCost (Wire.calleeCost_guest (f := nm "state_snapshot") (B := 0) rfl)
 
-theorem k3_cost (hF : FHypsB σ) (hM : M < 2 ^ 64) {Bop : Nat}
+theorem k3_cost (hF : FHypsB σ) (hM : M ≤ 30000002) {Bop : Nat}
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (P2 M) pmK3 (0 + (1 + bFS + 0 + (1 + bRF M Bop + 0 + 0))) := by
   have hrf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "run_frames") (sg0 [])
-      (PreInvX guestC tEV tCK GP GR M) (bRF M Bop) := run_frames_condCost_FB hF hM hop
+      (PreInvX guestC tEV tCK GP GR M) (bRF M Bop) := run_frames_condCost_FB hF (by omega) hop
   have rfCost : Inv.CostP σ guestCtx (PI M) (callD (nm "run_frames") []) (1 + bRF M Bop + 0) :=
     Inv.costP_callD (Pre := fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧
       ptrsOf s = some p ∧ ArgsOK guestC Γ p (sg0 []).params vs ∧
@@ -120,7 +120,7 @@ theorem k3_cost (hF : FHypsB σ) (hM : M < 2 ^ 64) {Bop : Nat}
   have fsC : Inv.CostP σ guestCtx (PI M) (callD (nm "frame_start") []) (1 + bFS + 0) :=
     Inv.costP_callD (Pre := fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧
       ptrsOf s = some p ∧ ArgsOK guestC Γ p (sg0 [Hooks.gJn]).params vs ∧
-      PreInvX guestC tEV tCK GP GR M vs s Γ) (InitECandidate.Solver.MemSafe.D0.fst_cost (M := M))
+      PreInvX guestC tEV tCK GP GR M vs s Γ) (InitECandidate.Solver.MemSafe.D0.fst_cost (M := M) hM)
       (fun s hs hP vs hvs callee => by
         obtain rfl := evs_zero hvs
         obtain ⟨Γ, p, hG, hp, hpre⟩ := pi_entry hP callee
@@ -141,7 +141,7 @@ theorem k3_cost (hF : FHypsB σ) (hM : M < 2 ^ 64) {Bop : Nat}
   exact Inv.costP_seq (R := PI M) storeC storeH K3b
 
 
-theorem k2_cost (hF : FHypsB σ) (hM : M < 2 ^ 64) {Bop : Nat}
+theorem k2_cost (hF : FHypsB σ) (hM : M ≤ 30000002) {Bop : Nat}
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (PI M) pmK2
@@ -184,7 +184,7 @@ theorem d0_block (hD0 : D0Spec σ) :
       (hoare_PI_dec (hoare_PI_dec hcallH))
 
 
-theorem k1_cost (hF : FHypsB σ) (hD0 : D0Spec σ) (hM : M < 2 ^ 64) {Bop : Nat}
+theorem k1_cost (hF : FHypsB σ) (hD0 : D0Spec σ) (hM : M ≤ 30000002) {Bop : Nat}
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (PI M) pmK1
@@ -244,7 +244,7 @@ theorem body_walk_budget (fo d0 h fs rf : Nat) :
   simp only [Nat.max_zero, Nat.zero_add, Nat.add_zero]
   omega
 
-theorem body_cost (hF : FHypsB σ) (hD0 : D0Spec σ) (hM : M < 2 ^ 64) {Bop : Nat}
+theorem body_cost (hF : FHypsB σ) (hD0 : D0Spec σ) (hM : M ≤ 30000002) {Bop : Nat}
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (P0 M msg) pmBody (pmB M Bop) := by
@@ -254,7 +254,7 @@ theorem body_cost (hF : FHypsB σ) (hD0 : D0Spec σ) (hM : M < 2 ^ 64) {Bop : Na
 end main
 
 /-- **`process_message`'s conditional cost** (band item #24). -/
-theorem pm_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M < 2 ^ 64)
+theorem pm_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message") (sg1 [])

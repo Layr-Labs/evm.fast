@@ -246,7 +246,7 @@ theorem jo_alloc {s : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : V
     hfo', htc', bufOK_of_fresh hord hord' hc.2.2.1 hfb⟩, ?_, lk_set_self _ _ _⟩
   rw [lk_set_ne _ _ (by decide)]; exact hl
 
-theorem pmc_create (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_create (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLT M msg) pmcCreate
@@ -264,7 +264,7 @@ theorem pmc_create (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 
       (fun s hs hP vs hvs callee => prePT_of_flt hP callee hvs)
       (fun r hid hv hp h => by simp at h)
 
-theorem pmc_pm (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_pm (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLC M msg)
@@ -274,7 +274,7 @@ theorem pmc_pm (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
     (fun s hs hP vs hvs callee => preP_of_flc hP callee hvs)
     (fun r hid hv hp h => by simp at h)
 
-theorem pmc_call (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_call (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLC M msg) pmcCall (pbCall M Bop) := by
@@ -284,7 +284,7 @@ theorem pmc_call (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64
   obtain ⟨⟨⟨Γ, p, hG, hp, hfo, htc⟩, hl⟩, hcond⟩ := h
   exact ⟨⟨Γ, p, hG, hp, hfo, htc (Ptx.cond24 hl hcond)⟩, hl⟩
 
-theorem pmc_frame (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_frame (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLC M msg) (.dec (nm "frame") .one (cw 0) (.seq pmcCall pmcTail))
@@ -297,7 +297,7 @@ theorem pmc_frame (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 6
   exact ⟨⟨Γ, p, (G_locFree Hooks.guestHooksR_lawful s _ s.clock).mpr hG,
     (ptrsOf_congr rfl).trans hp, hfo, htc⟩, by rw [lk_set_ne _ _ (by decide)]; exact hl⟩
 
-theorem pmc_mz (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_mz (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (fun t => ∃ o, JOC M msg o t)
@@ -308,7 +308,7 @@ theorem pmc_mz (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
       (fun _ _ _ _ _ _ => trivial))
     (hoare_mz M msg) (pmc_frame M msg hF hD0 hM hop)
 
-theorem pmc_body (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_body (hF : FHypsB σ) (hD0 : D0Spec σ) {Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     Inv.CostP σ guestCtx (FLC M msg) pmcBody (pb0 M Bop) := by
@@ -323,7 +323,7 @@ end main
 
 /-- **`process_message_call`'s conditional cost** (band item #26), under `PmPreC` so the create
 branch prices `create_finish` conditionally. -/
-theorem pmc_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M < 2 ^ 64)
+theorem pmc_condCost (hF : FHypsB σ) (hD0 : D0Spec σ) {M Bop : Nat} (hM : M ≤ 30000002)
     (hop : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) Bop) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message_call")

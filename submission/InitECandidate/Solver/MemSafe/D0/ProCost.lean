@@ -9,6 +9,7 @@ import InitECandidate.Solver.MemSafe.Frames.StartX
 import InitECandidate.Solver.Improvements.RunG
 import InitECandidate.Solver.MemSafe.Calls.All
 import InitECandidate.Solver.MemSafe.Frames.ProJL
+import InitECandidate.Solver.MemSafe.Frames.GkMemJL
 
 /-!
 # `frame_prologue` under the frame invariant
@@ -77,8 +78,8 @@ open InitECandidate.Solver.Pair.GasPp (PG)
 
 theorem pg_congr {s t : State σ} (hm : t.memory = s.memory)
     (hg : t.globals.lookup nmEv = s.globals.lookup nmEv) (h : PG s) : PG t := by
-  obtain ⟨E, hE, hn⟩ := h
-  refine ⟨E, ?_, by rw [hm]; exact hn⟩
+  obtain ⟨E, hE, hn, hgas⟩ := h
+  refine ⟨E, ?_, by rw [hm]; exact hn, by rw [hm]; exact hgas⟩
   unfold gword at hE ⊢
   rw [hg]; exact hE
 
@@ -101,7 +102,7 @@ theorem pi_gw : FunSpec σ guestCtx (nm "precompile_index")
   funSpec_gw (by rw [guestCtx_code]; exact closed_of_entries (chk := gwFreeB nmEv) piFns_valid (by decide_cbv))
     (by decide_cbv)
 
-def bRestG : Nat := 43224000000000023
+def bRestG : Nat := 253197987549308
 
 theorem proPre_costG : Inv.CostP σ guestCtx (fun u => PG u) proPre
     (max (1 + InitECandidate.Solver.Improvements.FastPrimitives.precompileIndexPFast +
@@ -177,16 +178,18 @@ theorem proXfer_cost (hfs : fs = (e, c) :: rest) {u0 : State σ} (hu : KP HJ gwJ
   exact ⟨argsOK_me (hB 16 (by simp [msgXOffs])) (hB 32 (by simp [msgXOffs])),
     fun callee => reqOK_jrs meCaps_g ((G_locFree hH u2 _ _).mpr hG) (jrNZ_congr rfl hu2.1)⟩
 
-/-- At a `KP` state the running message's `MSG_DATA_N` (a `bnd` slot) is below `2^32`. -/
-theorem pg_of_kp (hfs : fs = (e, c) :: rest) {u : State σ} (hu : KP HJ gwJ Γ0 s0 p0 fs e mg u) :
+/-- At a `KP` state with `Phi s0 ≤ MCap`, the running message has `MSG_DATA_N < 2^32` and `EV_GAS_LEFT ≤ MCap`. -/
+theorem pg_of_kp (hfs : fs = (e, c) :: rest) (hΦ0 : Phi s0 ≤ InitECandidate.Solver.Pair.GasPp.MCap)
+    {u : State σ} (hu : KP HJ gwJ Γ0 s0 p0 fs e mg u) :
     PG u := by
-  obtain ⟨-, Γ1, p1, hrun, hch, hE, -, -⟩ := hu
+  obtain ⟨-, Γ1, p1, hrun, hch, hE, hΦu, -⟩ := hu
   have hG := hrun.2.2.2.2.2.1
   have hp := hrun.2.1
   obtain ⟨o, ⟨-, -, hob⟩, hoe⟩ := evRun_of_chainL (hfs ▸ hch)
   obtain ⟨⟨Mo, hMo, hMb, hMt, hsz⟩, -⟩ := gp_head hfs hp hE
   obtain ⟨q, hq, hord, hL, hFl, -⟩ := hG
-  refine ⟨e, by rw [← hoe]; exact hob, ?_⟩
+  have hgas := gas_le_phi (hfs ▸ hch)
+  refine ⟨e, by rw [← hoe]; exact hob, ?_, by omega⟩
   have h12 := hFl Mo hMo 12 (by unfold Obj.HasSlot; omega)
   have hb : (guestC.ty Mo.ty).slot 12 = .bnd := by
     rcases hMt with h | h <;> rw [h]
@@ -198,7 +201,7 @@ theorem pg_of_kp (hfs : fs = (e, c) :: rest) {u : State σ} (hu : KP HJ gwJ Γ0 
   exact h12
 
 /-- **`frame_prologue`'s body** under the frame invariant (mirrors `pro_body`). -/
-theorem proBody_cost (hfs : fs = (e, c) :: rest)
+theorem proBody_cost (hfs : fs = (e, c) :: rest) (hΦ0 : Phi s0 ≤ InitECandidate.Solver.Pair.GasPp.MCap)
     (hs0 : KP HJ gwJ Γ0 s0 p0 fs e (fld s0.memory e 112) s0) :
     Inv.CostP σ guestCtx (fun u => u = s0) proBody bPro := by
   have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
@@ -222,29 +225,29 @@ theorem proBody_cost (hfs : fs = (e, c) :: rest)
   have H := Frames.hoare_of_hoareG (pro_xfer hFC (Frames.proCallees_guestR Calls.preHyps_guestR)
     hfs hu1 hm1) s hs hp ht
   rcases H with ⟨-, hk, -⟩ | ⟨h0, -⟩
-  · exact pg_of_kp hfs hk
+  · exact pg_of_kp hfs hΦ0 hk
   · exact absurd hr h0
 
 end
 
-/-- **`frame_prologue` under `G`**, at its summary's precondition. -/
-theorem pro_cost {M : Nat} :
+/-- **`frame_prologue` under `G`**, at its summary's precondition (`M ≤ MCap`). -/
+theorem pro_cost {M : Nat} (hM : M ≤ InitECandidate.Solver.Pair.GasPp.MCap) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "frame_prologue") (sg0 [Hooks.gJn])
       (PreInvX guestC tEV tCK GP GR M) bPro := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, -⟩ := lookupCode_zero code_pro hl
-  rintro s hs ⟨hloc, Γ, p, hG, hps, -, ⟨⟨hx0, -⟩, hJ0⟩⟩ hgood
+  rintro s hs ⟨hloc, Γ, p, hG, hps, -, ⟨⟨hx0, hΦ⟩, hJ0⟩⟩ hgood
   obtain ⟨fs, hch0, hE0⟩ := hx0
   obtain ⟨e, c, rest, hfs, -, -, -⟩ := hch0.chain
   have hk0 : KP Hooks.guestHooksR [Hooks.gJn] Γ s p fs e (fld s.memory e 112) s :=
     ⟨hJ0, Γ, p, runT_refl hG hps, hch0, hE0, le_refl _, rfl⟩
-  exact proBody_cost hfs hk0 s hs rfl hgood
+  exact proBody_cost hfs (le_trans hΦ hM) hk0 s hs rfl hgood
 
 def bFst : Nat := (1 + bPro + 3) + 0
 
-/-- **`frame_start` under `G`**, at its summary's precondition. -/
-theorem fst_cost {M : Nat} :
+/-- **`frame_start` under `G`**, at its summary's precondition (`M ≤ MCap`). -/
+theorem fst_cost {M : Nat} (hM : M ≤ InitECandidate.Solver.Pair.GasPp.MCap) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "frame_start") (sg0 [Hooks.gJn])
       (PreInvX guestC tEV tCK GP GR M) bFst := by
   have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
@@ -258,7 +261,7 @@ theorem fst_cost {M : Nat} :
   refine costP_dec_pt fun v2 _ _ => ?_
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (prc (by decide_cbv)))
-  refine Inv.costP_call (Bh := 3) (pro_cost (M := M)) ?_ ?_
+  refine Inv.costP_call (Bh := 3) (pro_cost (M := M) hM) ?_ ?_
   · rintro u - rfl vs' hvs' callee'
     obtain rfl := evs_zero hvs'
     refine ⟨Γ, p, (G_locFree hH _ _ _).mpr hG, by rw [ptrsOf_congr rfl]; exact hps,

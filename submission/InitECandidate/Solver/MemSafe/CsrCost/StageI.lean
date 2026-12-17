@@ -16,8 +16,8 @@ open InitECandidate.Solver.MemSafe.Trie InitECandidate.Solver.Band7
 namespace InitECandidate.Solver.MemSafe.CsrCost
 variable {σ : Type}
 def capMax : Nat := BuilderHeapCountFast.cap20
-def bBody : Nat := 1863684696747590382174
-def bState : Nat := 72538742740847137221583696
+def bBody : Nat := 39658027611957565772
+def bState : Nat := 1406295680478325557872
 def bLoop : Nat := capMax * (bBody + 1)
 def bI : Nat := bLoop + bState
 theorem body_le : FourthCsrCaller.cb csr_s_1 ≤ bBody := by decide +kernel

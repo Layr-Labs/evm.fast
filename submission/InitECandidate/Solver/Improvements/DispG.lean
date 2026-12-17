@@ -148,7 +148,7 @@ abbrev bOpG : Nat :=
     (max bCallG (max bCallcodeG (max bStaticG (max bDelegateG Stor3.bSdG)))))))))
 
 open DearG in
-theorem dispatch_costG {σ : Type} {M : Nat} (hM : M < 2 ^ 64) :
+theorem dispatch_costG {σ : Type} {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_dispatch") (sg1 [])
       (PreOpX guestC tEV tCK GP GR M) bOpG := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
@@ -186,7 +186,7 @@ theorem dispatch_costG {σ : Type} {M : Nat} (hM : M < 2 ^ 64) :
           exact (condCost_nil (by rw [guestCtx_code]; exact hc) rfl (delegate_g hM)).mono (by omega)
         · obtain ⟨rs, hc⟩ := sd_code
           exact (condCost_nil (by rw [guestCtx_code]; exact hc) rfl
-            (Stor3.op_selfdestruct_condCost hM)).mono (by omega)
+            (Stor3.op_selfdestruct_condCost (by omega))).mono (by omega)
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rs', hc⟩ := od_code

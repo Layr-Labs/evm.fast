@@ -39,8 +39,8 @@ theorem condCost_of_cc {C : Cfg} {H : Hooks σ} {f : MlS} {sg : Sig}
 
 def bScG : Nat := bSCB Dst.bDS 180388626655 Dst.bIN 63350767708 D0.bFst
 
-/-- **`start_child` under `G`** for the guest. -/
-theorem sc_cost_guest (hP : PreHyps σ) {M : Nat} :
+/-- **`start_child` under `G`** for the guest (`M ≤ MCap`). -/
+theorem sc_cost_guest (hP : PreHyps σ) {M : Nat} (hM : M ≤ InitECandidate.Solver.Pair.GasPp.MCap) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "start_child")
       (sgSC ([Hooks.gJn] ++ [] ++ [Hooks.gJn])) (PreSCX guestC guestSt tEV tCK M NewPreG XPG) bScG := by
   have hF := Rec.foldOK_guestR (σ := σ)
@@ -67,7 +67,7 @@ theorem sc_cost_guest (hP : PreHyps σ) {M : Nat} :
     (fst_sumSpecX_guestRh hP) noEvm_fstart_guestR
     (fun h => Walk.cost_guest_costAH23 h)
     (Dst.ds_cost _ _) (condCost_of_cc (Walk.hFind23_cost (by decide_cbv))) cinc
-    (Walk.hFind23_cost (by decide_cbv)) (Walk.hFind23_cost (by decide_cbv)) D0.fst_cost
+    (Walk.hFind23_cost (by decide_cbv)) (Walk.hFind23_cost (by decide_cbv)) (D0.fst_cost hM)
   intro g hg
   simp only [List.cons_append, List.nil_append, List.append_nil, List.mem_cons, not_or]
   rcases jrGs_cases hg with rfl | rfl <;> decide

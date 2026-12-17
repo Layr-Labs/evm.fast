@@ -37,7 +37,7 @@ def bCr2 (Bgc : Nat) : Nat :=
 section create2
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
   {rest : List Frame}
-variable [Fact (ChainOf s0 fs)]
+variable [Fact (ChainOf s0 fs)] [Fact (Phi s0 ≤ 30000002)]
 
 local notation "KC" => KCall Γ0 s0 p0 fs
 local notation "QC" => QCall Γ0 s0
@@ -306,7 +306,7 @@ theorem hcr2_main {Bgc : Nat} (hC2 : Cr2Costs σ Bgc) (hP : PreHyps σ) (hfs : f
 end create2
 
 /-- **`op_create2` under `PreOpX … M`.** -/
-theorem op_create2_condCost {Bgc : Nat} (hC2 : Cr2Costs σ Bgc) {M : Nat} (hM : M < 2 ^ 64) :
+theorem op_create2_condCost {Bgc : Nat} (hC2 : Cr2Costs σ Bgc) {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_create2") (sg0 [])
       (PreOpX guestC tEV tCK GP GR M) (bCr2 Bgc) := by
   obtain ⟨_, hcode⟩ : PairValid (declPair Guest.Software.guestFn_op_create2) :=
@@ -322,6 +322,7 @@ theorem op_create2_condCost {Bgc : Nat} (hC2 : Cr2Costs σ Bgc) {M : Nat} (hM : 
   have hk0 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ s0 p fs 0 s0 :=
     ⟨⟨hJ, Γ, p, runT_refl hG hps0, hch, hE⟩, by omega, Or.inl rfl⟩
   have : Fact (ChainOf s0 fs) := ⟨hch.chain⟩
+  have : Fact (Phi s0 ≤ 30000002) := ⟨le_trans hΦM hM⟩
   rw [cr2Body_eq]
   exact (hcr2_main hC2 preHyps_proved hfs (by unfold act; rw [if_pos hrdy]) hk0 (by omega)).2
     s0 hs0 rfl

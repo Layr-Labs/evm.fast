@@ -28,17 +28,17 @@ variable {σ : Type}
 /-- The bound of one `op_dispatch` call (`Dn.op_dispatch_condCost_Cfg`). -/
 abbrev bOp : Nat := Improvements.DispG.bOpG
 
-theorem pm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
+theorem pm_condCost_final {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message") (sg1 [])
       (PmPre M) (AuthorizationBothEntry.pmB M bOp) :=
   AuthorizationBothEntry.pm_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
-theorem pcm_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
+theorem pcm_condCost_final {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_create_message") (sg1 [])
       (PmPreT M) (AuthorizationBothEntry2.pcmB M bOp) :=
   AuthorizationBothEntry2.pcm_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)
 
-theorem pmc_condCost_final {M : Nat} (hM : M < 2 ^ 64) :
+theorem pmc_condCost_final {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "process_message_call") (sg1 [])
       (PmPreC M) (AuthorizationBothEntry2.pmcB M bOp) :=
   AuthorizationBothEntry2.pmc_condCost fhypsB_of_stage D0.d0Spec_final hM (Improvements.DispG.dispatch_costG hM)

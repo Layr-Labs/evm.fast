@@ -24,9 +24,9 @@ open InitECandidate.Solver
 
 variable {σ : Type}
 
-/-- `generic_call`'s conditional price, for every bound `M`. -/
+/-- `generic_call`'s conditional price, for every bound `M ≤ 30000002`. -/
 def GcC (σ : Type) (Bgc : Nat) : Prop :=
-  ∀ M, CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
+  ∀ M, M ≤ 30000002 → CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
     (sgA 16 (nmEv :: nmCC :: ([Hooks.gJn] ++ [] ++ [Hooks.gJn]))) (PreGC M) Bgc
 
 def bTailO : Nat := max (1 + 0 + 0) 0 + 0
@@ -49,7 +49,7 @@ def bBodyO (Bgc : Nat) : Nat :=
 section proof
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
   {rest : List Frame}
-variable [Fact (ChainOf s0 fs)]
+variable [Fact (ChainOf s0 fs)] [Fact (Phi s0 ≤ 30000002)]
 
 local notation "KC" => KCall Γ0 s0 p0 fs
 
@@ -1010,7 +1010,7 @@ end proof
 
 /-- **`op_call` under `PreOpX … M`**: `generic_call` priced by its conditional cost. -/
 theorem op_call_condCost (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc)
-    {M : Nat} (hM : M < 2 ^ 64) :
+    {M : Nat} (hM : M ≤ 30000002) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "op_call") (sg0 [])
       (PreOpX guestC tEV tCK GP GR M) (bBodyO Bgc) := by
   obtain ⟨_, hcode⟩ : PairValid (declPair Guest.Software.guestFn_op_call) :=
@@ -1026,6 +1026,7 @@ theorem op_call_condCost (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg 
   have hk0 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ s0 p fs 0 s0 :=
     ⟨⟨hJ, Γ, p, runT_refl hG hps0, hch, hE⟩, by omega, Or.inl rfl⟩
   haveI : Fact (ChainOf s0 fs) := ⟨hch.chain⟩
+  haveI : Fact (Phi s0 ≤ 30000002) := ⟨le_trans hΦM hM⟩
   rw [ocBody_eq]
   exact (hoc_body hP hCH hcg hfs (by omega) (by unfold act; rw [if_pos hrdy]) (kcall_of_gk hk0)).2
     s0 hs0 rfl

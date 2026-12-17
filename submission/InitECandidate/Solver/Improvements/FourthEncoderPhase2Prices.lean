@@ -10,7 +10,7 @@ open InitECandidate.Solver.MemSafe.BalCost
 
 theorem sortPrice : Suffix.oldB Suffix.sortCall = 5304150966401745246458686339704084127426802285468111480030625 := by decide_cbv
 
-theorem sizePrice : Loop.sizeB = 147573952589676412939 := by decide_cbv
+theorem sizePrice : Loop.sizeB = 54045005198 := by rfl
 
 theorem allocPrice : Suffix.allocB = 2 := by decide_cbv
 

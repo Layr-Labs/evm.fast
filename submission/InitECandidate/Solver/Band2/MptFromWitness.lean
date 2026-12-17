@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Band.Dec
+import InitECandidate.Solver.Wit.DecFast
 
 /-!
 # `mpt_from_witness` (sonnet-band, template T2)
@@ -52,7 +53,7 @@ theorem code_mfw :
 def MfwPre (vs : List (ValueHOL 64)) (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ a b c, vs = [a, b, c] ∧ DwPre [a, b] s
 
-def mfwB : Nat := 1 + dwtmB + (1 + 3 + 0)
+def mfwB : Nat := 1 + Wit.DecFast.dwtmBFast + (1 + 3 + 0)
 
 theorem mpt_from_witness_costP :
     Inv.CalleeCostP σ guestCtx (nm "mpt_from_witness") MfwPre mfwB := by
@@ -60,7 +61,7 @@ theorem mpt_from_witness_costP :
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, -, hbind⟩ := MemSafe.lookupCode_gen code_mfw hl
   unfold mfwBody mfwB
-  refine costP_decCall dwtm_costP ?_ (funSpec_true _) ?_
+  refine costP_decCall Wit.DecFast.dwtm_costP_fast ?_ (funSpec_true _) ?_
   · rintro s _ ⟨hloc, a, b, c, rfl, hdw⟩ vs' hvs' callee'
     have hA := (hbind 0 (by decide) (by simp)).1
     have hB := (hbind 1 (by decide) (by simp)).1

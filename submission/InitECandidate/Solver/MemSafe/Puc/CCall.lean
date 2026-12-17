@@ -1,4 +1,4 @@
-import InitECandidate.Solver.AuthorizationWork.AuthorizationTransactionPrices
+import InitECandidate.Solver.Stage4.PmcWeighted
 import InitECandidate.Solver.MemSafe.Puc.CTail
 
 /-!
@@ -85,8 +85,8 @@ theorem cw_pu_call {E : PtE σ} {En : Env} {S : FS} {wm wt vmw T N n aaw akw : B
         AuthorizationBothEntry2.PmPreC (30000002) vs s Γ) (tblP (nm "process_message_call")) := by
     rw [tblP_pmc, bPmcP]
     exact Inv.CalleeCostP.mono
-      (AuthorizationBothFinal.pmc_condCost_final (σ := σ) (M := 30000002) (by norm_num))
-      AuthorizationTransactionPrices.system
+      (InitECandidate.Solver.Stage4.pmc_condCost_weighted (σ := σ) (M := 30000002) (by norm_num))
+      InitECandidate.Solver.Stage4.pmcBW_system_le
   refine Eb.cw_decCallK (locIns_resIns hQT _)
     ((pmc_funSpec (hypPm_of_M hpm) hpcm).and (funSpec_pt_gw_all guestCtx_code pmc_fin)) hcost ?_ ?_
   · intro s hs hpa vs hvs callee

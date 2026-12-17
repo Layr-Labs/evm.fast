@@ -576,7 +576,7 @@ end steps
 section gc
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
   {rest : List Frame}
-variable [Fact (ChainOf s0 fs)]
+variable [Fact (ChainOf s0 fs)] [Fact (Phi s0 ≤ 30000002)]
 
 local notation "KC" => KCall Γ0 s0 p0 fs
 local notation "QC" => QCall Γ0 s0
@@ -596,7 +596,7 @@ theorem hcq_gc (hP : PreHyps σ) (hfs : fs = (e, c) :: rest) {x : MlS} {args : L
     (hisz : isz.toNat < 2 ^ 32)
     (hcn : cn.toNat + 63 < 2 ^ 64)
     (hd : gas.toNat + 3 ≤ d) {Bgc : Nat}
-    (hcg : ∀ M, CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
+    (hcg : ∀ M, M ≤ 30000002 → CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
       (sgA 16 (nmEv :: nmCC :: ([Hooks.gJn] ++ [] ++ [Hooks.gJn]))) (PreGC M) Bgc) :
     HC σ guestCtx (fun t => t = u0) (.call (some (some (.local, x), none)) (nm "generic_call") args)
       (QJ Γ0 s0) (1 + Bgc + 0) := by
@@ -674,7 +674,7 @@ theorem hcq_gc (hP : PreHyps σ) (hfs : fs = (e, c) :: rest) {x : MlS} {args : L
       exact ⟨h1, by omega⟩
     · obtain ⟨h1, h2, -⟩ := hq2 v hv
       exact ⟨h1, by omega⟩
-  refine hc_callA hspec (hcg _) (fun s _ hs vs hvs callee => by subst hs; exact hpreC vs hvs callee) ?_ ?_
+  refine hc_callA hspec (hcg (Phi u0 + gas.toNat + 2) (by have := (Fact.out : Phi s0 ≤ 30000002); omega)) (fun s _ hs vs hvs callee => by subst hs; exact hpreC vs hvs callee) ?_ ?_
   · intro s _ hs vs hvs callee v stt hR _ _
     subst hs
     obtain ⟨Γ', hG', ⟨q', hq'⟩, hJ', hret, -, hKe, hrk, -, hbk, hex⟩ := key vs hvs callee _ stt hR (by simp [Good])
@@ -716,7 +716,7 @@ theorem hcq_gcB (hP : PreHyps σ) (hfs : fs = (e, c) :: rest) {x : MlS} {args : 
     (hisz : isz.toNat < 2 ^ 32)
     (hcn : cn.toNat + 63 < 2 ^ 64)
     (hd : gas.toNat + 3 ≤ d) {Bgc : Nat}
-    (hcg : ∀ M, CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
+    (hcg : ∀ M, M ≤ 30000002 → CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "generic_call")
       (sgA 16 (nmEv :: nmCC :: ([Hooks.gJn] ++ [] ++ [Hooks.gJn]))) (PreGC M) Bgc) :
     HC σ guestCtx (fun t => t = u0) (.call (some (some (.local, x), none)) (nm "generic_call") args)
       (QJ Γ0 s0) (1 + Bgc + 0) := by
@@ -794,7 +794,7 @@ theorem hcq_gcB (hP : PreHyps σ) (hfs : fs = (e, c) :: rest) {x : MlS} {args : 
       exact ⟨h1, by omega⟩
     · obtain ⟨h1, h2, -⟩ := hq2 v hv
       exact ⟨h1, by omega⟩
-  refine hc_callA hspec (hcg _) (fun s _ hs vs hvs callee => by subst hs; exact hpreC vs hvs callee) ?_ ?_
+  refine hc_callA hspec (hcg (Phi u0 + gas.toNat + 2) (by have := (Fact.out : Phi s0 ≤ 30000002); omega)) (fun s _ hs vs hvs callee => by subst hs; exact hpreC vs hvs callee) ?_ ?_
   · intro s _ hs vs hvs callee v stt hR _ _
     subst hs
     obtain ⟨Γ', hG', ⟨q', hq'⟩, hJ', hret, -, hKe, hrk, -, hbk, hex⟩ := key vs hvs callee _ stt hR (by simp [Good])
