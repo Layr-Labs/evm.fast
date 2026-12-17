@@ -47,7 +47,7 @@ theorem tgtB_kb {Γ0 Γ : Gam} {s0 u : State σ} {p : Ptrs} {msg : BitVec 64}
   obtain ⟨M', hM', hMb', hMt', hMs'⟩ := hsurv M hM (by rw [hMt]; decide)
   obtain ⟨o', ho', hob', hot', hos'⟩ := hsurv o ho (by rw [hot]; decide)
   have h32 : fld u.memory msg 32 = fld s0.memory msg 32 := by
-    have := hb.2 M hM hMt 4 (Or.inr rfl) (by unfold Obj.HasSlot; omega)
+    have := hb.2.1 M hM hMt 4 (Or.inr rfl) (by unfold Obj.HasSlot; omega)
       (by rw [hMt]; exact (msg_addrProt (Or.inl rfl)).2)
     unfold fld; rw [← hMb]; exact this
   exact ⟨⟨M', hM', hMb'.trans hMb, hMt'.trans hMt, le_trans hMs hMs'⟩,

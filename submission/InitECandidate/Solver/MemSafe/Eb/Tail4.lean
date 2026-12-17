@@ -43,7 +43,8 @@ theorem hn_assignS {g : MlS} {e : ExpHOL 64} (hg : FreeG g) (hgt : guestC.GT.loo
   rw [hlook] at hvalid
   obtain ⟨w, rfl⟩ := val_of_shapeEq_one' (v := v) (by simpa [shapeOfHOLExact] using hvalid)
   have hGs := G_setGlobPtr (ebRun_G hr) hgt hg.hpg hg.hne (w := w) (by trivial)
-  exact ⟨rfl, ⟨Γ, p, ebRun_setGlob hr hg hGs, holdsAll_setGlob hL hgS hgv⟩, fun x v hx => hlk x v hx⟩
+  exact ⟨rfl, ⟨Γ, p, ebRun_setGlob hr hg hGs,
+    holdsAll_setGlob hL hgS hgv (fun _ _ h => by rw [← h] at hgt; exact absurd hgt (by decide))⟩, fun x v hx => hlk x v hx⟩
 
 end assignS
 

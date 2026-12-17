@@ -55,10 +55,10 @@ def msgXOffs : List Nat := [16, 32]
 types `blockTys` (`tBOS`, `tBO`, `tMCO`; package K: `BKeep`); `msgTys_guest`. The extension reads
 `prot` cells of the message objects, and the block objects' cells are kept across the frame loop,
 so the callees that keep the extension must not write either (`FinDefs.PWtopM`). -/
-def msgTys : List Nat := [4, 5, 76, 77, 78, 80, 46, 49, 50, 51, 15, 16, 17, 18]
+def msgTys : List Nat := [4, 5, 76, 77, 78, 80, 46, 49, 50, 51, 15, 17, 16, 18, 82]
 
-/-- The message types before package L (messages and block objects). -/
-def msgTys0 : List Nat := [4, 5, 76, 77, 78, 80, 46, 49, 50, 51]
+/-- The message types before package L (messages, block/record objects, and heap log lists `tLSTh`/`tLSTAh`). -/
+def msgTys0 : List Nat := [4, 5, 76, 77, 78, 80, 46, 49, 50, 51, 15, 17]
 
 theorem blockTys_msgTys : ∀ t ∈ blockTys, t ∈ msgTys := by decide
 theorem bkTys_msgTys : ∀ t ∈ bkTys, t ∈ msgTys := by decide
@@ -83,11 +83,13 @@ as in the ghost memory `m0`. -/
 def BG (C : Cfg) (L : Gam) (m0 m : Mem) : Prop :=
   (∀ o ∈ L, o.ty ∈ bkTys → ∀ k, o.HasSlot k → (C.ty o.ty).slot k = .prot →
     rd m (o.cell k) = rd m0 (o.cell k)) ∧
-  ∀ o ∈ L, o.ty = tMSGhK → ∀ k, (k = 2 ∨ k = 4) → o.HasSlot k → (C.ty o.ty).slot k = .prot →
+  (∀ o ∈ L, o.ty = tMSGhK → ∀ k, (k = 2 ∨ k = 4) → o.HasSlot k → (C.ty o.ty).slot k = .prot →
+    rd m (o.cell k) = rd m0 (o.cell k)) ∧
+  ∀ o ∈ L, (o.ty = 15 ∨ o.ty = 17) → ∀ k, o.HasSlot k → (C.ty o.ty).slot k = .prot →
     rd m (o.cell k) = rd m0 (o.cell k)
 
 theorem bg_refl (C : Cfg) (L : Gam) (m : Mem) : BG C L m m :=
-  ⟨fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ _ => rfl⟩
+  ⟨fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ _ => rfl, fun _ _ _ _ _ _ => rfl⟩
 
 theorem msgOf_keep {C : Cfg} {Γ : Gam} {m m' : Mem} {f : Frame} (h : XKeep C Γ m m' f) :
     msgOf m' f = msgOf m f :=
@@ -372,7 +374,7 @@ theorem keepL_step {C : Cfg} {L : Gam} {h0 : Nat} {Γ Γ' : Gam} {p p' : Ptrs} (
 theorem bg_step {C : Cfg} {L Γ : Gam} {h0 : Nat} {m0 m m' : Mem}
     (hreg : ∀ t ∈ keepTys, (C.ty t).region = .heap) (hk : KeepL C L h0 Γ)
     (hmk : MsgKeep C Γ m m') (hb : BG C L m0 m) : BG C L m0 m' := by
-  refine ⟨fun o ho hty k hk' hp => ?_, fun o ho hty k hk2' hk' hp => ?_⟩
+  refine ⟨fun o ho hty k hk' hp => ?_, fun o ho hty k hk2' hk' hp => ?_, fun o ho hty k hk' hp => ?_⟩
   · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hk.1 o ho (hreg _ (keep_bk hty))
     have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
     have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
@@ -386,7 +388,14 @@ theorem bg_step {C : Cfg} {L Γ : Gam} {h0 : Nat} {m0 m m' : Mem}
     have := hmk x hx (by rw [hxt, hty]; decide) k hk2 (by rw [hxt]; exact hp)
     rw [hc] at this
     rw [this]
-    exact hb.2 o ho hty k hk2' hk' hp
+    exact hb.2.1 o ho hty k hk2' hk' hp
+  · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hk.1 o ho (hreg _ (keep_hlog hty))
+    have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
+    have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
+    have := hmk x hx (by rw [hxt]; rcases hty with h | h <;> rw [h] <;> decide) k hk2 (by rw [hxt]; exact hp)
+    rw [hc] at this
+    rw [this]
+    exact hb.2.2 o ho hty k hk' hp
 
 /-- **`PK` is stable** whenever `P` is. -/
 theorem xCfg_keep {C : Cfg} {tEV tCK : Nat} {P : Gam → Mem → Ptrs → Frame → Prop}

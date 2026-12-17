@@ -68,7 +68,7 @@ theorem callR_gpr (hSft : HypSft σ) (hPuc : HypPuc σ) (hK : HypKeepG σ) :
     intro f hf
     rcases hf with hf | rfl
     · rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨hgw, ob, hob, hob1, hob2⟩
       · exact ⟨ob, hob, hob1, hob2, hob3⟩
       · exact ⟨orq, horq, horq1, horq2, horq3⟩
@@ -88,7 +88,32 @@ theorem callR_gpr (hSft : HypSft σ) (hPuc : HypPuc σ) (hK : HypKeepG σ) :
     (bk := bk) (bi := bi) (bs2 := bs2) (sk := sk) hK hE0 hCsr hkx hgw hrq' (fun x _ => rfl)
   have hres := hh s hs hpa (by rw [hr, hv]; trivial)
   obtain ⟨Γ', p', hr', hL', k, hk5, hkr⟩ := hres v (by rw [hr, hv])
-  exact ⟨Γ', p', stp_of_ret hG hr' hL', bo0, k, hgw, hk5, hkr⟩
+  have hnd : ∀ bo, gword s (nm "bo") = some bo → ¬ GprD s (bo + BitVec.ofNat 64 40) ∧ ¬ GprD s (bo + BitVec.ofNat 64 72) := by
+    intro bo hgw'
+    have hbeq : bo = bo0 := Option.some.inj (hgw'.symm.trans hgw)
+    subst bo
+    have hdis : ∀ k : Nat, k < 11 → k ≠ 8 → ¬ GprD s (bo0 + BitVec.ofNat 64 (8 * k)) := by
+      intro k hk hne8 ⟨bo', rq', hgw'', hrq'', hcase⟩
+      have hbeq' : bo' = bo0 := Option.some.inj (hgw''.symm.trans hgw)
+      subst bo'
+      have hrqeq : rq' = rq0 := hrq''.symm.trans hrq
+      subst rq'
+      rcases hcase with h64 | ⟨j, hj5, h1 | h2⟩
+      · exact off_ne bo0 (by omega : 8 * k ≠ 64) (by omega) (by decide) h64
+      · have hco : bo0 + BitVec.ofNat 64 (8 * k) = ob.cell k := by unfold Obj.cell; rw [hob1]
+        have hcr : rq0 + BitVec.ofNat 64 (16 * j) = orq.cell (2 * j) := by
+          unfold Obj.cell; rw [horq1]; congr 2; omega
+        rw [hco, hrq, hcr] at h1
+        obtain ⟨rfl, -⟩ := cell_inj hord hL0 hob horq (by unfold Obj.HasSlot; omega) (by unfold Obj.HasSlot; omega) h1
+        rw [hob2] at horq2; exact absurd horq2 (by decide)
+      · have hco : bo0 + BitVec.ofNat 64 (8 * k) = ob.cell k := by unfold Obj.cell; rw [hob1]
+        have hcr : rq0 + BitVec.ofNat 64 (16 * j + 8) = orq.cell (2 * j + 1) := by
+          unfold Obj.cell; rw [horq1]; congr 2; omega
+        rw [hco, hrq, hcr] at h2
+        obtain ⟨rfl, -⟩ := cell_inj hord hL0 hob horq (by unfold Obj.HasSlot; omega) (by unfold Obj.HasSlot; omega) h2
+        rw [hob2] at horq2; exact absurd horq2 (by decide)
+    exact ⟨hdis 5 (by omega) (by omega), hdis 9 (by omega) (by omega)⟩
+  exact ⟨Γ', p', stp_of_ret hG hr' hL' hnd, bo0, k, hgw, hk5, hkr⟩
 
 theorem hypGpr4 (hSft : HypSft σ) (hPuc : HypPuc σ) (hK : HypKeepG σ) : HypGpr4 σ :=
   ⟨callR_gpr hSft hPuc hK, gwk_wg (by decide)⟩

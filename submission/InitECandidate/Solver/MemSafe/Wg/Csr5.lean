@@ -52,7 +52,7 @@ theorem callR_csr (hSft : HypSft σ) (hPuc : HypPuc σ) (hK : HypKeepG σ) :
     refine ⟨⟨Γ, p, ebRun_refl hG hp hJ hE.1 hE.2, ?_⟩, ?_⟩
     · intro f hf
       rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨o, ho, hob, hot, by have : (guestC.ty tB24).minSz = 24 := rfl; omega⟩
       · exact ⟨hbs1, hbs2⟩
       · exact ⟨hba1, hba2⟩
@@ -70,6 +70,6 @@ theorem callR_csr (hSft : HypSft σ) (hPuc : HypPuc σ) (hK : HypKeepG σ) :
     hE0 hEn (hnone _ (by decide)) (hnone _ (by decide)) (hnone _ (by decide))
   have hres := hh s hs hpa (by rw [hr, hv]; trivial)
   obtain ⟨Γ', p', hr', hL', hQ⟩ := hres v (by rw [hr, hv])
-  exact ⟨Γ', p', stp_of_ret hG hr' hL', hQ⟩
+  exact ⟨Γ', p', stp_of_ret hG hr' hL' (fun _ _ => ⟨id, id⟩), hQ⟩
 
 end InitECandidate.Solver.MemSafe.Wg

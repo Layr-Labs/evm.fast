@@ -54,7 +54,7 @@ theorem lstTy_ne_blocks {t : Nat} (h : LstTy t) : t ≠ tBO ∧ t ≠ tBOS := by
   rcases h with ⟨h, -⟩ | h | h
   · simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
-  · rcases h with rfl | rfl <;> decide
+  · rcases h with rfl | rfl | rfl <;> decide
   · subst h; decide
 
 /-- List cells and record cells are kept by the first part of the tail. -/

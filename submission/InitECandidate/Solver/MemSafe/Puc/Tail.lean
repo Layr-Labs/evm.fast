@@ -25,9 +25,9 @@ variable {σ : Type}
 /-- The reference valuation of the tail: the anchor's memory. -/
 def refA (A : TlA σ) : BitVec 64 → BitVec 64 := fun a => rd A.s0.memory a
 
-/-- The kept cells: block `prot` cells of the anchor typing except `out[40]`. -/
+/-- The kept cells: block/record/heap-log-list `prot` cells of the anchor typing except `out[40]`. -/
 def Zt (A : TlA σ) (out : BitVec 64) (a : BitVec 64) : Prop :=
-  (∃ o ∈ A.Γ0, o.ty ∈ bkTys ∧ ∃ k, o.HasSlot k ∧ (guestC.ty o.ty).slot k = .prot ∧ a = o.cell k) ∧
+  (∃ o ∈ A.Γ0, (o.ty ∈ bkTys ∨ o.ty = 15 ∨ o.ty = 17) ∧ ∃ k, o.HasSlot k ∧ (guestC.ty o.ty).slot k = .prot ∧ a = o.cell k) ∧
     a ≠ out + BitVec.ofNat 64 40
 
 /-- The tracked locals: `out`. -/
@@ -73,7 +73,7 @@ theorem zt_out {A : TlA σ} {out : BitVec 64} (P : TPre A out) {off : Nat} (ho8 
   have hcell : out + BitVec.ofNat 64 off = o.cell (off / 8) := by
     unfold Obj.cell; rw [hb]; congr 2; omega
   have hbk : o.ty ∈ bkTys := by rw [ht]; simp [bkTys, blockTys]
-  refine ⟨⟨o, ho, hbk, off / 8, hk, ?_, hcell⟩, ?_⟩
+  refine ⟨⟨o, ho, Or.inl hbk, off / 8, hk, ?_, hcell⟩, ?_⟩
   · exact slot_block (by rw [ht]; simp [blockTys]) _
   · exact bv_off_ne (by omega) (by omega) hne
 
@@ -101,13 +101,54 @@ theorem hn_incorp' {A : TlA σ} {out : BitVec 64} {En : Env} (P : TPre A out) (h
     ⟨rfl, tl_gf' hre P.gbs (by decide), tl_gf' hre P.ts (by decide), tl_gf' hre P.gba (by decide),
       tl_gf' hre P.gbk (by decide), tl_gf' hre P.gbi (by decide), tl_gf' hre P.gbs2 (by decide),
       tl_gf' hre P.gsk (by decide)⟩
-  have hBC : ∀ a, Zt A out a → ∃ o ∈ A.Γ0, o.ty ∈ bkTys ∧ ∃ k, o.HasSlot k ∧ a = o.cell k :=
-    fun a ha => by
-      obtain ⟨o, ho, hot, k, hk, -, he⟩ := ha.1
-      exact ⟨o, ho, hot, k, hk, he⟩
+  have hnot_icpw : ∀ a, Zt A out a → ¬ Bal.IcPW (callEntryStateHOLFinite s callee) Γ a := by
+    intro a ha
+    obtain ⟨o0, ho0, hot0, k, hk0, -, rfl⟩ := ha.1
+    obtain ⟨o, ho, hb, ht, hs⟩ := hr.ext o0 ho0
+    have hk : o.HasSlot k := by unfold Obj.HasSlot at *; omega
+    have hcell : o.cell k = o0.cell k := by unfold Obj.cell; rw [hb]
+    rw [← hcell]
+    have hot : o.ty ∈ bkTys ∨ o.ty = 15 ∨ o.ty = 17 := by rw [ht]; exact hot0
+    have hord := tl_ord hre
+    have hLay := tl_layout hre
+    rintro (⟨c, hc, ⟨e, -, k', hk', -⟩ | ⟨-, e, he, hty, k', hk', hce⟩⟩ | hLa)
+    · rw [(Bal.icc_ks c hc)] at hk'; cases hk'
+    · obtain ⟨rfl, -⟩ := cell_inj hord hLay ho he hk hk' hce
+      obtain ⟨hc1, hc2⟩ := icc_not_block c hc
+      rcases hty with h1 | h1
+      · rcases hot with h | h | h
+        · exact hc1 (h1 ▸ h)
+        · have : ∀ c ∈ Bal.icc, c.t ≠ 15 ∧ c.t ≠ 17 := by decide +kernel
+          exact (this c hc).1 (h1.symm.trans h)
+        · have : ∀ c ∈ Bal.icc, c.t ≠ 15 ∧ c.t ≠ 17 := by decide +kernel
+          exact (this c hc).2 (h1.symm.trans h)
+      · rcases hot with h | h | h
+        · exact absurd (bk_lt_own h) (not_lt.mpr h1)
+        · rw [h] at h1; exact absurd h1 (by decide)
+        · rw [h] at h1; exact absurd h1 (by decide)
+    · rcases hLa with ⟨L, hL, hLt, hlc⟩ | ⟨y, hy, hyt, k', hk', hyc⟩
+      · have hLsz : 24 ≤ L.size := lst_size (gamOK_of_layout hLay) hL (Bal.balLst_in_lst hLt)
+        have hne_ty : o.ty ≠ L.ty := by
+          simp only [Bal.balLstTys, List.mem_cons, List.not_mem_nil, or_false] at hLt
+          rcases hot with h | h | h
+          · intro heq; rw [heq] at h
+            rcases hLt with hl | hl | hl <;> rw [hl] at h <;> exact absurd h (by decide)
+          · intro heq; rw [h] at heq
+            rcases hLt with hl | hl | hl <;> rw [hl] at heq <;> exact absurd heq (by decide)
+          · intro heq; rw [h] at heq
+            rcases hLt with hl | hl | hl <;> rw [hl] at heq <;> exact absurd heq (by decide)
+        rcases hlc with hlc | hlc | hlc
+        · exact cell_ne_ty hord hLay ho hL hne_ty hk (by unfold Obj.HasSlot; omega) hlc
+        · exact cell_ne_ty hord hLay ho hL hne_ty hk (by unfold Obj.HasSlot; omega) hlc
+        · exact cell_ne_ty hord hLay ho hL hne_ty hk (by unfold Obj.HasSlot; omega) hlc
+      · obtain ⟨rfl, -⟩ := cell_inj hord hLay ho hy hk hk' hyc
+        rcases hot with h | h | h
+        · exact lstA_not_block (Or.inr (Or.inr (Or.inl hyt))) h
+        · rw [hyt] at h; exact absurd h (by decide)
+        · rw [hyt] at h; exact absurd h (by decide)
   obtain ⟨Γ', p', hc, hrun, -⟩ := tl_call_core2 (Pre := Bal.UbPre) (PWx := fun _ s Γ a => Bal.IcPW s Γ a) hR hgl
     (by simp [Bal.biSig]) (by simp [JrOut, Bal.biSig])
-    (fun a ha hw => z_not_icpw hre (bc_ext hre hr.ext hBC) ha hw) hr
+    hnot_icpw hr
     (argsOK_anys (by simp [Bal.biSig]) rfl) (fun a _ => P.noY a) hpre
   exact ⟨rfl, ⟨Γ', p', hrun⟩, hlk⟩
 

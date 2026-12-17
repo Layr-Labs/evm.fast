@@ -49,7 +49,7 @@ theorem cbk_14 : cbd ptS14 = 2340389402475727696765331 := by
   have callPrice : tbl (nm "validate_transaction") = 36893488157082779668 := by decide +kernel
   (conv_lhs => rw [ptS14, cbd, callPrice, cbk_15]) <;> decide +kernel
 
-theorem cbk_13 : cbd ptS13 = 41877798516458314708561 := by
+theorem cbk_13 : cbd ptS13 = 55878877269418171312097 := by
   unfold ptS13
   try simp only [callD, cbd]
   decide +kernel
@@ -58,7 +58,7 @@ theorem cbk_12 : cbd ptS12 = 2340389402475727696765331 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS12, cbd, leftCost, cbk_14, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_11 : cbd ptS11 = 2382267200992186011473892 := by
+theorem cbk_11 : cbd ptS11 = 2396268279745145868077428 := by
   (conv_lhs => rw [ptS11, cbd, cbk_13, cbk_12]) <;> decide +kernel
 
 theorem cbk_10 : cbd ptS10 = 0 := by

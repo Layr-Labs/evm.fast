@@ -49,9 +49,9 @@ def BlkAbove (mk mm b n : Nat) : Prop :=
 def MsgObj (Γ : Gam) (b : BitVec 64) (M : Obj) : Prop :=
   M ∈ Γ ∧ M.base = b ∧ (M.ty = tMSGh ∨ M.ty = tMSGs) ∧ 176 ≤ M.size
 
-/-- The log list of a frame is a `Γ` list header with element size 8. -/
+/-- The log list of a frame is a `Γ` scratch list header (`tLSTs`, element size 8). -/
 def LstObj (Γ : Gam) (b : BitVec 64) (L : Obj) : Prop :=
-  L ∈ Γ ∧ L.base = b ∧ L.ty ∈ Hooks.lstTys ∧ Hooks.lstE L.ty = 8
+  L ∈ Γ ∧ L.base = b ∧ L.ty = tLSTs ∧ Hooks.lstE L.ty = 8
 
 /-- The deletion table of a frame is a `Γ` header of type `tHTs20`. -/
 def DelObj (Γ : Gam) (b : BitVec 64) (D : Obj) : Prop :=
@@ -63,10 +63,10 @@ def LogsIn (Γ : Gam) (m : Mem) (hp : Nat) (e : BitVec 64) : Prop :=
   ∀ i, i < (rd m (fld m e 88 + BitVec.ofNat 64 8)).toNat →
     LogRecF Γ hp m (rd m (rd m (fld m e 88) + BitVec.ofNat 64 (8 * i)))
 
-/-- The array of the log list of the frame `e`: a list array of `Γ` at `PTR`, with room for `N`
-elements. -/
+/-- The array of the log list of the frame `e`: a frame log list array (`tLSTAs` or `tLSTAf`) of `Γ` at `PTR`,
+with room for `N` elements. -/
 def LogArr (Γ : Gam) (m : Mem) (e : BitVec 64) (x : Obj) : Prop :=
-  x ∈ Γ ∧ Hooks.IsLstA x.ty ∧ x.base = rd m (fld m e 88) ∧
+  x ∈ Γ ∧ (x.ty = tLSTAs ∨ x.ty = Hooks.tLSTAf) ∧ x.base = rd m (fld m e 88) ∧
     8 * (rd m (fld m e 88 + BitVec.ofNat 64 8)).toNat ≤ x.size
 
 /-- The log facts of a frame (`LogsIn` and the array it reads). -/
@@ -154,8 +154,8 @@ theorem delObj_ext {Γ Γ' : Gam} {b : BitVec 64} {D : Obj} (hext : Ext Γ Γ') 
   obtain ⟨D', hD', hb', ht', -⟩ := hext D hD
   exact ⟨D', ⟨hD', hb'.trans hb, ht'.trans ht⟩, hb', ht'⟩
 
-theorem msgTys_guest : msgTys = [tMSGh, tMSGs, tBOS, tBO, tMCO, tLOG, tTX, tPL, tSLA, tSI, tLSTh, tLSTs, tLSTAh,
-    tLSTAs] := rfl
+theorem msgTys_guest : msgTys = [tMSGh, tMSGs, tBOS, tBO, tMCO, tLOG, tTX, tPL, tSLA, tSI, tLSTh, tLSTAh,
+    tLSTs, tLSTAs, Hooks.tLSTAf] := rfl
 
 /-- The MSG slots 2 (CALLER) and 4 (CURRENT_TARGET) are `prot` (the Types change). -/
 theorem msg_addrProt {t : Nat} (h : t = tMSGh ∨ t = tMSGs) :
@@ -195,15 +195,14 @@ theorem blk_keep {Γ : Gam} {m m' : Mem} {f : Frame} {M : Obj} (hM : MsgObj Γ (
 
 /-! ## The log facts (package L) -/
 
-theorem lst8_log {t : Nat} (h : t ∈ Hooks.lstTys) (he : Hooks.lstE t = 8) : t ∈ logTys := by
-  simp only [Hooks.lstTys, List.mem_cons, List.mem_nil_iff, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl <;> first | (simp [logTys]; done) | (exfalso; simp [Hooks.lstE] at he)
+theorem lst8_log {t : Nat} (h : t = tLSTs) : t ∈ logTys := by
+  rw [h]; decide
 
-theorem lstA_log {t : Nat} (h : Hooks.IsLstA t) : t ∈ logTys := by
-  rcases h with rfl | rfl <;> simp [logTys]
+theorem lstA_log {t : Nat} (h : t = tLSTAs ∨ t = Hooks.tLSTAf) : t ∈ logTys := by
+  rcases h with rfl | rfl <;> decide
 
 theorem lstA_region {t : Nat} (h : Hooks.IsLstA t) : (guestC.ty t).region ≠ .fmem := by
-  rcases h with rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl <;> decide
 
 theorem lst_hasSlot {p : Ptrs} {Γ : Gam} (hL : Layout guestC p Γ) {L : Obj} (hLΓ : L ∈ Γ)
     (ht : L.ty ∈ Hooks.lstTys) {k : Nat} (hk : k < 3) : L.HasSlot k := by
@@ -218,8 +217,9 @@ theorem logHdr_keep {p : Ptrs} {Γ : Gam} {m m' : Mem} {f : Frame} (hL : Layout 
     (hx : XKeep guestC Γ m m' f) (hlst : ∃ L, LstObj Γ (fld m f.1 88) L) :
     rd m' (fld m' f.1 88) = rd m (fld m f.1 88) ∧
       rd m' (fld m' f.1 88 + BitVec.ofNat 64 8) = rd m (fld m f.1 88 + BitVec.ofNat 64 8) := by
-  obtain ⟨L, hLΓ, hLb, hLt, hLe⟩ := hlst
-  have hty : L.ty ∈ msgTys := logTys_msgTys _ (lst8_log hLt hLe)
+  obtain ⟨L, hLΓ, hLb, hLts, hLe⟩ := hlst
+  have hLt : L.ty ∈ Hooks.lstTys := by rw [hLts]; decide
+  have hty : L.ty ∈ msgTys := logTys_msgTys _ (lst8_log hLts)
   have h0 := hx.2 L hLΓ hty 0 (lst_hasSlot hL hLΓ hLt (by omega)) (Hooks.lst_prot _ hLt 0)
   have h1 := hx.2 L hLΓ hty 1 (lst_hasSlot hL hLΓ hLt (by omega)) (Hooks.lst_prot _ hLt 1)
   rw [fld88_keep hx]
@@ -257,7 +257,8 @@ theorem logsG_step {Γ Γ' : Gam} {m m' : Mem} {p p' : Ptrs} {f : Frame} (hord :
       rd m (rd m (fld m f.1 88) + BitVec.ofNat 64 (8 * i)) := by
     obtain ⟨hxΓ, hxt, hxb, hxs⟩ := hxa
     have hty : x.ty ∈ msgTys := logTys_msgTys _ (lstA_log hxt)
-    have := hx.2 x hxΓ hty i (by unfold Obj.HasSlot; omega) (Hooks.lstA_prot hxt i)
+    have hxA : Hooks.IsLstA x.ty := by rcases hxt with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr (Or.inr h))
+    have := hx.2 x hxΓ hty i (by unfold Obj.HasSlot; omega) (Hooks.lstA_prot hxA i)
     rw [← hxb]
     simpa [Obj.cell] using this
   rw [hel]
@@ -285,11 +286,11 @@ theorem xAbove_step {Γ Γ' : Gam} {m m' : Mem} {p : Ptrs} {mk mm : Nat} {f : Fr
   obtain ⟨D', hD', hb3, ht3⟩ := delObj_ext hext hD
   refine ⟨⟨M', by rw [msgOf_keep hx]; exact hM', above_bt hb1 ht1 (msg_region hM.2.2.1) hMa⟩,
     fun k hk => by rw [blk_keep hM hx hk]; exact hB k hk,
-    ⟨L', by rw [fld88_keep hx]; exact hL', above_bt hb2 ht2 (lst_region hL.2.2.1) hLa⟩,
+    ⟨L', by rw [fld88_keep hx]; exact hL', above_bt hb2 ht2 (lst_region (by rw [hL.2.2.1]; decide)) hLa⟩,
     ⟨D', by rw [fld136_keep hx]; exact hD', above_bt hb3 ht3 (hD.2.2 ▸ del_region) hDa⟩,
     ?_⟩
   obtain ⟨X', hX', hb4, ht4⟩ := logArr_keep hLay hext hx ⟨L, hL⟩ hX
-  exact ⟨X', hX', above_bt hb4 ht4 (lstA_region hX.2.1) hXa⟩
+  exact ⟨X', hX', above_bt hb4 ht4 (lstA_region (by rcases hX.2.1 with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr (Or.inr h)))) hXa⟩
 
 theorem gp_step {Γ Γ' : Gam} {m m' : Mem} {p p' : Ptrs} {f : Frame} (hord : p.Ordered)
     (hord' : p'.Ordered) (hLay : Layout guestC p Γ) (hmo : p.Mono p') (hext : Ext Γ Γ') (hnf : NewFresh Γ Γ' p p')

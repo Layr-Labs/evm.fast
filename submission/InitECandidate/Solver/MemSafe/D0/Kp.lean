@@ -117,7 +117,7 @@ theorem kp_store_ev {gw : List MlS} {Γ0 : Gam} {s0 : State σ}
     · exact cell_ne hord hL ho hoe hk hjsz (Or.inl (base_ne_of_ty hL ho hoe (by
           rcases hot with h' | h' <;> rw [h', hoet] <;> decide))) hz'
     · exact cell_ne hord hL ho hoe hk hjsz (Or.inl (base_ne_of_ty hL ho hoe (by
-          rcases hot with h' | h' | h' | h' | h' <;> rw [h', hoet] <;> decide))) hz'
+          rcases hot with h' | h' | h' | h' | h' | h' <;> rw [h', hoet] <;> decide))) hz'
 
 /-- **`st msg + 8 k, x` for `k ∈ {6, 13, 14, 15, 21}` keeps `KP`** (given `RecNoMsg`). -/
 theorem kp_store_msg (hRec : RecNoMsg σ) {gw : List MlS} {Γ0 : Gam} {s0 : State σ}
@@ -151,12 +151,14 @@ theorem kp_store_msg (hRec : RecNoMsg σ) {gw : List MlS} {Γ0 : Gam} {s0 : Stat
     · rw [hcell] at hf
       exact fp_msg_free hRec hord hL hMΓ hMt hsl hf
   swap
-  · rintro a rfl (⟨o', ho', hty', k', hk', -, he⟩ | ⟨o', ho', hty', k', hk24, hk', -, he⟩)
+  · rintro a rfl (⟨o', ho', hty', k', hk', -, he⟩ | ⟨o', ho', hty', k', hk24, hk', -, he⟩ | ⟨o', ho', hty', k', hk', -, he⟩)
     · obtain ⟨rfl, -⟩ := cell_inj hord hL ho' hMΓ hk' hsl (he.symm.trans hcell)
       unfold bkTys blockTys recKTys at hty'
       rcases hMt with h' | h' <;> rw [h'] at hty' <;> simp at hty'
     · obtain ⟨rfl, hkk⟩ := cell_inj hord hL ho' hMΓ hk' hsl (he.symm.trans hcell)
       rcases hk24 with h | h <;> rcases hk with h' | h' | h' | h' | h' <;> omega
+    · obtain ⟨rfl, -⟩ := cell_inj hord hL ho' hMΓ hk' hsl (he.symm.trans hcell)
+      rcases hMt with h' | h' <;> rcases hty' with h'' | h'' <;> rw [h'] at h'' <;> cases h''
   · intro o ho k' hk' h hz
     have hz' : o.base + BitVec.ofNat 64 k' = M.base + BitVec.ofNat 64 (8 * k) := by
       rw [← hz, hMb']
@@ -172,7 +174,7 @@ theorem kp_store_msg (hRec : RecNoMsg σ) {gw : List MlS} {Γ0 : Gam} {s0 : Stat
       · exact cell_ne hord hL ho hMΓ hk' hk8 (Or.inl hb) hz'
     · exact cell_ne hord hL ho hMΓ hk' hk8
         (Or.inl (base_ne_of_ty hL ho hMΓ (by
-          rcases hot with h' | h' | h' | h' | h' <;> rcases hMt with h'' | h'' <;> rw [h', h''] <;> decide))) hz'
+          rcases hot with h' | h' | h' | h' | h' | h' <;> rcases hMt with h'' | h'' <;> rw [h', h''] <;> decide))) hz'
 
 /-- **`st ev + 192, 0` (`EV_STATE_GAS_SPILLED := 0`) keeps `KP`**: the weight drops. -/
 theorem kp_store_spill0 {gw : List MlS} {Γ0 : Gam} {s0 : State σ}

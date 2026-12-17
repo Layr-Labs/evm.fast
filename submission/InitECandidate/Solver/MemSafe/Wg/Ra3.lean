@@ -65,11 +65,14 @@ theorem hfree_of_avoid {S : FS} {Γ0 : Gam} {s0 : State σ} {Dout : BitVec 64 �
     ∀ f, S f → (∀ a v, f ≠ Fct.pcv a v) → ∀ y, f.reads y → y ≠ c := by
   intro f hf hnp y hy hyc
   subst hyc
-  rcases hA f hf with (⟨a, -, hd, rfl⟩ | ⟨a, -, rfl⟩) | h
+  rcases hA f hf with (⟨a, -, hd, rfl⟩ | ⟨a, -, rfl⟩ | ⟨bo, -, -, -, -, hd40, hd72, rfl⟩) | h
   · have hya : y = a := hy
     rw [hya] at hc
     exact hd hc
   · exact hnp _ _ rfl
+  · rcases hy with rfl | rfl
+    · exact hd40 hc
+    · exact hd72 hc
   · exact hcL (h y hy)
 
 end InitECandidate.Solver.MemSafe.Wg

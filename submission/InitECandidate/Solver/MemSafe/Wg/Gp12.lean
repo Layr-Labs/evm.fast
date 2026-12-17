@@ -114,11 +114,14 @@ theorem gp_append {Sk Ex : FS} {bo0 rq0 a1 a2 a3 a4 bs ba bk bi bs2 sk kx : BitV
       hgw gb.1 hrq hrc hkc (by omega) a hD
     obtain ⟨hbc, hne56⟩ := raD_cells hord hLay (sc := callEntryStateHOLFinite s callee) (bo0 := bo0) (rq0 := rq0) (kx := kx)
       gb.1 hrc hkc (by omega) ob orq hD
-    rcases hAv f hf with (⟨a', -, hd, rfl⟩ | ⟨a', -, rfl⟩) | h
+    rcases hAv f hf with (⟨a', -, hd, rfl⟩ | ⟨a', -, rfl⟩ | ⟨bo', -, -, -, -, hd40, hd72, rfl⟩) | h
     · have : a = a' := ha
       subst this; exact hd hsub'
     · have hpl := (hL _ (hsub _ hf)).2
       exact plCell_ne_bCell hord hLay hpl hbc (ha : a = _).symm
+    · rcases ha with rfl | rfl
+      · exact hd40 hsub'
+      · exact hd72 hsub'
     · have hmem := h a ha
       simp only [List.mem_singleton] at hmem
       exact hne56 hmem

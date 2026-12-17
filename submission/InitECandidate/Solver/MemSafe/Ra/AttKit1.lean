@@ -46,10 +46,14 @@ theorem cr_awh {f : MlS} {P : List (ValueHOL 64) → State σ → Nat → Prop}
   have hJ' : JrNZ (evaluateHOLFiniteState s body).2 :=
     jrNZ_of_lookup (fun g hg => hpg g (by rcases jrGs_cases hg with rfl | rfl <;> decide) (by simp)) hJ
   have hst : StepD Γ p s Γ' p' (evaluateHOLFiniteState s body).2 := stepD_mk hp hp' hm hext hnf hG hG'
-  have hfr : ∀ a, (BCell guestC Γ a ∨ PlCell Γ a) →
+  have hfr : ∀ a, (BCell guestC Γ a ∨ PlCell Γ a ∨ HLogCell guestC Γ a) →
       rd (evaluateHOLFiniteState s body).2.memory a = rd s.memory a := by
     intro a hx
-    have ha : ProtCell guestC Γ a := hx.elim bCell_prot plCell_prot
+    have ha : ProtCell guestC Γ a := by
+      rcases hx with h | h | h
+      · exact bCell_prot h
+      · exact plCell_prot h
+      · exact hLogCell_prot h
     have hlt := prot_lt_below hB hord hL ha
     have := hmod a (by
       rintro (h | h | h)
@@ -57,8 +61,13 @@ theorem cr_awh {f : MlS} {P : List (ValueHOL 64) → State σ → Nat → Prop}
       · exact prot_notW hord hL ha h
       · exact h (prot_alloc hord hL ha))
     unfold rd; rw [this]
+  have hbl : BoLogsStep Γ p s Γ' p' (evaluateHOLFiniteState s body).2 :=
+    boLogsStep_of_keep hG hp hst.ext (by have := hst.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ha => hfr a (Or.inl ha))
+      (plKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inl ha)))
+      (hLogKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inr ha)))
   exact ⟨Γ', p', ⟨hst, hJ', hE', fun a ha _ => hfr a (Or.inl ha),
-    plKeep_iff.mpr fun a ha => hfr a (Or.inr ha)⟩, hpost⟩
+    plKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inl ha)), hbl⟩, hpost⟩
 
 /-- An above-writer spec at `h0 = p.hp`. -/
 theorem cr_aw {f : MlS} {P : List (ValueHOL 64) → State σ → Nat → Prop}

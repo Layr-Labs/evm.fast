@@ -177,7 +177,7 @@ theorem hypCsrCostW {Bpuc : Nat} (hPucC : HypPucCost σ Bpuc) (hSft : HypSft σ)
     refine ⟨⟨Γ, p, ebRun_refl hG hp hJ hE.1 hE.2, ?_⟩, ?_⟩
     · intro f hf
       rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨o, ho, hob, hot, by have : (guestC.ty tB24).minSz = 24 := rfl; omega⟩
       · exact ⟨hbs1, hbs2⟩
       · exact ⟨hba1, hba2⟩

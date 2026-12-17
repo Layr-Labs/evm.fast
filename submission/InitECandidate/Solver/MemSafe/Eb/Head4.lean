@@ -27,7 +27,7 @@ structure BoLed (S0 S : FS) (Z : List MlS) (A : List (BitVec 64)) (w : BitVec 64
   hz : gHeap ∉ Z
   safe : ∀ SF : Fct → Prop, (∀ f, S0 f → SF f) →
     (∀ b ty n, (ty = tBO ∨ ty = tBOS ∨ ty = tLSTh) → SF (Fct.obj b ty n)) → SF (Fct.gobj nmBo w tBO) →
-    (∀ P, SF (Fct.prop P)) → (∀ a v, SF (Fct.cellv a v)) → ∀ f, S f → SF f
+    (∀ P, SF (Fct.prop P)) → (∀ a v, SF (Fct.cellv a v)) → (∀ bo, SF (Fct.boLogs bo)) → ∀ f, S f → SF f
   solo : ∀ f, S f → f ≠ Fct.cellv (w + BitVec.ofNat 64 64) 0 → f.reads (w + BitVec.ofNat 64 64) →
     ∃ f0, S0 f0 ∧ f0.reads (w + BitVec.ofNat 64 64)
 
@@ -35,9 +35,9 @@ theorem boLed_adopt {S0 S : FS} {Z A w} (h : BoLed S0 S Z A w) (b : BitVec 64) (
     (hty : ty = tBO ∨ ty = tBOS ∨ ty = tLSTh) :
     BoLed S0 (fun f => S f ∨ AdoptNF S b ty n f) Z A w :=
   ⟨Or.inl h.gobj, Or.inl h.obj, Or.inl h.prop, rdIn_adopt h.rd b ty n, tidy_adopt h.tidy b ty n, h.hz,
-    fun SF h0 hobj hg hp hc f hf => by
+    fun SF h0 hobj hg hp hc hbl f hf => by
       rcases hf with hf | hf
-      · exact h.safe SF h0 hobj hg hp hc f hf
+      · exact h.safe SF h0 hobj hg hp hc hbl f hf
       · rcases hf with rfl | ⟨b', ty', n', -, rfl⟩ | ⟨g', b', ty', -, rfl⟩ | rfl
         · exact hobj b ty n hty
         · exact hp _
@@ -53,9 +53,9 @@ theorem boLed_add {S0 S : FS} {Z A w} (h : BoLed S0 S Z A w) (a v : BitVec 64)
     BoLed S0 (fun f => S f ∨ f = Fct.cellv a v) Z (a :: A) w :=
   ⟨Or.inl h.gobj, Or.inl h.obj, Or.inl h.prop, rdIn_add h.rd a v,
     tidy_add h.tidy (f0 := Fct.cellv a v) ⟨fun _ _ _ h => (by cases h), fun _ _ h => (by cases h)⟩, h.hz,
-    fun SF h0 hobj hg hp hc f hf => by
+    fun SF h0 hobj hg hp hc hbl f hf => by
       rcases hf with hf | rfl
-      · exact h.safe SF h0 hobj hg hp hc f hf
+      · exact h.safe SF h0 hobj hg hp hc hbl f hf
       · exact hc _ _,
     fun f hf hne hr => by
       rcases hf with hf | rfl
@@ -71,20 +71,43 @@ theorem boLed_obj {S0 S : FS} {Z A w} (h : BoLed S0 S Z A w) (b : BitVec 64) (ty
     BoLed S0 (fun f => S f ∨ f = Fct.obj b ty n) Z A w :=
   ⟨Or.inl h.gobj, Or.inl h.obj, Or.inl h.prop, rdIn_noread h.rd _ (fun y h => h),
     tidy_add h.tidy (f0 := Fct.obj b ty n) ⟨fun _ _ _ h => (by cases h), fun _ _ h => (by cases h)⟩, h.hz,
-    fun SF h0 hobj hg hp hc f hf => by
+    fun SF h0 hobj hg hp hc hbl f hf => by
       rcases hf with hf | rfl
-      · exact h.safe SF h0 hobj hg hp hc f hf
+      · exact h.safe SF h0 hobj hg hp hc hbl f hf
       · exact hobj b ty n hty,
     fun f hf hne hr => by
       rcases hf with hf | rfl
       · exact h.solo f hf hne hr
       · exact absurd hr (fun h => h)⟩
 
+theorem boLed_boLogs {S0 S : FS} {Z A w} (h : BoLed S0 S Z A w)
+    (h40 : w + BitVec.ofNat 64 40 ∈ A) (h72 : w + BitVec.ofNat 64 72 ∈ A) :
+    BoLed S0 (fun f => S f ∨ f = Fct.boLogs w) Z A w :=
+  ⟨Or.inl h.gobj, Or.inl h.obj, Or.inl h.prop,
+    fun f hf => by
+      rcases hf with hf | rfl
+      · exact h.rd f hf
+      · intro _ y hy; exact Or.inr (by rcases hy with rfl | rfl <;> assumption),
+    tidy_add h.tidy (f0 := Fct.boLogs w) ⟨fun _ _ _ h => (by cases h), fun _ _ h => (by cases h)⟩, h.hz,
+    fun SF h0 hobj hg hp hc hbl f hf => by
+      rcases hf with hf | rfl
+      · exact h.safe SF h0 hobj hg hp hc hbl f hf
+      · exact hbl w,
+    fun f hf hne hr => by
+      rcases hf with hf | rfl
+      · exact h.solo f hf hne hr
+      · exfalso
+        rcases hr with he | he
+        · have : (BitVec.ofNat 64 64 : BitVec 64) = BitVec.ofNat 64 40 := by bv_omega
+          exact absurd this (by decide)
+        · have : (BitVec.ofNat 64 64 : BitVec 64) = BitVec.ofNat 64 72 := by bv_omega
+          exact absurd this (by decide)⟩
+
 theorem boLed_hs1 {S0 : FS} {Z : List MlS} (hT : Tidy Z S0) (hz : gHeap ∉ Z) (w : BitVec 64) :
     BoLed S0 (HS1 S0 w) (nmBo :: Z) [] w :=
   ⟨hs1_gobj S0 w, hs1_obj S0 w, hs1_prop S0 w, rdIn_hs1 (rdIn_refl S0) w tBO 88 nmBo, tidy_hs1 hT w,
     by simp only [List.mem_cons, not_or]; exact ⟨by decide, hz⟩,
-    fun SF h0 hobj hg hp hc f hf => by
+    fun SF h0 hobj hg hp hc hbl f hf => by
       rcases hf with hf | hf | rfl
       · exact h0 f hf
       · rcases hf with rfl | ⟨b', ty', n', -, rfl⟩ | ⟨g', b', ty', -, rfl⟩ | rfl

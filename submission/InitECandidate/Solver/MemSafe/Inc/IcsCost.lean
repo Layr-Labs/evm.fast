@@ -253,7 +253,7 @@ private theorem log_append_cost_G {H : Hooks σ} (hH : HooksLawful guestC H) (hL
   subst ha1'
   rw [ev_cw] at ha2; cases ha2
   exact ⟨Γ, L, Struct.G_congr (s := t) (t := callEntryStateHOLFinite t cal') hH rfl rfl rfl rfl hG,
-    hLΓ, hLt, by rw [← hLb, hLE]⟩
+    hLΓ, by rw [hLt]; decide, by rw [← hLb, hLE]⟩
 
 private def icsMu (N : BitVec 64) (u : State σ) : Nat :=
   match u.locals.lookup (nm "i") with

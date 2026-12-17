@@ -231,7 +231,7 @@ theorem hoareG_kpStByteN {gw : List MlS} {Γ0 : Gam} {s0 : State σ}
       rw [hz, ← hob]; simp
     have hne : o'.base ≠ o.base := base_ne_of_ty hL ho' ho (by
       rw [hot]
-      rcases h with ⟨h1, -⟩ | h1 | ⟨h1 | h1, -⟩ | h1 | h1 | h1 | h1 | h1 <;> rw [h1] <;> decide)
+      rcases h with ⟨h1, -⟩ | h1 | ⟨h1 | h1, -⟩ | h1 | h1 | h1 | h1 | h1 | h1 <;> rw [h1] <;> decide)
     exact cell_ne hord hL ho' ho hk (by omega) (Or.inl hne) hz'
 
 

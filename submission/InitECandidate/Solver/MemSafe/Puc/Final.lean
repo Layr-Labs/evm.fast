@@ -36,11 +36,16 @@ theorem pu_post {Γ : Gam} {s0 t : State σ} {p : Ptrs} {out : BitVec 64} (hOK :
     omega
   have hE : Eb.EvCc t := ⟨hev, hcc⟩
   obtain ⟨hstep, hC'⟩ := Eb.stepD_of_keepH Plug.hypKeepG_closed hOK hG hp hG'' hp' hK hm hE
-  refine ⟨Eb.keepG Γ'', p', ⟨hstep, hj, hE, ?_, ?_⟩, ?_⟩
+  have hbl : Eb.BoLogsStep Γ p s0 (Eb.keepG Γ'') p' t :=
+    Eb.boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ⟨o, ho, hty, k, hk, hpr, hc⟩ => hc ▸ hb o ho (Or.inl (bk_blk hty)) k hk hpr)
+      (fun o ho hty k hk hpr => hb o ho (Or.inl (List.mem_append_right _ (Plug.plTys_recK _ hty))) k hk hpr)
+      (fun o ho hty k hk hpr => hb o ho (Or.inr hty) k hk hpr)
+  refine ⟨Eb.keepG Γ'', p', ⟨hstep, hj, hE, ?_, ?_, hbl⟩, ?_⟩
   · rintro a ⟨o, ho, hty, k, hk, hpr, rfl⟩ hnd
-    exact hb o ho (bk_blk hty) k hk hpr
+    exact hb o ho (Or.inl (bk_blk hty)) k hk hpr
   · intro o ho hty k hk hpr
-    exact hb o ho (List.mem_append_right _ (Plug.plTys_recK _ hty)) k hk hpr
+    exact hb o ho (Or.inl (List.mem_append_right _ (Plug.plTys_recK _ hty))) k hk hpr
   · refine ⟨om, ?_, hombase, homty, h48, ?_⟩
     · exact mem_keepG.mpr ⟨hom, by rw [homty]; decide, by rw [homty]; decide⟩
     · obtain ⟨w, hw, o, ho, hb', ht⟩ := hts

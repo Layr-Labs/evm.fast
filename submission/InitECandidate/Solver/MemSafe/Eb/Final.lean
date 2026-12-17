@@ -61,7 +61,7 @@ theorem kt_entry : KeepTy tBS ∧ KeepTy tB64 ∧ KeepTy tB24 ∧ KeepTy tB32 �
 theorem entryK_of_s0c {si0 pl0 ntx0 ptxs0 nwd0 be0 c0 wd0 T1 T2 z bh bn bsw skw : BitVec 64}
     (hbt : ntx0.toNat < 2 ^ 24) (hbwd : nwd0.toNat < 2 ^ 50) :
     EntryK (S0c si0 pl0 ntx0 ptxs0 nwd0 be0 c0 wd0 T1 T2 z bh bn bsw skw) ZE si0 pl0 ntx0 ptxs0 nwd0 be0 c0 wd0 T1 T2 z bh bn := by
-  refine ⟨?_, ?_, zok_ze, zbal_ze, zbo_ze, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by omega, hbt, hbwd, ?_⟩
+  refine ⟨?_, ?_, zok_ze, zbal_ze, zbo_ze, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by omega, hbt, hbwd, ?_, ?_⟩
   · refine ⟨fun g w t hf => ?_, fun g w hf => ?_⟩
     · simp only [S0c] at hf
       rcases hf with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> first | cases h | skip

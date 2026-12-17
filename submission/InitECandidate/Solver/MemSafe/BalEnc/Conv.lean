@@ -26,9 +26,9 @@ open InitECandidate.Solver.MemSafe.Aw
 
 variable {σ : Type} {X : Ctx 64}
 
-/-- A cell of a list array of `Γ`. -/
+/-- A cell of a BAL list array (`tLSTAb`) of `Γ`. -/
 def LaCell (Γ : Gam) (x : BitVec 64) : Prop :=
-  ∃ y ∈ Γ, IsLstA y.ty ∧ ∃ k, y.HasSlot k ∧ x = y.cell k
+  ∃ y ∈ Γ, y.ty = tLSTAb ∧ ∃ k, y.HasSlot k ∧ x = y.cell k
 
 /-- `AWSpecG` with extra writable cells `W` (a function of the entry typing). -/
 def AWSpecGW (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (f : MlS) (gw : List MlS)
@@ -47,7 +47,7 @@ def AWSpecGW (σ : Type) (X : Ctx 64) (C : Cfg) (H : Hooks σ) (f : MlS) (gw : L
 theorem wcell_cs_back {Γ : Gam} {a : BitVec 64} (h : WCell guestCS Γ a) :
     WCell guestC Γ a ∨ LaCell Γ a := by
   obtain ⟨o, ho, k, hk, hne, rfl⟩ := h
-  by_cases hA : IsLstA o.ty
+  by_cases hA : o.ty = tLSTAb
   · exact Or.inr ⟨o, ho, hA, k, hk, rfl⟩
   · exact Or.inl ⟨o, ho, k, hk, by rw [← slot_cs_of_not hA]; exact hne, rfl⟩
 
@@ -110,10 +110,10 @@ theorem awSpec_to_cs {H : Hooks σ} {f : MlS} {gw : List MlS}
 
 theorem scalarGlob_cs {g : MlS} {n : Nat} (h : ScalarGlob guestC g n) : ScalarGlob guestCS g n := by
   obtain ⟨t, h1, h2, h3⟩ := h
-  have hA : ¬ IsLstA t := by
+  have hA : t ≠ tLSTAb := by
     intro hA
     have := h2 0
-    rw [lstA_prot hA] at this
+    rw [lstA_prot (Or.inr (Or.inr (Or.inl hA)))] at this
     cases this
   refine ⟨t, h1, fun k => ?_, ?_⟩
   · rw [slot_cs_of_not hA]; exact h2 k

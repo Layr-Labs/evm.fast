@@ -80,13 +80,13 @@ theorem cw_allocB {rn : MlS} {e : ExpHOL 64} {k : ProgHOL 64} {QT : Option (PanS
 
 
 theorem gwk_a {f : MlS} (hf : aNames.contains f = true) : GwK (σ := σ) f (fun g => aW.contains g = true) :=
-  gwK_of fun g hg => funSpec_a_gw guestCtx_code (by simpa using hg) hf
+  gwK_of (by decide) fun g hg => funSpec_a_gw guestCtx_code (by simpa using hg) hf
 
 theorem gwk_si {f : MlS} (hf : siNames.contains f = true) : GwK (σ := σ) f (fun g => siW.contains g = true) :=
-  gwK_of fun g hg => funSpec_si_gw guestCtx_code (by simpa using hg) hf
+  gwK_of (by decide) fun g hg => funSpec_si_gw guestCtx_code (by simpa using hg) hf
 
 theorem gwk_ph {f : MlS} (hf : phNames.contains f = true) : GwK (σ := σ) f (fun g => phW.contains g = true) :=
-  gwK_of fun g hg => funSpec_ph_gw guestCtx_code (by simpa using hg) hf
+  gwK_of (by decide) fun g hg => funSpec_ph_gw guestCtx_code (by simpa using hg) hf
 
 theorem cw_hhX {ea eo : ExpHOL 64} {O : BitVec 64} (hT : Tidy Z S) (hz : ∀ g ∈ Z, ¬ (aW.contains g = true))
     (hA : ∀ s : State σ, PA E En S s → ∀ v, ev s ea = some v → ∃ d, v = .val (.word d))

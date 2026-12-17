@@ -74,14 +74,15 @@ end trk
 
 /-! ## `log_append` -/
 
-/-- The cells `log_append` may write: list header and list array cells. -/
+/-- The cells `log_append` may write: frame log list header (`tLSTs`) and array (`tLSTAs`/`tLSTAf`) cells. -/
 def LaPW (Γ : Gam) (a : BitVec 64) : Prop :=
-  (∃ L ∈ Γ, L.ty ∈ lstTys ∧ LCell L a) ∨ (∃ y ∈ Γ, IsLstA y.ty ∧ ∃ k, y.HasSlot k ∧ a = y.cell k)
+  (∃ L ∈ Γ, L.ty = tLSTs ∧ LCell L a) ∨
+    (∃ y ∈ Γ, (y.ty = tLSTAs ∨ y.ty = tLSTAf) ∧ ∃ k, y.HasSlot k ∧ a = y.cell k)
 
-/-- `e[88]` is the base of a list header of element size 8. -/
+/-- `e[88]` is the base of a frame log list header (`tLSTs`). -/
 def LaPre (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
   ∃ E : BitVec 64, ∃ L ∈ Γ, vs.head? = some (.val (.word E)) ∧
-    L.base = rd s.memory (E + BitVec.ofNat 64 88) ∧ L.ty ∈ lstTys ∧ lstE L.ty = 8
+    L.base = rd s.memory (E + BitVec.ofNat 64 88) ∧ L.ty = tLSTs ∧ lstE L.ty = 8
 
 def laSig : Sig := ⟨[.any, .any], [], [], true⟩
 
@@ -216,7 +217,10 @@ theorem la_logSub {H : Hooks σ} (hLH : LstHooks H) {Γ0 Γ' : Gam} {s0 t : Stat
   have hMnot : ¬ IsLstA M.ty := fun h => (lstA_ne h).2.2.2.1 hMt
   have hLN : LNn s0.memory M.base = (lN s0.memory M).toNat := by
     unfold LNn lN; rw [← hc1 M]
-  have hzMA : IsLstA zM.ty := by rcases hzMt with h | ⟨h, -⟩ <;> [exact Or.inl h; exact Or.inr h]
+  have hzMA : IsLstA zM.ty := by
+    rcases hzMt with h | ⟨-, h, -⟩
+    · exact h ▸ arrTy_isLstA M.ty
+    · exact Or.inr (Or.inl h)
   by_cases hMb : M.base = L0.base
   · -- the list that was appended to
     have hML : M = L0 := base_eq hGO hL0 hM hMb
@@ -227,7 +231,11 @@ theorem la_logSub {H : Hooks σ} (hLH : LstHooks H) {Γ0 Γ' : Gam} {s0 t : Stat
     refine ⟨?_, fun i hi => ?_⟩
     · rcases hLV with ⟨h1, -⟩ | ⟨-, -, -, y, hy, hyb, hyt⟩
       · left; simp only [hL'cell, hc0] at h1; exact h1
-      · right; simp only [hL'cell, hc0] at hyb; exact ⟨y, hy, hyb, hyt⟩
+      · right; simp only [hL'cell, hc0] at hyb
+        refine ⟨y, hy, hyb, ?_⟩
+        rcases hMh with hm | hm <;> rw [hm] at hyt
+        · exact Or.inl hyt
+        · exact Or.inr hyt
     · rw [hN''] at hi
       rcases Nat.lt_or_ge i N0 with hlt | hge
       · left
@@ -314,7 +322,11 @@ theorem la_logW {H : Hooks σ} {Γ0 Γ' : Gam} {s0 t : State σ} {p0 p' : Ptrs}
   by_cases hch : rd t.memory (x.cell k) = rd s0.memory (x.cell k)
   · exact Or.inl hch
   · right
-    have hxA : IsLstA x.ty := hxt
+    have hxA : IsLstA x.ty := by
+      rcases hxt with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inr h))
     have hpc : ProtCell guestC Γ0 (x.cell k) := ⟨x, hx, k, hk, lstA_prot hxA k, rfl⟩
     rcases hDff _ hpc hch with hl | ⟨-, hv⟩
     · exfalso
@@ -349,7 +361,8 @@ theorem sumSpec_log_appendV {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : Hoo
   obtain ⟨Ew, rfl⟩ := val_of_shapeEq_one sa
   obtain ⟨xw, rfl⟩ := val_of_shapeEq_one sb
   have hpre0 := hpre
-  obtain ⟨E, L, hL, hE, hLb, hLt, hLE⟩ := hpre
+  obtain ⟨E, L, hL, hE, hLb, hLts, hLE⟩ := hpre
+  have hLt : L.ty ∈ lstTys := by rw [hLts]; decide
   simp only [List.head?_cons, Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hE
   subst hE
   obtain ⟨p0, hp0, -⟩ := hargs
@@ -387,7 +400,11 @@ theorem sumSpec_log_appendV {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : Hoo
     have hT1 := Struct.trk_call (Struct.trk_refl (PW := fun a => (ProtCell guestC Γ0 a ∧ LaPW Γ0 a) ∨
         ¬ p0.Allocated a.toNat) hG0 hp0) hord0 hL0 rfl rfl hc (fun g _ => by simp [lpSigA])
       (fun a ha => absurd ha argCells_any2)
-      (fun a hpc ⟨L', hL', hL't, _, hcl⟩ => Or.inl ⟨hpc, Or.inl ⟨L', hL', hL't, hcl⟩⟩) hd hbe
+      (fun a hpc ⟨L', hL', hL't, hL'b, hcl⟩ => by
+        simp only [List.getElem?_cons_zero, Option.some.injEq, ValueHOL.val.injEq,
+          HolWordLab.word.injEq] at hL'b
+        have hEq : L' = L := base_eq (gamOK_of_layout hL0) hL hL' (hL'b.symm.trans hLb.symm)
+        exact Or.inl ⟨hpc, Or.inl ⟨L', hL', hEq ▸ hLts, hcl⟩⟩) hd hbe
     obtain ⟨L', hL', hL't, hL'b, hR, hVall⟩ := hpost v rfl
     simp only [List.getElem?_cons_zero, Option.some.injEq, ValueHOL.val.injEq,
       HolWordLab.word.injEq] at hL'b
@@ -398,6 +415,15 @@ theorem sumSpec_log_appendV {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : Hoo
     obtain ⟨Lr, hLr, hLrb, hLrt, hNr, x, hx, hxt, hxb, hxk, rfl⟩ := lpR_slot8' hR hLE
     have hG1 := Struct.trk_G hT1
     obtain ⟨q1', hq1', hord1, hLay1, -⟩ := id hG1
+    have hxtSF : x.ty = tLSTAs ∨ x.ty = tLSTAf := by
+      obtain ⟨La, hLa, hLab, hLat, -, -, xa, hxa, hxab, hxat, -⟩ := hR
+      have hLaEq : La = Lr := base_eq (gamOK_of_layout hLay1) hLr hLa (by rw [hLrb, hLab])
+      subst hLaEq
+      have hxEq : xa = x := base_eq (gamOK_of_layout hLay1) hx hxa (by rw [hxb, hxab])
+      subst hxEq
+      rcases hxat with h | ⟨-, h, -⟩
+      · right; rw [h, hLrt, hLts]; rfl
+      · left; exact h
     have hLfr : Lf = Lr := base_eq (gamOK_of_layout hLay1) hLr hLf (by rw [hLfb, hLrb])
     subst hLfr
     refine hoare_seq (R := fun r t => r = none ∧ ∃ Γ', Struct.Trk guestC H Γ0 s0 p0
@@ -421,7 +447,7 @@ theorem sumSpec_log_appendV {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : Hoo
             { st with locals := s0.locals }) hH hT1 rfl rfl rfl rfl) hx hxt hxk ?_ xw
           rcases back_cell hord0 hL0 hT1 hx hxk with ⟨o0, ho0, hob, hot, hok, hce⟩ | hna
           · refine Or.inl ⟨⟨o0, ho0, _, hok, lstA_prot (hot ▸ hxt) _, hce⟩,
-              Or.inr ⟨o0, ho0, hot ▸ hxt, _, hok, hce⟩⟩
+              Or.inr ⟨o0, ho0, hot ▸ hxtSF, _, hok, hce⟩⟩
           · exact Or.inr hna
         · -- the value part
           show LaVal Γ0 s0 (Spec.Inv.upd st.memory (x.cell (lN s0.memory L').toNat) xw) p0 Γ1 L' xw
@@ -504,7 +530,12 @@ theorem listCell_prot {Γ : Gam} {a : BitVec 64} (h : ListCell Γ a) : ProtCell 
   rcases h with ⟨L, hL, ht, k, hk, hks, rfl⟩ | ⟨x, hx, hxt, k, hk, rfl⟩
   · have hMt : L.ty ∈ lstTys := by rcases ht with h | h <;> rw [h] <;> decide
     exact ⟨L, hL, k, hks, lst_prot _ hMt k, rfl⟩
-  · exact ⟨x, hx, k, hk, lstA_prot hxt k, rfl⟩
+  · have hxA : IsLstA x.ty := by
+      rcases hxt with h | h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+      · exact Or.inr (Or.inr (Or.inr h))
+    exact ⟨x, hx, k, hk, lstA_prot hxA k, rfl⟩
 
 /-- **A run that keeps every list cell of `Γ0` keeps the lists**: `LogSub` for any later typing. -/
 theorem logSub_of_listKeep {H : Hooks σ} (hLH : LstHooks H) {Γ0 Γ1 : Gam} {s0 u : State σ}
@@ -519,7 +550,12 @@ theorem logSub_of_listKeep {H : Hooks σ} (hLH : LstHooks H) {Γ0 Γ1 : Gam} {s0
   obtain ⟨-, hnc, hc00, zM, hzM, hzMb, hzMt, hzMs⟩ := lst_hook hLH hG0 hM hMt
   have hc0 : M.cell 0 = M.base := by simp [Obj.cell]
   have hc1 : M.cell 1 = M.base + BitVec.ofNat 64 8 := rfl
-  have hzMA : IsLstA zM.ty := by rcases hzMt with h | ⟨h, -⟩ <;> [exact Or.inl h; exact Or.inr h]
+  have hzMA : zM.ty = tLSTAh ∨ zM.ty = tLSTAs ∨ zM.ty = 82 := by
+    rcases hzMt with h | ⟨-, h, -⟩
+    · rcases hMh with hm | hm <;> rw [hm] at h
+      · exact Or.inl h
+      · exact Or.inr (Or.inr h)
+    · exact Or.inr (Or.inl h)
   have hMs : ∀ k, k < 2 → M.HasSlot k := fun k hk => lst_slot hLay0 hM hMt (by omega)
   have h0 : rd u.memory M.base = rd s0.memory M.base := by
     have := hk (M.cell 0) (Or.inl ⟨M, hM, hMh, 0, by omega, hMs 0 (by omega), rfl⟩)
@@ -551,7 +587,7 @@ theorem logSub_of_protKeep {H : Hooks σ} (hLH : LstHooks H) {Γ0 Γ1 : Gam} {s0
 
 /-- A list cell is not a cell of an object that is not a log object. -/
 theorem ne_listCell {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL : Layout guestC p Γ) {o : Obj}
-    (ho : o ∈ Γ) (hot : o.ty ∉ [15, 16, 17, 18]) {k : Nat} (hk : o.HasSlot k) {a : BitVec 64}
+    (ho : o ∈ Γ) (hot : o.ty ∉ [15, 16, 17, 18, 82]) {k : Nat} (hk : o.HasSlot k) {a : BitVec 64}
     (h : ListCell Γ a) : o.cell k ≠ a := by
   intro he
   rcases h with ⟨L, hL', ht, j, hj, hjs, rfl⟩ | ⟨x, hx, hxt, j, hj, rfl⟩
@@ -560,6 +596,6 @@ theorem ne_listCell {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL : Layout guestC
     rcases ht with h | h <;> rw [h] <;> decide
   · obtain ⟨rfl, -⟩ := cell_inj hord hL ho hx hk hj he
     apply hot
-    rcases hxt with h | h <;> rw [h] <;> decide
+    rcases hxt with h | h | h <;> rw [h] <;> decide
 
 end InitECandidate.Solver.MemSafe.Inc

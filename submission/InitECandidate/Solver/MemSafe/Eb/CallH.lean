@@ -45,36 +45,55 @@ theorem gword_of_lookup {s t : State σ} {g : MlS} (h : t.globals.lookup g = s.g
 theorem holds_of_frames {p0 : Ptrs} {S : FS} {Γ Γ'' : Gam} {p p' : Ptrs} {u t : State σ}
     {D : BitVec 64 → Prop} (hstep : StepD Γ p u Γ'' p' t) (h0 : p0.Ordered)
     (hcell : ∀ a, BCell guestC Γ a → ¬ D a → rd t.memory a = rd u.memory a) (hpl : PlKeep Γ u t)
+    (hbo : BoLogsStep Γ p u Γ'' p' t)
     (hD : ∀ f, S f → ∀ a, f.reads a → ¬ D a)
     (hL : HoldsAll p0 Γ p u S) (hgo : ∀ g w ty, S (Fct.gobj g w ty) → gword t g = gword u g)
-    (hgv : ∀ g w, S (Fct.gval g w) → gword t g = gword u g) : HoldsAll p0 Γ'' p' t S := by
-  refine holds_step (S := S) hstep h0 ?_ hgo hgv hL
-  intro f hf a ha
-  have hh := hL f hf
-  revert ha hh
-  cases f with
-  | cellv a' v' =>
-    intro ha hh
-    obtain rfl : a = a' := ha
-    exact mem_eq_of_rd (hcell a hh.2 (hD _ hf a (show a = a from rfl)))
-  | pcv a' v' =>
-    intro ha hh
-    obtain rfl : a = a' := ha
-    exact mem_eq_of_rd ((plKeep_iff.mp hpl) a hh.2)
-  | sla A n =>
-    intro ha hh
-    obtain ⟨j, hj, hc⟩ := ha
-    obtain ⟨b1, b2, -⟩ := hh j hj
-    rcases hc with rfl | rfl
-    · exact mem_eq_of_rd (hcell _ b1 (hD _ hf _ ⟨j, hj, Or.inl rfl⟩))
-    · exact mem_eq_of_rd (hcell _ b2 (hD _ hf _ ⟨j, hj, Or.inr rfl⟩))
-  | ent A j =>
-    intro ha hh
-    obtain ⟨b1, b2, -⟩ := hh
-    rcases ha with rfl | rfl
-    · exact mem_eq_of_rd (hcell _ b1 (hD _ hf _ (Or.inl rfl)))
-    · exact mem_eq_of_rd (hcell _ b2 (hD _ hf _ (Or.inr rfl)))
-  | _ => intro ha; exact ha.elim
+    (hgv : ∀ g w, S (Fct.gval g w) → gword t g = gword u g)
+    (hbog : gword t (nm "bo") = gword u (nm "bo")) : HoldsAll p0 Γ'' p' t S := by
+  refine holds_step (S := S) hstep h0 ?_ hgo hgv ?_ hL
+  · intro f hf a ha
+    have hh := hL f hf
+    revert ha hh
+    cases f with
+    | cellv a' v' =>
+      intro ha hh
+      obtain rfl : a = a' := ha
+      exact mem_eq_of_rd (hcell a hh.2 (hD _ hf a (show a = a from rfl)))
+    | pcv a' v' =>
+      intro ha hh
+      obtain rfl : a = a' := ha
+      exact mem_eq_of_rd ((plKeep_iff.mp hpl) a hh.2)
+    | sla A n =>
+      intro ha hh
+      obtain ⟨j, hj, hc⟩ := ha
+      obtain ⟨b1, b2, -⟩ := hh j hj
+      rcases hc with rfl | rfl
+      · exact mem_eq_of_rd (hcell _ b1 (hD _ hf _ ⟨j, hj, Or.inl rfl⟩))
+      · exact mem_eq_of_rd (hcell _ b2 (hD _ hf _ ⟨j, hj, Or.inr rfl⟩))
+    | ent A j =>
+      intro ha hh
+      obtain ⟨b1, b2, -⟩ := hh
+      rcases ha with rfl | rfl
+      · exact mem_eq_of_rd (hcell _ b1 (hD _ hf _ (Or.inl rfl)))
+      · exact mem_eq_of_rd (hcell _ b2 (hD _ hf _ (Or.inr rfl)))
+    | boLogs bo =>
+      intro ha hh
+      obtain ⟨-, ⟨ob, hob, hobb, hobt⟩, -⟩ := hh
+      obtain ⟨q, hq, -, hLay, -⟩ := hstep.hG
+      have hmin : 88 ≤ ob.size := by have := (hLay.1 ob hob).2.2.2.1; rw [hobt] at this; exact this
+      rcases ha with rfl | rfl
+      · have hbc : BCell guestC Γ (bo + BitVec.ofNat 64 40) :=
+          ⟨ob, hob, by rw [hobt]; simp [blockTys], 5, by unfold Obj.HasSlot; omega,
+            by rw [hobt]; decide, by unfold Obj.cell; rw [hobb]⟩
+        exact mem_eq_of_rd (hcell _ hbc (hD _ hf _ (Or.inl rfl)))
+      · have hbc : BCell guestC Γ (bo + BitVec.ofNat 64 72) :=
+          ⟨ob, hob, by rw [hobt]; simp [blockTys], 9, by unfold Obj.HasSlot; omega,
+            by rw [hobt]; decide, by unfold Obj.cell; rw [hobb]⟩
+        exact mem_eq_of_rd (hcell _ hbc (hD _ hf _ (Or.inr rfl)))
+    | _ => intro ha; exact ha.elim
+  · intro bo hf
+    obtain ⟨hgw, hbl⟩ := hL _ hf
+    exact ⟨hbog, hbo bo hgw hbl⟩
 
 /-- The core of a call. -/
 theorem call_step {E : EbE σ} {S : FS} {W : MlS → Prop}
@@ -83,7 +102,7 @@ theorem call_step {E : EbE σ} {S : FS} {W : MlS → Prop}
     {Q : List (ValueHOL 64) → State σ → Gam → Ptrs → ValueHOL 64 → State σ → Gam → Ptrs → Prop}
     {s st : State σ} {callee : Locs} {vs : List (ValueHOL 64)} {v : ValueHOL 64} {Γ : Gam} {p : Ptrs}
     (hR : CRel Pre D Q vs (callEntryStateHOLFinite s callee) (.returned v) st)
-    (hgl : ∀ g, ¬ W g → st.globals.lookup g = s.globals.lookup g)
+    (hgl : ∀ g, (¬ W g ∨ g = nm "bo") → st.globals.lookup g = s.globals.lookup g)
     (hr : EbRun E.Γ0 E.s0 E.p0 Γ s p) (hL : HoldsAll E.p0 Γ p s S)
     (hpre : Pre vs (callEntryStateHOLFinite s callee) Γ p)
     (hD : ∀ f, S f → ∀ a, f.reads a → ¬ D vs (callEntryStateHOLFinite s callee) Γ a)
@@ -98,8 +117,10 @@ theorem call_step {E : EbE σ} {S : FS} {W : MlS → Prop}
     ⟨ebRun_ev hre, ebRun_cc hre⟩ hpre
   refine ⟨Γ', p', hstp, ebRun_loc (ebRun_stp hre hstp) s.locals st.clock, ?_, hq⟩
   have hgw : ∀ g, ¬ W g → gword st g = gword (callEntryStateHOLFinite s callee) g := fun g hg =>
-    gword_of_lookup (hgl g hg)
-  exact holdsAll_loc (holds_of_frames hstp.1 (ebRun_ord0 hre) hstp.2.2.2.1 hstp.2.2.2.2 hD hLe
-    (fun g w ty hm => hgw g (hgo g w ty hm)) (fun g w hm => hgw g (hgv g w hm))) s.locals st.clock
+    gword_of_lookup (hgl g (Or.inl hg))
+  have hbog : gword st (nm "bo") = gword (callEntryStateHOLFinite s callee) (nm "bo") :=
+    gword_of_lookup (hgl (nm "bo") (Or.inr rfl))
+  exact holdsAll_loc (holds_of_frames hstp.1 (ebRun_ord0 hre) hstp.2.2.2.1 hstp.2.2.2.2.1 hstp.2.2.2.2.2 hD hLe
+    (fun g w ty hm => hgw g (hgo g w ty hm)) (fun g w hm => hgw g (hgv g w hm)) hbog) s.locals st.clock
 
 end InitECandidate.Solver.MemSafe.Eb

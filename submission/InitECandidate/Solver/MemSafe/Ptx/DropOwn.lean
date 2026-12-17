@@ -200,8 +200,9 @@ theorem refGR_not_own {Γ : Gam} {s : State σ} {p : Ptrs} (hL : Layout guestC p
           exact hlt (hvt ▸ valK_lt_own (hkOf_tab hyk) ht')
     · obtain ⟨-, -, -, -, -, y, hy, hyb, hyt, -⟩ := hw0.2 hlt'
       obtain rfl : x = y := (base_unique hL hy hx (hyb.trans hb.symm)).symm
-      rcases hyt with h | ⟨h, -⟩
-      · exact hlt (by rw [h]; decide)
+      rcases hyt with h | ⟨-, h, -⟩
+      · simp only [lstTys, List.mem_cons, List.not_mem_nil, or_false] at hlt'
+        rcases hlt' with ho | ho | ho | ho | ho <;> exact hlt (by rw [h, ho]; decide)
       · exact hlt (by rw [h]; decide)
   · obtain ⟨-, -, hew⟩ := hw.2 e he het
     exact hlt (recRef_lt he hL ho het hew hr x hx rfl)

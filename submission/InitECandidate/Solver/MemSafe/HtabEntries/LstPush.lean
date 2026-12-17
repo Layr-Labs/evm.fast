@@ -129,7 +129,7 @@ def LpVr (s0 : State σ) (m : Mem) (p0 : Ptrs) (Γ' : Gam) (L0 L : Obj) : Prop :
       ∀ a : Nat, (rd m (L.cell 0)).toNat ≤ a →
         a < (rd m (L.cell 0)).toNat + 2 * (lstE L0.ty * (lN s0.memory L0).toNat) →
         ¬ p0.Allocated a) ∧
-    ∃ y ∈ Γ', y.base = rd m (L.cell 0) ∧ y.ty = tLSTAh
+    ∃ y ∈ Γ', y.base = rd m (L.cell 0) ∧ y.ty = arrTy L0.ty
 
 def LpV (Γ0 : Gam) (s0 : State σ) (m : Mem) (p0 : Ptrs) (Γ' : Gam) (L0 L : Obj) : Prop :=
   LpVl Γ0 s0 m L0 L ∨ LpVr s0 m p0 Γ' L0 L
@@ -472,7 +472,7 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
     rw [hmw1]
   -- the array joins `Γ`, then the two header stores
   refine hoare_seq (R := fun r t => r = none ∧ t.locals = w1.locals ∧ ∃ Γ2,
-      Struct.Trk guestC H Γ0 s0 p0 (LCell L0) Γ2 t ∧ (⟨np, tLSTAh, E * C0.toNat * 2⟩ : Obj) ∈ Γ2 ∧
+      Struct.Trk guestC H Γ0 s0 p0 (LCell L0) Γ2 t ∧ (⟨np, arrTy L0.ty, E * C0.toNat * 2⟩ : Obj) ∈ Γ2 ∧
       (∃ L ∈ Γ2, L.base = L0.base ∧ L.ty = L0.ty ∧ rd t.memory (L.cell 0) = np ∧
         rd t.memory (L.cell 1) = N0 ∧ rd t.memory (L.cell 2) = C0) ∧
       ∀ k, 8 * k < E * N0.toNat → rd t.memory (np + BitVec.ofNat 64 (8 * k)) =
@@ -492,14 +492,16 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
       obtain ⟨b1, b2, b3, b4, b5, -, -, -⟩ := hord0
       have hl1' := hlive.1
       have hl2' := hlive.2
-      have hT3 := trk_addObjI (x := ⟨np, tLSTAh, E * C0.toNat * 2⟩) hH hM hT2 hpt hnp8
+      have hT3 := trk_addObjI (x := ⟨np, arrTy L0.ty, E * C0.toNat * 2⟩) hH hM hT2 hpt hnp8
         (by show E * C0.toNat * 2 % 8 = 0; rw [Nat.mul_mod, Nat.mul_mod E, hE8]; simp)
         (by show 0 < E * C0.toNat * 2; have := Nat.mul_pos hE0 hc00; omega)
-        (by show 8 ≤ E * C0.toNat * 2
+        (by have hm := arrTy_minSz L0.ty
+            show (guestC.ty (arrTy L0.ty)).minSz ≤ E * C0.toNat * 2
             have h8E : 8 ≤ E := by omega
             have := Nat.mul_le_mul h8E (show 1 ≤ C0.toNat by omega)
             omega)
-        (by show heapBase ≤ np.toNat ∧ np.toNat + E * C0.toNat * 2 ≤ p2.hp; omega)
+        (by show (guestC.ty (arrTy L0.ty)).region.Live p2 np.toNat (E * C0.toNat * 2)
+            rw [arrTy_region]; show heapBase ≤ np.toNat ∧ np.toNat + E * C0.toNat * 2 ≤ p2.hp; omega)
         (fun a (h1 : np.toNat ≤ a.toNat) (h2 : a.toNat < np.toNat + E * C0.toNat * 2) => by
           have := hblk _ h1 h2
           unfold Fresh; unfold Ptrs.Allocated at this
@@ -508,10 +510,10 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
           rcases hnf o ho a hlo hhi with ⟨o0, ho0, -, -, hlo0, hhi0⟩ | hfr
           · exact hnio _ h1 h2 ⟨o0, ho0, hlo0, hhi0⟩
           · unfold Fresh at hfr; omega)
-        (fun k => lstah_prot k) (by show guestC.tags.lookup tLSTAh = none; decide)
-        (hLH.arr _ _ _ (Or.inl rfl))
+        (fun k => arrTy_prot L0.ty k) (arrTy_untagged L0.ty)
+        (hLH.arr _ _ _ (arrTy_isLstA L0.ty))
       obtain ⟨L1, hL1, hL1b, hL1t, -⟩ := Struct.trk_ext hT2 L0 hL0
-      have hL1' : L1 ∈ Γ1 ++ [⟨np, tLSTAh, E * C0.toNat * 2⟩] := List.mem_append_left _ hL1
+      have hL1' : L1 ∈ Γ1 ++ [⟨np, arrTy L0.ty, E * C0.toNat * 2⟩] := List.mem_append_left _ hL1
       have hLt1 : L1.ty ∈ lstTys := hL1t ▸ hLt
       have hcell : ∀ k, L1.cell k = L0.cell k := fun k => by unfold Obj.cell; rw [hL1b]
       have hlo1 : L1.lo + 24 ≤ scratchEnd := by unfold Obj.lo at *; rw [hL1b]; exact hlo0
@@ -522,7 +524,7 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
         unfold rd; rw [hcell, hkeep 1 (by omega)]; rfl
       have hk2 : rd t.memory (L1.cell 2) = C0 := by
         unfold rd; rw [hcell, hkeep 2 (by omega)]; rfl
-      have hok : LstOK (Γ1 ++ [⟨np, tLSTAh, E * C0.toNat * 2⟩])
+      have hok : LstOK (Γ1 ++ [⟨np, arrTy L0.ty, E * C0.toNat * 2⟩])
           (Spec.Inv.upd t.memory (L0.base + BitVec.ofNat 64 0) np) L1 := by
         rw [ha]
         refine ⟨hlo1, ?_, ?_, ?_⟩
@@ -532,7 +534,7 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
         · unfold lC; rw [rd_iupd_ne (Ne.symm hne02), hk2]; exact hc00
         · unfold lP lC
           rw [rd_iupd_self, rd_iupd_ne (Ne.symm hne02), hk2, hL1t]
-          exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, Or.inl rfl,
+          exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl, Or.inl (by show arrTy L0.ty = arrTy L1.ty; rw [hL1t]),
             by show E * C0.toNat ≤ E * C0.toNat * 2; omega⟩
       refine ⟨rfl, hlt, _, trk_lstore hH hLH hT3 hL1' hLt1 (k := 0) (by omega) ha
           (Or.inl rfl) _ hok, List.mem_append_right _ (List.mem_singleton_self _),
@@ -586,7 +588,7 @@ theorem lp_grow (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
         · unfold lC; rw [rd_iupd_self, hC2]; omega
         · unfold lP lC
           rw [rd_iupd_ne hne02, rd_iupd_self, h0, hC2, hL1t]
-          exact ⟨_, harr, rfl, Or.inl rfl,
+          exact ⟨_, harr, rfl, Or.inl (by show arrTy L0.ty = arrTy L1.ty; rw [hL1t]),
             by show E * (C0.toNat * 2) ≤ E * C0.toNat * 2; rw [Nat.mul_assoc]⟩
       refine ⟨rfl, hlt ▸ hl1, hlt ▸ he1, hlt ▸ hn1, Γ2, trk_lstore hH hLH hT3 hL1 hLt1 (k := 2)
         (by omega) ha (Or.inr (Or.inr rfl)) _ hok, L1, hL1, hL1b, hL1t, ?_, ?_, ?_⟩
@@ -687,9 +689,9 @@ theorem lp_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Ls
     obtain ⟨z, hz, hzb, hzt, hzs⟩ := harr0
     have hlt := notLower_false hxy
     refine ⟨rfl, hl2, he2, hn2, Γ0, hT2, L0, hL0, rfl, rfl, rfl, hlt, Or.inl ⟨rfl, z, hz, hzb, ?_, ?_⟩⟩
-    · rcases hzt with h | ⟨h, -⟩
-      · exact Or.inl h
-      · exact Or.inr h
+    · rcases hzt with h | ⟨-, h, -⟩
+      · exact h ▸ arrTy_isLstA L0.ty
+      · exact Or.inr (Or.inl h)
     · exact le_trans (Nat.mul_le_mul_left _ (by omega)) hzs
 
 end body
@@ -702,7 +704,7 @@ theorem lpR_slot8 {L0 : Obj} {N0 : BitVec 64} {v : ValueHOL 64} {t : State σ} {
     ∃ x ∈ Γ', IsLstA x.ty ∧ x.HasSlot N0.toNat ∧ v = .val (.word (x.cell N0.toNat)) := by
   obtain ⟨L, -, -, -, rfl, -, x, hx, hxb, hxt, hxs⟩ := h
   rw [hE] at hxs
-  refine ⟨x, hx, by rcases hxt with h | ⟨h, -⟩ <;> [exact Or.inl h; exact Or.inr h],
+  refine ⟨x, hx, by rcases hxt with h | ⟨-, h, -⟩ <;> [exact h ▸ arrTy_isLstA L.ty; exact Or.inr (Or.inl h)],
     by unfold Obj.HasSlot; omega, ?_⟩
   rw [hE]
   congr 2
@@ -722,7 +724,7 @@ theorem lpR_slot8' {L0 : Obj} {N0 : BitVec 64} {v : ValueHOL 64} {t : State σ} 
         v = .val (.word (x.cell N0.toNat)) := by
   obtain ⟨L, hL, hb, ht, hv, hN, x, hx, hxb, hxt, hxs⟩ := h
   rw [hE] at hxs hv
-  refine ⟨L, hL, hb, ht, hN, x, hx, by rcases hxt with h | ⟨h, -⟩ <;> [exact Or.inl h; exact Or.inr h],
+  refine ⟨L, hL, hb, ht, hN, x, hx, by rcases hxt with h | ⟨-, h, -⟩ <;> [exact h ▸ arrTy_isLstA L.ty; exact Or.inr (Or.inl h)],
     hxb, by unfold Obj.HasSlot; omega, ?_⟩
   rw [hv]
   congr 2

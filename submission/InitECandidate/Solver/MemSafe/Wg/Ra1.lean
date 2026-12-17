@@ -86,7 +86,8 @@ theorem hn_stByteF {a e : ExpHOL 64} {blob : BitVec 64} {N : Nat} (hN : 1 ≤ N)
   have hstep : StepD Γ p s Γ p { s with memory := mem } :=
     ⟨ebRun_ptrs hr, ebRun_ptrs hr', mono_g_refl (ebRun_ord hr), fun o ho => ⟨o, ho, rfl, rfl, le_refl _⟩,
       fun o ho a h1 h2 => Or.inl ⟨o, ho, rfl, rfl, h1, h2⟩, ebRun_G hr, ebRun_G hr'⟩
-  refine holds_step hstep (ebRun_ord0 hr) ?_ (fun _ _ _ _ => rfl) (fun _ _ _ => rfl) hL
+  refine holds_step hstep (ebRun_ord0 hr) ?_ (fun _ _ _ _ => rfl) (fun _ _ _ => rfl)
+    (fun bo hbf => ⟨rfl, boLogs_of_inObj_eq (ebRun_G hr) (ebRun_ptrs hr) (hL _ hbf).2 hmem'⟩) hL
   intro f hf y hy
   have hin := reads_inObj hord hLay (hL f hf) hy
   have hne : y ≠ w := fun e => hout (e ▸ hin)

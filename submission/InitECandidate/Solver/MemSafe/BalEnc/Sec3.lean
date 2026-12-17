@@ -108,7 +108,7 @@ theorem hoareG_slotBody {a : AwE σ} (hK : AwOK a) (hc : CsE a) {P : Nat} (hP : 
     · exact Or.inl (hAB.2 hA)
     · exact Or.inr (hAB.1 hA)
   -- n, lp, sort
-  refine hoareG_loadSort hK hc (l := bL) (n := bN) (lp := bLp) (by decide : tLSTc ∈ lstTys)
+  refine hoareG_loadSort hK hc (l := bL) (n := bN) (lp := bLp) (by decide : tLSTc ∈ Bal.balLstTys)
     (by decide : lstE tLSTc = 40) (fs := ([lfactS a.Γ0] ++ ([mfact a.Γ0] ++ ([wd bSlot] ++ (sJ a.h0 P ex))))) (fo := (sJ a.h0 P ex)) (fb := (sJ a.h0 P ex)) (by simp [lfactS])
     (by simp [sJ, hTmp]) (by decide) (by decide) (by decide) (by decide) (by decide) (by avc) (by avc)
     ?hrest (fun f hf => hf) (by avc) (by avc)

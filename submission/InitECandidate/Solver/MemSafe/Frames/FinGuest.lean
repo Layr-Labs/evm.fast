@@ -112,11 +112,11 @@ theorem fin_rb {H : Hooks σ}
   · obtain ⟨c, hc, ⟨e, -, k, hk, -⟩ | ⟨-, e, he, hall, k, hks, rfl⟩⟩ := hw
     · simp only [capsRb, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp at hk
-    · have h01 : (e.ty ≠ 0 ∧ e.ty ≠ 1) ∧ e.ty ≠ 4 ∧ e.ty ≠ 5 ∧ e.ty ≠ 76 ∧ e.ty ≠ 77 ∧ e.ty ≠ 78 ∧ e.ty ≠ 80 ∧ e.ty ≠ 46 ∧ e.ty ≠ 49 ∧ e.ty ≠ 50 ∧ e.ty ≠ 51 ∧ e.ty ≠ 15 ∧ e.ty ≠ 16 ∧ e.ty ≠ 17 ∧ e.ty ≠ 18 := by
+    · have h01 : (e.ty ≠ 0 ∧ e.ty ≠ 1) ∧ e.ty ≠ 4 ∧ e.ty ≠ 5 ∧ e.ty ≠ 76 ∧ e.ty ≠ 77 ∧ e.ty ≠ 78 ∧ e.ty ≠ 80 ∧ e.ty ≠ 46 ∧ e.ty ≠ 49 ∧ e.ty ≠ 50 ∧ e.ty ≠ 51 ∧ e.ty ≠ 15 ∧ e.ty ≠ 16 ∧ e.ty ≠ 17 ∧ e.ty ≠ 18 ∧ e.ty ≠ 82 := by
         simp only [capsRb, List.mem_cons, List.not_mem_nil, or_false] at hc
         unfold AllTy ownBase at hall
         rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> (simp only at hall; omega)
-      exact noFrameM_cell hG he hks h01.1 (by simp [msgTys, blockTys]; omega)
+      exact noFrameM_cell hG he hks h01.1 (by simp [msgTys, keepTys, bkTys, blockTys, recKTys, logTys]; omega)
 
 /-- `address_to_u256` (the fold's entry; `Summ` shape). -/
 theorem fin_au {H : Hooks σ}

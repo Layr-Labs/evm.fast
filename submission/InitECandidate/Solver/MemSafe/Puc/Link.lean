@@ -21,7 +21,7 @@ variable {σ : Type}
 /-- **The post of the whole function**, relative to the entry data. -/
 def PucEnd (E : PtE σ) (t : State σ) (out : BitVec 64) : Prop :=
   ∃ Γ' : Gam, G guestC (HR σ) Γ' t ∧ OwnerHeap Γ' ∧ KeepH guestC E.Γ0 Γ' E.s0 t ∧
-    (∀ o ∈ E.Γ0, o.ty ∈ bkTys → ∀ k, o.HasSlot k → (guestC.ty o.ty).slot k = .prot →
+    (∀ o ∈ E.Γ0, (o.ty ∈ bkTys ∨ o.ty = 15 ∨ o.ty = 17) → ∀ k, o.HasSlot k → (guestC.ty o.ty).slot k = .prot →
       rd t.memory (o.cell k) = rd E.s0.memory (o.cell k)) ∧
     (∃ e, gword t nmEv = some e ∧ e.toNat < nullMax) ∧ (∃ c, gword t nmCC = some c ∧ c.toNat < nullMax) ∧
     JrNZ t ∧ (∃ o ∈ Γ', o.base = out ∧ o.ty = tMCO) ∧ (rd t.memory (out + BitVec.ofNat 64 48)).toNat < 2 ^ 32 ∧
@@ -114,12 +114,20 @@ theorem pu_link {E : PtE σ} {D : BitVec 64 → Option (BitVec 64)} {Γe Γ' : G
     rw [h4]
     -- from the call entry back to the entry
     obtain ⟨o1, ho1, hb1, ht1, hs1⟩ := hext o hoE
-    have hot1 : o1.ty ∈ bkTys := by rw [ht1]; exact hot
-    have h5 := hbk.1 o1 ho1 hot1 k (by unfold Obj.HasSlot at hk ⊢; omega) (by rw [ht1]; exact hpr)
+    have h5 : rd A.s0.memory (o1.cell k) = rd u.memory (o1.cell k) := by
+      rcases hot with hot | hot | hot
+      · exact hbk.1 o1 ho1 (by rw [ht1]; exact hot) k (by unfold Obj.HasSlot at hk ⊢; omega) (by rw [ht1]; exact hpr)
+      · exact hbk.2.2 o1 ho1 (Or.inl (by rw [ht1]; exact hot)) k (by unfold Obj.HasSlot at hk ⊢; omega) (by rw [ht1]; exact hpr)
+      · exact hbk.2.2 o1 ho1 (Or.inr (by rw [ht1]; exact hot)) k (by unfold Obj.HasSlot at hk ⊢; omega) (by rw [ht1]; exact hpr)
     have e2 : o1.cell k = o.cell k := by unfold Obj.cell; rw [hb1]
     rw [e2] at h5
     show rd _ (o.cell k) = rd E.s0.memory (o.cell k)
     refine h5.trans ?_
-    exact ptRun_rd_keep hrun hD ⟨o, mem_nst.mpr ⟨hoE, guestSt_bk hot⟩, k, hk, hpr, rfl⟩ (hnw o hoE k hk)
+    have hgst : guestSt o.ty = false := by
+      rcases hot with hot | hot | hot
+      · exact guestSt_bk hot
+      · rw [hot]; decide
+      · rw [hot]; decide
+    exact ptRun_rd_keep hrun hD ⟨o, mem_nst.mpr ⟨hoE, hgst⟩, k, hk, hpr, rfl⟩ (hnw o hoE k hk)
 
 end InitECandidate.Solver.MemSafe.Puc

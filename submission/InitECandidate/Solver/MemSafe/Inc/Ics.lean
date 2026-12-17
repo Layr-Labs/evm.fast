@@ -75,7 +75,7 @@ def cN0 (m : Mem) (c : BitVec 64) : BitVec 64 := rd m (fldI m c 88 + BitVec.ofNa
 /-- The child's log array `x` (room for the `N` elements of the child's list at entry) lies in `Γ`,
 and every element of it is a log record in range below `hp`. -/
 def ArrIn (Γ : Gam) (hp : Nat) (s0 : State σ) (c0 : Obj) (m : Mem) : Prop :=
-  (∃ x ∈ Γ, IsLstA x.ty ∧ x.base = cP0 s0.memory c0.base ∧
+  (∃ x ∈ Γ, (x.ty = tLSTAs ∨ x.ty = tLSTAf) ∧ x.base = cP0 s0.memory c0.base ∧
     8 * (cN0 s0.memory c0.base).toNat ≤ x.size) ∧
   ∀ j, j < (cN0 s0.memory c0.base).toNat →
     LogRecF Γ hp m (rd m (cP0 s0.memory c0.base + BitVec.ofNat 64 (8 * j)))
@@ -113,7 +113,7 @@ theorem lsI_call {Γ0 Γ Γ' : Gam} {s0 u t : State σ} {c0 : Obj} {p p' : Ptrs}
   have hcell : cP0 s0.memory c0.base + BitVec.ofNat 64 (8 * j) = x.cell j := by
     unfold Obj.cell; rw [hxb]
   rw [hcell]
-  rcases hw (x.cell j) ⟨x, hx, hxt, j, hjs, rfl⟩ with he | hr
+  rcases hw (x.cell j) ⟨x, hx, by rcases hxt with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h), j, hjs, rfl⟩ with he | hr
   · have := hlr j hj
     rw [hcell] at this
     rw [he]
@@ -479,9 +479,10 @@ theorem lsI_of_pm {H : Hooks σ} (hLH : LstHooks H) (hG0 : G guestC H Γ0 s0)
   obtain ⟨q, hq, hord, -⟩ := id hG
   rw [hp] at hq
   cases hq
-  obtain ⟨⟨Lc, hLc, hLcb, hLct, hLcE⟩, ⟨x, hx0, hxt, hxb, hxs⟩, hlr⟩ := hc.hC
+  obtain ⟨⟨Lc, hLc, hLcb, hLcts, hLcE⟩, ⟨x, hx0, hxt, hxb, hxs⟩, hlr⟩ := hc.hC
+  have hLct : Lc.ty ∈ lstTys := by rw [hLcts]; decide
   have hLcs : ∀ k, k < 2 → Lc.HasSlot k := fun k hk => lst_slot hc.hL0 hLc hLct (by omega)
-  have hhdr : HdrTy Lc.ty := hdr_of_lst8 hLct hLcE
+  have hhdr : HdrTy Lc.ty := Or.inr hLcts
   have hc0 : Lc.cell 0 = Lc.base := by simp [Obj.cell]
   have hc1 : Lc.cell 1 = Lc.base + BitVec.ofNat 64 8 := rfl
   refine ⟨?_, ?_⟩
@@ -497,7 +498,7 @@ theorem lsI_of_pm {H : Hooks σ} (hLH : LstHooks H) (hG0 : G guestC H Γ0 s0)
     have hcell : cP0 s0.memory c0.base + BitVec.ofNat 64 (8 * j) = x.cell j := by
       unfold Obj.cell; rw [hxb']
     rw [hcell]
-    have h1 := hk0 (x.cell j) (Or.inr ⟨x, hx0, hxt, j, hjs, rfl⟩)
+    have h1 := hk0 (x.cell j) (Or.inr ⟨x, hx0, by rcases hxt with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr h), j, hjs, rfl⟩)
     have h2 := hlr j hj
     have h3 : rd s0.memory (rd s0.memory (fldI s0.memory c0.base 88) + BitVec.ofNat 64 (8 * j)) =
         rd s0.memory (x.cell j) := by
@@ -576,11 +577,11 @@ theorem cN0_lt (hc : ICtx H Γ0 s0 p0 e0 c0) : (cN0 s0.memory c0.base).toNat < 2
   have ho := hc.hord0
   unfold Ptrs.Ordered at ho
   rcases hxt with h | h
-  · have hreg : (guestC.ty x.ty).region = .heap := by rw [h]; decide
+  · have hreg : (guestC.ty x.ty).region = .scratch := by rw [h]; decide
     rw [hreg] at hlive
     simp only [Region.Live] at hlive
     omega
-  · have hreg : (guestC.ty x.ty).region = .scratch := by rw [h]; decide
+  · have hreg : (guestC.ty x.ty).region = .heap := by rw [h]; rfl
     rw [hreg] at hlive
     simp only [Region.Live] at hlive
     omega

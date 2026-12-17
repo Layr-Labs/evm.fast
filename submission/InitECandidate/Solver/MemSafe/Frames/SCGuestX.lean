@@ -109,7 +109,7 @@ theorem pushEH_guest {H : Hooks σ} (hF : FrameCfg guestC H tEV tCK) :
     have hmsg : msgOf u.memory (e, q) = cm := x112
     obtain ⟨M', hM', -⟩ := msgObj_ext hext hM
     refine ⟨⟨M', by rw [hmsg]; exact hM'⟩, fun k hk' => ?_,
-      ⟨L, hL2, hLb, by rw [hLt]; decide, by rw [hLt]; rfl⟩, ⟨D, hD2, hDb, hDt⟩, hMk,
+      ⟨L, hL2, hLb, hLt, by rw [hLt]; rfl⟩, ⟨D, hD2, hDb, hDt⟩, hMk,
       logsG_of_lgEmp hLb hLe⟩
     rw [hmsg]
     obtain ⟨hMΓ, hMb, hMt, hMs⟩ := hM

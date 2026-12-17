@@ -66,7 +66,8 @@ theorem recsBelow_transfer (hT : TB Γ0 s0 Γ T out child W u)
     (hGT : G guestC (Hooks.guestHooksR (σ := σ)) Γ T) {L : Obj}
     (hL : LstObj Γ (fld T.memory child 88) L) {hp : Nat} (hlog : LogsIn Γ T.memory hp child) :
     RecsBelow Γ u.memory hp (fld T.memory child 88) := by
-  obtain ⟨hLm, hLb, hLt, hLe⟩ := hL
+  obtain ⟨hLm, hLb, hLtS, hLe⟩ := hL
+  have hLt : L.ty ∈ Hooks.lstTys := by rw [hLtS]; decide
   obtain ⟨p, hp0, hord, hLay⟩ := tb_layout hT
   have hbL : L.base ≠ out := by
     obtain ⟨-, -, ⟨O, hO, hOb, hOt, hOs⟩, -⟩ := hT
@@ -103,7 +104,7 @@ theorem recsBelow_transfer (hT : TB Γ0 s0 Γ T out child W u)
     rw [← hOb]
     refine base_ne_of_ty hord hLay hx hO ?_
     rw [hOt]
-    rcases hxt with h | h <;> rw [h] <;> decide
+    rcases hxt with h | h | h | h <;> rw [h] <;> decide
   intro i hi
   rw [hc1] at hi
   rw [hc0]

@@ -212,14 +212,14 @@ theorem sw_up (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {IDX A B C D : 
   rw [Mpt.Leaves.ev_lv' hix] at ha3
   cases ha1; cases ha2; cases ha3
   have hE : lstE L.ty = 40 := by rw [hLt]; decide
-  have hLl : L.ty ∈ lstTys := by rw [hLt]; decide
+  have hLl : L.ty ∈ balLstTys := by rw [hLt]; decide
   have hT0 := hT
   obtain ⟨pT, hpT, hmT, hxT, hnfT, hGT, -⟩ := hT0
   obtain ⟨qT, hqT, hordT, hLayT, hFlT, -⟩ := hGT
   rw [hpT] at hqT
   cases hqT
   obtain ⟨Γ1, pp, pp', hc, hq, hT2⟩ := call_cs hH hT hord0 hL0' (sg := luSig) (Pre := LuPre)
-    (PW' := fun _ _ Γ a => Inc.LaPW Γ a) (Q := LuPost)
+    (PW' := fun _ _ Γ a => BalLaPW Γ a) (Q := LuPost)
     (vs := [.val (.word LB), .val (.word (BitVec.ofNat 64 40)), .val (.word IDX)])
     (r := .returned (.val (.word w))) (callee := callee) (st := st) hRel
     (by simp [Good]) (by simp [Abortive]) ⟨pT, hpT, argsOK_any3⟩
@@ -256,9 +256,10 @@ theorem sw_up (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {IDX A B C D : 
   have hfl : flattenHOL (wv [A, B, C, D]) = [HolWordLab.word A, .word B, .word C, .word D] := by
     simp [wv, flattenHOL]
   rw [hfl] at hmem
-  have hT' := trk_wordsA hH lstHooks_guestR hT3 hx hxt (k := k + 1) (n := 4) (by omega) rfl hmem
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
+  have hT' := trk_wordsA hH lstHooks_guestR hT3 hx hxtA (k := k + 1) (n := 4) (by omega) rfl hmem
     (fun j hj => pw_of_la hord0 hL0' hT3 ⟨x, hx, k + 1 + j, by unfold Obj.HasSlot; omega,
-      lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
+      lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
   refine ⟨rfl, ?_, Γ1, hT'⟩
   show st.globals.lookup (nm "bal_accounts") = _
   rw [hgw]

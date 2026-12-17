@@ -81,7 +81,7 @@ theorem logKeep_ext {Γ Γ' : Gam} {m m' : Mem} (hext : Ext Γ Γ')
 /-- **A freshly created, empty log list** (package L): `N = 0`, `PTR` is the base of a list array of
 `Γ`. -/
 def LgEmp (Γ : Gam) (m : Mem) (o : Obj) : Prop :=
-  rd m (o.cell 1) = 0 ∧ ∃ y ∈ Γ, (y.ty = tLSTAh ∨ y.ty = tLSTAs) ∧ y.base = rd m (o.cell 0)
+  rd m (o.cell 1) = 0 ∧ ∃ y ∈ Γ, (y.ty = tLSTAs ∨ y.ty = 82) ∧ y.base = rd m (o.cell 0)
 
 theorem lgEmp_congr {Γ : Gam} {m m' : Mem} {o : Obj} (h : LgEmp Γ m o)
     (h0 : rd m' (o.cell 0) = rd m (o.cell 0)) (h1 : rd m' (o.cell 1) = rd m (o.cell 1)) :
@@ -119,7 +119,7 @@ def LEl (m : Mem) (b : BitVec 64) (i : Nat) : BitVec 64 := rd m (rd m b + BitVec
 /-- **What a log writer does to the lists.** -/
 def LogSub (Γ Γ' : Gam) (hp' : Nat) (m m' : Mem) : Prop :=
   ∀ L ∈ Γ, HdrTy L.ty →
-    (rd m' L.base = rd m L.base ∨ ∃ y ∈ Γ', y.base = rd m' L.base ∧ y.ty = tLSTAh) ∧
+    (rd m' L.base = rd m L.base ∨ ∃ y ∈ Γ', y.base = rd m' L.base ∧ (y.ty = tLSTAh ∨ y.ty = 82)) ∧
     ∀ i, i < LNn m' L.base →
       (∃ j, j < LNn m L.base ∧ LEl m' L.base i = LEl m L.base j) ∨ LogRecF Γ' hp' m' (LEl m' L.base i)
 
@@ -138,7 +138,7 @@ theorem logSub_trans {Γ Γ1 Γ2 : Gam} {p1 p2 : Ptrs} {m m1 m2 : Mem} (hord1 : 
     · rcases hA1 with h' | ⟨y1, hy1, hy1b, hy1t⟩
       · exact Or.inl (h.trans h')
       · obtain ⟨y2, hy2, hb2, ht2, -⟩ := hext2 y1 hy1
-        exact Or.inr ⟨y2, hy2, by rw [h, ← hy1b, hb2], by rw [ht2, hy1t]⟩
+        exact Or.inr ⟨y2, hy2, by rw [h, ← hy1b, hb2], by rw [ht2]; exact hy1t⟩
     · exact Or.inr ⟨y, hy, hyb, hyt⟩
   · rcases hB2 i hi with ⟨j, hj, he⟩ | hr
     · rcases hB1 j hj with ⟨k, hk, he1⟩ | hr1

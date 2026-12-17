@@ -64,7 +64,7 @@ theorem cw_tail_front {Bwd Bgpr Bcsr Bbmi : Nat} (hWdC : HypWdCost σ Bwd) (hGpr
     (hzb : nm "bal_index" ∉ Z) (hG : GprK (σ := σ) E.p0 S w t r lg rl be0 c0 wd0 ntx0 nwd0 rq)
     (hslt : S (Fct.sla t ntx0.toNat)) (hslr : S (Fct.sla r ntx0.toNat)) (hslw : S (Fct.sla wd0 nwd0.toNat))
     (hgwd : S (Fct.gval (nm "wd_rlp_slices") wd0)) (hpwd : S (Fct.pcv (pl0 + BitVec.ofNat 64 56) nwd0))
-    (hpl : S (Fct.obj pl0 tPL 136)) (hEn : EnT En t r ntx0 pl0) :
+    (hpl : S (Fct.obj pl0 tPL 136)) (hboLogs : S (Fct.boLogs w)) (hEn : EnT En t r ntx0 pl0) :
     CW (PA E En S) ebS33 (bTF Bwd Bgpr Bcsr Bbmi) (RetQ E) := by
   have hQ := fun n => locIns_resIns (retQ_locIns E) n
   have hbal : BalS S := hG.led.bal
@@ -104,6 +104,7 @@ theorem cw_tail_front {Bwd Bgpr Bcsr Bbmi : Nat} (hWdC : HypWdCost σ Bwd) (hGpr
         have h40 : w + BitVec.ofNat 64 40 = w + BitVec.ofNat 64 64 := congrArg (fun f => match f with | Fct.cellv a _ => a | _ => 0) heq
         have : (BitVec.ofNat 64 40 : BitVec 64) = BitVec.ofNat 64 64 := by bv_omega
         exact absurd this (by decide)⟩)
+      (Or.inl ⟨hboLogs, by intro h; cases h⟩)
       ?_ (enT_set hEn (by decide) v)
     exact ⟨Or.inl (s1_gobj hG.led.gbo), Or.inl ⟨hslt, by intro h; cases h⟩, Or.inl ⟨hslr, by intro h; cases h⟩,
       Or.inl ⟨hslw, by intro h; cases h⟩, Or.inl ⟨hgwd, by intro h; cases h⟩, Or.inl ⟨hpwd, by intro h; cases h⟩,

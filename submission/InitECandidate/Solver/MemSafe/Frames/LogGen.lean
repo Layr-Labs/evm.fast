@@ -102,8 +102,8 @@ theorem xKeepW_of_pw {C : Cfg} {tEV tCK : Nat} {p : Ptrs} {Γ : Gam} (hord : p.O
 
 /-- The list hook gives every log header its array (at the memory `m`). -/
 def LstArrAt (Γ' : Gam) (m : Mem) : Prop :=
-  ∀ L ∈ Γ', HdrTy L.ty → ∃ y ∈ Γ', Hooks.IsLstA y.ty ∧ y.base = rd m L.base ∧
-    8 * LNn m L.base ≤ y.size
+  ∀ L ∈ Γ', HdrTy L.ty → ∃ y ∈ Γ', (y.ty = Hooks.arrTy L.ty ∨ (L.ty = tLSTs ∧ y.ty = tLSTAs)) ∧
+    y.base = rd m L.base ∧ 8 * LNn m L.base ≤ y.size
 
 /-- **A log writer keeps the chain extension `P` / `R`**: a step that keeps the message / EV cells
 of the frames (`XKeepW`), with every header's array in range (`LstArrAt`) and the lists described
@@ -125,7 +125,7 @@ theorem bkTys_msgTys0 : ∀ t ∈ bkTys, t ∈ msgTys0 := by decide
 theorem bg_step0 {C : Cfg} {L Γ : Gam} {h0 : Nat} {m0 m m' : Mem}
     (hreg : ∀ t ∈ keepTys, (C.ty t).region = .heap) (hk : KeepL C L h0 Γ)
     (hmk : MsgKeep0 C Γ m m') (hb : BG C L m0 m) : BG C L m0 m' := by
-  refine ⟨fun o ho hty k hk' hp => ?_, fun o ho hty k hk2' hk' hp => ?_⟩
+  refine ⟨fun o ho hty k hk' hp => ?_, fun o ho hty k hk2' hk' hp => ?_, fun o ho hty k hk' hp => ?_⟩
   · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hk.1 o ho (hreg _ (keep_bk hty))
     have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
     have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
@@ -139,7 +139,14 @@ theorem bg_step0 {C : Cfg} {L Γ : Gam} {h0 : Nat} {m0 m m' : Mem}
     have := hmk x hx (by rw [hxt, hty]; decide) k hk2 (by rw [hxt]; exact hp)
     rw [hc] at this
     rw [this]
-    exact hb.2 o ho hty k hk2' hk' hp
+    exact hb.2.1 o ho hty k hk2' hk' hp
+  · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hk.1 o ho (hreg _ (keep_hlog hty))
+    have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
+    have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
+    have := hmk x hx (by rw [hxt]; rcases hty with h | h <;> rw [h] <;> decide) k hk2 (by rw [hxt]; exact hp)
+    rw [hc] at this
+    rw [this]
+    exact hb.2.2 o ho hty k hk' hp
 
 /-- **`PK` survives a log writer** whenever `P` does. -/
 theorem logStep_keep {C : Cfg} {P : Gam → Mem → Ptrs → Frame → Prop}

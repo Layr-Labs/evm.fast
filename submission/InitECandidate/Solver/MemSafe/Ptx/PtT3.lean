@@ -59,6 +59,9 @@ structure LstPreF (K : TlCtx σ) (lw : BitVec 64) : Prop where
   c8 : KC K (lw + 8)
   nb : lgN K.E.s0.memory lw ≤ 2 ^ 25
   arr : ∀ i, i < lgN K.E.s0.memory lw → KC K (lgArr K.E.s0.memory lw i)
+  arrF : ∀ i, i < lgN K.E.s0.memory lw →
+    (Za K (lgArr K.E.s0.memory lw i) ∧ ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ lgArr K.E.s0.memory lw i = o.cell k) ∨
+    K.Y (lgArr K.E.s0.memory lw i)
   dis : ∀ c, K.Wt c → c ≠ lw ∧ c ≠ lw + 8
 
 /-- **The deletion table of `process_message_call`** (non-null, base `d`): the cells `htab_item` reads are frozen, and every

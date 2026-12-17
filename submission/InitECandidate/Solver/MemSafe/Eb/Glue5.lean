@@ -49,6 +49,7 @@ structure EntryK (S0 : FS) (Z : List MlS) (si0 pl0 ntx0 ptxs0 nwd0 be0 c0 wd0 T1
   bwd : nwd0.toNat < 2 ^ 50
   rd0 : ∀ f, S0 f → (∀ a v, f ≠ Fct.pcv a v) → ∀ y, f.reads y →
     y = be0 + BitVec.ofNat 64 32 ∨ ∃ o : Nat, o % 8 = 0 ∧ o + 8 ≤ 16 * nwd0.toNat ∧ y = wd0 + BitVec.ofNat 64 o
+  nbo : ∀ bo, ¬ S0 (Fct.boLogs bo)
 
 section walk
 variable {E : EbE σ} {M : Nat}
@@ -65,7 +66,7 @@ theorem eb_walk (hPuc : HypPuc σ) (hSft : HypSft σ) (hPt : HypPt σ M) (hM : 2
     rcases List.mem_cons.mp hg with rfl | hg
     · decide
     · exact (hF.zok g hg).1
-  refine head_all hQ hsi hF.spl hF.snt hF.bt hF.tidy (fun h => (hF.zok _ h).2.2.2.2.2 rfl) hF.zbo hz1 ?_
+  refine head_all hQ hsi hF.spl hF.snt hF.bt hF.tidy (fun h => (hF.zok _ h).2.2.2.2.2 rfl) hF.zbo hF.nbo hz1 ?_
   intro w t r lg rq rl S' hout hsub
   refine s15_balInit (Z := nmBo :: Z) hout.led.tidy ?_ ?_
   · intro g hg

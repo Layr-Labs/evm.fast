@@ -158,7 +158,10 @@ theorem cw_pu_call {E : PtE σ} {En : Env} {S : FS} {wm wt vmw T N n aaw akw : B
       fun o ho a h1 h2 => Or.inl ⟨o, ho, rfl, rfl, h1, h2⟩, hGk.1, fun _ _ => rfl, hJ, hev, hcc,
       fun a ha => by
         obtain ⟨o, ho, hot, k, hk, hpr, rfl⟩ := ha.1
-        exact ⟨o, ho, bk_heap hot, guestSt_bk hot, k, hk, hpr, rfl⟩,
+        rcases hot with hot | hot | hot
+        · exact ⟨o, ho, bk_heap hot, guestSt_bk hot, k, hk, hpr, rfl⟩
+        · exact ⟨o, ho, by rw [hot]; decide, by rw [hot]; decide, k, hk, hpr, rfl⟩
+        · exact ⟨o, ho, by rw [hot]; decide, by rw [hot]; decide, k, hk, hpr, rfl⟩,
       fun _ _ => rfl, fun o ho => absurd ho (by simp), fun o ho => absurd ho (by simp), fun _ _ => rfl⟩
   have hTail := cw_pu_tail hP hgs
   refine Eb.cw_post (Eb.cw_pre hTail ?_) ?_

@@ -54,21 +54,41 @@ variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop}
   {rp rl : BitVec 64} {buf n : Nat}
 
 /-- **From `ptS155` (loop 1) to the return.** -/
-theorem tl_g2 {nlw : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ) (F : BackF K ref Z rp rl buf n)
+theorem tl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
+    (F : BackF K ref Z rp rl buf n)
+    (hZsub : ∀ a, Z a → Z2 a)
+    (hBC2 : ∀ a, Z2 a → ∃ o ∈ K.E.Γ0, (o.ty ∈ bkTys ∨ o.ty = Hooks.tLSTAf) ∧ ∃ k, o.HasSlot k ∧ a = o.cell k)
+    (hZaf : ∀ a, Za K a → (∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) →
+      Z2 a ∧ ref a = K.ref0 a)
+    (hEl : ∀ i : Nat, i < nlw.toNat →
+      ((Za K (lpw + BitVec.ofNat 64 (8 * i)) ∧
+        ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ lpw + BitVec.ofNat 64 (8 * i) = o.cell k) ∨
+        K.Y (lpw + BitVec.ofNat 64 (8 * i))) ∧
+      RecOK K.E.Γ0 K.E.s0.memory K.q0.hp (K.ref0 (lpw + BitVec.ofNat 64 (8 * i))))
     (hx : (⟨BitVec.ofNat 64 buf, tVAL, n⟩ : Obj) ∈ O)
     (hnl : En (nm "nl") = some (.val (.word nlw))) (hnlb : nlw.toNat ≤ 2 ^ 25)
+    (hlp_var : En (nm "lp") = some (.val (.word lpw)))
     (hslot : En (nm "slot") = none) (hi : En (nm "i") = none) (hcap : En (nm "stable_log_cap") = none)
     (hsl : En (nm "stable_logs") = none) (hlp : En (nm "stable_lp") = none) (hrl : En (nm "rl") = none)
     (hout : En (nm "out") = some (.val (.word K.out)))
     (hdel : En (nm "del") = none) (hdcap : En (nm "dcap") = none) (hs : En (nm "s") = none)
     (hmkv : En (nm "tx_frame_mark") = none) :
-    Hoare σ guestCtx (PAg (TL K.A ref Z O) En) ptS155
+    Hoare σ guestCtx (PAg (TLB K ref Z2 O) (En.set (nm "i") (.val (.word 0)))) ptS155
       (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hQT := locIns_tail K
   have hLL : ∃ o ∈ K.E.Γ0, o.base = K.ref0 (K.E.bo + BitVec.ofNat 64 40) ∧ o.ty = tLSTh := hP.B.logsObj
   have hRL : ∃ o ∈ K.E.Γ0, o.base = K.ref0 (K.E.bo + BitVec.ofNat 64 72) ∧ o.ty = tLSTh := hP.B.rlogsObj
-  refine tb2 hP F.h40 hLL (fun a ha => blkC_inl (F.hBC a ha)) hslot hi ?_
-  refine tb3a hQT hnl hcap ?_
+  have hZlog : ∀ o ∈ K.E.Γ0, o.ty = tLOG → ∀ k, o.HasSlot k → Z2 (o.cell k) ∧ ref (o.cell k) = K.ref0 (o.cell k) := by
+    intro o ho hot k hk
+    have hrec : o.ty ∈ recKTys := by rw [hot]; decide
+    have hbc : BlkC K (o.cell k) := ⟨o, ho, List.mem_append_right _ hrec, k, hk, by rw [hot]; rfl, rfl⟩
+    have hnw : ¬ K.Wt (o.cell k) := fun hw => not_wset_ty hP.B ho (recK_ne hrec).1 (recK_ne hrec).2 hk (K.wt_wset hw)
+    obtain ⟨hz, hr⟩ := F.hblk (o.cell k) hbc hnw
+    exact ⟨hZsub _ hz, hr⟩
+  refine tb2 hP ⟨hZsub _ F.h40.1, F.h40.2⟩ hLL hBC2 hZlog hZaf hEl hnl hnlb hlp_var hslot hi ?_
+  refine hoare_pre (P := PAg (TLB K ref Z O) En) ?_
+    (fun s _ ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr hZsub, hbl⟩, hlk⟩)
+  refine tb3a (bloc_tlB K ref Z (O := O)) hQT hnl hcap ?_
   set En1 := En.set (nm "stable_log_cap") (.val (.word (capOf nlw))) with hEn1
   have hnl1 : En1 (nm "nl") = some (.val (.word nlw)) := by rw [hEn1]; envne; exact hnl
   have hcap1 : En1 (nm "stable_log_cap") = some (.val (.word (capOf nlw))) := env_set_self _ _ _

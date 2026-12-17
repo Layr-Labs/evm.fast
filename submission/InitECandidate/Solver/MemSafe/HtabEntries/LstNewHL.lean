@@ -42,7 +42,7 @@ def lnSigL (t c : Nat) : Sig := ⟨[.eq (lstE t), .eq c], [.fits (.ptr t)], [], 
 /-- What a return of `lst_new(lstE t, c)` built. -/
 def LnQL (t : Nat) (Γ0 : Gam) (Cc : BitVec 64) (v : ValueHOL 64) (t' : State σ) (Γ' : Gam) : Prop :=
   ∃ l q : BitVec 64, v = .val (.word l) ∧
-    Γ' = Γ0 ++ [⟨q, tLSTAh, lstE t * Cc.toNat⟩] ++ [⟨l, t, 24⟩] ∧
+    Γ' = Γ0 ++ [⟨q, arrTy t, lstE t * Cc.toNat⟩] ++ [⟨l, t, 24⟩] ∧
     rd t'.memory (l + BitVec.ofNat 64 0) = q ∧ rd t'.memory (l + BitVec.ofNat 64 8) = 0 ∧
     rd t'.memory (l + BitVec.ofNat 64 16) = Cc
 
@@ -215,16 +215,17 @@ theorem lnL_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : L
     rw [show ptrsOf (emptyLocalsHOLFinite t') = ptrsOf u2 from Frames.ptrsOf_congr hgt]; exact hpu2
   have hTe : Struct.Trk guestC H Γ0 s0 p0 (fun _ => False) Γ0 (emptyLocalsHOLFinite t') :=
     Struct.trk_congr hH hTt rfl rfl rfl rfl
-  set arr : Obj := ⟨q, tLSTAh, lstE t * Cc.toNat⟩ with harr
+  set arr : Obj := ⟨q, arrTy t, lstE t * Cc.toNat⟩ with harr
   set hdr : Obj := ⟨l, t, 24⟩ with hhdr
   have hT3 := trk_addObjI (x := arr) hH hM hTe hpt hq8 hn8 (by show 0 < lstE t * Cc.toNat; omega)
-    (by show 8 ≤ lstE t * Cc.toNat; exact hnp)
-    (by show heapBase ≤ q.toNat ∧ q.toNat + lstE t * Cc.toNat ≤ p2.hp; omega)
+    (by have := arrTy_minSz t; show (guestC.ty (arrTy t)).minSz ≤ lstE t * Cc.toNat; omega)
+    (by show (guestC.ty (arrTy t)).region.Live p2 q.toNat (lstE t * Cc.toNat)
+        rw [arrTy_region]; show heapBase ≤ q.toNat ∧ q.toNat + lstE t * Cc.toNat ≤ p2.hp; omega)
     (fun a (h1 : q.toNat ≤ a.toNat) (h2 : a.toNat < q.toNat + lstE t * Cc.toNat) => by
       unfold Fresh; left; constructor <;> omega)
     (fun a ⟨(h1 : q.toNat ≤ a.toNat), (h2 : a.toNat < q.toNat + lstE t * Cc.toNat)⟩ hio =>
-      hnio2 _ h1 h2 hio) (fun k => lstah_prot k) (by show guestC.tags.lookup tLSTAh = none; decide)
-    (hLH.arr _ _ _ (Or.inl rfl))
+      hnio2 _ h1 h2 hio) (fun k => arrTy_prot t k) (arrTy_untagged t)
+    (hLH.arr _ _ _ (arrTy_isLstA t))
   have hT4 := trk_addObjLL (x := hdr) hM hT3 hpt hl8 (by show (24 : Nat) % 8 = 0; rfl)
     (by show 0 < 24; omega) (by show (guestC.ty t).minSz ≤ 24; rw [lst_minSz _ ht])
     (by show (guestC.ty t).region.Live p2 l.toNat 24; rw [hreg]; show heapBase ≤ l.toNat ∧ l.toNat + 24 ≤ p2.hp; omega)

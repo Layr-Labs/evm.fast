@@ -46,8 +46,51 @@ def lstE (t : Nat) : Nat :=
   if t = tLSTh then 8 else if t = tLSTs then 8 else if t = tLSTc then 40 else if t = tLSTn then 16 else
     if t = tLSTk then 24 else 0
 
+/-- The BAL heap list array type (`tLSTc`, `tLSTn`, `tLSTk`) and the frame `tLSTs` heap-overflow array type.
+Both sit past `guestT` (`length = 79`) and below `ownBase`, so they have the default descriptor
+(heap, all-`prot`, `minSz = 0`, untagged). -/
+abbrev tLSTAb : Nat := 81
+abbrev tLSTAf : Nat := 82
+
+/-- The heap array type belonging to a list header type. -/
+def arrTy (t : Nat) : Nat :=
+  if t = tLSTh then tLSTAh else if t = tLSTs then tLSTAf else tLSTAb
+
 /-- The list array types. -/
-def IsLstA (t : Nat) : Prop := t = tLSTAh ∨ t = tLSTAs
+def IsLstA (t : Nat) : Prop := t = tLSTAh ∨ t = tLSTAs ∨ t = tLSTAb ∨ t = tLSTAf
+
+theorem ty_tLSTAb : guestC.ty tLSTAb = default := rfl
+theorem ty_tLSTAf : guestC.ty tLSTAf = default := rfl
+theorem lstab_prot (k : Nat) : (guestC.ty tLSTAb).slot k = .prot := by rw [ty_tLSTAb]; rfl
+theorem lstaf_prot (k : Nat) : (guestC.ty tLSTAf).slot k = .prot := by rw [ty_tLSTAf]; rfl
+
+theorem arrTy_isLstA (t : Nat) : IsLstA (arrTy t) := by
+  unfold arrTy IsLstA
+  split_ifs
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inr (Or.inr rfl))
+  · exact Or.inr (Or.inr (Or.inl rfl))
+
+theorem arrTy_region (t : Nat) : (guestC.ty (arrTy t)).region = .heap := by
+  unfold arrTy; split_ifs <;> rfl
+
+theorem arrTy_minSz (t : Nat) : (guestC.ty (arrTy t)).minSz ≤ 8 := by
+  unfold arrTy; split_ifs <;> decide
+
+theorem arrTy_prot (t k : Nat) : (guestC.ty (arrTy t)).slot k = .prot := by
+  unfold arrTy; split_ifs
+  · exact lstah_prot k
+  · exact lstaf_prot k
+  · exact lstab_prot k
+
+theorem arrTy_untagged (t : Nat) : guestC.tags.lookup (arrTy t) = none := by
+  unfold arrTy; split_ifs <;> decide
+
+theorem arrTy_tLSTh : arrTy tLSTh = tLSTAh := rfl
+theorem arrTy_tLSTs : arrTy tLSTs = tLSTAf := rfl
+theorem arrTy_tLSTc : arrTy tLSTc = tLSTAb := rfl
+theorem arrTy_tLSTn : arrTy tLSTn = tLSTAb := rfl
+theorem arrTy_tLSTk : arrTy tLSTk = tLSTAb := rfl
 
 theorem lst_prot : ∀ t ∈ lstTys, ∀ k, (guestC.ty t).slot k = .prot := by
   intro t ht k
@@ -69,6 +112,8 @@ theorem lstE_pos : ∀ t ∈ lstTys, 0 < lstE t ∧ lstE t % 8 = 0 ∧ lstE t �
 theorem lst_ne : ∀ t ∈ lstTys, t ≠ tEV ∧ t ≠ tCK ∧ t ≠ tJOURNAL ∧ t ≠ tB8 ∧ t ≠ tSTACK ∧
     t ≠ tMEM ∧ t ≠ tLSTAh ∧ t ≠ tLSTAs ∧ hkOf t = .none ∧ t ≠ tHTAs ∧ t < ownBase := by decide
 
+theorem lst_ne_ab_af : ∀ t ∈ lstTys, t ≠ tLSTAb ∧ t ≠ tLSTAf := by decide
+
 theorem lst_not_tab {t : Nat} (ht : t ∈ lstTys) : ¬ IsTabTy t := by
   have h := lst_ne t ht
   rintro (hk | rfl | hk)
@@ -78,25 +123,23 @@ theorem lst_not_tab {t : Nat} (ht : t ∈ lstTys) : ¬ IsTabTy t := by
 
 theorem lstA_ne {t : Nat} (h : IsLstA t) : t ≠ tEV ∧ t ≠ tCK ∧ t ≠ tJOURNAL ∧ t ∉ lstTys ∧
     ¬ IsTabTy t := by
-  rcases h with rfl | rfl
-  · refine ⟨by decide, by decide, by decide, by decide, ?_⟩
-    rintro (hk | hk | hk)
-    · revert hk; decide
-    · revert hk; decide
-    · revert hk; decide
-  · refine ⟨by decide, by decide, by decide, by decide, ?_⟩
+  rcases h with rfl | rfl | rfl | rfl
+  all_goals
+    refine ⟨by decide, by decide, by decide, by decide, ?_⟩
     rintro (hk | hk | hk)
     · revert hk; decide
     · revert hk; decide
     · revert hk; decide
 
 theorem lstA_prot {t : Nat} (h : IsLstA t) (k : Nat) : (guestC.ty t).slot k = .prot := by
-  rcases h with rfl | rfl
+  rcases h with rfl | rfl | rfl | rfl
   · exact lstah_prot k
   · exact lstas_prot k
+  · exact lstab_prot k
+  · exact lstaf_prot k
 
 theorem lstA_untagged {t : Nat} (h : IsLstA t) : guestC.tags.lookup t = none := by
-  rcases h with rfl | rfl <;> decide
+  rcases h with rfl | rfl | rfl | rfl <;> decide
 
 theorem tEV_not_lst : tEV ∉ lstTys := by decide
 theorem tCK_not_lst : tCK ∉ lstTys := by decide
@@ -109,10 +152,10 @@ def lP (m : Mem) (o : Obj) : BitVec 64 := rd m (o.cell 0)
 def lN (m : Mem) (o : Obj) : BitVec 64 := rd m (o.cell 1)
 def lC (m : Mem) (o : Obj) : BitVec 64 := rd m (o.cell 2)
 
-/-- `P` is the base of a list array of `Γ` of at least `sz` bytes: a heap array, or a scratch array
-directly below the header `o`. -/
+/-- `P` is the base of a list array of `Γ` of at least `sz` bytes: the header's dedicated heap array
+(`arrTy o.ty`), or (for `tLSTs`) a scratch array directly below the header `o`. -/
 def LArr (Γ : Gam) (o : Obj) (P : BitVec 64) (sz : Nat) : Prop :=
-  ∃ x ∈ Γ, x.base = P ∧ (x.ty = tLSTAh ∨ (x.ty = tLSTAs ∧ x.hi = o.lo)) ∧ sz ≤ x.size
+  ∃ x ∈ Γ, x.base = P ∧ (x.ty = arrTy o.ty ∨ (o.ty = tLSTs ∧ x.ty = tLSTAs ∧ x.hi = o.lo)) ∧ sz ≤ x.size
 
 /-- The list invariant of the header `o`. -/
 def LstOK (Γ : Gam) (m : Mem) (o : Obj) : Prop :=
@@ -188,15 +231,15 @@ theorem lstOK_congr {Γ : Gam} {m m' : Mem} {o : Obj} (h0 : rd m' (o.cell 0) = r
   exact h
 
 theorem lArr_ext {Γ Γ' : Gam} {p : Ptrs} (hL : Layout guestC p Γ') (hx : Ext Γ Γ') {o o' : Obj}
-    (ho' : o' ∈ Γ') (hb : o'.base = o.base) (ht : o'.ty ∈ lstTys) {P : BitVec 64} {sz : Nat}
+    (ho' : o' ∈ Γ') (hb : o'.base = o.base) (hteq : o'.ty = o.ty) (ht : o'.ty ∈ lstTys) {P : BitVec 64} {sz : Nat}
     (h : LArr Γ o P sz) : LArr Γ' o' P sz := by
   obtain ⟨x, hxΓ, hxb, hxt, hxs⟩ := h
   obtain ⟨x', hx', hxb', hxt', hxs'⟩ := hx x hxΓ
   have hlo : o'.lo = o.lo := by unfold Obj.lo; rw [hb]
   refine ⟨x', hx', hxb'.trans hxb, ?_, by omega⟩
-  rcases hxt with h | ⟨h, hhi⟩
-  · exact Or.inl (hxt'.trans h)
-  · refine Or.inr ⟨hxt'.trans h, ?_⟩
+  rcases hxt with h | ⟨hot, h, hhi⟩
+  · exact Or.inl (by rw [hxt', h, hteq])
+  · refine Or.inr ⟨by rw [hteq]; exact hot, hxt'.trans h, ?_⟩
     have hne : x' ≠ o' := fun e => by
       have := (lst_ne _ ht).2.2.2.2.2.2.2.1
       rw [← e, hxt', h] at this
@@ -309,7 +352,7 @@ theorem guestHooksJL_mono : HooksMono guestC (guestHooksJL (σ := σ)) := by
   · unfold lN lC; rw [hcell, hcell]; exact hnc
   · unfold lC; rw [hcell]; exact hc0
   · unfold lP lC; rw [hcell, hcell, ht]
-    exact lArr_ext hL hx ho' hb ht' harr
+    exact lArr_ext hL hx ho' hb ht ht' harr
 
 theorem guestHooksJL_shrinkR : HooksShrinkR guestC (guestHooksJL (σ := σ)) refGJL := by
   intro Γ Γs s o hsub ho hw hc
@@ -427,6 +470,6 @@ theorem lstHooks_guestJL : LstHooks (guestHooksJL (σ := σ)) := by
     fun Γ s o y a hy hf h1 h2 hyt => fpJL_lst hf hy h1 h2 hyt⟩
   have h := lstA_ne ht
   refine ⟨⟨gwf_none ?_, fun hj => absurd hj h.2.2.1⟩, fun hl => absurd hl h.2.2.2.1⟩
-  rcases ht with ht | ht <;> rw [ht] <;> rfl
+  rcases ht with ht | ht | ht | ht <;> rw [ht] <;> rfl
 
 end InitECandidate.Solver.MemSafe.Hooks

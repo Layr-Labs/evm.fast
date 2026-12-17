@@ -25,30 +25,38 @@ open InitECandidate.Solver.MemSafe.Eb
 
 variable {σ : Type}
 
-/-- The frame facts: every block cell of `Γ0` outside `Dout` keeps its entry value, every payload-record cell too. -/
+/-- The frame facts: every block cell of `Γ0` outside `Dout` keeps its entry value, every payload-record cell too,
+and `BoLogsOK` is preserved whenever `bo + 40` and `bo + 72` are outside `Dout`. -/
 def FrS (Γ0 : Gam) (s0 : State σ) (Dout : BitVec 64 → Prop) : FS := fun f =>
   (∃ a, BCell guestC Γ0 a ∧ ¬ Dout a ∧ f = Fct.cellv a (rd s0.memory a)) ∨
-  (∃ a, PlCell Γ0 a ∧ f = Fct.pcv a (rd s0.memory a))
+  (∃ a, PlCell Γ0 a ∧ f = Fct.pcv a (rd s0.memory a)) ∨
+  (∃ bo p0, ptrsOf s0 = some p0 ∧ gword s0 (nm "bo") = some bo ∧ BoLogsOK Γ0 s0.memory p0.hp bo ∧
+    ¬ Dout (bo + BitVec.ofNat 64 40) ∧ ¬ Dout (bo + BitVec.ofNat 64 72) ∧ f = Fct.boLogs bo)
 
-theorem frS_entry {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Dout : BitVec 64 → Prop} :
+theorem frS_entry {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Dout : BitVec 64 → Prop} (hp0 : ptrsOf s0 = some p0) :
     HoldsAll p0 Γ0 p0 s0 (FrS Γ0 s0 Dout) := by
   intro f hf
-  rcases hf with ⟨a, hb, -, rfl⟩ | ⟨a, hb, rfl⟩
+  rcases hf with ⟨a, hb, -, rfl⟩ | ⟨a, hb, rfl⟩ | ⟨bo, q0, hq0, hgw, hbl, -, -, rfl⟩
   · exact ⟨rfl, hb⟩
   · exact ⟨rfl, hb⟩
+  · obtain rfl : q0 = p0 := Option.some.inj (hq0.symm.trans hp0)
+    exact ⟨hgw, hbl⟩
 
 theorem safe_frS {Γ0 : Gam} {s0 : State σ} {Dout : BitVec 64 → Prop} : SafeS (FrS Γ0 s0 Dout) := by
   intro f hf
-  rcases hf with ⟨a, -, -, rfl⟩ | ⟨a, -, rfl⟩ <;> trivial
+  rcases hf with ⟨a, -, -, rfl⟩ | ⟨a, -, rfl⟩ | ⟨bo, -, -, -, -, -, -, rfl⟩ <;> trivial
 
 /-- The frame facts give the frame clauses of a call's `Stp`. -/
 theorem frame_of_holds {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Dout : BitVec 64 → Prop} {Γ : Gam} {p : Ptrs}
-    {u : State σ} {S : FS} (hS : ∀ f, FrS Γ0 s0 Dout f → S f) (hL : HoldsAll p0 Γ p u S) :
+    {u : State σ} {S : FS} (hp0 : ptrsOf s0 = some p0) (hS : ∀ f, FrS Γ0 s0 Dout f → S f) (hL : HoldsAll p0 Γ p u S) :
     (∀ a, BCell guestC Γ0 a → ¬ Dout a → rd u.memory a = rd s0.memory a) ∧
-    (∀ a, PlCell Γ0 a → rd u.memory a = rd s0.memory a) := by
-  refine ⟨fun a hb hd => ?_, fun a hb => ?_⟩
+    (∀ a, PlCell Γ0 a → rd u.memory a = rd s0.memory a) ∧
+    (∀ bo, gword s0 (nm "bo") = some bo → BoLogsOK Γ0 s0.memory p0.hp bo →
+      ¬ Dout (bo + BitVec.ofNat 64 40) → ¬ Dout (bo + BitVec.ofNat 64 72) → BoLogsOK Γ u.memory p.hp bo) := by
+  refine ⟨fun a hb hd => ?_, fun a hb => ?_, fun bo hgw hbl hd40 hd72 => ?_⟩
   · exact (hL _ (hS _ (Or.inl ⟨a, hb, hd, rfl⟩))).1
-  · exact (hL _ (hS _ (Or.inr ⟨a, hb, rfl⟩))).1
+  · exact (hL _ (hS _ (Or.inr (Or.inl ⟨a, hb, rfl⟩)))).1
+  · exact (hL _ (hS _ (Or.inr (Or.inr ⟨bo, p0, hp0, hgw, hbl, hd40, hd72, rfl⟩)))).2
 
 section calls
 variable {E : EbE σ} {En : Env} {S Sk : FS} {f : MlS} {args : List (ExpHOL 64)}

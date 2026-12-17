@@ -19,17 +19,17 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types InitECand
 
 /-- The log list object types (headers, arrays, records): the chain extension reads their cells
 (`GP`'s `LogsG`), so a write must avoid them. -/
-def LstTy (t : Nat) : Prop := t = tLSTh ∨ t = tLSTs ∨ t = tLSTAh ∨ t = tLSTAs ∨ t = tLOG
+def LstTy (t : Nat) : Prop := t = tLSTh ∨ t = tLSTs ∨ t = tLSTAh ∨ t = tLSTAs ∨ t = Hooks.tLSTAf ∨ t = tLOG
 
 instance : DecidablePred LstTy := fun t =>
-  inferInstanceAs (Decidable (t = tLSTh ∨ t = tLSTs ∨ t = tLSTAh ∨ t = tLSTAs ∨ t = tLOG))
+  inferInstanceAs (Decidable (t = tLSTh ∨ t = tLSTs ∨ t = tLSTAh ∨ t = tLSTAs ∨ t = Hooks.tLSTAf ∨ t = tLOG))
 
 /-- Keeping the cells of the `LstTy` objects keeps the log records. -/
 theorem logKeep_of_lst {Γ : Gam} {m m' : Mem}
     (kL : ∀ o ∈ Γ, ∀ k, k < o.size → LstTy o.ty → fld m' o.base k = fld m o.base k) :
     LogKeep Γ m m' :=
   fun o ho ht k hk => kL o ho (8 * k) (by unfold Obj.HasSlot at hk; omega)
-    (Or.inr (Or.inr (Or.inr (Or.inr ht))))
+    (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ht)))))
 
 /-- **`GP`'s list cells are kept** when every cell of every list object is: the header cells `PTR`,
 `N` and the array elements of the frame's log list. -/
@@ -42,15 +42,9 @@ theorem gp_lst_keep {Γ : Gam} {m m' : Mem} {p q : Ptrs} {f : Frame} (hL : Layou
       rd m' (rd m (fld m f.1 88) + BitVec.ofNat 64 (8 * i)) =
         rd m (rd m (fld m f.1 88) + BitVec.ofNat 64 (8 * i)) := by
   obtain ⟨-, -, ⟨Lh, hLΓ, hLb, hLt, hLe⟩, -, -, ⟨x, hxΓ, hxA, hxb, hxs⟩, -⟩ := h
-  have hLT : LstTy Lh.ty := by
-    have h5 := hLt
-    simp only [Hooks.lstTys, List.mem_cons, List.mem_nil_iff, or_false] at h5
-    rcases h5 with h | h | h | h | h
-    · exact Or.inl h
-    · exact Or.inr (Or.inl h)
-    all_goals (exfalso; rw [h] at hLe; simp [Hooks.lstE] at hLe)
+  have hLT : LstTy Lh.ty := Or.inr (Or.inl hLt)
   have hxT : LstTy (x.ty) := by rcases hxA with h | h <;> rw [h] <;> decide
-  have hs : ∀ k, k < 3 → Lh.HasSlot k := fun k hk => HtabEntries.lst_slot hL hLΓ hLt hk
+  have hs : ∀ k, k < 3 → Lh.HasSlot k := fun k hk => HtabEntries.lst_slot hL hLΓ (by rw [hLt]; decide) hk
   have k0 := kL Lh hLΓ 0 (by have := hs 0 (by omega); unfold Obj.HasSlot at this; omega) hLT
   have k8 := kL Lh hLΓ 8 (by have := hs 1 (by omega); unfold Obj.HasSlot at this; omega) hLT
   have e0 : ∀ (mm : Mem), fld mm Lh.base 0 = rd mm Lh.base := fun mm => by simp [fld]

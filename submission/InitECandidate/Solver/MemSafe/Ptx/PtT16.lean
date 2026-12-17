@@ -124,12 +124,13 @@ theorem bv_add8_ne (x : BitVec 64) : x + 8 ≠ x := by
 theorem tb1 {lw rp rl : BitVec 64} {QT : Option (PanSemResultExact 64) → State σ → Prop} (hP : TlPre K)
     (hQT : LocIns QT) (hL : LgOut K ref Z O lw)
     (hb32 : Z (K.E.bo + BitVec.ofNat 64 32) ∧ ref (K.E.bo + BitVec.ofNat 64 32) = K.E.rcs)
-    (hk : ∀ (ref2 : BitVec 64 → BitVec 64) (Z2 : BitVec 64 → Prop) (nlw : BitVec 64),
+    (hk : ∀ (ref2 : BitVec 64 → BitVec 64) (Z2 : BitVec 64 → Prop) (nlw lpw : BitVec 64),
       (∀ a, Z a → Z2 a ∧ ref2 a = ref a) → (∀ a, Z2 a → Z a ∨ a = K.E.rcs + K.E.idx * 16 ∨ a = K.E.rcs + K.E.idx * 16 + 8) →
       (Z2 (K.E.rcs + K.E.idx * 16) ∧ ref2 (K.E.rcs + K.E.idx * 16) = rp) →
       (Z2 (K.E.rcs + K.E.idx * 16 + 8) ∧ ref2 (K.E.rcs + K.E.idx * 16 + 8) = rl) →
-      nlw = ref (lw + 8) →
-      Hoare σ guestCtx (PAg (TL K.A ref2 Z2 O) ((En3 K lw rp rl).set (nm "nl") (.val (.word nlw)))) ptS155 QT) :
+      nlw = ref (lw + 8) → lpw = ref lw →
+      Hoare σ guestCtx (PAg (TL K.A ref2 Z2 O)
+        ((((En3 K lw rp rl).set (nm "nl") (.val (.word nlw))).set (nm "lp") (.val (.word lpw))).set (nm "i") (.val (.word 0)))) ptS155 QT) :
     Hoare σ guestCtx (PAg (TL K.A ref Z O) (En3 K lw rp rl)) ptS148 QT := by
   have hn1 := lgOut_nz hL (wt_c1 K)
   have hn2 := lgOut_nz hL (wt_c2 K)
@@ -164,14 +165,22 @@ theorem tb1 {lw rp rl : BitVec 64} {QT : Option (PanSemResultExact 64) → State
     show ValueHOL.val (HolWordLab.word (rd s.memory (lw + 8))) = _
     rw [hk8]
   unfold ptS153
-  refine hdecF_g hB (locIns_resIns hQT _) ?_ ?_
-  · rw [env_set_ne _ _ (by decide)]
-    exact en3_none K lw rp rl (by decide) (by decide) (by decide) (by decide) (by decide)
+  refine hdecT_g hB (locIns_resIns hQT _) (w := ref lw) ?_ ?_
+  · intro s hpa v hv
+    obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+    have hlg' : ((En3 K lw rp rl).set (nm "nl") (.val (.word (ref (lw + 8))))) (nm "logs") = some (.val (.word lw)) := by
+      rw [env_set_ne _ _ (by decide)]; exact en3_logs K lw rp rl
+    have h1 := evI_ld (evI_add (evI_lv (hlk _ _ hlg')) (evI_cw s 0))
+    have h2 := h1 v hv
+    have hk0 := hL.rd0 _ _ s Γ p hr (fun a ha => ⟨Or.inl (Or.inl ha), by
+      simp only [if_neg (hZne a ha).2, if_neg (hZne a ha).1]⟩)
+    show v = .val (.word (ref lw))
+    rw [h2]
+    show ValueHOL.val (HolWordLab.word (rd s.memory (lw + BitVec.ofNat 64 0))) = _
+    simpa using hk0
   unfold ptS154
-  refine hseqN (hassignF_g hB ?_) ?_
-  · rw [env_set_ne _ _ (by decide)]
-    exact en3_none K lw rp rl (by decide) (by decide) (by decide) (by decide) (by decide)
-  refine hk _ _ (ref (lw + 8)) (fun a ha => ⟨Or.inl (Or.inl ha), ?_⟩) ?_ ⟨Or.inl (Or.inr rfl), ?_⟩ ⟨Or.inr rfl, ?_⟩ rfl
+  refine hseqN (hassignT_g hB (w' := 0) (fun s _ v hv => (evI_cw s 0) v hv)) ?_
+  refine hk _ _ (ref (lw + 8)) (ref lw) (fun a ha => ⟨Or.inl (Or.inl ha), ?_⟩) ?_ ⟨Or.inl (Or.inr rfl), ?_⟩ ⟨Or.inr rfl, ?_⟩ rfl rfl
   · simp only [if_neg (hZne a ha).2, if_neg (hZne a ha).1]
   · intro a ha
     rcases ha with (ha | ha) | ha

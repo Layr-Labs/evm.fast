@@ -39,7 +39,7 @@ theorem plCell_ne_bCell {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL : Layout gu
   have h1 : o.ty ∈ blockTys ++ PlTys := List.mem_append.mpr (Or.inr hty)
   have h2 := ownBase_big
   simp only [PlTys, blockTys, List.mem_cons, List.not_mem_nil, or_false] at hty hty'
-  rcases hty with h | h | h | h <;> rcases hty' with h' | h' | h' <;> rw [h] at h' <;> exact absurd h' (by decide)
+  rcases hty with h | h | h | h | h <;> rcases hty' with h' | h' | h' <;> rw [h] at h' <;> exact absurd h' (by decide)
 
 section st
 variable {E : EbE σ} {En : Env} {S : FS}
@@ -70,19 +70,26 @@ theorem hn_stBlkV {a e : ExpHOL 64} {c x : BitVec 64}
       fun o ho a h1 h2 => Or.inl ⟨o, ho, rfl, rfl, h1, h2⟩, ebRun_G hr, ebRun_G hr'⟩
   have hbc : BCell guestC Γ (M.cell k) := ⟨M, hM, hMt, k, hk, hp, rfl⟩
   have h1 : HoldsAll E.p0 Γ p { s with memory := Frames.upd s.memory (M.cell k) x } S := by
-    refine holds_step hstep (ebRun_ord0 hr) ?_ (fun _ _ _ _ => rfl) (fun _ _ _ => rfl) hL
-    intro f hf a' ha'
-    have hne : a' ≠ M.cell k := by
-      by_cases hpc : ∃ a'' v'', f = Fct.pcv a'' v''
-      · obtain ⟨a'', v'', rfl⟩ := hpc
-        have hh := hL _ hf
-        obtain ⟨q, hq, hord, hL0, -⟩ := ebRun_G hr
-        obtain rfl : q = p := Option.some.inj (hq.symm.trans (ebRun_ptrs hr))
-        exact (show a' = a'' from ha') ▸ plCell_ne_bCell hord hL0 hh.2 hbc
-      · push_neg at hpc
-        exact hfree s hpa Γ p hr hL f hf (fun a v h => hpc a v h) a' ha'
-    show Frames.upd s.memory _ x a' = _
-    exact Frames.upd_ne _ _ hne
+    refine holds_step hstep (ebRun_ord0 hr) ?_ (fun _ _ _ _ => rfl) (fun _ _ _ => rfl) ?_ hL
+    · intro f hf a' ha'
+      have hne : a' ≠ M.cell k := by
+        by_cases hpc : ∃ a'' v'', f = Fct.pcv a'' v''
+        · obtain ⟨a'', v'', rfl⟩ := hpc
+          have hh := hL _ hf
+          obtain ⟨q, hq, hord, hL0, -⟩ := ebRun_G hr
+          obtain rfl : q = p := Option.some.inj (hq.symm.trans (ebRun_ptrs hr))
+          exact (show a' = a'' from ha') ▸ plCell_ne_bCell hord hL0 hh.2 hbc
+        · push_neg at hpc
+          exact hfree s hpa Γ p hr hL f hf (fun a v h => hpc a v h) a' ha'
+      show Frames.upd s.memory _ x a' = _
+      exact Frames.upd_ne _ _ hne
+    · intro bo hbf
+      have hne40 : bo + BitVec.ofNat 64 40 ≠ M.cell k :=
+        hfree s hpa Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inl rfl)
+      have hne72 : bo + BitVec.ofNat 64 72 ≠ M.cell k :=
+        hfree s hpa Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inr rfl)
+      refine ⟨rfl, boLogs_of_mod_blk (Z := fun a => a = M.cell k) (ebRun_G hr) (ebRun_ptrs hr) (hL _ hbf).2
+        (fun a ha => Frames.upd_ne _ _ ha) (fun a ha => ha ▸ hbc) hne40 hne72⟩
   intro f hf
   rcases hf with hf | rfl
   · exact h1 f hf

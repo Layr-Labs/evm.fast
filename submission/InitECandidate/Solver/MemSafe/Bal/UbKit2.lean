@@ -98,7 +98,7 @@ theorem cpw_sub {cs' : List Cap} (hs : ∀ c ∈ cs', c ∈ ubc) {Γ0 : Gam} {s0
 theorem cpw_la {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Γ : Gam} {t : State σ}
     (hT : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (cpw ubc Γ0 s0 p0) Γ t)
     (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0) :
-    ∀ y, ProtCell guestC Γ y → Inc.LaPW Γ y → cpw ubc Γ0 s0 p0 y := by
+    ∀ y, ProtCell guestC Γ y → BalLaPW Γ y → cpw ubc Γ0 s0 p0 y := by
   intro y hpc hla
   rcases pw_of_la hord0 hL0 hT hpc hla with ⟨h1, h2 | h2⟩ | h
   · exact Or.inl ⟨h1, Or.inl (capPW_mono ubc_sub_bal h2)⟩
@@ -115,7 +115,7 @@ theorem cpw_bal {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Γ : Gam} {t s' : State
   · exact cpw_la hT hord0 hL0 y hpc h
 
 /-- The final footprint: table cells of `ubc`, or list cells. -/
-def UbPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW ubc s Γ a ∨ Inc.LaPW Γ a
+def UbPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW ubc s Γ a ∨ BalLaPW Γ a
 
 theorem trk_cpw_la {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Γ : Gam} {t : State σ}
     (hT : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (cpw ubc Γ0 s0 p0) Γ t) :

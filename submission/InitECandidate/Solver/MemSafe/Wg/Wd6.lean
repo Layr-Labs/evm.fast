@@ -21,10 +21,13 @@ variable {σ : Type}
 /-- The end of a walk that carries the frame facts is a call step with the block cells outside `Dout` kept. -/
 theorem stp_of_ret {E : EbE σ} {Dout : BitVec 64 → Prop} {Γ' : Gam} {p' : Ptrs} {t : State σ}
     (hG0 : G guestC (HR σ) E.Γ0 E.s0) (hr : EbRun E.Γ0 E.s0 E.p0 Γ' t p')
-    (hL : HoldsAll E.p0 Γ' p' t (FrS E.Γ0 E.s0 Dout)) : Stp E.Γ0 E.p0 E.s0 Γ' p' t Dout := by
-  obtain ⟨hb, hpl⟩ := frame_of_holds (fun f hf => hf) hL
+    (hL : HoldsAll E.p0 Γ' p' t (FrS E.Γ0 E.s0 Dout))
+    (hnd : ∀ bo, gword E.s0 (nm "bo") = some bo → ¬ Dout (bo + BitVec.ofNat 64 40) ∧ ¬ Dout (bo + BitVec.ofNat 64 72)) :
+    Stp E.Γ0 E.p0 E.s0 Γ' p' t Dout := by
+  obtain ⟨hb, hpl, hbl⟩ := frame_of_holds (ebRun_ptrs0 hr) (fun f hf => hf) hL
   exact ⟨⟨ebRun_ptrs0 hr, ebRun_ptrs hr, ebRun_mono hr, ebRun_ext hr, ebRun_nf hr, hG0, ebRun_G hr⟩, ebRun_jr hr,
-    ⟨ebRun_ev hr, ebRun_cc hr⟩, hb, plKeep_iff.mpr hpl⟩
+    ⟨ebRun_ev hr, ebRun_cc hr⟩, hb, plKeep_iff.mpr hpl,
+    fun bo hgw h0 => hbl bo hgw h0 (hnd bo hgw).1 (hnd bo hgw).2⟩
 
 theorem callR_wd (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     CallR (σ := σ) (nm "process_withdrawals")
@@ -55,7 +58,7 @@ theorem callR_wd (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     refine ⟨⟨Γ, p, ebRun_refl hG hp hJ hE.1 hE.2, ?_⟩, ?_⟩
     · intro f hf
       rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨o, ho, hob, hot, hsz⟩
       · refine ⟨rfl, o, ho, by rw [hot]; decide, 7, by unfold Obj.HasSlot; omega, by rw [hot]; exact tPL_prot7, ?_⟩
         unfold Obj.cell; rw [hob]
@@ -79,7 +82,7 @@ theorem callR_wd (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     (hnone _ (by decide)) (hnone _ (by decide)) (hnone _ (by decide)) (hnone _ (by decide))
   have hres := hh s hs hpa (by rw [hr, hv]; trivial)
   obtain ⟨Γ', p', hr', hL'⟩ := hres v (by rw [hr, hv])
-  exact ⟨Γ', p', stp_of_ret hG hr' hL', trivial⟩
+  exact ⟨Γ', p', stp_of_ret hG hr' hL' (fun _ _ => ⟨id, id⟩), trivial⟩
 
 theorem hypWd (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) : HypWd σ :=
   ⟨callR_wd hSft hK hgs, gwk_wg (by decide)⟩

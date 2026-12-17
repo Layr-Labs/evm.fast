@@ -34,8 +34,8 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
     (hmv : K.ref0 (K.out + BitVec.ofNat 64 80) ≠ 0 →
       MarkVals (K.ref0 (K.out + BitVec.ofNat 64 80)) (K.ref0 (K.out + BitVec.ofNat 64 88)))
     (hout : En (nm "out") = some (.val (.word K.out))) (hmkv : En (nm "tx_frame_mark") = none) :
-    CW' (PAg (TL K.A ref Z O) En) ptS170 (cbd ptS170) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
-  have hB := bloc_tl K.A ref Z (O := O)
+    CW' (PAg (TLB K ref Z O) En) ptS170 (cbd ptS170) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
+  have hB := bloc_tlB K ref Z (O := O)
   have hQT := locIns_tail K
   unfold ptS170
   refine cw_seqC (cw_incorp hP hgs (fun a ha => blkC_inl (hBC a ha))) ?_
@@ -44,7 +44,7 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
   set mm := K.ref0 (K.out + BitVec.ofNat 64 88) with hmmdef
   refine cw_decT_g hB (locIns_resIns hQT _) (w := mk) ?_ ?_
   · intro s hpa v hv
-    obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+    obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
     have h1 := evI_ld (evI_add (evI_lv (hlk _ _ hout)) (evI_cw s 80))
     have h2 := h1 v hv
     rw [h2]
@@ -72,11 +72,14 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
     have regularFrame7 : nm "frame_mem_release" ≠ nm "set_account_balance" := by decide
     have regularScratch8 : nm "scratch_release" ≠ nm "create_ether" := by decide
     have regularFrame8 : nm "frame_mem_release" ≠ nm "create_ether" := by decide
+    have regularScratch9 : nm "scratch_release" ≠ nm "get_account" := by decide
+    have regularFrame9 : nm "frame_mem_release" ≠ nm "get_account" := by decide
     refine Or.inr ?_
     simp only [ptS174, ptS175, callD, InitECandidate.Solver.Walk.costFinH23, InitECandidate.Solver.Walk.tblH23,
       Wg.costFin, costA, cbd, tbl, scratch, frame,
       if_neg regularScratch, if_neg regularFrame, if_neg regularScratch2, if_neg regularFrame2, if_neg regularScratch3, if_neg regularFrame3, if_neg regularScratch4, if_neg regularFrame4,
-      if_neg regularScratch5, if_neg regularFrame5, if_neg regularScratch6, if_neg regularFrame6, if_neg regularScratch7, if_neg regularFrame7, if_neg regularScratch8, if_neg regularFrame8, Option.map_some,
+      if_neg regularScratch5, if_neg regularFrame5, if_neg regularScratch6, if_neg regularFrame6, if_neg regularScratch7, if_neg regularFrame7, if_neg regularScratch8, if_neg regularFrame8,
+      if_neg regularScratch9, if_neg regularFrame9, Option.map_some,
       Option.getD_some]
     cases InitECandidate.Solver.Walk.hFind23 (nm "scratch_release") <;>
       cases InitECandidate.Solver.Walk.hFind23 (nm "frame_mem_release") <;> rfl
@@ -85,8 +88,8 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
     refine hn_ite ?_ ?_
     · -- release
       refine hoare_of_eq' fun s hs ⟨hpa, hc⟩ => ?_
-      obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
-      have hmid := tailMid_of_tl hP hr hblk (hrc Γ p s hr)
+      obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
+      have hmid := tailMid_of_tl hP hr hbl hblk (hrc Γ p s hr)
       have hmk0 : s.locals.lookup (nm "tx_frame_mark") = some (.val (.word mk)) := hlk _ _ (env_set_self _ _ _)
       have hout0 : s.locals.lookup (nm "out") = some (.val (.word K.out)) := hlk _ _ (hoL _)
       have hm80 : rd s.memory (K.out + BitVec.ofNat 64 80) = mk := by rw [hr.keep _ h80.1, h80.2]
@@ -95,8 +98,8 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
       have hrel := hoare_rel (Γ := keepG Γ) (u0 := s) hmid.hG hmid.heap hout0 hmk0 hm80 hm88 (hmv hmkne)
       exact hoare_post hrel fun r t _ _ h => ⟨h.1, tailPost_rel hmid h.2⟩
     · refine hoare_skip fun s hs ⟨hpa, hc⟩ => ⟨rfl, ?_⟩
-      obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
-      exact tailPost_of_mid (tailMid_of_tl hP hr hblk (hrc Γ p s hr))
+      obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
+      exact tailPost_of_mid (tailMid_of_tl hP hr hbl hblk (hrc Γ p s hr))
   · refine cw_leafN (hoare_return fun s hs hp v hv => ?_)
     have hv0 : v = .val (.word 0) := (evI_cw s 0) v hv
     subst hv0
@@ -124,10 +127,10 @@ theorem ctl_g1 {RLv l : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
     (hsl : En (nm "stable_logs") = some (.val (.word l)))
     (hdel : En (nm "del") = none) (hdcap : En (nm "dcap") = none) (hs : En (nm "s") = none)
     (hmkv : En (nm "tx_frame_mark") = none) :
-    CW' (PAg (TL K.A ref Z O) En) ptS165 (cbd ptS165) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
+    CW' (PAg (TLB K ref Z O) En) ptS165 (cbd ptS165) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hQT := locIns_tail K
   refine ctb5 hP hQT hz72 hRL (fun a ha => blkC_inl (hBC a ha)) hrl hsl ?_
-  refine Eb.cw_pre (P := PAg (TL K.A ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
+  refine Eb.cw_pre (P := PAg (TLB K ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
   have hne : ∀ y : MlS, y ≠ nm "i" → En.drop (nm "i") y = En y := fun y h => env_drop_ne _ h
   refine ctb6 hP hQT h24 (by rw [hne _ (by decide)]; exact hout) (by rw [hne _ (by decide)]; exact hdel)
     (by rw [hne _ (by decide)]; exact hdcap) (by rw [hne _ (by decide)]; exact hs) (env_drop_none _ _) ?_
@@ -140,19 +143,40 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
   {rp rl : BitVec 64} {buf n : Nat}
 
-theorem ctl_g2 {nlw : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ) (F : BackF K ref Z rp rl buf n)
+theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
+    (F : BackF K ref Z rp rl buf n)
+    (hZsub : ∀ a, Z a → Z2 a)
+    (hBC2 : ∀ a, Z2 a → ∃ o ∈ K.E.Γ0, (o.ty ∈ bkTys ∨ o.ty = Hooks.tLSTAf) ∧ ∃ k, o.HasSlot k ∧ a = o.cell k)
+    (hZaf : ∀ a, Za K a → (∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) →
+      Z2 a ∧ ref a = K.ref0 a)
+    (hEl : ∀ i : Nat, i < nlw.toNat →
+      ((Za K (lpw + BitVec.ofNat 64 (8 * i)) ∧
+        ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ lpw + BitVec.ofNat 64 (8 * i) = o.cell k) ∨
+        K.Y (lpw + BitVec.ofNat 64 (8 * i))) ∧
+      RecOK K.E.Γ0 K.E.s0.memory K.q0.hp (K.ref0 (lpw + BitVec.ofNat 64 (8 * i))))
     (hx : (⟨BitVec.ofNat 64 buf, tVAL, n⟩ : Obj) ∈ O)
     (hnl : En (nm "nl") = some (.val (.word nlw))) (hnlb : nlw.toNat ≤ 2 ^ 25)
+    (hlp_var : En (nm "lp") = some (.val (.word lpw)))
     (hslot : En (nm "slot") = none) (hi : En (nm "i") = none) (hcap : En (nm "stable_log_cap") = none)
     (hsl : En (nm "stable_logs") = none) (hlp : En (nm "stable_lp") = none) (hrl : En (nm "rl") = none)
     (hout : En (nm "out") = some (.val (.word K.out)))
     (hdel : En (nm "del") = none) (hdcap : En (nm "dcap") = none) (hs : En (nm "s") = none)
     (hmkv : En (nm "tx_frame_mark") = none) :
-    CW' (PAg (TL K.A ref Z O) En) ptS155 (cbd ptS155) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
+    CW' (PAg (TLB K ref Z2 O) (En.set (nm "i") (.val (.word 0)))) ptS155 (cbd ptS155)
+      (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hQT := locIns_tail K
   have hLL : ∃ o ∈ K.E.Γ0, o.base = K.ref0 (K.E.bo + BitVec.ofNat 64 40) ∧ o.ty = tLSTh := hP.B.logsObj
   have hRL : ∃ o ∈ K.E.Γ0, o.base = K.ref0 (K.E.bo + BitVec.ofNat 64 72) ∧ o.ty = tLSTh := hP.B.rlogsObj
-  refine ctb2 hP F.h40 hLL (fun a ha => blkC_inl (F.hBC a ha)) hslot hi ?_
+  have hZlog : ∀ o ∈ K.E.Γ0, o.ty = tLOG → ∀ k, o.HasSlot k → Z2 (o.cell k) ∧ ref (o.cell k) = K.ref0 (o.cell k) := by
+    intro o ho hot k hk
+    have hrec : o.ty ∈ recKTys := by rw [hot]; decide
+    have hbc : BlkC K (o.cell k) := ⟨o, ho, List.mem_append_right _ hrec, k, hk, by rw [hot]; rfl, rfl⟩
+    have hnw : ¬ K.Wt (o.cell k) := fun hw => not_wset_ty hP.B ho (recK_ne hrec).1 (recK_ne hrec).2 hk (K.wt_wset hw)
+    obtain ⟨hz, hr⟩ := F.hblk (o.cell k) hbc hnw
+    exact ⟨hZsub _ hz, hr⟩
+  refine ctb2 hP ⟨hZsub _ F.h40.1, F.h40.2⟩ hLL hBC2 hZlog hZaf hEl hnl hnlb hlp_var hslot hi ?_
+  refine Eb.cw_pre (P := PAg (TLB K ref Z O) En) ?_
+    (fun s _ ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr hZsub, hbl⟩, hlk⟩)
   refine ctb3a hQT hnl hcap ?_
   set En1 := En.set (nm "stable_log_cap") (.val (.word (capOf nlw))) with hEn1
   have hnl1 : En1 (nm "nl") = some (.val (.word nlw)) := by rw [hEn1]; envne; exact hnl
@@ -201,12 +225,16 @@ theorem ctl_g3 (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
     rw [this.2]
     exact hP.B.hrcs
   refine ctb1 hP (locIns_tail K) hL' hb32 ?_
-  intro ref2 Z2 nlw hz21 hz2s hc1 hc2 hnl
+  intro ref2 Z2 nlw lpw hz21 hz2s hc1 hc2 hnl hlp
   let Z3 : BitVec 64 → Prop := fun a => Z2 a ∧ BlkC K a
-  have key : ∀ a, BlkC K a → Za K a → Z3 a ∧ ref2 a = K.ref0 a := fun a hb hza => by
+  let Z3f : BitVec 64 → Prop := fun a => Z2 a ∧ (BlkC K a ∨ ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ a = o.cell k)
+  have keyZa : ∀ a, Za K a → Z2 a ∧ ref2 a = K.ref0 a := fun a hza => by
     obtain ⟨hZ, hr⟩ := hL.hz a hza
     obtain ⟨hZ2, hr2⟩ := hz21 a hZ
-    exact ⟨⟨hZ2, hb⟩, by rw [hr2, hr]⟩
+    exact ⟨hZ2, by rw [hr2, hr]⟩
+  have key : ∀ a, BlkC K a → Za K a → Z3 a ∧ ref2 a = K.ref0 a := fun a hb hza => by
+    obtain ⟨hZ2, hr2⟩ := keyZa a hza
+    exact ⟨⟨hZ2, hb⟩, hr2⟩
   have hbc1 := blk_wt hP (wt_c1 K)
   have hbc2 := blk_wt hP (wt_c2 K)
   have hnb : nlw.toNat ≤ 2 ^ 25 := by rw [hnl]; exact hL.nb
@@ -224,13 +252,63 @@ theorem ctl_g3 (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
       h72 := key _ (bo_kc hP (j := 9) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)).1
         (bo_kc hP (j := 9) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)).2
       rcb := ⟨hrl, hb1, hb2, hb3⟩ }
-  refine Eb.cw_pre (ctl_g2 (Z := Z3) (En := (En3 K lw rp rl).set (nm "nl") (.val (.word nlw))) hP hgs F
-    (List.mem_append_right _ (List.mem_singleton.mpr rfl)) (env_set_self _ _ _) hnb ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
-    (fun s _ h => pag_restrict h (fun a ha => ha.1))
+  let EnB := ((En3 K lw rp rl).set (nm "nl") (.val (.word nlw))).set (nm "lp") (.val (.word lpw))
+  have hZsub : ∀ a, Z3 a → Z3f a := fun a ⟨h1, h2⟩ => ⟨h1, Or.inl h2⟩
+  have hBC2 : ∀ a, Z3f a → ∃ o ∈ K.E.Γ0, (o.ty ∈ bkTys ∨ o.ty = Hooks.tLSTAf) ∧ ∃ k, o.HasSlot k ∧ a = o.cell k := by
+    rintro a ⟨-, h | ⟨o, ho, hot, k, hk, hc⟩⟩
+    · obtain ⟨o, ho, hot, k, hk, -, hc⟩ := h
+      exact ⟨o, ho, Or.inl hot, k, hk, hc⟩
+    · exact ⟨o, ho, Or.inr hot, k, hk, hc⟩
+  have hZaf : ∀ a, Za K a → (∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) →
+      Z3f a ∧ ref2 a = K.ref0 a := fun a hza haf => by
+    obtain ⟨hZ2, hr2⟩ := keyZa a hza
+    exact ⟨⟨hZ2, Or.inr haf⟩, hr2⟩
+  have hEl : ∀ i : Nat, i < nlw.toNat →
+      ((Za K (lpw + BitVec.ofNat 64 (8 * i)) ∧
+        ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ lpw + BitVec.ofNat 64 (8 * i) = o.cell k) ∨
+        K.Y (lpw + BitVec.ofNat 64 (8 * i))) ∧
+      RecOK K.E.Γ0 K.E.s0.memory K.q0.hp (K.ref0 (lpw + BitVec.ofNat 64 (8 * i))) := fun i hi => by
+    rw [hnl] at hi; rw [hlp]; exact hL.el i hi
+  obtain ⟨q0, -, -, hLay0⟩ := pre_layoutB hP.B
+  have hBL_of_tl : ∀ {s : State σ} {Γ : Gam} {p : Ptrs},
+      TlS K.A ref2 Z2 (O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩]) s Γ p → BoLogsImp K Γ s p := by
+    intro s Γ p hr hBL0
+    have keepZa : ∀ a, Za K a → rd s.memory a = rd K.E.s0.memory a := fun a hza => by
+      obtain ⟨hZ2, hr2⟩ := keyZa a hza
+      rw [hr.keep a hZ2, hr2]; rfl
+    have hhp : K.q0.hp ≤ p.hp := And.left hr.mono
+    refine boLogs_step hP.B.hG hr.ext hhp hBL0 ?_ ?_ ?_ ?_ ?_ ?_
+    · exact keepZa _ (bo_kc hP (j := 5) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)).2
+    · exact keepZa _ (bo_kc hP (j := 9) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)).2
+    · intro L hL0 _ hLt k hk
+      have hLsz : 24 ≤ L.size := Hooks.lst_size (Hooks.gamOK_of_layout hLay0) hL0 (by rw [hLt]; decide)
+      have hLk : L.HasSlot k := by unfold Obj.HasSlot; omega
+      exact keepZa _ ⟨⟨L, hL0, by rw [hLt]; decide, by rw [hLt]; decide, k, hLk,
+        by rw [hLt]; exact Hooks.lst_prot tLSTh (by decide) k, rfl⟩,
+        fun hw => not_wset_ty hP.B hL0 (by rw [hLt]; decide) (by rw [hLt]; decide) hLk (K.wt_wset hw)⟩
+    · intro R hR0 _ hRt
+      have hRsz : 24 ≤ R.size := Hooks.lst_size (Hooks.gamOK_of_layout hLay0) hR0 (by rw [hRt]; decide)
+      have hRk : R.HasSlot 0 := by unfold Obj.HasSlot; omega
+      exact keepZa _ ⟨⟨R, hR0, by rw [hRt]; decide, by rw [hRt]; decide, 0, hRk,
+        by rw [hRt]; exact Hooks.lst_prot tLSTh (by decide) 0, rfl⟩,
+        fun hw => not_wset_ty hP.B hR0 (by rw [hRt]; decide) (by rw [hRt]; decide) hRk (K.wt_wset hw)⟩
+    · intro x hx0 hxAh _ k hk
+      exact keepZa _ ⟨⟨x, hx0, by rw [hxAh]; decide, by rw [hxAh]; decide, k, hk,
+        by rw [hxAh]; exact Hooks.lstA_prot (Or.inl rfl) k, rfl⟩,
+        fun hw => not_wset_ty hP.B hx0 (by rw [hxAh]; decide) (by rw [hxAh]; decide) hk (K.wt_wset hw)⟩
+    · intro o ho0 hot k hk
+      exact keepZa _ ⟨⟨o, ho0, by rw [hot]; decide, by rw [hot]; decide, k, hk,
+        by rw [hot]; rfl, rfl⟩,
+        fun hw => not_wset_ty hP.B ho0 (by rw [hot]; decide) (by rw [hot]; decide) hk (K.wt_wset hw)⟩
+  refine Eb.cw_pre (ctl_g2 (Z := Z3) (Z2 := Z3f) (En := EnB) (lpw := lpw) hP hgs F hZsub hBC2 hZaf hEl
+    (List.mem_append_right _ (List.mem_singleton.mpr rfl)) ?_ hnb (env_set_self _ _ _) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
+    (fun s _ ⟨⟨Γ, p, hr⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr (fun a ⟨h1, _⟩ => h1), hBL_of_tl hr⟩, hlk⟩)
   all_goals first
-    | (rw [env_set_ne _ _ (by decide)]
+    | (dsimp only [EnB]; rw [env_set_ne _ _ (by decide)]; exact env_set_self _ _ _)
+    | (dsimp only [EnB]; rw [env_set_ne _ _ (by decide), env_set_ne _ _ (by decide)]
        exact en3_none K lw rp rl (by decide) (by decide) (by decide) (by decide) (by decide))
-    | (rw [env_set_ne _ _ (by decide)]; unfold En3; rw [env_set_ne _ _ (by decide), env_set_ne _ _ (by decide)]
+    | (dsimp only [EnB]; rw [env_set_ne _ _ (by decide), env_set_ne _ _ (by decide)]; unfold En3
+       rw [env_set_ne _ _ (by decide), env_set_ne _ _ (by decide)]
        exact enT0_out K)
 
 end

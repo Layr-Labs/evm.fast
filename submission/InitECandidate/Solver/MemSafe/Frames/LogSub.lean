@@ -89,7 +89,7 @@ theorem xAbove0_step {Γ Γ' : Gam} {m m' : Mem} {mk mm : Nat} {f : Frame}
   have h14 : msgOf m' f = msgOf m f := hx.1 14 (by simp [evXSlots])
   exact ⟨⟨M', by rw [h14]; exact hM', above_bt hb1 ht1 (msg_region hM.2.2.1) hMa⟩,
     fun k hk => by rw [blk_keepW hM hx hk]; exact hB k hk,
-    ⟨L', by rw [h11]; exact hL', above_bt hb2 ht2 (lst_region hL.2.2.1) hLa⟩,
+    ⟨L', by rw [h11]; exact hL', above_bt hb2 ht2 (lst_region (by rw [hL.2.2.1]; decide)) hLa⟩,
     ⟨D', by rw [h17]; exact hD', above_bt hb3 ht3 (hD.2.2 ▸ del_region) hDa⟩⟩
 
 /-! ## `LogSub` -/
@@ -121,15 +121,19 @@ theorem chainE_logStep {Γ Γ' : Gam} {s t : State σ} {fs : List Frame} {p p' :
   · obtain rfl := ptrs_some hp' hq
     obtain ⟨hA, hB, hC, hD, hMV, hLG⟩ := h.1 p hp f hf
     have hgp0 := gp0_step hord hord' hmo hext hnf (hx f hf) ⟨hA, hB, hC, hD, hMV⟩
-    obtain ⟨L, hLΓ, hLb, hLt, hLe⟩ := hC
-    have hhdr := lst8_hdr hLt hLe
+    obtain ⟨L, hLΓ, hLb, hLts, hLe⟩ := hC
+    have hhdr : HdrTy L.ty := Or.inr hLts
     obtain ⟨hAr, hEl⟩ := hSub L hLΓ hhdr
     obtain ⟨L', hL'Γ, hL'b, hL't, -⟩ := hext L hLΓ
     have h11 : fld t.memory f.1 88 = fld s.memory f.1 88 := (hx f hf).1 11 (by simp [evXSlots])
     have hbase : fld t.memory f.1 88 = L.base := by rw [h11, hLb]
     obtain ⟨y, hy, hyt, hyb, hys⟩ := hLst L' hL'Γ (hL't ▸ hhdr)
+    have hytSF : y.ty = tLSTAs ∨ y.ty = Hooks.tLSTAf := by
+      rcases hyt with h | ⟨-, h⟩
+      · right; rw [h, hL't, hLts]; rfl
+      · left; exact h
     rw [hL'b] at hyb hys
-    refine ⟨hgp0.1, hgp0.2.1, hgp0.2.2.1, hgp0.2.2.2.1, hgp0.2.2.2.2, ⟨⟨y, hy, hyt, ?_, ?_⟩, ?_⟩⟩
+    refine ⟨hgp0.1, hgp0.2.1, hgp0.2.2.1, hgp0.2.2.2.1, hgp0.2.2.2.2, ⟨⟨y, hy, hytSF, ?_, ?_⟩, ?_⟩⟩
     · rw [hbase]; exact hyb
     · show 8 * (rd t.memory (fld t.memory f.1 88 + BitVec.ofNat 64 8)).toNat ≤ y.size
       rw [hbase]; exact hys
@@ -166,16 +170,20 @@ theorem chainE_logStep {Γ Γ' : Gam} {s t : State σ} {fs : List Frame} {p p' :
       obtain ⟨hA1, hA2, hA3, hA4, X, hX, hXa⟩ := hA
       have h4 := xAbove0_step hext hxp ⟨hA1, hA2, hA3, hA4⟩
       obtain ⟨L, hLo, hLa⟩ := hA3
-      obtain ⟨hLΓ, hLb, hLt, hLe⟩ := hLo
-      have hhdr := lst8_hdr hLt hLe
+      obtain ⟨hLΓ, hLb, hLts, hLe⟩ := hLo
+      have hhdr : HdrTy L.ty := Or.inr hLts
       obtain ⟨hAr, -⟩ := hSub L hLΓ hhdr
       obtain ⟨L', hL'Γ, hL'b, hL't, -⟩ := hext L hLΓ
       have h11 : fld t.memory pa.1 88 = fld s.memory pa.1 88 := hxp.1 11 (by simp [evXSlots])
       have hbase : fld t.memory pa.1 88 = L.base := by rw [h11, hLb]
       obtain ⟨y, hy, hyt, hyb, hys⟩ := hLst L' hL'Γ (hL't ▸ hhdr)
+      have hytSF : y.ty = tLSTAs ∨ y.ty = Hooks.tLSTAf := by
+        rcases hyt with h | ⟨-, h⟩
+        · right; rw [h, hL't, hLts]; rfl
+        · left; exact h
       rw [hL'b] at hyb hys
       have hGO : GamOK Γ' := gamOK_of_layout hL'
-      refine ⟨h4.1, h4.2.1, h4.2.2.1, h4.2.2.2, y, ⟨hy, hyt, ?_, ?_⟩, ?_⟩
+      refine ⟨h4.1, h4.2.1, h4.2.2.1, h4.2.2.2, y, ⟨hy, hytSF, ?_, ?_⟩, ?_⟩
       · rw [hbase]; exact hyb
       · show 8 * (rd t.memory (fld t.memory pa.1 88 + BitVec.ofNat 64 8)).toNat ≤ y.size
         rw [hbase]; exact hys
@@ -186,10 +194,11 @@ theorem chainE_logStep {Γ Γ' : Gam} {s t : State σ} {fs : List Frame} {p p' :
             rw [hyb, hsame, hXb', hXb, ← hLb]
           have := base_eq hGO hX' hy hyX
           subst this
-          exact above_bt (o := X) (by rw [hyX, hXb']) (by rw [hXt']) (lstA_region hXt) hXa
+          exact above_bt (o := X) (by rw [hyX, hXb']) (by rw [hXt'])
+            (lstA_region (by rcases hXt with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr (Or.inr h)))) hXa
         · have : y = y0 := base_eq hGO hy0 hy (by rw [hyb, hy0b])
           subst this
-          exact above_heap (by rw [hy0t]; decide)
+          exact above_heap (by rcases hy0t with h | h <;> rw [h] <;> rfl)
     · have h40' : fld t.memory ch.2 40 = fld s.memory ch.2 40 :=
         hck ch hch 40 (by simp [ckXSlots])
       have h14 : msgOf t.memory ch = msgOf s.memory ch := hxc.1 14 (by simp [evXSlots])
@@ -217,7 +226,7 @@ theorem lstArrAt_of_G {H : Hooks σ} (hLH : LstHooks H) {Γ' : Gam} {t : State �
   obtain ⟨-, hnc, -, z, hz, hzb, hzt, hzs⟩ := HtabEntries.lst_hook hLH hG hL hMt
   have hc0 : L.cell 0 = L.base := by simp [Obj.cell]
   have hc1 : L.cell 1 = L.base + BitVec.ofNat 64 8 := rfl
-  refine ⟨z, hz, by rcases hzt with h | ⟨h, -⟩ <;> [exact Or.inl h; exact Or.inr h], ?_, ?_⟩
+  refine ⟨z, hz, by rcases hzt with h | ⟨hs, h, -⟩ <;> [exact Or.inl h; exact Or.inr ⟨hs, h⟩], ?_, ?_⟩
   · rw [hzb]; unfold Hooks.lP; rw [hc0]
   · rw [hME] at hzs
     unfold LNn

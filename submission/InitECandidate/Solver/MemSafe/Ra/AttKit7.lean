@@ -20,7 +20,7 @@ variable {σ : Type}
 
 /-- `holds_step` without the buffer facts: only the typing extension is used. -/
 theorem holds_ext {p0 p0' : Ptrs} {Γ Γ' : Gam} {p p' : Ptrs} {u t : State σ} {S : FS}
-    (hext : Ext Γ Γ') (hnb : ∀ f, S f → (∀ w n, f ≠ Fct.fbuf w n) ∧ (∀ w n, f ≠ Fct.bufok w n))
+    (hext : Ext Γ Γ') (hnb : ∀ f, S f → (∀ w n, f ≠ Fct.fbuf w n) ∧ (∀ w n, f ≠ Fct.bufok w n) ∧ (∀ bo, f ≠ Fct.boLogs bo))
     (hmem : ∀ f, S f → ∀ a, f.reads a → t.memory a = u.memory a)
     (hgl : ∀ g w ty, S (Fct.gobj g w ty) → gword t g = gword u g)
     (hgv : ∀ g w, S (Fct.gval g w) → gword t g = gword u g)
@@ -35,7 +35,8 @@ theorem holds_ext {p0 p0' : Ptrs} {Γ Γ' : Gam} {p p' : Ptrs} {u t : State σ} 
     obtain ⟨o', ho', hb', ht', hs'⟩ := hext o ho
     exact ⟨o', ho', hb'.trans hb, ht'.trans ht, le_trans hs hs'⟩
   | fbuf w n => exact absurd rfl ((hnb _ hf).1 w n)
-  | bufok w n => exact absurd rfl ((hnb _ hf).2 w n)
+  | bufok w n => exact absurd rfl ((hnb _ hf).2.1 w n)
+  | boLogs bo => exact absurd rfl ((hnb _ hf).2.2 bo)
   | gobj g w ty =>
     obtain ⟨hw, o, ho, hb, ht⟩ := hh
     obtain ⟨o', ho', hb', ht', -⟩ := hext o ho

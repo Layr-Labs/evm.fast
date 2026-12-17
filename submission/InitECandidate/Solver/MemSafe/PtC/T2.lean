@@ -41,14 +41,14 @@ variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop}
 /-- The call `incorporate_tx_into_block();` with its conditional cost. -/
 theorem cw_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → ∃ o ∈ K.E.Γ0, o.ty ∈ bkTys ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) :
-    CW' (PAg (TL K.A ref Z O) En) (callD (nm "incorporate_tx_into_block") []) (cbd (callD (nm "incorporate_tx_into_block") []))
-      (fun r t => r = none ∧ PAg (TL K.A ref Z O) En t) := by
+    CW' (PAg (TLB K ref Z O) En) (callD (nm "incorporate_tx_into_block") []) (cbd (callD (nm "incorporate_tx_into_block") []))
+      (fun r t => r = none ∧ PAg (TLB K ref Z O) En t) := by
   refine ⟨?_, hn_incorp hP hgs hBC⟩
   show Inv.CostP σ guestCtx _ _ (1 + tbl (nm "incorporate_tx_into_block") + 0)
   rw [tbl_inc]
   refine Inv.costP_callD (Wg.incCost (σ := σ)) ?_
   intro s hs hpa vs hvs callee
-  obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+  obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
   have hvs' : vs = [] := by rw [evs_nil] at hvs; exact (Option.some.inj hvs).symm
   subst hvs'
   have hre : TlS K.A ref Z O (callEntryStateHOLFinite s callee) Γ p := tl_loc hr callee (s.clock - 1)

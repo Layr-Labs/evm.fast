@@ -46,7 +46,8 @@ theorem recOK_keepG {m : Mem} {h0 : Nat} {x : BitVec 64} (h : RecOK Γ' m h0 x) 
 theorem lstPreF_mk (hG' : G guestC (HR σ) Γ' t) (hB : PtPreB (anchorE E Γ' t q)) {L : Obj}
     (hLo : LstObj Γ' lw L) (hrb : RecsBelow Γ' t.memory q.hp lw) :
     LstPreF (mkCtx E Γ' t q hq hord hL outw sender d) lw := by
-  obtain ⟨hLm, hLb, hLt, hLe⟩ := hLo
+  obtain ⟨hLm, hLb, hLtS, hLe⟩ := hLo
+  have hLt : L.ty ∈ Hooks.lstTys := by rw [hLtS]; decide
   have hs0 : L.HasSlot 0 := by
     have := Hooks.lst_size (gamOK_of_layout hL) hLm hLt
     unfold Obj.HasSlot; omega
@@ -55,7 +56,13 @@ theorem lstPreF_mk (hG' : G guestC (HR σ) Γ' t) (hB : PtPreB (anchorE E Γ' t 
     unfold Obj.HasSlot; omega
   have hc0 : L.cell 0 = lw := by unfold Obj.cell; rw [hLb]; simp
   have hc1 : L.cell 1 = lw + 8 := by unfold Obj.cell; rw [hLb]; rfl
-  obtain ⟨x, hx, hxt, hxb, hxs, hNC, hxhi⟩ := Bal.lst_arr Hooks.lstHooks_guestR hG' hLm hLt
+  obtain ⟨-, -, -, -, -, -, hwf'⟩ := id hG'
+  obtain ⟨-, -, -, hNC, -, x, hx, hxb, hxt0, hxs⟩ := Hooks.lstHooks_guestR.get Γ' t L hLt (hwf'.2 L hLm)
+  have hxhi : x.hi ≤ scratchEnd := (Struct.obj_bounds hord hL hx).2.1
+  have hxt : x.ty = tLSTAh ∨ x.ty = tLSTAs ∨ x.ty = Hooks.tLSTAf := by
+    rcases hxt0 with h | ⟨-, h, -⟩
+    · exact Or.inr (Or.inr (by rw [h, hLtS]; rfl))
+    · exact Or.inr (Or.inl h)
   have hlt : LstTy L.ty := Or.inl ⟨hLt, hLe⟩
   have hxl : LstTy x.ty := Or.inr (Or.inl hxt)
   have hN : Hooks.lN t.memory L = rd t.memory (lw + 8) := by unfold Hooks.lN; rw [hc1]
@@ -69,7 +76,7 @@ theorem lstPreF_mk (hG' : G guestC (HR σ) Γ' t) (hB : PtPreB (anchorE E Γ' t 
     rw [hN] at hNC
     unfold heapBase scratchEnd at *
     omega
-  refine ⟨?_, ?_, ?_, hnb, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, hnb, ?_, ?_, ?_⟩
   · intro i hi
     exact recOK_keepG (hrb i hi)
   · have := kc_lst (d := d) (outw := outw) (sender := sender) (hq := hq) (hord := hord) (hL := hL) hG' hB hLm hlt hs0
@@ -85,6 +92,28 @@ theorem lstPreF_mk (hG' : G guestC (HR σ) Γ' t) (hB : PtPreB (anchorE E Γ' t 
       unfold lgArr lgP Obj.cell; rw [hxb']
     show KC (mkCtx E Γ' t q hq hord hL outw sender d) (lgArr t.memory lw i)
     rw [e]; exact this
+  · intro i hi
+    have hi' : i < (rd t.memory (lw + 8)).toNat := hi
+    rw [hN] at hNC
+    have hk : x.HasSlot i := by unfold Obj.HasSlot; omega
+    have e : lgArr t.memory lw i = x.cell i := by
+      unfold lgArr lgP Obj.cell; rw [hxb']
+    show (Za (mkCtx E Γ' t q hq hord hL outw sender d) (lgArr t.memory lw i) ∧
+        ∃ o ∈ (mkCtx E Γ' t q hq hord hL outw sender d).E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ lgArr t.memory lw i = o.cell k) ∨
+      (mkCtx E Γ' t q hq hord hL outw sender d).Y (lgArr t.memory lw i)
+    rw [e]
+    rcases lst_cell_dichotomy (d := d) hG' hx hxl hk with hkeep | hy
+    · left
+      have hreg : (guestC.ty x.ty).region = .heap := (mem_keepG.mp hkeep).2.1
+      have hxAf : x.ty = Hooks.tLSTAf := by
+        rcases hxt0 with h | ⟨-, h, -⟩
+        · rw [h, hLtS]; rfl
+        · rw [h] at hreg; exact absurd hreg (by decide)
+      refine ⟨⟨⟨x, hkeep, hreg, lstTy_nst hxl, i, hk, lstTy_prot hxl i, rfl⟩, fun h => ?_⟩,
+        x, hkeep, hxAf, i, hk, rfl⟩
+      exact not_wset_ty (E := anchorE E Γ' t q) hB hkeep (lstTy_ne_blocks hxl).1 (lstTy_ne_blocks hxl).2 hk
+        ((mkCtx E Γ' t q hq hord hL outw sender d).wt_wset h)
+    · right; exact hy
   · intro c hc
     obtain ⟨M, hM, hMt, k, hk, -, hcM⟩ := wset_cellB hB (fun o ho => ⟨o, ho, rfl, rfl, le_refl _⟩ : Ext (keepG Γ') (keepG Γ'))
       ((mkCtx E Γ' t q hq hord hL outw sender d).wt_wset hc)

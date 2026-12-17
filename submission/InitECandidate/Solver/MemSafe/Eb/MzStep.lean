@@ -108,7 +108,11 @@ theorem hn_memzeroBo {w : BitVec 64} (hw : S (Fct.gobj (nm "bo") w tBO)) (ho : S
           exact plCell_ne_bCell hord' hL0' hh.2 (hRB _ hov) rfl
         · push_neg at hpc
           exact hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL f hf (fun a v h => hpc a v h) a' ha'))
-      (fun g w' ty hm => hgs g) (fun g w' hm => hgs g) hL
+      (fun g w' ty hm => hgs g) (fun g w' hm => hgs g)
+      (fun bo hbf => ⟨hgs (nm "bo"), boLogs_of_mod_blk (Z := Overlap w.toNat 88) (ebRun_G hr) (ebRun_ptrs hr) (hL _ hbf).2
+        hmod hRB
+        (hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inl rfl))
+        (hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inr rfl))⟩) hL
   intro f hf
   rcases hf with hf | rfl
   · exact h1 f hf

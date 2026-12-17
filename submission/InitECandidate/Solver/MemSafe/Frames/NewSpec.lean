@@ -662,7 +662,7 @@ theorem fnew_t3 (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hNH : Hoo
     simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hl
     subst hl
     refine ⟨Γ', fnm_obs hM' ⟨⟨w, tLSTs, 24⟩, by rw [hΓ']; simp, rfl, rfl, Nat.zero_le _,
-      fun _ => ⟨hn0, ⟨q, tLSTAs, w.toNat - q.toNat⟩, by rw [hΓ']; simp, Or.inr rfl, hq0.symm⟩⟩, trivial⟩
+      fun _ => ⟨hn0, ⟨q, tLSTAs, w.toNat - q.toNat⟩, by rw [hΓ']; simp, Or.inl rfl, hq0.symm⟩⟩, trivial⟩
   have m1 : ∀ {a : Nat × BitVec 64}, a ∈ L → a ∈ (80, x80) :: L := fun h => List.mem_cons_of_mem _ h
   exact fnew_t4 hF hM hNH hG0 hp0 hns fpNs hcnt fpCnt hmo (List.mem_cons_of_mem _ he)
     (List.mem_cons_self ..) (List.mem_cons_of_mem _ hmsg)

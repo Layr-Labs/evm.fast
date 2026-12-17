@@ -17,7 +17,7 @@ variable {σ : Type}
 def balCaps : List Cap := capsHT tHTd20 ++ capsHT tHTl32 ++ capsHT tHTh32
 
 /-- The cells the BAL mutators may write (beyond the writable ones): table cells and list header / array cells. -/
-def BalPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW balCaps s Γ a ∨ Inc.LaPW Γ a
+def BalPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW balCaps s Γ a ∨ BalLaPW Γ a
 
 /-- The tracked footprint. -/
 def balPW (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (a : BitVec 64) : Prop :=
@@ -52,7 +52,7 @@ theorem pw_of_caps {Γ0 Γ : Gam} {p0 p : Ptrs} {s s0 : State σ} (hord0 : p0.Or
 theorem pw_of_la {Γ0 Γ : Gam} {s0 : State σ} {p0 : Ptrs} {PW : BitVec 64 → Prop}
     {t : State σ} (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0)
     (hT : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 PW Γ t) {a : BitVec 64}
-    (hpc : ProtCell guestC Γ a) (hla : Inc.LaPW Γ a) : balPW Γ0 s0 p0 a := by
+    (hpc : ProtCell guestC Γ a) (hla : BalLaPW Γ a) : balPW Γ0 s0 p0 a := by
   obtain ⟨A, hA, k, hk, hpr, rfl⟩ := hpc
   have hT0 := hT
   obtain ⟨pT, hpT, hmT, hxT, hnfT, hGT, -⟩ := hT0
@@ -60,15 +60,16 @@ theorem pw_of_la {Γ0 Γ : Gam} {s0 : State σ} {p0 : Ptrs} {PW : BitVec 64 → 
   rcases Inc.back_cell hord0 hL0 hT hA hk with ⟨o0, ho0, hob, hot, hok, hce⟩ | hna
   · have hpc0 : ProtCell guestC Γ0 (A.cell k) := ⟨o0, ho0, k, hok, by rw [hot]; exact hpr, hce⟩
     refine Or.inl ⟨hpc0, Or.inr ?_⟩
-    rcases hla with ⟨L, hL, hLt, hc⟩ | ⟨y, hy, hyt, k', hk', he⟩
-    · have hj : ∃ j, j < 3 ∧ A.cell k = L.cell j := by
+    rcases hla with ⟨L, hL, hLb, hc⟩ | ⟨y, hy, hyt, k', hk', he⟩
+    · have hLt : L.ty ∈ lstTys := balLst_in_lst hLb
+      have hj : ∃ j, j < 3 ∧ A.cell k = L.cell j := by
         rcases hc with h | h | h
         · exact ⟨0, by omega, h⟩
         · exact ⟨1, by omega, h⟩
         · exact ⟨2, by omega, h⟩
       obtain ⟨j, hj3, hjc⟩ := hj
       obtain ⟨rfl, rfl⟩ := cell_inj hordT hLayT hA hL hk (lst_slot hLayT hL hLt hj3) hjc
-      refine Or.inl ⟨o0, ho0, hot ▸ hLt, ?_⟩
+      refine Or.inl ⟨o0, ho0, hot ▸ hLb, ?_⟩
       rcases (by omega : k = 0 ∨ k = 1 ∨ k = 2) with h0 | h0 | h0
       · subst h0; exact Or.inl hce
       · subst h0; exact Or.inr (Or.inl hce)

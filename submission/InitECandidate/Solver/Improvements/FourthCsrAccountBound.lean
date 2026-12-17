@@ -38,7 +38,7 @@ theorem cstage_acap_bounded {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Ty
     HtabEntries.ld_w (ev_add2 (lv_ev hL (List.mem_cons_of_mem _ haw)) (ev_cw s 24)) hv
   subst v
   have hA : A.toNat ≤ capMax :=
-    FourthCsrInnerLink.count_of_heap_fits htabHooks_guestR haC haH hh0 (by decide) hE0.1.2.2.2
+    FourthCsrInnerLink.count20_of_heap_fits htabHooks_guestR haC haH hh0 (by decide) (by decide) (by decide) hE0.1.2.2.2
   let B1 : List (MlS × ValueHOL 64) := (nm "acap", .val (.word A)) :: B
   have hfr1 : ∀ p ∈ B1, ∀ w ∈ nm "i" :: nsC, p.1 ≠ w :=
     fresh_cons (fun p hp w hw => hfr p hp w (List.mem_cons_of_mem _ hw)) (by decide)

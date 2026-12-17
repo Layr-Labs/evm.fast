@@ -30,10 +30,12 @@ theorem relCfg_guestJL : RelCfg guestC (guestHooksJL (σ := σ)) tEV refGJL := b
   · exact relCfg_guestJ.refCases Γ s o b p hL ho hw.1 href x hx hxb
   · obtain ⟨-, -, -, -, -, y, hy, hyb, hyt, -⟩ := hw.2 ht
     obtain rfl : y = x := base_unique hL hy hx ((hyb.trans hb.symm).trans hxb.symm)
-    rcases hyt with h | ⟨h, hhi⟩
-    · left; rw [h]; rfl
+    rcases hyt with h | ⟨h, hyt, hhi⟩
+    · left; rw [h]
+      simp only [lstTys, List.mem_cons, List.not_mem_nil, or_false] at ht
+      rcases ht with h1 | h1 | h1 | h1 | h1 <;> rw [h1] <;> decide
     · right; right; right
-      exact ⟨by rw [h]; simp [adjTys], hhi⟩
+      exact ⟨by rw [hyt]; simp [adjTys], hhi⟩
 
 theorem rdHooks_guestJL : RdHooks (guestHooksJL (σ := σ)) where
   ret := by

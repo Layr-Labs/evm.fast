@@ -26,16 +26,16 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
     (hdel : En (nm "del") = some (.val (.word d)))
     (hdcap : En (nm "dcap") = some (.val (.word dw)))
     (hs : En (nm "s") = none) :
-    Inv.CostP σ guestCtx (PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word 0))))
+    Inv.CostP σ guestCtx (PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word 0))))
       ptS178 (cbd ptS178) := by
   rw [cbdDeletionLoop]
   unfold ptS178 deletionLoopPrice
-  let P (x : BitVec 64) := PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word x)))
+  let P (x : BitVec 64) := PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word x)))
   let I (s : State σ) := ∃ x, x.toNat ≤ dw.toNat ∧ P x s
   let μ (s : State σ) := match s.locals.lookup (nm "i") with
     | some (.val (.word x)) => dw.toNat - x.toNat
     | _ => 0
-  have hB := bloc_tl K.A ref Z (O := O)
+  have hB := bloc_tlB K ref Z (O := O)
   have hcnt : dw.toNat ≤ 33020928 := hdw ▸ cnt_small hF
   have hdc (x : BitVec 64) :
       (En.set (nm "i") (.val (.word x))) (nm "dcap") = some (.val (.word dw)) := by
@@ -63,7 +63,8 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
       (fun _ => rfl)
       (Bb := deletionBodyPrice)
       (fun s hctx ⟨⟨x, hx, hp⟩, hc⟩ hg =>
-        Dst.del_body_costP (ref := ref) (Z := Z) (O := O) hF (hdw ▸ hguard x s hx hp hc) hdel hs s hctx hp hg)
+        Dst.del_body_costP (ref := ref) (Z := Z) (O := O) hF (hdw ▸ hguard x s hx hp hc) hdel hs s hctx
+          (pag_mono hp (fun _ _ h => h) (fun _ ⟨Γ, p, hr, _⟩ => ⟨Γ, p, hr⟩)) hg)
       ?_ ?_ ?_ ?_)
     (fun s _ hp => ⟨0, Nat.zero_le _, hp⟩)
   · intro s hctx ⟨⟨x, hx, hp⟩, hc⟩ ht hexit

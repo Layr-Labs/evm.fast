@@ -40,11 +40,11 @@ theorem keepTy_wd : KeepTy tPL ∧ KeepTy tBS ∧ KeepTy tHTd20 ∧ KeepTy tB64 
 
 theorem frS_not_gobj {Γ0 : Gam} {s0 : State σ} {Dout : BitVec 64 → Prop} {g : MlS} {w : BitVec 64} {t : Nat}
     (h : FrS Γ0 s0 Dout (Fct.gobj g w t)) : False := by
-  rcases h with ⟨a, -, -, h⟩ | ⟨a, -, h⟩ <;> cases h
+  rcases h with ⟨a, -, -, h⟩ | ⟨a, -, h⟩ | ⟨bo, -, -, -, -, -, -, h⟩ <;> cases h
 
 theorem frS_not_gval {Γ0 : Gam} {s0 : State σ} {Dout : BitVec 64 → Prop} {g : MlS} {w : BitVec 64}
     (h : FrS Γ0 s0 Dout (Fct.gval g w)) : False := by
-  rcases h with ⟨a, -, -, h⟩ | ⟨a, -, h⟩ <;> cases h
+  rcases h with ⟨a, -, -, h⟩ | ⟨a, -, h⟩ | ⟨bo, -, -, -, -, -, -, h⟩ <;> cases h
 
 section wd2
 variable {Γ0 : Gam} {s0 : State σ} {pl nwd wd bs ba bk bi bs2 sk : BitVec 64}

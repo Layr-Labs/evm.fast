@@ -51,7 +51,11 @@ theorem cr_ndb : CallR (σ := σ) (nm "nodedb_build") (fun vs s Γ _ => Ini.NdbP
   have hJo : JrOut Wit.ndbSig.gw := by decide
   obtain ⟨q, hq0, hord, hL, -⟩ := id hG
   obtain rfl : p = q := (Option.some.inj (hq0.symm.trans hp)).symm
-  refine ⟨Γ', p', ⟨stepD_of_core hG hc, jrNZ_sumCore (by decide) hJo hc hJ, ?_, ?_, hpk⟩, ?_, ?_⟩
+  have hstep := stepD_of_core hG hc
+  have hbl : BoLogsStep Γ p s Γ' p' (evaluateHOLFiniteState s body).2 :=
+    boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ha => (bkeep_iff.mp hbk) a (kCell_of_bCell ha)) hpk hbk.2.2
+  refine ⟨Γ', p', ⟨hstep, jrNZ_sumCore (by decide) hJo hc hJ, ?_, ?_, hpk, hbl⟩, ?_, ?_⟩
   · have hF := Hooks.frameCfg_guestHooksR (σ := σ)
     have hglob := hc.2.2.2.2.2.2.2.1
     obtain ⟨⟨e, he, hs'⟩, ⟨c, hc', hs''⟩⟩ := hE
@@ -97,7 +101,11 @@ theorem cr_si : CallR (σ := σ) (nm "state_init") (fun vs s Γ _ => Ini.StatePr
     plKeep_of_sumCore hG hargs hc (fun a h => h.2.elim)
   have hF := Hooks.frameCfg_guestHooksR (σ := σ)
   have hglob := hc.2.2.2.2.2.2.2.1
-  refine ⟨Γ', p', ⟨stepD_of_core hG hc, jrNZ_of_sipost hpost, ?_, ?_, hpk⟩, hpost⟩
+  have hstep := stepD_of_core hG hc
+  have hbl : BoLogsStep Γ p s Γ' p' (evaluateHOLFiniteState s body).2 :=
+    boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ha => (bkeep_iff.mp hbk) a (kCell_of_bCell ha)) hpk hbk.2.2
+  refine ⟨Γ', p', ⟨hstep, jrNZ_of_sipost hpost, ?_, ?_, hpk, hbl⟩, hpost⟩
   · obtain ⟨⟨e, he, hs'⟩, ⟨c, hc', hs''⟩⟩ := hE
     exact ⟨⟨e, by unfold gword; rw [hglob _ hF.pgEv (by decide)]; exact he, hs'⟩,
       ⟨c, by unfold gword; rw [hglob _ hF.pgCC (by decide)]; exact hc', hs''⟩⟩

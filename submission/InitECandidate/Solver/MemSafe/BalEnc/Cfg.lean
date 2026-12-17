@@ -31,60 +31,60 @@ open InitECandidate.Solver.MemSafe.Aw
 
 variable {σ : Type}
 
-def lstahTyS : TyD := ⟨.heap, [], .scalar, 8⟩
-def lstasTyS : TyD := ⟨.scratch, [], .scalar, 8⟩
+def lstabTyS : TyD := ⟨.heap, [], .scalar, 0⟩
 
-def guestTS : List TyD := (guestT.set tLSTAh lstahTyS).set tLSTAs lstasTyS
+def guestTS : List TyD := guestT ++ [default, default, lstabTyS]
 
-/-- `guestC` with the list arrays scalar. The protected globals are those of `guestC` and the six BAL globals (`bal4`): the encoders keep the
+/-- `guestC` with the BAL list arrays (`tLSTAb`) scalar. The protected globals are those of `guestC` and the six BAL globals (`bal4`): the encoders keep the
 BAL tables reachable. -/
 def guestCS : Cfg := ⟨guestTS, guestGT, guestPG ++ Bal.bal4, guestTags⟩
 
-theorem guestT_length : 18 < guestT.length := by decide
+theorem guestT_length : guestT.length = 79 := by decide
 
 theorem ty_cs (t : Nat) : guestCS.ty t =
-    if t = tLSTAs then lstasTyS else if t = tLSTAh then lstahTyS else guestC.ty t := by
+    if t = tLSTAb then lstabTyS else guestC.ty t := by
   unfold Cfg.ty guestCS guestC guestTS
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_set]
   have hl := guestT_length
-  have h17 : 17 < guestT.length := by omega
-  have h18 : 18 < guestT.length := by omega
-  by_cases h1 : t = tLSTAs
-  · subst h1
-    simp [tLSTAs, tLSTAh, h18]
-  · by_cases h2 : t = tLSTAh
-    · subst h2
-      simp [tLSTAs, tLSTAh, h17]
-    · simp [Ne.symm h1, Ne.symm h2, h1, h2]
-
+  by_cases hlt : t < 79
+  · have hne : t ≠ tLSTAb := by unfold tLSTAb; omega
+    rw [if_neg hne]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega : t < guestT.length)]
+  · have hge : guestT.length ≤ t := by omega
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right hge,
+      List.getElem?_eq_none hge, Option.getD_none, hl]
+    by_cases h1 : t = 79
+    · subst h1; rfl
+    · by_cases h2 : t = 80
+      · subst h2; rfl
+      · by_cases h3 : t = 81
+        · subst h3; rfl
+        · have hne : t ≠ tLSTAb := by unfold tLSTAb; omega
+          rw [if_neg hne]
+          have h3' : 3 ≤ t - 79 := by omega
+          rw [List.getElem?_eq_none (by simp; omega)]
+          rfl
 
 theorem region_cs (t : Nat) : (guestCS.ty t).region = (guestC.ty t).region := by
   rw [ty_cs]
-  split_ifs with h1 h2
-  · subst h1; rfl
-  · subst h2; rfl
+  split_ifs with h1
+  · subst h1; decide
   · rfl
 
 theorem minSz_cs (t : Nat) : (guestCS.ty t).minSz = (guestC.ty t).minSz := by
   rw [ty_cs]
-  split_ifs with h1 h2
-  · subst h1; rfl
-  · subst h2; rfl
+  split_ifs with h1
+  · subst h1; decide
   · rfl
 
 theorem fits_cs (t k : Nat) (Γ : Gam) (v : BitVec 64) :
     Fits Γ ((guestCS.ty t).slot k) v ↔ Fits Γ ((guestC.ty t).slot k) v := by
-  by_cases h : IsLstA t
-  · have h1 : (guestC.ty t).slot k = .prot := lstA_prot h k
+  by_cases h : t = tLSTAb
+  · have h1 : (guestC.ty t).slot k = .prot := lstA_prot (Or.inr (Or.inr (Or.inl h))) k
     have h2 : (guestCS.ty t).slot k = .scalar := by
-      rcases h with rfl | rfl
-      · rw [ty_cs, if_neg (by decide), if_pos rfl]; rfl
-      · rw [ty_cs, if_pos rfl]; rfl
+      rw [ty_cs, if_pos h]; rfl
     rw [h1, h2]
     simp [Fits]
-  · have : guestCS.ty t = guestC.ty t := by
-      rw [ty_cs, if_neg (fun e => h (Or.inr e)), if_neg (fun e => h (Or.inl e))]
-    rw [this]
+  · rw [ty_cs, if_neg h]
 
 /-- `G` depends on the configuration only through regions, sizes, slot fits, tags and globals. -/
 theorem g_cs_iff {H : Hooks σ} {Γ : Gam} {s : State σ} :
@@ -97,15 +97,15 @@ theorem g_cs_iff {H : Hooks σ} {Γ : Gam} {s : State σ} :
   simp only [e1, e2, e3, e4, fits_cs]
 
 
-theorem ty_cs_of_not {t : Nat} (h : ¬ IsLstA t) : guestCS.ty t = guestC.ty t := by
-  rw [ty_cs, if_neg (fun e => h (Or.inr e)), if_neg (fun e => h (Or.inl e))]
+theorem ty_cs_of_not {t : Nat} (h : t ≠ tLSTAb) : guestCS.ty t = guestC.ty t := by
+  rw [ty_cs, if_neg h]
 
 theorem tagSlots_cs : TagSlots guestCS := fun t tag h => by
   have h' : guestC.tags.lookup t = some tag := h
   have h1 := Helpers.tagSlots_guestC t tag h'
-  have hl : ¬ IsLstA t := by
+  have hl : t ≠ tLSTAb := by
     intro hl
-    rw [lstA_untagged hl] at h'
+    rw [lstA_untagged (Or.inr (Or.inr (Or.inl hl)))] at h'
     cases h'
   rw [ty_cs_of_not hl]
   exact h1
@@ -118,13 +118,11 @@ theorem allocGlobs_cs : AllocGlobs guestCS := by
   · exact h.1 hm
   · rcases hg with rfl | rfl | rfl <;> revert hm <;> decide
 
-theorem slot_cs_of_not {t : Nat} (h : ¬ IsLstA t) (k : Nat) :
+theorem slot_cs_of_not {t : Nat} (h : t ≠ tLSTAb) (k : Nat) :
     (guestCS.ty t).slot k = (guestC.ty t).slot k := by rw [ty_cs_of_not h]
 
-theorem slot_cs_lstA {t : Nat} (h : IsLstA t) (k : Nat) : (guestCS.ty t).slot k = .scalar := by
-  rcases h with rfl | rfl
-  · rw [ty_cs, if_neg (by decide), if_pos rfl]; rfl
-  · rw [ty_cs, if_pos rfl]; rfl
+theorem slot_cs_lstAb {t : Nat} (h : t = tLSTAb) (k : Nat) : (guestCS.ty t).slot k = .scalar := by
+  rw [ty_cs, if_pos h]; rfl
 
 /-! ## The no-wrap hook -/
 
@@ -155,15 +153,16 @@ theorem hooksLawful_cs : HooksLawful guestCS (nwH (guestHooksR (σ := σ))) := b
   · intro Γ s o a ho hwf hfp
     obtain ⟨y, hy, k, hk, hslot, rfl⟩ :=
       (guestHooksR_lawful (σ := σ)).1 Γ s o a ho hwf.1 hfp.1
-    by_cases hA : IsLstA y.ty
+    by_cases hA : y.ty = tLSTAb
     · exfalso
+      have hA' : IsLstA y.ty := Or.inr (Or.inr (Or.inl hA))
       have hhi := hfp.2 y hy
       have hh : y.hi = y.lo + y.size := rfl
       unfold Obj.HasSlot at hk
       have e := cellN (x := y) (k := k) (by omega)
       obtain ⟨-, hyt⟩ := lstHooks_guestR.loc Γ s o y (y.cell k) hy hfp.1 (by omega) (by omega)
-        (Or.inr hA)
-      exact (lstA_ne hA).2.2.2.1 hyt
+        (Or.inr hA')
+      exact (lstA_ne hA').2.2.2.1 hyt
     · exact ⟨y, hy, k, hk, by rw [slot_cs_of_not hA]; exact hslot, rfl⟩
   · intro Γ s s' o hwf hd hbe hfp hpg
     have hnw := hwf.2
@@ -198,22 +197,22 @@ theorem argsOK_cs {Γ : Gam} {p : Ptrs} {ps : List PT} {vs : List (ValueHOL 64)}
 theorem wcell_cs {Γ : Gam} {a : BitVec 64} (h : WCell guestC Γ a) : WCell guestCS Γ a := by
   obtain ⟨o, ho, k, hk, hne, rfl⟩ := h
   refine ⟨o, ho, k, hk, ?_, rfl⟩
-  by_cases hA : IsLstA o.ty
-  · rw [slot_cs_lstA hA]; decide
+  by_cases hA : o.ty = tLSTAb
+  · rw [slot_cs_lstAb hA]; decide
   · rw [slot_cs_of_not hA]; exact hne
 
 theorem protcell_cs {Γ : Gam} {a : BitVec 64} (h : ProtCell guestC Γ a) :
     ProtCell guestCS Γ a ∨ WCell guestCS Γ a := by
   obtain ⟨o, ho, k, hk, hs, rfl⟩ := h
-  by_cases hA : IsLstA o.ty
-  · exact Or.inr ⟨o, ho, k, hk, by rw [slot_cs_lstA hA]; decide, rfl⟩
+  by_cases hA : o.ty = tLSTAb
+  · exact Or.inr ⟨o, ho, k, hk, by rw [slot_cs_lstAb hA]; decide, rfl⟩
   · exact Or.inl ⟨o, ho, k, hk, by rw [slot_cs_of_not hA]; exact hs, rfl⟩
 
 theorem protcell_of_cs {Γ : Gam} {a : BitVec 64} (h : ProtCell guestCS Γ a) :
     ProtCell guestC Γ a := by
   obtain ⟨o, ho, k, hk, hs, rfl⟩ := h
-  by_cases hA : IsLstA o.ty
-  · rw [slot_cs_lstA hA] at hs; cases hs
+  by_cases hA : o.ty = tLSTAb
+  · rw [slot_cs_lstAb hA] at hs; cases hs
   · exact ⟨o, ho, k, hk, by rw [← slot_cs_of_not hA]; exact hs, rfl⟩
 
 theorem sumCore_cs {H : Hooks σ} {sg : Sig} {PW : BitVec 64 → Prop} {Γ Γ' : Gam}

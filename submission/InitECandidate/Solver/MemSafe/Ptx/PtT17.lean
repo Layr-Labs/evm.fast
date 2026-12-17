@@ -27,12 +27,12 @@ theorem lst_not_bk {t : Nat} (h : t ∈ Hooks.lstTys) : t ∉ bkTys := by
 theorem recK_ne {t : Nat} (h : t ∈ recKTys) : t ≠ tBO ∧ t ≠ tBOS := by
   unfold recKTys at h
   simp only [List.mem_cons, List.mem_nil_iff, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
+  rcases h with rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
 
 theorem bk_heap {t : Nat} (h : t ∈ bkTys) : (guestC.ty t).region = .heap := by
   unfold bkTys blockTys recKTys at h
   simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at h
-  rcases h with (rfl | rfl | rfl) | (rfl | rfl | rfl | rfl) <;> decide
+  rcases h with (rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl) <;> decide
 
 theorem guestSt_bk {t : Nat} (h : t ∈ bkTys) : guestSt t = false :=
   guestSt_blockTys t (keep_bk h)
@@ -40,7 +40,7 @@ theorem guestSt_bk {t : Nat} (h : t ∈ bkTys) : guestSt t = false :=
 theorem bk_lt_own {t : Nat} (h : t ∈ bkTys) : t < ownBase := by
   unfold bkTys blockTys recKTys at h
   simp only [List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at h
-  rcases h with (rfl | rfl | rfl) | (rfl | rfl | rfl | rfl) <;> decide
+  rcases h with (rfl | rfl | rfl) | (rfl | rfl | rfl | rfl | rfl) <;> decide
 
 section tb2
 variable {A : TlA σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj}

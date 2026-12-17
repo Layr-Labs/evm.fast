@@ -36,7 +36,7 @@ theorem icc_ks : ∀ c ∈ icc, c.ks = [] := by decide +kernel
 theorem icc_ub : ∀ c ∈ ubc, c ∈ icc := fun c hc => by simp [icc, hc]
 theorem icc_mg : ∀ c ∈ mgc, c ∈ icc := fun c hc => by simp [icc, hc]
 
-def IcPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW icc s Γ a ∨ Inc.LaPW Γ a
+def IcPW (s : State σ) (Γ : Gam) (a : BitVec 64) : Prop := CapPW icc s Γ a ∨ BalLaPW Γ a
 
 theorem cpw_sub_g {cs0 cs' : List Cap} (hks : ∀ c ∈ cs0, c.ks = []) (hs : ∀ c ∈ cs', c ∈ cs0) {Γ0 : Gam}
     {s0 : State σ} {p0 : Ptrs} {Γ : Gam} {t s' : State σ}
@@ -70,7 +70,7 @@ theorem trk_cpw_la_g {cs0 : List Cap} (hla : laCap ∈ cs0) {Γ0 : Gam} {s0 : St
     {t : State σ}
     (hT : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (cpw cs0 Γ0 s0 p0) Γ t) :
     Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0
-      (fun a => ProtCell guestC Γ0 a ∧ (CapPW cs0 s0 Γ0 a ∨ Inc.LaPW Γ0 a) ∨ ¬ p0.Allocated a.toNat) Γ t := by
+      (fun a => ProtCell guestC Γ0 a ∧ (CapPW cs0 s0 Γ0 a ∨ BalLaPW Γ0 a) ∨ ¬ p0.Allocated a.toNat) Γ t := by
   obtain ⟨p, hp, hm, hx, hnf, hG, hmod, hpg, hd, hbe⟩ := hT
   refine ⟨p, hp, hm, hx, hnf, hG, hmod.mono fun a ha => ?_, hpg, hd, hbe⟩
   rcases ha with ha | ha | ha

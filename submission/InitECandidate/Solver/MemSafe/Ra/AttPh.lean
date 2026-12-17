@@ -92,11 +92,11 @@ theorem ph_post {Γ Γ' : Gam} {p q' : Ptrs} {u t : State σ} {v : ValueHOL 64}
     · exact prot_notW hord hL0 hpr h
     · exact h (Or.inl ⟨hib.1, hib.2⟩)
   have hnb : ∀ f, S2b si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh f →
-      (∀ w n, f ≠ Fct.fbuf w n) ∧ (∀ w n, f ≠ Fct.bufok w n) := by
+      (∀ w n, f ≠ Fct.fbuf w n) ∧ (∀ w n, f ≠ Fct.bufok w n) ∧ (∀ bo, f ≠ Fct.boLogs bo) := by
     intro f hf
     simp only [S2b] at hf
     rcases hf with h | h | h | h | h | h | h | h | h | h | h | h | h <;> subst h <;>
-      exact ⟨fun _ _ h => (by cases h), fun _ _ h => (by cases h)⟩
+      exact ⟨fun _ _ h => (by cases h), fun _ _ h => (by cases h), fun _ h => (by cases h)⟩
   have hmem : ∀ f, S2b si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh f → ∀ a, f.reads a → t.memory a = u.memory a := by
     intro f hf a ha
     have hf' := hf

@@ -241,7 +241,7 @@ theorem srCaps_ks : ∀ c ∈ srCaps, c.ks = [] := by decide
 
 theorem srCaps_t01 : ∀ c ∈ srCaps, c.all = true → c.t ≠ 0 ∧ c.t ≠ 1 := by decide
 
-theorem srCaps_tM : ∀ c ∈ srCaps, c.all = true → c.t ≠ 4 ∧ c.t ≠ 5 ∧ c.t ≠ 76 ∧ c.t ≠ 77 ∧ c.t ≠ 78 ∧ c.t ≠ 80 ∧ c.t ≠ 46 ∧ c.t ≠ 49 ∧ c.t ≠ 50 ∧ c.t ≠ 51 ∧ c.t ≠ 15 ∧ c.t ≠ 16 ∧ c.t ≠ 17 ∧ c.t ≠ 18 := by
+theorem srCaps_tM : ∀ c ∈ srCaps, c.all = true → c.t ≠ 4 ∧ c.t ≠ 5 ∧ c.t ≠ 76 ∧ c.t ≠ 77 ∧ c.t ≠ 78 ∧ c.t ≠ 80 ∧ c.t ≠ 46 ∧ c.t ≠ 49 ∧ c.t ≠ 50 ∧ c.t ≠ 51 ∧ c.t ≠ 15 ∧ c.t ≠ 16 ∧ c.t ≠ 17 ∧ c.t ≠ 18 ∧ c.t ≠ 82 := by
   decide
 
 /-- The `prot` cells `state_restore`'s capabilities allow are outside every frame record. -/
@@ -254,11 +254,11 @@ theorem srCaps_pw {H : Hooks σ} {vs : List (ValueHOL 64)} {Γ : Gam} {s : State
       have := srCaps_t01 c hc hall
       unfold AllTy ownBase at hty
       omega
-    have h45 : e.ty ≠ 4 ∧ e.ty ≠ 5 ∧ e.ty ≠ 76 ∧ e.ty ≠ 77 ∧ e.ty ≠ 78 ∧ e.ty ≠ 80 ∧ e.ty ≠ 46 ∧ e.ty ≠ 49 ∧ e.ty ≠ 50 ∧ e.ty ≠ 51 ∧ e.ty ≠ 15 ∧ e.ty ≠ 16 ∧ e.ty ≠ 17 ∧ e.ty ≠ 18 := by
+    have h45 : e.ty ≠ 4 ∧ e.ty ≠ 5 ∧ e.ty ≠ 76 ∧ e.ty ≠ 77 ∧ e.ty ≠ 78 ∧ e.ty ≠ 80 ∧ e.ty ≠ 46 ∧ e.ty ≠ 49 ∧ e.ty ≠ 50 ∧ e.ty ≠ 51 ∧ e.ty ≠ 15 ∧ e.ty ≠ 16 ∧ e.ty ≠ 17 ∧ e.ty ≠ 18 ∧ e.ty ≠ 82 := by
       have := srCaps_tM c hc hall
       unfold AllTy ownBase at hty
       omega
-    exact noFrameM_cell hG he hks h01 (by simp [msgTys, blockTys]; omega)
+    exact noFrameM_cell hG he hks h01 (by simp [msgTys, keepTys, bkTys, blockTys, recKTys, logTys]; omega)
 
 /-! ## `frame_epilogue` from the journal entry of `state_restore` -/
 

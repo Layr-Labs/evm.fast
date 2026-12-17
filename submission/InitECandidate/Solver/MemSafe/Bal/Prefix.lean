@@ -22,7 +22,7 @@ theorem bal_prefix (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsO
     (hbal : gword s0 (nm "bal_accounts") = some T0.base) {ADDR IDX : BitVec 64}
     {Xs : List (MlS × ValueHOL 64)} (hidx : (nm "idx", ValueHOL.val (.word IDX)) ∈ Xs) (hXs : ∀ p ∈ Xs, p.1 ≠ nm "ad" ∧ p.1 ≠ nm "e")
     {KP : Gam → Prop} (hKP : ∀ Γ Γ', Ext Γ Γ' → KP Γ → KP Γ')
-    {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ lstTys) (hE : lstE ty = E)
+    {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ balLstTys) (hE : lstE ty = E)
     {cont : ProgHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (hQ : ∀ r (t : State σ) L, Q r t → Q r { t with locals := L })
     (hcont : ∀ AD ELEM, Hoare σ guestCtx (AdE s0 Γ0 p0 ADDR AD ELEM E Xs KP) cont Q) :

@@ -60,9 +60,10 @@ theorem bc_cont (hH : HooksLawful guestC (guestHooksR (σ := σ))) (hord0 : p0.O
   have hfl : flattenHOL (wv [a, b, c, d]) = [HolWordLab.word a, .word b, .word c, .word d] := by
     simp [wv, flattenHOL]
   rw [hfl] at hmem
-  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxt (k := k + 1) (n := 4) (by omega) rfl hmem
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
+  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxtA (k := k + 1) (n := 4) (by omega) rfl hmem
     (fun j hj => pw_of_la hord0 hL0 hT ⟨x, hx, k + 1 + j, by unfold Obj.HasSlot; omega,
-      lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
+      lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
   exact ⟨rfl, hb, Γ, hT'⟩
 
 /-- The final `SumCore` of a BAL mutator (no result, may grow). -/

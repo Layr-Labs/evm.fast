@@ -20,8 +20,8 @@ variable {σ : Type}
 /-- From the tail's end to the post. -/
 theorem ptPost_of_end {E : PtE σ} {t : State σ} (h : PtEnd E t) :
     ∃ Γ', PtPost2 E.Γ0 E.s0 E.tx E.idx E.bo E.txs E.rcs Γ' t := by
-  obtain ⟨K, hK, Γ', hG, hO, hkeep, hblk, hev, hcc, htx, hrc, hjr, hplk⟩ := h
-  refine ⟨Γ', ⟨⟨hG, KeepH.trans hK.keep hkeep K.hq0 K.ord, ?_, hev, hcc, ?_, ?_⟩, hO, hjr, ?_⟩⟩
+  obtain ⟨K, hK, Γ', hG, hO, hkeep, hblk, hev, hcc, htx, hrc, hjr, hplk, hbl⟩ := h
+  refine ⟨Γ', ⟨⟨hG, KeepH.trans hK.keep hkeep K.hq0 K.ord, ?_, hev, hcc, ?_, ?_⟩, hO, hjr, ?_, ?_⟩⟩
   · intro o ho hot k hk hpr hnw
     have hnw2 : ¬ E.WSet (o.cell k) := hnw
     obtain ⟨o', ho', hb, ht, hk', hrd⟩ := hK.blk o ho hot k hk hnw2
@@ -47,6 +47,10 @@ theorem ptPost_of_end {E : PtE σ} {t : State σ} (h : PtEnd E t) :
     have h1 := hplk o' ho' (by rw [ht]; exact hot) k hk' (by rw [ht]; exact hpr)
     rw [hcell] at h1
     exact h1.trans hrd
+  · intro p0 p' hp0 hp' hBL0
+    have h1 := hK.boLogs p0 hp0 hBL0
+    have h2 := hbl p' hp' h1
+    rwa [hK.bo] at h2
 
 /-- **`process_transaction`'s post.** -/
 theorem pt_funSpec {M : Nat} (hpm : HypPmM σ M) (hcf : HypCfL σ) (hR : HypRcpt σ) (hgs : Bal.HGS σ)

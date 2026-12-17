@@ -23,30 +23,36 @@ theorem lst_notBP : ∀ t, (t ∈ Hooks.lstTys ∨ Hooks.IsLstA t) → t ∉ blo
   rcases ht with h | h
   · simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
-  · rcases h with rfl | rfl <;> decide
+  · rcases h with rfl | rfl | rfl | rfl <;> decide
 
-theorem laPW_notBP {Γ : Gam} {p : Ptrs} (hord : p.Ordered) (hL : Layout guestC p Γ) {a : BitVec 64}
-    (h : Inc.LaPW Γ a) : ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a := by
-  have key : ∀ (L : Obj), L ∈ Γ → L.ty ∉ blockTys ++ PlTys → ∀ k, L.HasSlot k → a = L.cell k →
-      ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a := by
+theorem balLaPW_notBP {Γ : Gam} {p : Ptrs} (hord : p.Ordered) (hL : Layout guestC p Γ) {a : BitVec 64}
+    (h : Bal.BalLaPW Γ a) : ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a ∧ ¬ HLogCell guestC Γ a := by
+  have key : ∀ (L : Obj), L ∈ Γ → L.ty ∉ blockTys ++ PlTys ++ [15, 17] → ∀ k, L.HasSlot k → a = L.cell k →
+      ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a ∧ ¬ HLogCell guestC Γ a := by
     intro L hLm hne k hk he
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, ?_, ?_⟩
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL hLm ho hk hk' (he.symm.trans he')
-      exact hne (List.mem_append.mpr (Or.inl hty'))
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl hty'))))
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL hLm ho hk hk' (he.symm.trans he')
-      exact hne (List.mem_append.mpr (Or.inr hty'))
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hty'))))
+    · rintro ⟨o, ho, hty', k', hk', -, he'⟩
+      obtain ⟨rfl, -⟩ := cell_inj hord hL hLm ho hk hk' (he.symm.trans he')
+      exact hne (List.mem_append.mpr (Or.inr (by rcases hty' with h | h <;> simp [h])))
   rcases h with ⟨L, hLm, hty, hc⟩ | ⟨y, hy, hty, k, hk, he⟩
   · have hmin := (hL.1 L hLm).2.2.2.1
     have h3 : 24 ≤ (guestC.ty L.ty).minSz := by
-      simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at hty
-      rcases hty with h | h | h | h | h <;> rw [h] <;> decide
+      simp only [Bal.balLstTys, List.mem_cons, List.not_mem_nil, or_false] at hty
+      rcases hty with h | h | h <;> rw [h] <;> decide
+    have hne : L.ty ∉ blockTys ++ PlTys ++ [15, 17] := by
+      simp only [Bal.balLstTys, List.mem_cons, List.not_mem_nil, or_false] at hty
+      rcases hty with h | h | h <;> rw [h] <;> decide
     rcases hc with rfl | rfl | rfl
-    · exact key L hLm (lst_notBP _ (Or.inl hty)) 0 (by unfold Obj.HasSlot; omega) rfl
-    · exact key L hLm (lst_notBP _ (Or.inl hty)) 1 (by unfold Obj.HasSlot; omega) rfl
-    · exact key L hLm (lst_notBP _ (Or.inl hty)) 2 (by unfold Obj.HasSlot; omega) rfl
-  · exact key y hy (lst_notBP _ (Or.inr hty)) k hk he
+    · exact key L hLm hne 0 (by unfold Obj.HasSlot; omega) rfl
+    · exact key L hLm hne 1 (by unfold Obj.HasSlot; omega) rfl
+    · exact key L hLm hne 2 (by unfold Obj.HasSlot; omega) rfl
+  · exact key y hy (by rw [hty]; decide) k hk he
 
 theorem prot_lt_hp {Γ : Gam} {p : Ptrs} (hC : CPre Γ) (hord : p.Ordered) (hL : Layout guestC p Γ)
     {a : BitVec 64} (h : ProtCell guestC Γ a) : a.toNat < p.hp := by
@@ -84,24 +90,39 @@ theorem cr_bbl (hK : HypKeepG σ) : CallR (σ := σ) (nm "build_block_access_lis
   have hJ' : JrNZ (evaluateHOLFiniteState s body).2 :=
     jrNZ_of_lookup (fun g hg => hpg g (by rcases jrGs_cases hg with rfl | rfl <;> decide)) hJ
   obtain ⟨hstep, -⟩ := stepD_of_keepH hK hC hG hp hG' hp' hk (mono_g_of_mono hord (ordered_of_G hG' hp') hm) hE'
-  have hfr : ∀ a, (BCell guestC Γ a ∨ PlCell Γ a) →
+  have hfr : ∀ a, (BCell guestC Γ a ∨ PlCell Γ a ∨ HLogCell guestC Γ a) →
       rd (evaluateHOLFiniteState s body).2.memory a = rd s.memory a := by
     intro a hx
-    have ha : ProtCell guestC Γ a := hx.elim bCell_prot plCell_prot
+    have ha : ProtCell guestC Γ a := by
+      rcases hx with h | h | h
+      · exact bCell_prot h
+      · exact plCell_prot h
+      · exact hLogCell_prot h
     have hlt := prot_lt_hp hC hord hL ha
     have := hmod a (by
       rintro (h | h | h | h)
       · omega
       · rcases h with h | h
         · have := capPW_notBP csok_bal hord hL h
-          exact hx.elim this.1 this.2
-        · have := laPW_notBP hord hL h
-          exact hx.elim this.1 this.2
+          rcases hx with hx | hx | hx
+          · exact this.1 hx
+          · exact this.2.1 hx
+          · exact this.2.2 hx
+        · have := balLaPW_notBP hord hL h
+          rcases hx with hx | hx | hx
+          · exact this.1 hx
+          · exact this.2.1 hx
+          · exact this.2.2 hx
       · exact prot_notW hord hL ha h
       · exact h (prot_alloc hord hL ha))
     unfold rd; rw [this]
+  have hbl : BoLogsStep Γ q s (keepG Γ') p' (evaluateHOLFiniteState s body).2 :=
+    boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ha => hfr a (Or.inl ha))
+      (plKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inl ha)))
+      (hLogKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inr ha)))
   refine ⟨keepG Γ', p', ⟨hstep, hJ', hE', fun a ha _ => hfr a (Or.inl ha),
-    plKeep_iff.mpr fun a ha => hfr a (Or.inr ha)⟩, S, L, hv', ?_, hSL, hL1⟩
+    plKeep_iff.mpr fun a ha => hfr a (Or.inr (Or.inl ha)), hbl⟩, S, L, hv', ?_, hSL, hL1⟩
   have := hS
   omega
 

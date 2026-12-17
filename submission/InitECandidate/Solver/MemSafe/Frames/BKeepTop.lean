@@ -37,8 +37,7 @@ theorem bkeep_of_topCells {tEV tCK : Nat} (hF : FrameCfg C H tEV tCK) {p : Ptrs}
     have := hmod _ (not_topCells hord hL hoe hoc ho hse hsc hi (Or.inl hbe) (Or.inl hbc))
     unfold rd Obj.cell
     rw [this]
-  exact ⟨fun o ho hty k hk' _ => key o ho (keep_bk hty) k hk',
-    fun o ho hty k _ hk' _ => key o ho (by rw [hty]; exact keep_msg) k hk'⟩
+  exact bkeep_of_keepTys fun o ho hty k hk' _ => key o ho hty k hk'
 
 /-- **A run keeping the block cells as a summary core** (argument-buffer-free signature, no
 result typing): the cell set is `PW := ¬ KCell`. -/

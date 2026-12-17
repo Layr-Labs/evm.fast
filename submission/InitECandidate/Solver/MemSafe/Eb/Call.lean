@@ -27,7 +27,7 @@ def EvCc (t : State σ) : Prop :=
 
 def Stp (Γ : Gam) (p : Ptrs) (s : State σ) (Γ' : Gam) (p' : Ptrs) (t : State σ) (D : BitVec 64 → Prop) : Prop :=
   StepD Γ p s Γ' p' t ∧ JrNZ t ∧ EvCc t ∧ (∀ a, BCell guestC Γ a → ¬ D a → rd t.memory a = rd s.memory a) ∧
-    PlKeep Γ s t
+    PlKeep Γ s t ∧ BoLogsStep Γ p s Γ' p' t
 
 /-- The contract of a callee: from `G`, the good globals and `Pre`, a return is an `Stp` step with the block cells outside `D`
 kept, and `Q`. -/
@@ -46,7 +46,7 @@ theorem callR_of_sumSpecA {f : MlS} {sg : Sig}
     {Q : List (ValueHOL 64) → State σ → Gam → PanSemResultExact 64 → State σ → Gam → Prop}
     (hf : SumSpecA σ guestCtx guestC (HR σ) f sg Pre PW Q)
     (hgw : nmEv ∉ sg.gw ∧ nmCC ∉ sg.gw) (hJo : JrOut sg.gw)
-    (hB : ∀ vs s Γ a, G guestC (HR σ) Γ s → PW vs s Γ a → ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a) :
+    (hB : ∀ vs s Γ a, G guestC (HR σ) Γ s → PW vs s Γ a → ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a ∧ ¬ HLogCell guestC Γ a) :
     CallR f (fun vs s Γ p => ArgsOK guestC Γ p sg.params vs ∧ Pre vs s Γ) (fun _ _ _ _ => False)
       (fun vs s Γ p v t Γ' p' => RetOK Γ' p p' vs sg.ret v ∧ (sg.grows = false → NewFresh Γ Γ' p p) ∧
         Q vs s Γ (.returned v) t Γ') := by
@@ -59,8 +59,13 @@ theorem callR_of_sumSpecA {f : MlS} {sg : Sig}
   have hbk : ∀ a, BCell guestC Γ a → rd (evaluateHOLFiniteState s body).2.memory a = rd s.memory a :=
     bcell_keep_of_sumCore hG hargs hc (fun a h => (hB vs s Γ a hG h.2).1)
   have hpk : PlKeep Γ s (evaluateHOLFiniteState s body).2 :=
-    plKeep_of_sumCore hG hargs hc (fun a h => (hB vs s Γ a hG h.2).2)
-  refine ⟨Γ', p', ⟨stepD_of_core hG hc, jrNZ_sumCore (by decide) hJo hc hJ, ?_, ?_, hpk⟩, ?_⟩
+    plKeep_of_sumCore hG hargs hc (fun a h => (hB vs s Γ a hG h.2).2.1)
+  have hlk : HLogKeep guestC Γ s (evaluateHOLFiniteState s body).2 :=
+    hLogKeep_of_sumCore hG hargs hc (fun a h => (hB vs s Γ a hG h.2).2.2)
+  have hstep := stepD_of_core hG hc
+  have hbl : BoLogsStep Γ p0 s Γ' p' (evaluateHOLFiniteState s body).2 :=
+    boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1) hbk hpk hlk
+  refine ⟨Γ', p', ⟨hstep, jrNZ_sumCore (by decide) hJo hc hJ, ?_, ?_, hpk, hbl⟩, ?_⟩
   · have hF := Hooks.frameCfg_guestHooksR (σ := σ)
     have hglob := hc.2.2.2.2.2.2.2.1
     obtain ⟨⟨e, he, hs⟩, ⟨c, hc', hs'⟩⟩ := hE

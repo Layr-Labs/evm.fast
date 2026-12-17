@@ -508,7 +508,7 @@ private theorem lstTy_ne_ws_ht {t : Nat} (ht : t ∈ lstTys) : t ≠ tWSR ∧ t 
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
 
 private theorem lstA_ne_ws_ht {t : Nat} (ht : IsLstA t) : t ≠ tWSR ∧ t ≠ tHTh32 := by
-  rcases ht with rfl | rfl <;> exact ⟨by decide, by decide⟩
+  rcases ht with rfl | rfl | rfl | rfl <;> exact ⟨by decide, by decide⟩
 
 private theorem lst_cell_keep {Γ0 : Gam} {p0 : Ptrs} {s0 u : State σ} {L0 : Obj}
     (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
@@ -1088,7 +1088,7 @@ theorem asw_keep_stCnt :
         keepStCnt_congr rfl rfl rfl rfl
           (hKp Γ p L IDX hGe hpe hL hLl (by rw [hLb, hE]) v' rfl)
       obtain ⟨Γ', q1, p', hc, hpost⟩ := hSum (by simp [Good]) (by simp [Abortive]) Γ hGe
-        ⟨p, hpe, argsOK_any3⟩ ⟨L, hL, hLl, IDX, by rw [hLb, hE]⟩
+        ⟨p, hpe, argsOK_any3⟩ ⟨L, hL, by rw [hLt]; decide, IDX, by rw [hLb, hE]⟩
       obtain ⟨L', hL', -, hL'b, w, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩ := hpost v' rfl
       obtain ⟨q', hq', -, hLay, -⟩ := id hGs
       rw [hps] at hq'; cases hq'
@@ -1122,7 +1122,7 @@ theorem asw_keep_stCnt :
             u6.memory mem := (Helpers.stores_mod hmem).1
         obtain ⟨q6, hq6, hord6, hLay6, -⟩ := id hG6
         rw [hp6] at hq6; cases hq6
-        have ⟨hW, hT⟩ := lstA_ne_ws_ht hxt
+        have ⟨hW, hT⟩ := lstA_ne_ws_ht (Or.inr (Or.inr (Or.inl hxt)))
         have hk7 : KeepStCnt u6 { u6 with memory := mem } := by
           refine keepStCnt_of_mod hG6 hp6 rfl hmod fun a _ _ _ ho ⟨j, hj, ha⟩ => ?_
           have hsl : x.HasSlot (k + 1 + j) := by unfold Obj.HasSlot; omega
@@ -1498,7 +1498,7 @@ theorem rsw_keep_stCnt :
             keepStCnt_congr rfl rfl rfl rfl
               (hKp3 Γ0 p0 L IDX hGe3 hpe3 hL hLl (by rw [hLb, hE]) v3 rfl)
           obtain ⟨Γ1, q1, p1, hc1, -⟩ := hSum3 (by simp [Good]) (by simp [Abortive]) Γ0 hGe3
-            ⟨p0, hpe3, argsOK_any3⟩ ⟨L, hL, hLl, IDX, by rw [hLb, hE]⟩
+            ⟨p0, hpe3, argsOK_any3⟩ ⟨L, hL, by rw [hLt]; decide, IDX, by rw [hLb, hE]⟩
           obtain ⟨T1', hT1', hT1'b, hT1't, -⟩ := hc1.2.2.2.1 T1 hT1
           exact ⟨rfl, keepStCnt_trans hk_u3 (keepStCnt_congr rfl rfl rfl rfl hk3),
             (lk_set_ne _ _ (by decide)).trans ht2,

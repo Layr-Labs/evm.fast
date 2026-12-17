@@ -291,7 +291,7 @@ theorem hypWdCost (hSft : HypSft σ) (hK : HypKeepG σ) (hgs : Bal.HGS σ) : Hyp
     refine ⟨⟨Γ, p, ebRun_refl hG hp hJ hE.1 hE.2, ?_⟩, ?_⟩
     · intro f hf
       rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨o, ho, hob, hot, hsz⟩
       · refine ⟨rfl, o, ho, by rw [hot]; decide, 7, by unfold Obj.HasSlot; omega, by rw [hot]; exact tPL_prot7, ?_⟩
         unfold Obj.cell; rw [hob]

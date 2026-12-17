@@ -24,7 +24,7 @@ def laCap : Cap := ⟨nm "la#", 0, [], false⟩
 /-- The tracked footprint of a function whose writes are table cells of the capabilities `cs` (and, with
 `laCap ∈ cs`, list cells). -/
 def cpw (cs : List Cap) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (a : BitVec 64) : Prop :=
-  (ProtCell guestC Γ0 a ∧ (CapPW cs s0 Γ0 a ∨ (laCap ∈ cs ∧ Inc.LaPW Γ0 a))) ∨ ¬ p0.Allocated a.toNat
+  (ProtCell guestC Γ0 a ∧ (CapPW cs s0 Γ0 a ∨ (laCap ∈ cs ∧ BalLaPW Γ0 a))) ∨ ¬ p0.Allocated a.toNat
 
 theorem cpw_of_caps {Γ0 Γ : Gam} {p0 p : Ptrs} {s s0 : State σ} (hord0 : p0.Ordered) (hord : p.Ordered)
     (hm : p0.Mono p) (hL0 : Layout guestC p0 Γ0) (hL : Layout guestC p Γ) (hnf : NewFresh Γ0 Γ p0 p)

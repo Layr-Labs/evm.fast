@@ -124,18 +124,18 @@ def AdE (s0 : State σ) (Γ0 : Gam) (p0 : Ptrs) (ADDR AD ELEM : BitVec 64) (E : 
   ∃ Γ, Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (balPW Γ0 s0 p0) Γ u ∧
     u.globals.lookup (nm "bal_accounts") = s0.globals.lookup (nm "bal_accounts") ∧
     SrcKey Γ ADDR 20 tHTd20 ∧ KP Γ ∧ (∃ o ∈ Γ, o.base = AD ∧ o.ty = tAD) ∧
-    ∃ x ∈ Γ, IsLstA x.ty ∧ ∃ k, x.HasSlot k ∧ ELEM = x.cell k ∧ 8 * k + E ≤ x.size
+    ∃ x ∈ Γ, x.ty = tLSTAb ∧ ∃ k, x.HasSlot k ∧ ELEM = x.cell k ∧ 8 * k + E ≤ x.size
 
 /-- The callback of `e = lst_upsert_idx(ad[8 k0], E, idx)`. -/
 theorem ads_up (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
-    {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ lstTys) (hE : lstE ty = E)
+    {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ balLstTys) (hE : lstE ty = E)
     {ADDR IDX AD : BitVec 64} {Xs : List (MlS × ValueHOL 64)}
     (hidx : (nm "idx", ValueHOL.val (.word IDX)) ∈ Xs)
     (hXs : ∀ p ∈ Xs, p.1 ≠ nm "ad" ∧ p.1 ≠ nm "e")
     {KP : Gam → Prop} (hKP : ∀ Γ Γ', Ext Γ Γ' → KP Γ → KP Γ') {u : State σ}
     (hu : AdS s0 Γ0 p0 ADDR AD Xs KP u)
     {callee : HolFiniteMapExact MlS (ValueHOL 64)} {st : State σ} {w : BitVec 64}
-    (hRel : SumRel guestC (guestHooksR (σ := σ)) luSig LuPre (fun _ _ Γ a => Inc.LaPW Γ a) LuPost
+    (hRel : SumRel guestC (guestHooksR (σ := σ)) luSig LuPre (fun _ _ Γ a => BalLaPW Γ a) LuPost
       [.val (.word (rd u.memory (AD + BitVec.ofNat 64 (8 * k0)))), .val (.word (BitVec.ofNat 64 E)),
         .val (.word IDX)]
       (callEntryStateHOLFinite u callee) (.returned (.val (.word w))) st)
@@ -164,7 +164,7 @@ theorem ads_up (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0
   have hcell : o.cell k0 = AD + BitVec.ofNat 64 (8 * k0) := by unfold Obj.cell; rw [hob]
   rw [hcell] at hLb
   obtain ⟨Γ1, p, p', hc, hq, hT2⟩ := call_cs hH hT hord0 hL0 (sg := luSig) (Pre := LuPre)
-    (PW' := fun _ _ Γ a => Inc.LaPW Γ a) (Q := LuPost)
+    (PW' := fun _ _ Γ a => BalLaPW Γ a) (Q := LuPost)
     (vs := [.val (.word (rd u.memory (AD + BitVec.ofNat 64 (8 * k0)))), .val (.word (BitVec.ofNat 64 E)),
       .val (.word IDX)]) (r := .returned (.val (.word w))) (callee := callee) (st := st) hRel
     (by simp [Good]) (by simp [Abortive]) ⟨pT, hpT, argsOK_any3⟩

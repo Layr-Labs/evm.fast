@@ -38,6 +38,13 @@ structure LgOut (K : TlCtx σ) (ref : BitVec 64 → BitVec 64) (Z : BitVec 64 �
   hLK : ∀ (s : State σ) (Γ : Gam) (p : Ptrs), TlS K.A ref Z O s Γ p → LogsK Γ p s.memory p.hp lw
   rd8 : ∀ (ref' : BitVec 64 → BitVec 64) (Z' : BitVec 64 → Prop) (s : State σ) (Γ : Gam) (p : Ptrs),
     TlS K.A ref' Z' O s Γ p → (∀ a, Z a → Z' a ∧ ref' a = ref a) → rd s.memory (lw + 8) = ref (lw + 8)
+  rd0 : ∀ (ref' : BitVec 64 → BitVec 64) (Z' : BitVec 64 → Prop) (s : State σ) (Γ : Gam) (p : Ptrs),
+    TlS K.A ref' Z' O s Γ p → (∀ a, Z a → Z' a ∧ ref' a = ref a) → rd s.memory lw = ref lw
+  el : ∀ i : Nat, i < (ref (lw + 8)).toNat →
+    ((Za K (ref lw + BitVec.ofNat 64 (8 * i)) ∧
+      ∃ o ∈ K.E.Γ0, o.ty = Hooks.tLSTAf ∧ ∃ k, o.HasSlot k ∧ ref lw + BitVec.ofNat 64 (8 * i) = o.cell k) ∨
+      K.Y (ref lw + BitVec.ofNat 64 (8 * i))) ∧
+    RecOK K.E.Γ0 K.E.s0.memory K.q0.hp (K.ref0 (ref lw + BitVec.ofNat 64 (8 * i)))
   hdis : ∀ c, K.Wt c → c ≠ lw ∧ c ≠ lw + 8
   nb : (ref (lw + 8)).toNat ≤ 2 ^ 25
 
@@ -51,10 +58,13 @@ theorem lgOut_old {K : TlCtx σ} {O : List Obj} (hP : TlPre K) (hne : K.ref0 (K.
     LgOut K K.ref0 (Za K) O (K.ref0 (K.out + BitVec.ofNat 64 16)) := by
   have hF := hP.lstF hne
   refine ⟨fun a ha => ⟨ha, rfl⟩, fun a ha => Or.inl ha,
-    fun s Γ p hr => logsK_desc hP hr (fun a ha => ⟨ha, rfl⟩) hF, ?_, hF.dis, hF.nb⟩
-  intro ref' Z' s Γ p hr hpre
-  have := kc_rd hr (hz := fun a ha => hpre a ha) hF.c8
-  exact this
+    fun s Γ p hr => logsK_desc hP hr (fun a ha => ⟨ha, rfl⟩) hF, ?_, ?_, ?_, hF.dis, hF.nb⟩
+  · intro ref' Z' s Γ p hr hpre
+    exact kc_rd hr (hz := fun a ha => hpre a ha) hF.c8
+  · intro ref' Z' s Γ p hr hpre
+    exact kc_rd hr (hz := fun a ha => hpre a ha) hF.c0
+  · intro i hi
+    exact ⟨hF.arrF i hi, hF.rb i hi⟩
 
 theorem tl_p3 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64) → State σ → Prop} (hP : TlPre K) (hQT : LocIns QT)
     (hk : ∀ (ref : BitVec 64 → BitVec 64) (Z : BitVec 64 → Prop) (lw : BitVec 64), LgOut K ref Z O lw →
@@ -82,7 +92,9 @@ theorem tl_p3 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64) 
         (fun s _ h => h.1)) ?_
       intro t _ ⟨l, ref', Z', hz, hsub, h0, h8, hN, hwt, hpa⟩
       refine ⟨ref', Z', l, ⟨fun a ha => hz a ha, hsub, fun s Γ p hr => logsK_fresh hr h0 h8 hN,
-        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h8).1, (hpre _ h8).2], hwt, by rw [hN]; simp⟩, ?_⟩
+        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h8).1, (hpre _ h8).2],
+        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h0).1, (hpre _ h0).2],
+        fun i hi => by rw [hN] at hi; simp at hi, hwt, by rw [hN]; simp⟩, ?_⟩
       exact pag_mono hpa (fun y v h => by rw [env_set_set_same]; exact h) (fun s h => h)
     · refine hoare_skip fun s _ ⟨hpa, hc⟩ => ⟨rfl, ?_⟩
       have hA : EvI s (lv (nm "logs")) (.val (.word (K.ref0 (K.out + BitVec.ofNat 64 16)))) :=

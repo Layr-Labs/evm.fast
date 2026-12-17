@@ -39,6 +39,8 @@ structure PtPost2 (Γ : Gam) (s : State σ) (tx idx bo txs rcs : BitVec 64) (Γ'
   jr : JrNZ t
   plk : ∀ o ∈ Γ, o.ty ∈ recKTys → ∀ k, o.HasSlot k → (guestC.ty o.ty).slot k = .prot →
     rd t.memory (o.cell k) = rd s.memory (o.cell k)
+  boLogs : ∀ p p', ptrsOf s = some p → ptrsOf t = some p' →
+    BoLogsOK Γ s.memory p.hp bo → BoLogsOK Γ' t.memory p'.hp bo
 
 /-- The value relation of `process_transaction`. -/
 def PtR2 (M : Nat) (vs : List (ValueHOL 64)) (s : State σ) (r : PanSemResultExact 64) (t : State σ) : Prop :=

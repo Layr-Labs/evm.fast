@@ -90,9 +90,8 @@ theorem chainE_exc {H : Hooks σ} (hF : FrameCfg guestC H tEV tCK) {Γ Γ' : Gam
       refine fld_mod hmod (notExcCellsX hF hord hL hoe hoet hoc hoct hof (by omega)
         (Or.inr (by simp; omega)) (Or.inl (by rw [hoft]; decide)))
     · have hot' : o.ty ≠ tEV ∧ o.ty ≠ tCK := by
-        simp only [msgTys, blockTys, List.cons_append, List.nil_append, List.mem_cons,
-          List.mem_nil_iff, or_false] at hot
-        rcases hot with h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> rw [h] <;> decide
+        simp only [msgTys, List.mem_cons, List.mem_nil_iff, or_false] at hot
+        rcases hot with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> rw [h] <;> decide
       have hi' : 8 * i < o.size := by unfold Obj.HasSlot at hi; omega
       have hk := hmod _ (notExcCellsX hF hord hL hoe hoet hoc hoct ho hi' (Or.inl hot'.1)
         (Or.inl hot'.2))

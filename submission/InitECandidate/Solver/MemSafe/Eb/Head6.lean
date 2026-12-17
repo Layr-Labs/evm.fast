@@ -23,7 +23,7 @@ variable {E : EbE σ} {En : Env} {S0 : FS} {Z : List MlS} {QT : Option (PanSemRe
 theorem head_all (hQ : LocIns QT) {si0 pl0 ntx0 : BitVec 64}
     (hsi : En (nm "si") = some (.val (.word si0))) (hpl : S0 (Fct.pcv (si0 + BitVec.ofNat 64 0) pl0))
     (hnt : S0 (Fct.pcv (pl0 + BitVec.ofNat 64 40) ntx0)) (hbd : ntx0.toNat < 2 ^ 50)
-    (hT : Tidy Z S0) (hheap : gHeap ∉ Z) (hbo : nmBo ∉ Z)
+    (hT : Tidy Z S0) (hheap : gHeap ∉ Z) (hbo : nmBo ∉ Z) (hnbo : ∀ bo, ¬ S0 (Fct.boLogs bo))
     (hz : ∀ g ∈ nmBo :: Z, ¬ (tabW.contains g = true))
     (hnext : ∀ (w t r lg rq rl : BitVec 64) (S' : FS), HeadOut S0 S' (nmBo :: Z) w t r lg rq rl ntx0 →
       (∀ f, S0 f → S' f) →
@@ -31,7 +31,7 @@ theorem head_all (hQ : LocIns QT) {si0 pl0 ntx0 : BitVec 64}
         ebS15 QT) :
     Hoare σ guestCtx (PA E En S0) ebBody QT := by
   refine head_pl_ntx hQ hsi hpl hnt ?_
-  refine s2_allocBo hT ⟨hheap, hbo⟩ (fun w => ?_)
+  refine s2_allocBo hT ⟨hheap, hbo⟩ hnbo (fun w => ?_)
   refine s3_mz w ?_
   have h1 := boLed_hs1 hT hheap w
   have h2 := boLed_add h1 (w + BitVec.ofNat 64 64) 0 (Or.inr ⟨rfl, rfl⟩)

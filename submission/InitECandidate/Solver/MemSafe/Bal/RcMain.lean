@@ -28,7 +28,7 @@ def RcT (s0 : State σ) (Γ0 : Gam) (p0 : Ptrs) (a b : BitVec 64) (k0 E : Nat) (
     ∃ o ∈ Γ, o.base = b ∧ o.ty = tAD
 
 theorem rc_tail (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
-    {a b IDX : BitVec 64} {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ lstTys)
+    {a b IDX : BitVec 64} {k0 ty E : Nat} (hk0 : k0 < 5) (hty : adTy.slot k0 = .ptr ty) (hlt : ty ∈ balLstTys)
     (hE : lstE ty = E) :
     Hoare σ guestCtx (RcT s0 Γ0 p0 a b k0 E IDX)
       (.seq (callD (nm "bal_list_remove_idx")
@@ -77,7 +77,7 @@ theorem rc_tail (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s
   have hcell : o.cell k0 = b + BitVec.ofNat 64 (8 * k0) := by unfold Obj.cell; rw [hob]
   rw [hcell] at hLb
   obtain ⟨Γ1, pp, pp', hc, -, hT2⟩ := call_cs hH hT hord0 hL0 (sg := luSig) (Pre := LuPre)
-    (PW' := fun _ _ Γ a => Inc.LaPW Γ a) (Q := fun _ _ _ _ _ _ => True)
+    (PW' := fun _ _ Γ a => BalLaPW Γ a) (Q := fun _ _ _ _ _ _ => True)
     (vs := [.val (.word (rd s.memory (b + BitVec.ofNat 64 (8 * k0)))), .val (.word (BitVec.ofNat 64 E)),
       .val (.word IDX)]) (r := .returned v) (callee := callee) (st := st) hS
     (by simp [Good]) (by simp [Abortive]) ⟨pT, hpT, argsOK_any3⟩
@@ -90,7 +90,7 @@ theorem rc_tail (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s
 theorem rc_hoare (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
     {T0 : Obj} (hT0 : T0 ∈ Γ0) (hT0t : T0.ty = tHTd20)
     (hbal : gword s0 (nm "bal_accounts") = some T0.base) {ADDR WH ESZ IDX : BitVec 64}
-    (hwh : ∃ k0 ty E : Nat, k0 < 5 ∧ adTy.slot k0 = .ptr ty ∧ ty ∈ lstTys ∧ lstE ty = E ∧
+    (hwh : ∃ k0 ty E : Nat, k0 < 5 ∧ adTy.slot k0 = .ptr ty ∧ ty ∈ balLstTys ∧ lstE ty = E ∧
       WH = BitVec.ofNat 64 (8 * k0) ∧ ESZ = BitVec.ofNat 64 E)
     (hla : s0.locals.lookup (nm "addr") = some (.val (.word ADDR)))
     (hlw : s0.locals.lookup (nm "which") = some (.val (.word WH)))
@@ -172,7 +172,7 @@ end rc
 
 def RcPre (vs : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
   ∃ ADDR WH ESZ IDX : BitVec 64, vs = [.val (.word ADDR), .val (.word WH), .val (.word ESZ), .val (.word IDX)] ∧
-    BalNN s Γ ∧ ∃ k0 ty E : Nat, k0 < 5 ∧ adTy.slot k0 = .ptr ty ∧ ty ∈ lstTys ∧ lstE ty = E ∧
+    BalNN s Γ ∧ ∃ k0 ty E : Nat, k0 < 5 ∧ adTy.slot k0 = .ptr ty ∧ ty ∈ balLstTys ∧ lstE ty = E ∧
       WH = BitVec.ofNat 64 (8 * k0) ∧ ESZ = BitVec.ofNat 64 E
 
 def rcSig : Sig := ⟨[.any, .any, .any, .any], [], [], true⟩

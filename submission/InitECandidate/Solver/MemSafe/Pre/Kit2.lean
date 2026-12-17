@@ -217,16 +217,18 @@ theorem laPW_back (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0) {Γ : Gam} {
     {PW : BitVec 64 → Prop} (hT : Struct.Trk guestC H Γ0 s0 p0 PW Γ t) {a : BitVec 64}
     (h : LaPW Γ a) : PWl Γ0 p0 a := by
   obtain ⟨q, -, hord, hLay, -⟩ := Struct.trk_G hT
-  rcases h with ⟨Lh, hLh, hLt, hc⟩ | ⟨y, hy, hyt, k, hk, rfl⟩
-  · have hs := lst_size (gamOK_of_layout hLay) hLh hLt
+  rcases h with ⟨Lh, hLh, hLts, hc⟩ | ⟨y, hy, hyt, k, hk, rfl⟩
+  · have hLt : Lh.ty ∈ lstTys := by rw [hLts]; decide
+    have hs := lst_size (gamOK_of_layout hLay) hLh hLt
     have key : ∀ k, k < 3 → a = Lh.cell k → PWl Γ0 p0 a := by
       intro k hk he
       subst he
       have hHs : Lh.HasSlot k := by unfold Obj.HasSlot; omega
       rcases back_cell hord0 hL0 hT hLh hHs with ⟨o0, ho0, hb0, ht0, hk0, hce⟩ | hna
       · left
-        have hot : o0.ty ∈ lstTys := ht0 ▸ hLt
-        refine ⟨⟨o0, ho0, k, hk0, ?_, hce⟩, Or.inl ⟨o0, ho0, hot, ?_⟩⟩
+        have hots : o0.ty = tLSTs := ht0 ▸ hLts
+        have hot : o0.ty ∈ lstTys := by rw [hots]; decide
+        refine ⟨⟨o0, ho0, k, hk0, ?_, hce⟩, Or.inl ⟨o0, ho0, hots, ?_⟩⟩
         · exact lst_prot _ hot k
         · unfold LCell
           rw [hce]
@@ -236,8 +238,9 @@ theorem laPW_back (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0) {Γ : Gam} {
     · exact key 0 (by omega) h
     · exact key 1 (by omega) h
     · exact key 2 (by omega) h
-  · rcases back_cell hord0 hL0 hT hy hk with ⟨o0, ho0, hb0, ht0, hk0, hce⟩ | hna
-    · exact Or.inl ⟨⟨o0, ho0, k, hk0, lstA_prot (ht0 ▸ hyt) k, hce⟩,
+  · have hA : IsLstA y.ty := by rcases hyt with h | h; exact Or.inr (Or.inl h); exact Or.inr (Or.inr (Or.inr h))
+    rcases back_cell hord0 hL0 hT hy hk with ⟨o0, ho0, hb0, ht0, hk0, hce⟩ | hna
+    · exact Or.inl ⟨⟨o0, ho0, k, hk0, lstA_prot (ht0 ▸ hA) k, hce⟩,
         Or.inr ⟨o0, ho0, ht0 ▸ hyt, k, hk0, hce⟩⟩
     · exact Or.inr hna
 
@@ -471,7 +474,7 @@ theorem et_logAppend (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH 
     {L : HolFiniteMapExact MlS (ValueHOL 64) → Prop} {arg2 : ExpHOL 64}
     (hpre : ∀ (u : State σ) (Γ : Gam), Struct.Trk guestC H Γ0 s0 p0 (fun _ => False) Γ u →
       L u.locals → ∃ E, ev u gev = some (.val (.word E)) ∧ ev u arg2 = some (.val (.word lgb)) ∧
-        ∃ Lh ∈ Γ, Lh.base = rd u.memory (E + BitVec.ofNat 64 88) ∧ Lh.ty ∈ lstTys ∧
+        ∃ Lh ∈ Γ, Lh.base = rd u.memory (E + BitVec.ofNat 64 88) ∧ Lh.ty = tLSTs ∧
           lstE Lh.ty = 8) :
     Hoare σ X (fun u => (ETk H Γ0 s0 p0 bl u ∧ L u.locals) ∧ LogF u.memory lgb)
       (callD (nm "log_append") [gev, arg2])

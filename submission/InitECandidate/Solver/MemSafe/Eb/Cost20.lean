@@ -34,8 +34,8 @@ theorem cw_walk {Bpuc BT Bwd Bgpr Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) 
     rcases List.mem_cons.mp hg with rfl | hg
     · decide
     · exact (hF.zok g hg).1
-  refine cw_head_all hQ hsi hF.spl hF.snt hF.bt hF.tidy (fun h => (hF.zok _ h).2.2.2.2.2 rfl) hF.zbo hz1 ?_
-  intro w t r lg rq rl S' hout hsub
+  refine cw_head_all hQ hsi hF.spl hF.snt hF.bt hF.tidy (fun h => (hF.zok _ h).2.2.2.2.2 rfl) hF.zbo hF.nbo hz1 ?_
+  intro w t r lg rq rl S' hout hboLogs hsub
   refine cw_s15_balInit (Z := nmBo :: Z) hout.led.tidy ?_ ?_
   · intro g hg
     rcases List.mem_cons.mp hg with rfl | hg
@@ -77,7 +77,7 @@ theorem cw_walk {Bpuc BT Bwd Bgpr Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) 
     (nwd0 := nwd0) (rq := rq) (pl0 := pl0) hWdC hGprC hCsr hBmi hWd hGpr hK hE0 hS3 hT3 (fun g hg => (hZ g hg).2.1)
     hzt (fun h => (hZ _ h).2.2.2.2.1 rfl) (gprK_of_head hout hsub hled hF.obe hF.owd)
     (Or.inr (Or.inl rfl)) (Or.inr (Or.inr rfl)) (Or.inl (up _ hF.slw)) (Or.inl (up _ hF.gwd)) (Or.inl (up _ hF.s56))
-    (Or.inl (up _ hF.opl)) ?_
+    (Or.inl (up _ hF.opl)) (Or.inl (Or.inl (Or.inl hboLogs))) ?_
   refine ⟨?_, ?_, ?_, ?_⟩ <;> simp (config := { decide := true }) [EnL, hEn1, EnH, Env.set]
 
 end walk

@@ -77,7 +77,7 @@ theorem cw_decPh {Bph B2 : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepT
     have hJ : JrNZ st :=
       jrNZ_of_lookup (fun g hg => hpg g (by rcases jrGs_cases hg with rfl | rfl <;> decide)) (ebRun_jr hre)
     obtain ⟨H, C', WD, Γk, hvH, hGk, hkeep, hhold⟩ := ph_post hK hC (ebRun_G hre) (ebRun_ptrs hre)
-      (holdsAll_mono hLe (fun f hf => hOk.sub f hf)) hG' hq' hext hmod (fun g hg => hgl v rfl g (z1b_ph g hg)) hEv hRy
+      (holdsAll_mono hLe (fun f hf => hOk.sub f hf)) hG' hq' hext hmod (fun g hg => hgl v rfl g (Or.inl (z1b_ph g hg))) hEv hRy
       (hPLe si0 rfl)
     subst hvH
     refine cw_pre (hk ⟨Γk, st, q'⟩ H C' WD hkeep) ?_

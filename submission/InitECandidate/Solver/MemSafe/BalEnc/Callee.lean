@@ -111,7 +111,7 @@ theorem sort_cs : AWSpecG σ guestCtx guestCS (nwH (guestHooksR (σ := σ))) (nm
 pointer and count words (read from the call state), the element size `lstE T` and any `tmp`. -/
 theorem asp_sort_list {a : AwE σ} (hK : AwOK a) (hc : CsE a) :
     ASp a guestCtx (nm "sort_elems")
-      (fun vs s => ∃ (l : BitVec 64) (T : Nat) (Tm : BitVec 64), T ∈ lstTys ∧
+      (fun vs s => ∃ (l : BitVec 64) (T : Nat) (Tm : BitVec 64), T ∈ Bal.balLstTys ∧
         Fits a.Γ0 (.ptr T) l ∧ vs = [.val (.word (rd s.memory (l + BitVec.ofNat 64 0))),
           .val (.word (rd s.memory (l + BitVec.ofNat 64 8))),
           .val (.word (BitVec.ofNat 64 (lstE T))), .val (.word (BitVec.ofNat 64 0)),
@@ -128,7 +128,7 @@ theorem asp_sort_list {a : AwE σ} (hK : AwOK a) (hc : CsE a) :
   have e3 : BitVec.ofNat 64 (lstE T) = E := Option.some.inj hE'
   subst e1 e2 e3
   have hEt : (BitVec.ofNat 64 (lstE T)).toNat = lstE T := by
-    have := lstE_pos T hT
+    have := lstE_pos T (Bal.balLst_in_lst hT)
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
   obtain ⟨b1, b2, b3, b4⟩ := list_sort_facts hc hT hfit hG hE hNb
   rw [hEt]

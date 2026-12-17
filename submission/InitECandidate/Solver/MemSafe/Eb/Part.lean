@@ -30,7 +30,7 @@ theorem keepTy_block : ∀ t ∈ blockTys ++ PlTys ++ [tVAL], KeepTy t := by
   intro t ht
   unfold KeepTy ScratchOwn
   simp only [blockTys, PlTys, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with ((h | h | h) | (h | h | h | h)) | h <;> subst h <;> decide
+  rcases ht with ((h | h | h) | (h | h | h | h | h)) | h <;> subst h <;> decide
 
 def SafeFact : Fct → Prop
   | .obj _ ty _ => KeepTy ty
@@ -85,5 +85,15 @@ theorem holds_keepG {p0 : Ptrs} {Γ : Gam} {p : Ptrs} {u : State σ} {f : Fct} (
     rcases hv with hv | ⟨x, hx, ht, h1, h2⟩
     · exact Or.inl hv
     · exact Or.inr ⟨x, mem_keepG.mpr ⟨hx, ht ▸ keepTy_block _ (by simp)⟩, ht, h1, h2⟩
+  | boLogs bo =>
+    obtain ⟨hgw, ⟨ob, hob, hobb, hobt⟩, ⟨lg, hlg, hlgb, hlgt⟩, ⟨rl, hrl, hrlb, hrlt⟩, hrb, hne1, hne2⟩ := h
+    exact ⟨hgw,
+      ⟨ob, mem_keepG.mpr ⟨hob, by rw [hobt]; decide, by rw [hobt]; decide⟩, hobb, hobt⟩,
+      ⟨lg, mem_keepG.mpr ⟨hlg, by rw [hlgt]; decide, by rw [hlgt]; decide⟩, hlgb, hlgt⟩,
+      ⟨rl, mem_keepG.mpr ⟨hrl, by rw [hrlt]; decide, by rw [hrlt]; decide⟩, hrlb, hrlt⟩,
+      fun i hi => by
+        obtain ⟨⟨h1, h2, o, ho, hb, ht, hsz⟩, h3, h4⟩ := hrb i hi
+        exact ⟨⟨h1, h2, o, mem_keepG.mpr ⟨ho, by rw [ht]; decide, by rw [ht]; decide⟩, hb, ht, hsz⟩, h3, h4⟩,
+      hne1, hne2⟩
 
 end InitECandidate.Solver.MemSafe.Eb

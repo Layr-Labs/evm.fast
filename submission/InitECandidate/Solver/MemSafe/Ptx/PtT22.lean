@@ -42,20 +42,19 @@ theorem capOf_le {nlw : BitVec 64} (h : nlw.toNat ≤ 2 ^ 25) : (capOf nlw).toNa
   · exact h
 
 section tb3a
-variable {A : TlA σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
+variable {B : State σ → Prop} {En : Env}
   {QT : Option (PanSemResultExact 64) → State σ → Prop}
 
-theorem tb3a {nlw : BitVec 64} (hQT : LocIns QT) (hnl : En (nm "nl") = some (.val (.word nlw)))
+theorem tb3a (hB : BLoc B) {nlw : BitVec 64} (hQT : LocIns QT) (hnl : En (nm "nl") = some (.val (.word nlw)))
     (hcap : En (nm "stable_log_cap") = none)
-    (hk : Hoare σ guestCtx (PAg (TL A ref Z O) (En.set (nm "stable_log_cap") (.val (.word (capOf nlw))))) ptS159 QT) :
-    Hoare σ guestCtx (PAg (TL A ref Z O) En) ptS156 QT := by
-  have hB := bloc_tl A ref Z (O := O)
+    (hk : Hoare σ guestCtx (PAg B (En.set (nm "stable_log_cap") (.val (.word (capOf nlw))))) ptS159 QT) :
+    Hoare σ guestCtx (PAg B En) ptS156 QT := by
   unfold ptS156
   refine hdecT_g hB (locIns_resIns hQT _) (w := nlw) (fun s hpa v hv => (evI_lv (hpa.2 _ _ hnl)) v hv) ?_
   unfold ptS158
   have hcap' : (En.set (nm "stable_log_cap") (.val (.word nlw))) (nm "stable_log_cap") = some (.val (.word nlw)) :=
     env_set_self _ _ _
-  refine hseqN (P1 := PAg (TL A ref Z O) (En.set (nm "stable_log_cap") (.val (.word (capOf nlw))))) ?_ hk
+  refine hseqN (P1 := PAg B (En.set (nm "stable_log_cap") (.val (.word (capOf nlw))))) ?_ hk
   unfold ptS160
   refine hn_ite ?_ ?_
   · refine hoare_assign fun s hs ⟨hpa, w, hw, hw0⟩ v hv _ => ⟨rfl, ?_⟩
@@ -87,11 +86,13 @@ theorem tb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
     (hcap : En (nm "stable_log_cap") = some (.val (.word (capOf nlw))))
     (hsl : En (nm "stable_logs") = none) (hlp : En (nm "stable_lp") = none) (hi : En (nm "i") = none)
     (hk : ∀ l q : BitVec 64,
-      Hoare σ guestCtx (PAg (TL K.A ref Z (O ++ [⟨q, tLSTAh, 8 * (capOf nlw).toNat⟩] ++ [⟨l, tLSTh, 24⟩]))
+      Hoare σ guestCtx (PAg (fun u => ∃ Γ p,
+          TlS K.A ref Z (O ++ [⟨q, tLSTAh, 8 * (capOf nlw).toNat⟩] ++ [⟨l, tLSTh, 24⟩]) u Γ p ∧
+          BoLogsImp K Γ u p ∧
+          (BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo → q ≠ rd u.memory (rd u.memory (K.E.bo + BitVec.ofNat 64 40))))
         (((En.set (nm "stable_logs") (.val (.word l))).set (nm "stable_lp") (.val (.word q))).set (nm "i")
           (.val (.word 0)))) ptS164 QT) :
-    Hoare σ guestCtx (PAg (TL K.A ref Z O) En) ptS159 QT := by
-  have hB := bloc_tl K.A ref Z (O := O)
+    Hoare σ guestCtx (PAg (TLB K ref Z O) En) ptS159 QT := by
   have hc0 : 0 < (capOf nlw).toNat := capOf_pos
   have hc25 : (capOf nlw).toNat ≤ 2 ^ 25 := capOf_le hnlb
   have hEC : 8 * (capOf nlw).toNat < 2 ^ 64 := by
@@ -105,19 +106,98 @@ theorem tb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
   refine hdecCallK (locIns_resIns hQT _)
     ((sumSpecA_relX hf).and (funSpec_pt_gw_all guestCtx_code lstnew_fin)) ?_
   intro s hs hpa vs hvs callee v st ⟨hR, hgl⟩ hst hsh
-  obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+  obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
   obtain ⟨x1, x2, rfl, hx1, hx2⟩ := evs2 hvs
   have hx1' : x1 = .val (.word (BitVec.ofNat 64 (lstE tLSTh))) := by
     rw [lstE_tLSTh]; exact (evI_cw s 8) x1 hx1
   have hx2' : x2 = .val (.word (BitVec.ofNat 64 (capOf nlw).toNat)) := by
     rw [hcn]; exact (evI_lv (hlk _ _ hcap)) x2 hx2
   subst hx1' hx2'
-  obtain ⟨Γ', p', l, q, hrun, hv, hΓ, hm0, hm8, hm16⟩ := lstnew_core hc0 hEC hr (callee := callee) (v := v) hR hgl
+  obtain ⟨Γ', p', l, q, hc, hrun, hv, hΓ, hm0, hm8, hm16⟩ := lstnew_core hc0 hEC hr (callee := callee) (v := v) hR hgl
   subst hv
   set c := (capOf nlw).toNat with hcdef
   have harr_l : (⟨q, tLSTAh, lstE tLSTh * c⟩ : Obj) ∈ Γ' := by rw [hΓ]; simp
   have harr : (⟨q, tLSTAh, 8 * c⟩ : Obj) ∈ Γ' := by rw [lstE_tLSTh] at harr_l; exact harr_l
   have hdhr : (⟨l, tLSTh, 24⟩ : Obj) ∈ Γ' := by rw [hΓ]; simp
+  have hLay' := tl_layout hrun
+  -- Disjointness of freshly appended `arr` and `hdr` from every pre-existing object `o ∈ Γ`.
+  have hne_prev : ∀ o ∈ Γ, l ≠ o.base ∧ q ≠ o.base := by
+    intro o ho
+    let Γ1 : Gam := Γ ++ [⟨q, tLSTAh, lstE tLSTh * c⟩] ++ [⟨l, tLSTh, 24⟩]
+    have hLay'' : Layout guestC p' Γ1 := by dsimp only [Γ1]; rwa [← hΓ]
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ho
+    have hi1 : i < Γ1.length := by simp [Γ1]; omega
+    have hjq : Γ.length < Γ1.length := by simp [Γ1]
+    have hjl : Γ.length + 1 < Γ1.length := by simp [Γ1]
+    have hget_i : Γ1[i]'hi1 = Γ[i]'hi := by simp [Γ1, List.getElem_append_left hi]
+    have hget_q : Γ1[Γ.length]'hjq = ⟨q, tLSTAh, lstE tLSTh * c⟩ := by simp [Γ1]
+    have hget_l : Γ1[Γ.length + 1]'hjl = ⟨l, tLSTh, 24⟩ := by simp [Γ1]
+    have hpos_i : 0 < (Γ[i]'hi).size := (hLay''.1 _ (hget_i ▸ List.getElem_mem hi1)).2.2.1
+    have hpos_q : 0 < lstE tLSTh * c := (hLay''.1 _ (hget_q ▸ List.getElem_mem hjq)).2.2.1
+    have hpos_l : 0 < (24 : Nat) := by omega
+    constructor
+    · intro heq
+      have hdis := hLay''.2 i (Γ.length + 1) hi1 hjl (by omega)
+      rw [hget_i, hget_l] at hdis
+      simp only [Obj.hi, Obj.lo] at hdis
+      rw [heq] at hdis; rcases hdis with hdis | hdis <;> omega
+    · intro heq
+      have hdis := hLay''.2 i Γ.length hi1 hjq (by omega)
+      rw [hget_i, hget_q] at hdis
+      simp only [Obj.hi, Obj.lo] at hdis
+      rw [heq] at hdis; rcases hdis with hdis | hdis <;> omega
+  have hnoAC : ∀ a, ArgCells (HtabEntries.lnSigL tLSTh c).params
+      [.val (.word (BitVec.ofNat 64 (lstE tLSTh))), .val (.word (BitVec.ofNat 64 c))] a →
+      ¬ ProtCell guestC Γ a := by
+    rintro a ⟨i, w, -, ⟨n, hn, -⟩ | ⟨j, c', d, x, hn, -, -⟩⟩ <;>
+      (have := List.mem_of_getElem? hn; simp [HtabEntries.lnSigL] at this)
+  have hbl_st : BoLogsImp K Γ' st p' := by
+    intro hBL0
+    have hGe : G guestC (HR σ) Γ (callEntryStateHOLFinite s callee) :=
+      (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hr.hG
+    exact boLogs_of_sumCore hGe hc hnoAC (hbl hBL0) (fun _ _ h => h.2.elim)
+  have hbl_ne : BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo →
+      l ≠ K.E.bo ∧ l ≠ rd st.memory (K.E.bo + BitVec.ofNat 64 40) ∧
+      l ≠ rd st.memory (K.E.bo + BitVec.ofNat 64 72) ∧
+      l ≠ rd st.memory (rd st.memory (K.E.bo + BitVec.ofNat 64 40)) ∧
+      q ≠ rd st.memory (rd st.memory (K.E.bo + BitVec.ofNat 64 40)) := by
+    intro hBL0
+    have hBLs := hbl hBL0
+    have hBLt := hbl_st hBL0
+    obtain ⟨⟨ob, hob, hobb, hobt⟩, ⟨lg, hlg, hlgb, hlgt⟩, ⟨rl, hrl, hrlb, hrlt⟩, -, -, -⟩ := hBLs
+    have hGe : G guestC (HR σ) Γ (callEntryStateHOLFinite s callee) :=
+      (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hr.hG
+    have hLay0 := tl_layout hr
+    have hord0 := tl_ord hr
+    have keep0 : ∀ o ∈ Γ, (o.ty = tBO ∨ o.ty = tLSTh) → ∀ j, o.HasSlot j →
+        rd st.memory (o.cell j) = rd s.memory (o.cell j) := by
+      intro o ho hty j hj
+      have hpr : (guestC.ty o.ty).slot j = .prot := by
+        rcases hty with h | h
+        · rw [h]; exact slot_block (by simp [blockTys]) j
+        · rw [h]; exact lst_prot tLSTh (by decide) j
+      have hm := sumCore_protW (PW := fun _ => False) hc hGe hnoAC
+        (fun _ _ h => h.2.elim) (o.cell j) ⟨o, ho, j, hj, hpr, rfl⟩ id
+      unfold rd; rw [hm]; rfl
+    have hobSz : 88 ≤ ob.size := by have := (hLay0.1 ob hob).2.2.2.1; rw [hobt] at this; exact this
+    have hlgSz : 24 ≤ lg.size := lst_size (gamOK_of_layout hLay0) hlg (by rw [hlgt]; decide)
+    have h40 : rd st.memory (K.E.bo + BitVec.ofNat 64 40) = rd s.memory (K.E.bo + BitVec.ofNat 64 40) := by
+      have := keep0 ob hob (Or.inl hobt) 5 (by unfold Obj.HasSlot; omega)
+      unfold Obj.cell at this; rwa [hobb] at this
+    have h72 : rd st.memory (K.E.bo + BitVec.ofNat 64 72) = rd s.memory (K.E.bo + BitVec.ofNat 64 72) := by
+      have := keep0 ob hob (Or.inl hobt) 9 (by unfold Obj.HasSlot; omega)
+      unfold Obj.cell at this; rwa [hobb] at this
+    have hlg0 : rd st.memory (rd s.memory (K.E.bo + BitVec.ofNat 64 40)) =
+        rd s.memory (rd s.memory (K.E.bo + BitVec.ofNat 64 40)) := by
+      have := keep0 lg hlg (Or.inr hlgt) 0 (by unfold Obj.HasSlot; omega)
+      unfold Obj.cell at this; simpa [hlgb] using this
+    obtain ⟨-, -, -, -, -, -, hwf⟩ := id hr.hG
+    obtain ⟨-, -, -, -, -, xlg, hxlg, hxlgb, -, -⟩ := lstHooks_guestR.get Γ s lg (by rw [hlgt]; decide) (hwf.2 lg hlg)
+    have hlgP : lP s.memory lg = rd s.memory (rd s.memory (K.E.bo + BitVec.ofNat 64 40)) := by
+      unfold lP Obj.cell; rw [hlgb]; simp
+    rw [h40, h72, hlg0]
+    exact ⟨(hobb ▸ (hne_prev ob hob).1), (hlgb ▸ (hne_prev lg hlg).1), (hrlb ▸ (hne_prev rl hrl).1),
+      (hlgP ▸ hxlgb ▸ (hne_prev xlg hxlg).1), (hlgP ▸ hxlgb ▸ (hne_prev xlg hxlg).2)⟩
   have hrA := tl_addO hrun harr (show (guestC.ty tLSTAh).region = Region.heap by decide)
   have hr1 := tl_addO hrA hdhr (show (guestC.ty tLSTh).region = Region.heap by decide)
   have hr1' := tl_set hr1 (nm "stable_logs") (.val (.word l))
@@ -157,9 +237,15 @@ theorem tb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
     obtain ⟨hh1, hh2⟩ := hlive'
     simp only [Obj.lo] at hh2
     omega
+  let B1 : State σ → Prop := fun u => ∃ Γ1 p1,
+    TlS K.A (fun a => if a = l then q else ref a) (fun a => Z a ∨ a = l)
+      (O ++ [⟨q, tLSTAh, 8 * c⟩] ++ [⟨l, tLSTh, 24⟩]) u Γ1 p1 ∧
+    BoLogsImp K Γ1 u p1 ∧
+    (BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo → q ≠ rd u.memory (rd u.memory (K.E.bo + BitVec.ofNat 64 40)))
+  have hB1 : BLoc B1 := fun u' loc' clk' ⟨Γ1, p1, hr1'', hbl1, hqne⟩ =>
+    ⟨Γ1, p1, tl_loc hr1'' loc' clk', hbl1, hqne⟩
   unfold ptS161
-  refine hseqN (P1 := PAg (TL K.A (fun a => if a = l then q else ref a) (fun a => Z a ∨ a = l)
-    (O ++ [⟨q, tLSTAh, 8 * c⟩] ++ [⟨l, tLSTh, 24⟩])) (En.set (nm "stable_logs") (.val (.word l)))) ?_ ?_
+  refine hseqN (P1 := PAg B1 (En.set (nm "stable_logs") (.val (.word l)))) ?_ ?_
   · refine hoare_store fun s' hs' h1 w' v' mem hw' hv' hmem => ?_
     subst h1
     have hw'' := (evI_add (evI_lv hlk_sl) (evI_cw _ 8)) _ hw'
@@ -177,13 +263,38 @@ theorem tb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
         show rd (Frames.upd st.memory (l + BitVec.ofNat 64 8) nlw) l = q
         rw [rd_upd_ne _ _ hne8]
         simpa [hl0] using hm0)
-    exact ⟨⟨Γ', p', h3⟩, hlk1⟩
+    refine ⟨⟨Γ', p', h3, ?_, ?_⟩, hlk1⟩
+    · intro hBL0
+      obtain ⟨h1, h2', h3', h4', -⟩ := hbl_ne hBL0
+      have hc1 : (⟨l, tLSTh, 24⟩ : Obj).cell 1 = l + BitVec.ofNat 64 8 := rfl
+      rw [← hc1]
+      exact boLogs_upd_obj hrun.hG hrun.hp (hbl_st hBL0) hdhr hk1 h1 h2' h3' h4' (by show tLSTh ≠ tLOG; decide) nlw
+    · intro hBL0
+      obtain ⟨h1, h2', -, -, hqne⟩ := hbl_ne hBL0
+      obtain ⟨⟨ob', hob', hobb', hobt'⟩, ⟨lg', hlg', hlgb', hlgt'⟩, -⟩ := hbl_st hBL0
+      have hobSz' : 88 ≤ ob'.size := by have := (hLay'.1 ob' hob').2.2.2.1; rw [hobt'] at this; exact this
+      have hlgSz' : 24 ≤ lg'.size := lst_size (gamOK_of_layout hLay') hlg' (by rw [hlgt']; decide)
+      have h40' : rd (Frames.upd st.memory (l + BitVec.ofNat 64 8) nlw) (K.E.bo + BitVec.ofNat 64 40) =
+          rd st.memory (K.E.bo + BitVec.ofNat 64 40) := by
+        have hco : ob'.cell 5 = K.E.bo + BitVec.ofNat 64 40 := by unfold Obj.cell; rw [hobb']
+        rw [← hco, rd_upd_ne _ _ (fun he => h1 (by
+          have hc1 : l + BitVec.ofNat 64 8 = (⟨l, tLSTh, 24⟩ : Obj).cell 1 := rfl
+          obtain ⟨rfl, -⟩ := cell_inj (tl_ord hrun) hLay' hob' hdhr (by unfold Obj.HasSlot; omega) hk1 (he.trans hc1)
+          exact hobb'))]
+      have hlg0' : rd (Frames.upd st.memory (l + BitVec.ofNat 64 8) nlw) (rd st.memory (K.E.bo + BitVec.ofNat 64 40)) =
+          rd st.memory (rd st.memory (K.E.bo + BitVec.ofNat 64 40)) := by
+        have hcl : lg'.cell 0 = rd st.memory (K.E.bo + BitVec.ofNat 64 40) := by unfold Obj.cell; rw [hlgb']; simp
+        rw [← hcl, rd_upd_ne _ _ (fun he => h2' (by
+          have hc1 : l + BitVec.ofNat 64 8 = (⟨l, tLSTh, 24⟩ : Obj).cell 1 := rfl
+          obtain ⟨rfl, -⟩ := cell_inj (tl_ord hrun) hLay' hlg' hdhr (by unfold Obj.HasSlot; omega) hk1 (he.trans hc1)
+          exact hlgb'))]
+      show q ≠ rd (Frames.upd st.memory (l + BitVec.ofNat 64 8) nlw)
+        (rd (Frames.upd st.memory (l + BitVec.ofNat 64 8) nlw) (K.E.bo + BitVec.ofNat 64 40))
+      rw [h40', hlg0']; exact hqne
   · unfold ptS162
-    have hB1 := bloc_tl K.A (fun a => if a = l then q else ref a) (fun a => Z a ∨ a = l)
-      (O := O ++ [⟨q, tLSTAh, 8 * c⟩] ++ [⟨l, tLSTh, 24⟩])
     refine hdecT_g hB1 (locIns_resIns hQT _) (w := q) ?_ ?_
     · intro s'' hpa v'' hv''
-      obtain ⟨⟨Γ1, p1, hr1''⟩, hlk''⟩ := hpa
+      obtain ⟨⟨Γ1, p1, hr1'', -, -⟩, hlk''⟩ := hpa
       have hsl'' : s''.locals.lookup (nm "stable_logs") = some (.val (.word l)) := hlk'' _ _ (env_set_self _ _ _)
       have h := evI_ld (evI_add (evI_lv hsl'') (evI_cw s'' 0))
       have h2 := h v'' hv''
@@ -195,11 +306,10 @@ theorem tb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
     · unfold ptS163
       refine hseqN (hassignT_g hB1 (w' := 0) (fun s hpa v hv => (evI_cw s 0) v hv)) ?_
       refine hoare_pre (hk l q) ?_
-      intro t _ ht
-      exact pag_ref_congr (pag_restrict ht (fun a ha => Or.inl ha))
-        (fun a ha => by
-          have hne : a ≠ l := fun he => hZl (he ▸ ha)
-          show ref a = if a = l then q else ref a
-          rw [if_neg hne])
+      intro t _ ⟨⟨Γ1, p1, ht, hbl1, hqne⟩, hlk'⟩
+      refine ⟨⟨Γ1, p1, tl_ref_congr (tl_restrict ht (fun a ha => Or.inl ha)) (fun a ha => by
+        have hne : a ≠ l := fun he => hZl (he ▸ ha)
+        show ref a = if a = l then q else ref a
+        rw [if_neg hne]), hbl1, hqne⟩, hlk'⟩
 
 end tb3b

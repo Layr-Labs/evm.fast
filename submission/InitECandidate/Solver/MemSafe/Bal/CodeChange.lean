@@ -63,10 +63,11 @@ theorem ade_store1 (hH : HooksLawful guestC (guestHooksR (σ := σ))) (hord0 : p
   cases hv
   have hcell : ELEM + BitVec.ofNat 64 (8 * m) = x.cell (k + m) := by rw [hELEM]; exact cell_add x k m
   rw [hcell] at hmem
-  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxt (k := k + m) (n := 1) (by omega)
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
+  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxtA (k := k + m) (n := 1) (by omega)
     (vals := flattenHOL (ValueHOL.val (.word Y))) (by simp [flattenHOL]) hmem
     (fun j hj => pw_of_la hord0 hL0 hT ⟨x, hx, k + m + j, by unfold Obj.HasSlot; omega,
-      lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + m + j, by unfold Obj.HasSlot; omega, rfl⟩))
+      lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + m + j, by unfold Obj.HasSlot; omega, rfl⟩))
   exact ⟨rfl, hla, hXl, hlad, hle, Γ, hT', hb, hkey, hkp, hobj, x, hx, hxt, k, hk, hELEM, hxe⟩
 
 

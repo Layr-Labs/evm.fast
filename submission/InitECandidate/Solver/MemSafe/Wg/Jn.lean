@@ -110,7 +110,7 @@ theorem hn_assignJn0 (hgS : ∀ g' w t, S (Fct.gobj g' w t) → g' ≠ nm "journ
     rcases h : s.globals.lookup (nm "journal_n") with _ | ⟨_ | ⟨_ | _⟩ | _⟩ <;> simp
     rintro rfl; rfl
   have hGs := G_jn_zero (ebRun_G hr) (J := w0) hlook
-  exact ⟨rfl, ⟨Γ, p, ebRun_setJn hr hGs, holdsAll_setGlob hL hgS hgv⟩, fun x v hx => hlk x v hx⟩
+  exact ⟨rfl, ⟨Γ, p, ebRun_setJn hr hGs, holdsAll_setGlob hL hgS hgv (fun _ _ => by decide)⟩, fun x v hx => hlk x v hx⟩
 
 end jn
 

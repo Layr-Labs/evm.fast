@@ -44,6 +44,15 @@ theorem reads_inObj {p0 : Ptrs} {Γ : Gam} {p : Ptrs} {u : State σ} (hord : p.O
     rcases hy with rfl | rfl
     · rw [e1]; exact cell_in hord hL ho hk
     · rw [e2]; exact cell_in hord hL ho2 hk2
+  | boLogs bo =>
+    intro hh hy
+    obtain ⟨-, ⟨ob, hob, hobb, hobt⟩, -⟩ := hh
+    have hmin : 88 ≤ ob.size := by have := (hL.1 ob hob).2.2.2.1; rw [hobt] at this; exact this
+    rcases hy with rfl | rfl
+    · have hc : bo + BitVec.ofNat 64 40 = ob.cell 5 := by unfold Obj.cell; rw [hobb]
+      rw [hc]; exact cell_in hord hL hob (by unfold Obj.HasSlot; omega)
+    · have hc : bo + BitVec.ofNat 64 72 = ob.cell 9 := by unfold Obj.cell; rw [hobb]
+      rw [hc]; exact cell_in hord hL hob (by unfold Obj.HasSlot; omega)
   | _ => intro _ hy; exact hy.elim
 
 end InitECandidate.Solver.MemSafe.Eb

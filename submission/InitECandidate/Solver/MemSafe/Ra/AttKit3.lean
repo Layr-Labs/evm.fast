@@ -119,7 +119,11 @@ theorem hn_stMod {a e : ExpHOL 64} {c : BitVec 64} {n : Nat}
   have hstep : StepD Γ p s Γ p { s with memory := mem } :=
     ⟨ebRun_ptrs hr, ebRun_ptrs hrun, mono_g_refl (ebRun_ord hr), fun o ho => ⟨o, ho, rfl, rfl, le_refl _⟩,
       fun o ho a h1 h2 => Or.inl ⟨o, ho, rfl, rfl, h1, h2⟩, ebRun_G hr, hGt⟩
-  refine holds_step hstep (ebRun_ord0 hr) (fun f hf a' ha' => hmo a' ?_) (fun _ _ _ _ => rfl) (fun _ _ _ => rfl) hL
+  refine holds_step hstep (ebRun_ord0 hr) (fun f hf a' ha' => hmo a' ?_) (fun _ _ _ _ => rfl) (fun _ _ _ => rfl)
+    (fun bo hbf => ⟨rfl, boLogs_of_mod_blk (Z := fun b => ∃ i, i < n ∧ b = w + BitVec.ofNat 64 (8 * i))
+      (ebRun_G hr) (ebRun_ptrs hr) (hL _ hbf).2 hmo hRB
+      (fun ⟨i, hi, he⟩ => hfree s hpa Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inl rfl) i hi he)
+      (fun ⟨i, hi, he⟩ => hfree s hpa Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inr rfl) i hi he)⟩) hL
   rintro ⟨i, hi, he⟩
   by_cases hpc : ∃ a'' v'', f = Fct.pcv a'' v''
   · obtain ⟨a'', v'', rfl⟩ := hpc
@@ -189,7 +193,11 @@ theorem hn_memzeroBe {w : BitVec 64} (hw : S (Fct.gobj (nm "be") w tBOS)) (ho : 
           exact plCell_ne_bCell hord' hL0' hh.2 (hRB _ hov) rfl
         · push_neg at hpc
           exact hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL f hf (fun a v h => hpc a v h) a' ha'))
-      (fun g w' ty hm => hgs g) (fun g w' hm => hgs g) hL
+      (fun g w' ty hm => hgs g) (fun g w' hm => hgs g)
+      (fun bo hbf => ⟨hgs (nm "bo"), boLogs_of_mod_blk (Z := Overlap w.toNat 120) (ebRun_G hr) (ebRun_ptrs hr) (hL _ hbf).2
+        hmod hRB
+        (hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inl rfl))
+        (hrd s ⟨⟨Γ, p, hr, hL⟩, hlk⟩ Γ p hr hL _ hbf (fun _ _ h => by cases h) _ (Or.inr rfl))⟩) hL
   exact h1
 
 
@@ -217,7 +225,7 @@ theorem hn_allocAdoptS {g : MlS} {e : ExpHOL 64} {n : BitVec 64} {ty : Nat}
     rcases hf with rfl | ⟨b, ty', n', -, rfl⟩ | ⟨g', b, ty', -, rfl⟩ | rfl <;> refine ⟨fun g' w' t' h => ?_, fun g' w' h => ?_⟩ <;> cases h
   have hS2 : HoldsAll E.p0 (Γ' ++ [⟨q, ty, n.toNat⟩]) p' (setKvarHOLFinite .global g (.val (.word q)) {st with locals := s.locals})
       (fun f => S f ∨ AdoptNF S q ty n.toNat f) := by
-    refine holdsAll_setGlob hH ?_ ?_
+    refine holdsAll_setGlob hH ?_ ?_ (fun _ _ h => by rw [← h] at hgt; exact absurd hgt (by decide))
     · intro g' w' t' h'
       rcases h' with h' | h'
       · exact (hgS g' w' t' h').2

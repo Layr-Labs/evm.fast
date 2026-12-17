@@ -239,7 +239,7 @@ theorem lns_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : L
       unfold Fresh; right; right; constructor <;> omega)
     (fun a ⟨(h1 : q.toNat ≤ a.toNat), (h2 : a.toNat < q.toNat + (l.toNat - q.toNat))⟩ hio =>
       hnio _ h1 (by omega) hio) (fun k => lstas_prot k) (by show guestC.tags.lookup tLSTAs = none; decide)
-    (hLH.arr _ _ _ (Or.inr rfl))
+    (hLH.arr _ _ _ (Or.inr (Or.inl rfl)))
   have hT4 := trk_addObjLL (x := hdr) hM hT3 hpt hl8 (by show (24 : Nat) % 8 = 0; rfl)
     (by show 0 < 24; omega) (by show (guestC.ty tLSTs).minSz ≤ 24; decide)
     (by show p2.sp ≤ l.toNat ∧ l.toNat + 24 ≤ scratchEnd; omega)
@@ -260,7 +260,7 @@ theorem lns_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : L
       by show 0 < (rd t.memory (l + BitVec.ofNat 64 16)).toNat
          rw [h16]; decide,
       arr, List.mem_append_left _ (List.mem_append_right _ (List.mem_singleton_self _)),
-      h0.symm, Or.inr ⟨rfl, by show q.toNat + (l.toNat - q.toNat) = l.toNat; omega⟩,
+      h0.symm, Or.inr ⟨rfl, rfl, by show q.toNat + (l.toNat - q.toNat) = l.toNat; omega⟩,
       by show lstE tLSTs * (rd t.memory (l + BitVec.ofNat 64 16)).toNat ≤ l.toNat - q.toNat
          rw [h16]; show 8 * 4 ≤ _; omega⟩)
   exact ⟨_, hT4, l, q, rfl, by omega, rfl, h0, h8, h16⟩

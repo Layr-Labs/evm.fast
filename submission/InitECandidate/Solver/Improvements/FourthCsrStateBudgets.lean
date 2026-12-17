@@ -19,7 +19,7 @@ open InitECandidate.Solver.MemSafe.Trie
 
 variable {σ : Type}
 
-def capMax : Nat := 4127616
+def capMax : Nat := BuilderHeapCountFast.cap20
 def loopCBound : Nat := capMax * (cb csr_s3_1 + 1)
 def rootBound : Nat := (1 + tb (nm "mpt_root") + 0) + 0
 def acapBound : Nat := loopCBound + rootBound

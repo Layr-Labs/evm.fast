@@ -42,7 +42,7 @@ set_option maxHeartbeats 4000000 in
 /-- **A list section.** -/
 theorem hoareG_listSec {a : AwE σ} (hK : AwOK a) (hc : CsE a) {off E : Nat}
     {l n lp e c hlE hlP : MlS} {f2 : MlS} {args2 : List (ExpHOL 64)} {k : ProgHOL 64}
-    (hnm : SecNm l n lp e c hlE hlP) {Tt : Nat} (hTt : Tt ∈ lstTys) (hE : lstE Tt = E)
+    (hnm : SecNm l n lp e c hlE hlP) {Tt : Nat} (hTt : Tt ∈ Bal.balLstTys) (hE : lstE Tt = E)
     {A : Obj} (hAm : A ∈ a.Γ0) (hAty : A.ty = tAD)
     (hslot : (guestC.ty tAD).slot (off / 8) = .ptr Tt) (hoff : off % 8 = 0)
     (hmin : 8 * (off / 8) + 8 ≤ (guestC.ty tAD).minSz)

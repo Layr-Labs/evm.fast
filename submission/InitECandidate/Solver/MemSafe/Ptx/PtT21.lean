@@ -45,7 +45,12 @@ theorem lstnew_core {c : Nat} (hc0 : 0 < c) (hEC : 8 * c < 2 ^ 64) {s st : State
       [.val (.word (BitVec.ofNat 64 (lstE tLSTh))), .val (.word (BitVec.ofNat 64 c))]
       (callEntryStateHOLFinite s callee) (.returned v) st)
     (hgl : ∀ g, cW.contains g = false → st.globals.lookup g = s.globals.lookup g) :
-    ∃ (Γ' : Gam) (p' : Ptrs) (l q : BitVec 64), TlS A ref Z O { st with locals := s.locals } Γ' p' ∧
+    ∃ (Γ' : Gam) (p' : Ptrs) (l q : BitVec 64),
+      SumCore guestC (HR σ) (lnSigL tLSTh c) (fun a => ProtCell guestC Γ a ∧ False)
+        Γ (callEntryStateHOLFinite s callee)
+        [.val (.word (BitVec.ofNat 64 (lstE tLSTh))), .val (.word (BitVec.ofNat 64 c))]
+        (.returned v) st Γ' p p' ∧
+      TlS A ref Z O { st with locals := s.locals } Γ' p' ∧
       v = .val (.word l) ∧
       Γ' = Γ ++ [⟨q, tLSTAh, lstE tLSTh * c⟩] ++ [⟨l, tLSTh, 24⟩] ∧
       rd st.memory (l + BitVec.ofNat 64 0) = q ∧ rd st.memory (l + BitVec.ofNat 64 8) = 0 ∧
@@ -57,7 +62,7 @@ theorem lstnew_core {c : Nat} (hc0 : 0 < c) (hEC : 8 * c < 2 ^ 64) {s st : State
     (by simp [lnSigL]) (by simp [JrOut, lnSigL]) (fun _ _ h => h.elim) hr argsOK_eq2 (argCells_nb _ (by simp [lnSigL])) trivial
   obtain ⟨l, q, hlv, hΓ, hm0, hm8, hm16⟩ := hq _ rfl
   rw [hcn] at hΓ
-  exact ⟨Γ', p', l, q, hrun, hlv, hΓ, hm0, hm8, hm16⟩
+  exact ⟨Γ', p', l, q, hc, hrun, hlv, hΓ, hm0, hm8, hm16⟩
 
 /-- **The header store `st l + 8, nl`** of the fresh list keeps `G`. -/
 theorem G_st_newhdr {Γ' : Gam} {st : State σ} (hG : G guestC (HR σ) Γ' st) {l q capw nlw : BitVec 64} {c : Nat}

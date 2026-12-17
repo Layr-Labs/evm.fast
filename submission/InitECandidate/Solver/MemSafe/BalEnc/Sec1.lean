@@ -49,7 +49,7 @@ theorem lk_set_self' {s : State σ} {n : MlS} (v : ValueHOL 64) :
 /-- **The prefix of a list section**: `n = lds (l + 8); lp = lds l; sort_elems(lp, n, E, 0, tmp); k`,
 where `l` is `0` or a header of type `Tt` of the entry typing (`0` cannot be loaded from). -/
 theorem hoareG_loadSort {a : AwE σ} (hK : AwOK a) (hc : CsE a) {l n lp : MlS} {Tt E : Nat}
-    (hTt : Tt ∈ lstTys) (hE : lstE Tt = E) {fs fo fb : List Fct} {k : ProgHOL 64}
+    (hTt : Tt ∈ Bal.balLstTys) (hE : lstE Tt = E) {fs fo fb : List Fct} {k : ProgHOL 64}
     {Ret : ValueHOL 64 → Prop}
     (hlf : Fct.prop l (fun L => L = 0 ∨ Fits a.Γ0 (.ptr Tt) L) ∈ fs) (htmp : wd bTmp ∈ fs)
     (hnl : n ≠ l) (hlpn : lp ≠ n) (hlpl : lp ≠ l) (hnt : n ≠ bTmp) (hlpt : lp ≠ bTmp)

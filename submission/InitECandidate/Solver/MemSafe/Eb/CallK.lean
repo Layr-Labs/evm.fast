@@ -17,9 +17,9 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 
 variable {σ : Type}
 
-/-- The globals outside `W` are kept by every return of `f`. -/
+/-- The globals outside `W` (and `bo`) are kept by every return of `f`. -/
 def GwK (f : MlS) (W : MlS → Prop) : Prop :=
-  FunSpec σ guestCtx f (fun _ s r t => ∀ v, r = .returned v → ∀ g, ¬ W g → t.globals.lookup g = s.globals.lookup g)
+  FunSpec σ guestCtx f (fun _ s r t => ∀ v, r = .returned v → ∀ g, (¬ W g ∨ g = nm "bo") → t.globals.lookup g = s.globals.lookup g)
 
 section calls
 variable {E : EbE σ} {En : Env} {S : FS} {f : MlS} {args : List (ExpHOL 64)}

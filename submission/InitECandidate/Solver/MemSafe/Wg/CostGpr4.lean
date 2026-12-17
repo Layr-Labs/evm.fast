@@ -148,7 +148,7 @@ theorem hypGprCost {Bpuc : Nat} (hPucC : HypPucCost σ Bpuc) (hSft : HypSft σ) 
     intro f hf
     rcases hf with hf | rfl
     · rcases hf with hf | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-      · exact frS_entry f hf
+      · exact frS_entry hp f hf
       · exact ⟨hgw, ob, hob, hob1, hob2⟩
       · exact ⟨ob, hob, hob1, hob2, hob3⟩
       · exact ⟨orq, horq, horq1, horq2, horq3⟩

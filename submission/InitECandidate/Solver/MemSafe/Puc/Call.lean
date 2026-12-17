@@ -103,7 +103,17 @@ theorem pu_call {E : PtE σ} {En : Env} {S : FS} {M : Nat} {wm wt vmw T N n aaw 
       fun o ho a h1 h2 => Or.inl ⟨o, ho, rfl, rfl, h1, h2⟩, hGk.1, fun _ _ => rfl, hJ, hev, hcc,
       fun a ha => by
         obtain ⟨o, ho, hot, k, hk, hpr, rfl⟩ := ha.1
-        exact ⟨o, ho, bk_heap hot, guestSt_bk hot, k, hk, hpr, rfl⟩,
+        have hh : (guestC.ty o.ty).region = .heap := by
+          rcases hot with hot | hot | hot
+          · exact bk_heap hot
+          · rw [hot]; decide
+          · rw [hot]; decide
+        have hg : guestSt o.ty = false := by
+          rcases hot with hot | hot | hot
+          · exact guestSt_bk hot
+          · rw [hot]; decide
+          · rw [hot]; decide
+        exact ⟨o, ho, hh, hg, k, hk, hpr, rfl⟩,
       fun _ _ => rfl, fun o ho => absurd ho (by simp), fun o ho => absurd ho (by simp), fun _ _ => rfl⟩
   have hTail := pu_tail hP hgs
   refine hoare_post (hoare_pre hTail ?_) ?_

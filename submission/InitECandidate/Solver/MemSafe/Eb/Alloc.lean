@@ -183,8 +183,18 @@ theorem alloc_adopt_core {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {S : FS} {s st 
   have hstep := stepD_snoc hstp.1 hG'' hfr
   have hgl : ∀ g, g ≠ gHeap → gword st g = gword (callEntryStateHOLFinite s callee) g := fun g hg =>
     gword_of_lookup (hglob g hg)
-  have hL'' := holds_of_frames hstep (ebRun_ord0 hre) hstp.2.2.2.1 hstp.2.2.2.2 (fun f _ a ha => fun h => h.elim) hLe
-    (fun g w t hm => hgl g (hgS g w t hm)) (fun g w hm => hgl g (hgv g w hm))
+  have hL'' := holds_of_frames hstep (ebRun_ord0 hre) hstp.2.2.2.1 hstp.2.2.2.2.1
+    (fun bo hgw hbl => by
+      obtain ⟨⟨ob, hob, hobb, hobt⟩, ⟨lg, hlg, hlgb, hlgt⟩, ⟨rl, hrl, hrlb, hrlt⟩, hrb, hne1, hne2⟩ := hstp.2.2.2.2.2 bo hgw hbl
+      exact ⟨⟨ob, List.mem_append_left _ hob, hobb, hobt⟩,
+        ⟨lg, List.mem_append_left _ hlg, hlgb, hlgt⟩,
+        ⟨rl, List.mem_append_left _ hrl, hrlb, hrlt⟩,
+        fun i hi => by
+          obtain ⟨⟨h1, h2, o, ho, hb, ht, hsz⟩, h3, h4⟩ := hrb i hi
+          exact ⟨⟨h1, h2, o, List.mem_append_left _ ho, hb, ht, hsz⟩, h3, h4⟩,
+        hne1, hne2⟩)
+    (fun f _ a ha => fun h => h.elim) hLe
+    (fun g w t hm => hgl g (hgS g w t hm)) (fun g w hm => hgl g (hgv g w hm)) (hgl (nm "bo") (by decide))
   have hrun := ebRun_stepD hre hstep hstp.2.1 hstp.2.2.1
   have hne : ∀ b : BitVec 64, (∃ o ∈ Γ, o.base = b) → b ≠ q := by
     rintro b ⟨o, ho, hob⟩ hbq

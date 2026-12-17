@@ -31,48 +31,61 @@ theorem not_plCell_of_stCell {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL : Layo
 
 structure CsOK (cs : List Cap) : Prop where
   ks : ∀ c ∈ cs, ∀ k ∈ c.ks, 8 * k + 8 ≤ (guestC.ty c.t).minSz
-  ty : ∀ c ∈ cs, c.t ∉ blockTys ∧ c.t ∉ PlTys
+  ty : ∀ c ∈ cs, c.t ∉ blockTys ∧ c.t ∉ PlTys ∧ c.t ≠ 15 ∧ c.t ≠ 17
   gl : ∀ c ∈ cs, c.g ≠ anyG → (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64)
 
-theorem ownBase_big : ∀ t ∈ blockTys ++ PlTys, t < ownBase := by
+theorem ownBase_big : ∀ t ∈ blockTys ++ PlTys ++ [15, 17], t < ownBase := by
   unfold ownBase blockTys PlTys; decide
 
 theorem capPW_notBP {cs : List Cap} (hcs : CsOK cs) {p : Ptrs} {Γ : Gam} (hord : p.Ordered)
     (hL : Layout guestC p Γ) {s : State σ} {a : BitVec 64} (hw : CapPW cs s Γ a) :
-    ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a := by
+    ¬ BCell guestC Γ a ∧ ¬ PlCell Γ a ∧ ¬ HLogCell guestC Γ a := by
   obtain ⟨c, hc, ⟨e, ⟨he, het, -⟩, k, hk, rfl⟩ | ⟨-, e, he, hty, k, hks, rfl⟩⟩ := hw
   · have hmin := (hL.1 e he).2.2.2.1
     have hks : e.HasSlot k := by
       have := hcs.ks c hc k hk
       rw [het] at hmin
       unfold Obj.HasSlot; omega
-    have hne : e.ty ∉ blockTys ++ PlTys := by
+    have hne : e.ty ∉ blockTys ++ PlTys ++ [15, 17] := by
       rw [het]
       intro hin
-      rcases List.mem_append.mp hin with h | h
-      · exact (hcs.ty c hc).1 h
-      · exact (hcs.ty c hc).2 h
-    refine ⟨?_, ?_⟩
+      rcases List.mem_append.mp hin with hin | hin
+      · rcases List.mem_append.mp hin with h | h
+        · exact (hcs.ty c hc).1 h
+        · exact (hcs.ty c hc).2.1 h
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hin
+        exact hin.elim (hcs.ty c hc).2.2.1 (hcs.ty c hc).2.2.2
+    refine ⟨?_, ?_, ?_⟩
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
-      exact hne (List.mem_append.mpr (Or.inl hty'))
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl hty'))))
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
-      exact hne (List.mem_append.mpr (Or.inr hty'))
-  · have hne : e.ty ∉ blockTys ++ PlTys := by
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hty'))))
+    · rintro ⟨o, ho, hty', k', hk', -, he'⟩
+      obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
+      exact hne (List.mem_append.mpr (Or.inr (by rcases hty' with h | h <;> simp [h])))
+  · have hne : e.ty ∉ blockTys ++ PlTys ++ [15, 17] := by
       intro hin
       rcases hty with h | h
       · rw [h] at hin
-        simp only [List.mem_append] at hin
-        exact hin.elim (hcs.ty c hc).1 (hcs.ty c hc).2
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hin
+        rcases hin with (hin | hin) | (hin | hin)
+        · exact (hcs.ty c hc).1 hin
+        · exact (hcs.ty c hc).2.1 hin
+        · exact (hcs.ty c hc).2.2.1 hin
+        · exact (hcs.ty c hc).2.2.2 hin
       · exact absurd (ownBase_big _ hin) (by omega)
-    refine ⟨?_, ?_⟩
+    refine ⟨?_, ?_, ?_⟩
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
-      exact hne (List.mem_append.mpr (Or.inl hty'))
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inl hty'))))
     · rintro ⟨o, ho, hty', k', hk', -, he'⟩
       obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
-      exact hne (List.mem_append.mpr (Or.inr hty'))
+      exact hne (List.mem_append.mpr (Or.inl (List.mem_append.mpr (Or.inr hty'))))
+    · rintro ⟨o, ho, hty', k', hk', -, he'⟩
+      obtain ⟨rfl, -⟩ := cell_inj hord hL he ho hks hk' he'
+      exact hne (List.mem_append.mpr (Or.inr (by rcases hty' with h | h <;> simp [h])))
 
 theorem callR_mono_post {f : MlS}
     {Pre : List (ValueHOL 64) → State σ → Gam → Ptrs → Prop}

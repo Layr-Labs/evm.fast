@@ -72,21 +72,33 @@ theorem clear_fin : ptAllNames.contains (nm "clear_account_preserving_balance") 
 section call
 variable {A : TlA σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj}
 
-/-- `hn_callT` with an extra precondition `Pc` available to the argument proofs. -/
-theorem hn_callTP {En : Env} {f : MlS} {sg : Sig} {cs : List Cap} {args : List (ExpHOL 64)} {Pc : State σ → Prop}
+/-- `hn_callT` with an extra precondition `Pc` available to the argument proofs, carrying `BoLogsImp`. -/
+theorem hn_callTP {K : TlCtx σ} {En : Env} {f : MlS} {sg : Sig} {cs : List Cap} {args : List (ExpHOL 64)} {Pc : State σ → Prop}
     (hf : CSumm σ guestCtx guestC (HR σ) f sg cs) (hcs : CsOK cs)
     (hgw : nmEv ∉ sg.gw ∧ nmCC ∉ sg.gw) (hjo : JrOut sg.gw) (hfin : ptAllNames.contains f = true)
-    (hargs : ∀ s : State σ, PAg (TL A ref Z O) En s → Pc s → ∀ vs, evs s args = some vs → ∀ Γ p,
-      TlS A ref Z O s Γ p → ArgsOK guestC Γ p sg.params vs)
-    (hargsY : ∀ s : State σ, PAg (TL A ref Z O) En s → Pc s → ∀ vs, evs s args = some vs → ∀ a,
-      ArgCells sg.params vs a → ¬ A.Y a) :
-    HN (fun s => PAg (TL A ref Z O) En s ∧ Pc s) (.call (some (none, none)) f args) (PAg (TL A ref Z O) En) := by
+    (hargs : ∀ s : State σ, PAg (TLB K ref Z O) En s → Pc s → ∀ vs, evs s args = some vs → ∀ Γ p,
+      TlS K.A ref Z O s Γ p → ArgsOK guestC Γ p sg.params vs)
+    (hargsY : ∀ s : State σ, PAg (TLB K ref Z O) En s → Pc s → ∀ vs, evs s args = some vs → ∀ a,
+      ArgCells sg.params vs a → ¬ K.A.Y a) :
+    HN (fun s => PAg (TLB K ref Z O) En s ∧ Pc s) (.call (some (none, none)) f args) (PAg (TLB K ref Z O) En) := by
   refine hoare_callD ((sumSpecA_relX hf).and (funSpec_pt_gw_all guestCtx_code hfin)) ?_
   intro s hs hpa vs hvs callee v st ⟨hR, hgl⟩ hst
-  obtain ⟨⟨⟨Γ, p, hr⟩, hlk⟩, hpc⟩ := hpa
+  obtain ⟨⟨⟨Γ, p, hr, hbl⟩, hlk⟩, hpc⟩ := hpa
+  have hargs' := hargs s ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ hpc vs hvs Γ p hr
   obtain ⟨Γ', p', hc, hrun, -⟩ := tl_call_core hR hgl hgw hjo (fun _ _ Γ a hw => capPW_st hcs.st hw) hr
-    (hargs s ⟨⟨Γ, p, hr⟩, hlk⟩ hpc vs hvs Γ p hr) (hargsY s ⟨⟨Γ, p, hr⟩, hlk⟩ hpc vs hvs) (preT hcs hr callee)
-  exact ⟨rfl, ⟨Γ', p', hrun⟩, hlk⟩
+    hargs' (hargsY s ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ hpc vs hvs) (preT hcs hr callee)
+  refine ⟨rfl, ⟨Γ', p', hrun, fun hBL0 => ?_⟩, hlk⟩
+  have hord := tl_ord hr
+  have hLay := tl_layout hr
+  have hGe : G guestC (HR σ) Γ (callEntryStateHOLFinite s callee) :=
+    (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hr.hG
+  refine boLogs_of_sumCore hGe hc (fun a ha => argCells_not_prot hord hLay hargs' ha) (hbl hBL0) ?_
+  rintro a _ ⟨-, hpw⟩ ⟨o, ho, hty, hin⟩
+  obtain ⟨e, he, hst, k', hk', rfl⟩ := capPW_st hcs.st hpw
+  have hr' : InO e (e.cell k') := inO_cell hord hLay he (k := 8 * k') (by unfold Obj.HasSlot at hk'; omega)
+  have := Hooks.gam_eq (Hooks.gamOK_of_layout hLay) ho he (n := (e.cell k').toNat) hin.1 hin.2 hr'.1 hr'.2
+  subst this
+  rcases hty with h | h | h | h <;> rw [h] at hst <;> exact absurd hst (by decide)
 
 end call
 
@@ -118,15 +130,15 @@ theorem hn_delTail {En : Env} {d x a b c : BitVec 64} (hF : DelPreF K d)
     (hxc : x.toNat < Inv.CNT K.E.s0.memory d)
     (hab : a ≠ 0 → b = Inv.keyPtr K.E.s0.memory d (Inv.ORD K.E.s0.memory d x))
     (hs : En (nm "s") = none) :
-    HN (PAg (TL K.A ref Z O) ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c])))
-      ptS180 (PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word (x + BitVec.ofNat 64 1))))) := by
-  have hB := bloc_tl K.A ref Z (O := O)
+    HN (PAg (TLB K ref Z O) ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c])))
+      ptS180 (PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word (x + BitVec.ofNat 64 1))))) := by
+  have hB := bloc_tlB K ref Z (O := O)
   have hsA : ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c])) (nm "s") = some (wv [a, b, c]) :=
     env_set_self _ _ _
   have hiA : ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c])) (nm "i") = some (.val (.word x)) := by
     rw [env_set_ne _ _ (by decide)]; exact env_set_self _ _ _
   unfold ptS180
-  refine hseqN (P1 := PAg (TL K.A ref Z O) ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c]))) ?_ ?_
+  refine hseqN (P1 := PAg (TLB K ref Z O) ((En.set (nm "i") (.val (.word x))).set (nm "s") (wv [a, b, c]))) ?_ ?_
   · unfold ptS181
     refine hn_ite ?_ (hn_pre hn_skip (fun s _ h => h.1))
     refine hn_callTP (Pc := fun s => ∃ w, ev s (.cmp .notEqual (.rfield 0 (lv (nm "s"))) (cw 0)) =
@@ -177,9 +189,9 @@ theorem hn_delTail {En : Env} {d x a b c : BitVec 64} (hF : DelPreF K d)
 /-- **The loop body**: `s = htab_item(del, i); ...`. -/
 theorem hn_delBody {En : Env} {d x : BitVec 64} (hF : DelPreF K d) (hxc : x.toNat < Inv.CNT K.E.s0.memory d)
     (hdel : En (nm "del") = some (.val (.word d))) (hs : En (nm "s") = none) :
-    HN (PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word x)))) ptS179
-      (PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word (x + BitVec.ofNat 64 1))))) := by
-  have hB := bloc_tl K.A ref Z (O := O)
+    HN (PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word x)))) ptS179
+      (PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word (x + BitVec.ofNat 64 1))))) := by
+  have hB := bloc_tlB K ref Z (O := O)
   have hs1 : (En.set (nm "i") (.val (.word (x + BitVec.ofNat 64 1)))) (nm "s") = none := by
     rw [env_set_ne _ _ (by decide)]; exact hs
   have hdel1 : (En.set (nm "i") (.val (.word x))) (nm "del") = some (.val (.word d)) := by
@@ -188,7 +200,7 @@ theorem hn_delBody {En : Env} {d x : BitVec 64} (hF : DelPreF K d) (hxc : x.toNa
   unfold ptS179
   refine hdecCallK (resIns_PAg hB hs1) (HtabEntries.funSpec_item_j guestCtx_code) ?_
   intro s hs' hpa vs hvs callee v st hR hst hsh
-  obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
+  obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
   obtain ⟨hm, hg, hd', hb', hRet⟩ := hR
   obtain ⟨x1, x2, rfl, hx1, hx2⟩ := evs2 hvs
   have hx1' : x1 = .val (.word d) := evI_lv (hlk _ _ hdel1) x1 hx1
@@ -209,15 +221,16 @@ theorem hn_delBody {En : Env} {d x : BitVec 64} (hF : DelPreF K d) (hxc : x.toNa
   refine hoare_pre (hn_delTail (En := En) (ref := ref) (Z := Z) (O := O) (c := c) hF hxc hab hs) ?_
   intro t _ ht
   subst ht
-  exact ⟨⟨Γ, p, tl_set (tl_loc hst1 s.locals st.clock) _ _⟩, lke_set (lke_restore hlk) _ _⟩
+  exact ⟨⟨Γ, p, tl_set (tl_loc hst1 s.locals st.clock) _ _, fun h0 => by
+    show BoLogsOK Γ st.memory p.hp K.E.bo; rw [hm]; exact hbl h0⟩, lke_set (lke_restore hlk) _ _⟩
 
 /-- **The loop**. -/
 theorem hn_delLoop {En : Env} {d dw : BitVec 64} (hF : DelPreF K d) (hdw : dw.toNat = Inv.CNT K.E.s0.memory d)
     (hdel : En (nm "del") = some (.val (.word d))) (hdcap : En (nm "dcap") = some (.val (.word dw)))
     (hs : En (nm "s") = none) :
-    Hoare σ guestCtx (PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word 0)))) ptS178
-      (fun r t => r = none ∧ PAg (TL K.A ref Z O) (En.set (nm "i") (.val (.word (BitVec.ofNat 64 dw.toNat)))) t) := by
-  have hB := bloc_tl K.A ref Z (O := O)
+    Hoare σ guestCtx (PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word 0)))) ptS178
+      (fun r t => r = none ∧ PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word (BitVec.ofNat 64 dw.toNat)))) t) := by
+  have hB := bloc_tlB K ref Z (O := O)
   unfold ptS178
   have hcnt := hF.cnt
   have hdc : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "dcap") = some (.val (.word dw)) := fun x => by
@@ -225,7 +238,7 @@ theorem hn_delLoop {En : Env} {d dw : BitVec 64} (hF : DelPreF K d) (hdw : dw.to
   have h32 : (2 : Nat) ^ 32 < 2 ^ 63 := by norm_num
   have h58 : (2 : Nat) ^ 32 < 2 ^ 58 := by norm_num
   rw [← hdw] at hcnt
-  have := hn_cloopG (B := TL K.A ref Z O) (En := En) (i := nm "i") (N := dw.toNat) hB
+  have := hn_cloopG (B := TLB K ref Z O) (En := En) (i := nm "i") (N := dw.toNat) hB
     (cond := .cmp .less (lv (nm "i")) (lv (nm "dcap"))) (body := ptS179)
     (fun x s hx hpa hc => cond_lt_gen (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hdc x)))
       (by omega) (by omega) hc)

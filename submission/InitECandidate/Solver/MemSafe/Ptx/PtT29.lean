@@ -28,13 +28,14 @@ def TailPost (K : TlCtx σ) (t : State σ) : Prop :=
     Hooks.VInR tVAL Γ' (rd t.memory (K.E.rcs + K.E.idx * 16)) (rd t.memory (K.E.rcs + K.E.idx * 16 + 8)) ∧
     JrNZ t ∧
     (∀ o ∈ K.E.Γ0, o.ty ∈ recKTys → ∀ k, o.HasSlot k → (guestC.ty o.ty).slot k = .prot →
-      rd t.memory (o.cell k) = rd K.E.s0.memory (o.cell k))
+      rd t.memory (o.cell k) = rd K.E.s0.memory (o.cell k)) ∧
+    (∀ p', ptrsOf t = some p' → BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo → BoLogsOK Γ' t.memory p'.hp K.E.bo)
 
 theorem tailPost_loc {K : TlCtx σ} {t : State σ} (h : TailPost K t) (l : Locs) (c : Nat) :
     TailPost K { t with locals := l, clock := c } := by
-  obtain ⟨Γ', hG, hO, hK, hb, hev, hcc, h1, h2, hj, hpl⟩ := h
+  obtain ⟨Γ', hG, hO, hK, hb, hev, hcc, h1, h2, hj, hpl, hbl⟩ := h
   refine ⟨Γ', (G_locFree Hooks.guestHooksR_lawful t l c).mpr hG, hO, ?_, hb, ?_, ?_, h1, h2,
-    jrNZ_congr (s := t) rfl hj, hpl⟩
+    jrNZ_congr (s := t) rfl hj, hpl, fun p' hp' h0 => hbl p' ((ptrsOf_congr rfl).symm.trans hp') h0⟩
   · intro p p' hp hp' hord
     exact hK p p' hp hp' hord
   · obtain ⟨e, he, hs⟩ := hev

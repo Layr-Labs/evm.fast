@@ -118,15 +118,18 @@ theorem bkeep_of_sumCore_any {C : Cfg} {H : Hooks σ} {sg : Sig} {PW : BitVec 64
 theorem bkeep_of_msgKeep {C : Cfg} {Γ : Gam} {s t : State σ} (h : MsgKeep C Γ s.memory t.memory) :
     BKeep C Γ s t :=
   ⟨fun o ho hty k hk hp => h o ho (bkTys_msgTys _ hty) k hk hp,
-    fun o ho hty k _ hk hp => h o ho (by rw [hty]; decide) k hk hp⟩
+    fun o ho hty k _ hk hp => h o ho (by rw [hty]; decide) k hk hp,
+    fun o ho hty k hk hp => h o ho (by rcases hty with h' | h' <;> rw [h'] <;> decide) k hk hp⟩
 
 /-- A cell outside every message / block object is no block cell. -/
 theorem not_kCell_of_noMsg {C : Cfg} {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL : Layout C p Γ)
     {a : BitVec 64} (h : NoMsgCell Γ a) : ¬ KCell C Γ a := by
-  rintro (⟨o, ho, hty, k, hk, -, rfl⟩ | ⟨o, ho, hty, k, -, hk, -, rfl⟩)
+  rintro (⟨o, ho, hty, k, hk, -, rfl⟩ | ⟨o, ho, hty, k, -, hk, -, rfl⟩ | ⟨o, ho, hty, k, hk, -, rfl⟩)
   · exact h o ho (bkTys_msgTys _ hty)
       (inO_cell hord hL ho (k := 8 * k) (by unfold Obj.HasSlot at hk; omega))
   · exact h o ho (by rw [hty]; decide)
+      (inO_cell hord hL ho (k := 8 * k) (by unfold Obj.HasSlot at hk; omega))
+  · exact h o ho (by rcases hty with h' | h' <;> rw [h'] <;> decide)
       (inO_cell hord hL ho (k := 8 * k) (by unfold Obj.HasSlot at hk; omega))
 
 /-- A footprint inside `PWtopM` misses the block cells. -/
@@ -144,7 +147,7 @@ theorem bkeep_step {C : Cfg} (hreg : ∀ t ∈ keepTys, (C.ty t).region = .heap)
   obtain ⟨p, hp, hord⟩ := hp0
   obtain ⟨p', hp'⟩ := hps
   obtain ⟨-, hsurv, -⟩ := hk p p' hp hp' hord
-  refine ⟨fun o ho hty k hk' hpr => ?_, fun o ho hty k hk2' hk' hpr => ?_⟩
+  refine ⟨fun o ho hty k hk' hpr => ?_, fun o ho hty k hk2' hk' hpr => ?_, fun o ho hty k hk' hpr => ?_⟩
   · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hsurv o ho (hreg _ (keep_bk hty))
     have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
     have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
@@ -155,10 +158,17 @@ theorem bkeep_step {C : Cfg} (hreg : ∀ t ∈ keepTys, (C.ty t).region = .heap)
   · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hsurv o ho (by rw [hty]; exact hreg _ keep_msg)
     have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
     have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
-    have := hb'.2 x hx (by rw [hxt]; exact hty) k hk2' hk2 (by rw [hxt]; exact hpr)
+    have := hb'.2.1 x hx (by rw [hxt]; exact hty) k hk2' hk2 (by rw [hxt]; exact hpr)
     rw [hc] at this
     rw [this]
-    exact hb.2 o ho hty k hk2' hk' hpr
+    exact hb.2.1 o ho hty k hk2' hk' hpr
+  · obtain ⟨x, hx, hxb, hxt, hxs⟩ := hsurv o ho (hreg _ (keep_hlog hty))
+    have hk2 : x.HasSlot k := by unfold Obj.HasSlot at hk' ⊢; omega
+    have hc : x.cell k = o.cell k := by unfold Obj.cell; rw [hxb]
+    have := hb'.2.2 x hx (by rw [hxt]; exact hty) k hk2 (by rw [hxt]; exact hpr)
+    rw [hc] at this
+    rw [this]
+    exact hb.2.2 o ho hty k hk' hpr
 
 end InitECandidate.Solver.MemSafe.Frames
 

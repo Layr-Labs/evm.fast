@@ -181,7 +181,9 @@ theorem ctl_p3 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64)
         (fun s _ h => h.1)) ?_
       intro t _ ⟨l, ref', Z', hz, hsub, h0, h8, hN, hwt, hpa⟩
       refine ⟨ref', Z', l, ⟨fun a ha => hz a ha, hsub, fun s Γ p hr => logsK_fresh hr h0 h8 hN,
-        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h8).1, (hpre _ h8).2], hwt, by rw [hN]; simp⟩, ?_⟩
+        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h8).1, (hpre _ h8).2],
+        fun ref'' Z'' s Γ p hr hpre => by rw [hr.keep _ (hpre _ h0).1, (hpre _ h0).2],
+        fun i hi => by rw [hN] at hi; simp at hi, hwt, by rw [hN]; simp⟩, ?_⟩
       exact pag_mono hpa (fun y v h => by rw [env_set_set_same]; exact h) (fun s h => h)
     · refine hoare_skip fun s _ ⟨hpa, hc⟩ => ⟨rfl, ?_⟩
       have hA : EvI s (lv (nm "logs")) (.val (.word (K.ref0 (K.out + BitVec.ofNat 64 16)))) :=

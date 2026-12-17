@@ -46,13 +46,16 @@ theorem hypPt_closed {M : Nat} (hM : 2 ^ 24 + 2 ≤ M) : Eb.HypPt σ M := by
     omega
   have hE : Eb.EvCc t := ⟨hP.hev, hP.hcc⟩
   obtain ⟨hstep, hC'⟩ := Eb.stepD_of_keepH hypKeepG_closed hC hG hp hP.hG hp' hP.keep hm hE
-  refine ⟨Eb.keepG Γ', p', ⟨hstep, hP.jr, hE, ?_, ?_⟩, ?_⟩
+  refine ⟨Eb.keepG Γ', p', ⟨hstep, hP.jr, hE, ?_, ?_, ?_⟩, ?_⟩
   · rintro a ⟨o, ho, hty, k, hk, hpr, rfl⟩ hnd
     refine hP.bkeep o ho hty k hk hpr ?_
     intro hw
     exact hnd ⟨idx, bo, by simp, by simp [argW, wordOf], hD.hbo, by rw [hD.htxs, hD.hrcs]; exact hw⟩
   · intro o ho hty k hk hpr
     exact hP.plk o ho (plTys_recK _ hty) k hk hpr
+  · intro bo' hgw hBL
+    obtain rfl : bo' = bo := Option.some.inj (hgw.symm.trans hD.hbo)
+    exact Ptx.boLogs_keepG (hP.boLogs p p' hp hp' hBL)
   · refine ⟨idx, bo, by simp [argW, wordOf], hD.hbo, ?_, ?_⟩
     · rw [hD.htxs]; exact Ptx.vinR_keepG hP.txSlice
     · rw [hD.hrcs]; exact Ptx.vinR_keepG hP.rcSlice

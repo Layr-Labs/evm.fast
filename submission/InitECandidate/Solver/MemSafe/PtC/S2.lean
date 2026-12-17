@@ -55,11 +55,11 @@ theorem cpt_c2a {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       decide +kernel
     obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
     have regular : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
-    have hc : cbd ptS13 = 1 + InitECandidate.Solver.TxAl.Fast.recoverPrice + 0 := by
+    have hc : cbd ptS13 = 1 + InitECandidate.Solver.TxAl.RecoverFast.recoverPriceFast + 0 := by
       simp only [ptS13, callD, cbd, tbl, lookup, if_neg regular, if_true]
     rw [hc]
     unfold ptS13 callD
-    exact cost_call (Bh := 0) InitECandidate.Solver.TxAl.Fast.recover_cost (fun _ _ _ _ h => by simp at h)
+    exact cost_call (Bh := 0) InitECandidate.Solver.TxAl.RecoverFast.recover_cost_fast (fun _ _ _ _ h => by simp at h)
   refine cw_seqC (a := ptS13)
     ⟨Inv.costP_of_cost recoverCost, hn_callC tab_recover_sender (callOK_recover C2)⟩ ?_
   unfold ptS12

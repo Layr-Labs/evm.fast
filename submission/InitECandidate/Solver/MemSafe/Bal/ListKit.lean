@@ -21,11 +21,38 @@ theorem lt_signed {x y : BitVec 64} (hx : x.toNat < 2 ^ 63) (hy : y.toNat < 2 ^ 
     Flapjack.Compiler.Encoders.Asm.holAsmSignedLess]
   simp [hx', hy']
 
-theorem isLstA_of_larr {L x : Obj} (h : x.ty = tLSTAh ∨ (x.ty = tLSTAs ∧ x.hi = L.lo)) :
+/-- The BAL list header types (`tLSTc`, `tLSTn`, `tLSTk`), whose arrays all have type `tLSTAb`. -/
+def balLstTys : List Nat := [tLSTc, tLSTn, tLSTk]
+
+theorem balLst_in_lst {t : Nat} (h : t ∈ balLstTys) : t ∈ lstTys := by
+  simp only [balLstTys, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> decide
+
+theorem arrTy_bal {t : Nat} (h : t ∈ balLstTys) : arrTy t = tLSTAb := by
+  simp only [balLstTys, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> rfl
+
+theorem balLst_ne_s {t : Nat} (h : t ∈ balLstTys) : t ≠ tLSTs := by
+  simp only [balLstTys, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> decide
+
+/-- The list header and array cells a BAL list mutator (`lst_upsert_idx`, `bal_list_remove_idx`)
+may write: strictly BAL headers (`balLstTys`) and BAL arrays (`tLSTAb`), never `tLSTh`/`tLSTAh`. -/
+def BalLaPW (Γ : Gam) (a : BitVec 64) : Prop :=
+  (∃ L ∈ Γ, L.ty ∈ balLstTys ∧ LCell L a) ∨
+    (∃ y ∈ Γ, y.ty = tLSTAb ∧ ∃ k, y.HasSlot k ∧ a = y.cell k)
+
+theorem isLstA_of_larr {L x : Obj} (h : x.ty = arrTy L.ty ∨ (L.ty = tLSTs ∧ x.ty = tLSTAs ∧ x.hi = L.lo)) :
     IsLstA x.ty := by
-  rcases h with h | ⟨h, -⟩
-  · exact Or.inl h
-  · exact Or.inr h
+  rcases h with h | ⟨-, h, -⟩
+  · exact h ▸ arrTy_isLstA L.ty
+  · exact Or.inr (Or.inl h)
+
+theorem lstAb_of_larr {L x : Obj} (hB : L.ty ∈ balLstTys)
+    (h : x.ty = arrTy L.ty ∨ (L.ty = tLSTs ∧ x.ty = tLSTAs ∧ x.hi = L.lo)) : x.ty = tLSTAb := by
+  rcases h with h | ⟨hs, -⟩
+  · rw [h, arrTy_bal hB]
+  · exact absurd hs (balLst_ne_s hB)
 
 section arr
 variable {H : Hooks σ} {Γ0 : Gam} {s0 : State σ}
@@ -82,6 +109,28 @@ theorem lpR_slotE {L0 : Obj} {N0 : BitVec 64} {v : ValueHOL 64} {t : State σ} {
   obtain ⟨h1, h2, h3⟩ := lst_elem hE8 hE0 hE64 hxs hhi (I := N0) (cap := N0.toNat + 1) (by omega)
   refine ⟨_, rfl, x, hx, isLstA_of_larr (L := L) hxt, _, h1, ?_, h2⟩
   rw [← h3, hxb]
+
+theorem lpR_slotE_bal {L0 : Obj} {N0 : BitVec 64} {v : ValueHOL 64} {t : State σ} {Γ' : Gam}
+    (hR : LpR L0 N0 v t Γ') (hG : G guestC H Γ' t) (hLb : L0.ty ∈ balLstTys) :
+    ∃ w, v = .val (.word w) ∧ ∃ x ∈ Γ', x.ty = tLSTAb ∧ ∃ k, x.HasSlot k ∧ w = x.cell k ∧
+      8 * k + lstE L0.ty ≤ x.size := by
+  obtain ⟨L, -, -, hLty, rfl, -, x, hx, hxb, hxt, hxs⟩ := hR
+  obtain ⟨hE0, hE8, hE64⟩ := lstE_pos _ (balLst_in_lst hLb)
+  obtain ⟨q, -, hord, hLay, -⟩ := hG
+  have hhi := (Struct.obj_bounds hord hLay hx).2.1
+  obtain ⟨h1, h2, h3⟩ := lst_elem hE8 hE0 hE64 hxs hhi (I := N0) (cap := N0.toNat + 1) (by omega)
+  refine ⟨_, rfl, x, hx, lstAb_of_larr (L := L) (hLty ▸ hLb) hxt, _, h1, ?_, h2⟩
+  rw [← h3, hxb]
+
+theorem lst_arr_bal (hLH : LstHooks H) (hG0 : G guestC H Γ0 s0) {L0 : Obj} (hL0 : L0 ∈ Γ0)
+    (hLb : L0.ty ∈ balLstTys) :
+    ∃ x ∈ Γ0, x.ty = tLSTAb ∧ x.base = lP s0.memory L0 ∧
+      lstE L0.ty * (lC s0.memory L0).toNat ≤ x.size ∧
+      (lN s0.memory L0).toNat ≤ (lC s0.memory L0).toNat ∧ x.hi ≤ scratchEnd := by
+  obtain ⟨hlo, hnc, hc0, x, hx, hxb, hxt, hxs⟩ := lst_hook hLH hG0 hL0 (balLst_in_lst hLb)
+  obtain ⟨q, -, hord, hLay, -⟩ := hG0
+  have := (Struct.obj_bounds hord hLay hx).2.1
+  exact ⟨x, hx, lstAb_of_larr (L := L0) hLb hxt, hxb, hxs, hnc, this⟩
 
 end arr
 

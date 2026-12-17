@@ -13,15 +13,15 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 
 variable {σ : Type} {X : Ctx 64}
 
-/-- The tracked footprint: list header / array cells of the entry typing, or unallocated at entry. -/
+/-- The tracked footprint: BAL list header / array cells of the entry typing, or unallocated at entry. -/
 def luPW (Γ0 : Gam) (p0 : Ptrs) (a : BitVec 64) : Prop :=
-  (ProtCell guestC Γ0 a ∧ Inc.LaPW Γ0 a) ∨ ¬ p0.Allocated a.toNat
+  (ProtCell guestC Γ0 a ∧ BalLaPW Γ0 a) ∨ ¬ p0.Allocated a.toNat
 
 /-- The post of the body: a returned word is the first slot of an element (`E` bytes) of a list array. -/
 def LuQ (H : Hooks σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (E : Nat)
     (r : Option (PanSemResultExact 64)) (t : State σ) : Prop :=
   ∀ v, r = some (.returned v) → ∃ Γ', Struct.Trk guestC H Γ0 s0 p0 (luPW Γ0 p0) Γ' t ∧
-    ∃ w, v = .val (.word w) ∧ ∃ x ∈ Γ', IsLstA x.ty ∧ ∃ k, x.HasSlot k ∧ w = x.cell k ∧
+    ∃ w, v = .val (.word w) ∧ ∃ x ∈ Γ', x.ty = tLSTAb ∧ ∃ k, x.HasSlot k ∧ w = x.cell k ∧
       8 * k + E ≤ x.size
 
 theorem luQ_locals {H : Hooks σ} (hH : HooksLawful guestC H) {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
@@ -54,8 +54,9 @@ theorem trk_of_luI (hH : HooksLawful guestC H) (hG0 : G guestC H Γ0 s0) (hp0 : 
 /-- The tail: push, store the index, return the slot. -/
 theorem lu_tail (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : LstHooks H)
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hord0 : p0.Ordered)
-    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) {IDX : BitVec 64} :
+    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys) {IDX : BitVec 64} :
     Hoare σ X (LuI s0 L0 IDX) luTail (LuQ H Γ0 s0 p0 (lstE L0.ty)) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hH := hF.hH
   unfold luTail
   refine Mpt.Leaves.hoare_decCallL (FunSpec.and (sumSpec_lst_push hF hM hLH) (Frames.funSpec_dom _))
@@ -81,7 +82,11 @@ theorem lu_tail (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
   subst hq1
   have hT1 := Struct.trk_call hTs hord0 hL0' rfl rfl hc (fun g _ => by simp [lpSigA])
     (fun a ha => absurd ha Inc.argCells_any2)
-    (fun a hpc ⟨L', hL', hL't, _, hcl⟩ => Or.inl ⟨hpc, Or.inl ⟨L', hL', hL't, hcl⟩⟩) hd hbe
+    (fun a hpc ⟨L', hL', hL't, hL'b, hcl⟩ => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq, ValueHOL.val.injEq,
+        HolWordLab.word.injEq] at hL'b
+      have hEq : L' = L0 := base_eq (gamOK_of_layout hL0') hL0 hL' hL'b.symm
+      exact Or.inl ⟨hpc, Or.inl ⟨L', hL', hEq ▸ hLb, hcl⟩⟩) hd hbe
   obtain ⟨L', hL', hL't, hL'b, hR⟩ := hpost v rfl
   have hLL : L' = L0 := by
     have hb : L0.base = L'.base := by
@@ -90,7 +95,8 @@ theorem lu_tail (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
       exact hL'b
     exact base_eq (gamOK_of_layout hL0') hL0 hL' hb.symm
   subst hLL
-  obtain ⟨w, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩ := lpR_slotE hR.1 (Struct.trk_G hT1) hLt
+  obtain ⟨w, rfl, x, hx, hxtAb, k, hxk, rfl, hxe⟩ := lpR_slotE_bal hR.1 (Struct.trk_G hT1) hLb
+  have hxt : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxtAb))
   refine hoare_seq (R := fun r t => r = none ∧ Struct.Trk guestC H Γ0 s0 p0 (luPW Γ0 p0) Γ1 t ∧
       t.locals.lookup (nm "e") = some (.val (.word (x.cell k)))) ?_
     (fun _ _ _ hr _ h => absurd h.1 hr) ?_
@@ -110,14 +116,14 @@ theorem lu_tail (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Lst
         (.val (.word (x.cell k))) { st with locals := s.locals }) hH hT1 rfl rfl rfl rfl) hx hxt hxk ?_ IDX
       rcases Inc.back_cell hord0 hL0' hT1 hx hxk with ⟨o0, ho0, hob, hot, hok, hce⟩ | hna
       · exact Or.inl ⟨⟨o0, ho0, _, hok, lstA_prot (hot ▸ hxt) _, hce⟩,
-          Or.inr ⟨o0, ho0, hot ▸ hxt, _, hok, hce⟩⟩
+          Or.inr ⟨o0, ho0, hot ▸ hxtAb, _, hok, hce⟩⟩
       · exact Or.inr hna
   · refine hoare_return fun t _ ⟨_, hT, hle⟩ w hw => ?_
     rw [lp_ev_lv hle] at hw
     cases hw
     intro v' hv'
     cases hv'
-    exact ⟨Γ1, Struct.trk_congr hH hT rfl rfl rfl rfl, _, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩
+    exact ⟨Γ1, Struct.trk_congr hH hT rfl rfl rfl rfl, _, rfl, x, hx, hxtAb, k, hxk, rfl, hxe⟩
 
 /-- Facts about the entry list. -/
 theorem lu_small (hLH : LstHooks H) (hG0 : G guestC H Γ0 s0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) :
@@ -132,12 +138,13 @@ theorem lu_small (hLH : LstHooks H) (hG0 : G guestC H Γ0 s0) (hL0 : L0 ∈ Γ0)
 
 /-- The loop: it returns the matching slot, or ends with the invariant. -/
 theorem lu_loop (hH : HooksLawful guestC H) (hLH : LstHooks H)
-    (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys)
+    (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys)
     {IDX : BitVec 64} :
     Hoare σ X (LuI s0 L0 IDX) luLoop (fun r t => (r = none ∧ LuI s0 L0 IDX t) ∨
       ((∃ v, r = some (.returned v)) ∧ LuQ H Γ0 s0 p0 (lstE L0.ty) r t)) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   obtain ⟨hE0, hE8, hE64⟩ := lstE_pos _ hLt
-  obtain ⟨x, hx, hxt, hxb, hxs, hnc, hhi⟩ := lst_arr hLH hG0 hL0 hLt
+  obtain ⟨x, hx, hxt, hxb, hxs, hnc, hhi⟩ := lst_arr_bal hLH hG0 hL0 hLb
   have hN32 := lu_small hLH hG0 hL0 hLt
   unfold luLoop
   refine hoare_while (I := LuI s0 L0 IDX) (fun s h => h) ?_ (fun s _ h _ => Or.inl ⟨rfl, h⟩)
@@ -206,11 +213,12 @@ theorem lu_loop (hH : HooksLawful guestC H) (hLH : LstHooks H)
 /-- The body from the entry state. -/
 theorem lu_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : LstHooks H)
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hord0 : p0.Ordered)
-    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) {IDX : BitVec 64}
+    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys) {IDX : BitVec 64}
     (hl : s0.locals.lookup (nm "l") = some (.val (.word L0.base)))
     (he : s0.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 (lstE L0.ty)))))
     (hx : s0.locals.lookup (nm "idx") = some (.val (.word IDX))) :
     Hoare σ X (fun u => u = s0) luBody (LuQ H Γ0 s0 p0 (lstE L0.ty)) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hH := hF.hH
   unfold luBody
   refine Mpt.Leaves.hoare_decL (luQ_locals hH) fun u _ hu v hv _ => ?_
@@ -229,7 +237,7 @@ theorem lu_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Ls
   cases hv3
   refine hoare_seq (R := fun r t => (r = none ∧ LuI s0 L0 IDX t) ∨
       ((∃ v, r = some (.returned v)) ∧ LuQ H Γ0 s0 p0 (lstE L0.ty) r t)) ?_ ?_ ?_
-  · refine hoare_pre (lu_loop hH hLH hG0 hp0 hL0 hLt) fun u _ hu => ?_
+  · refine hoare_pre (lu_loop hH hLH hG0 hp0 hL0 hLb) fun u _ hu => ?_
     subst hu
     have hN : rd s0.memory (L0.base + BitVec.ofNat 64 8) = lN s0.memory L0 := rfl
     have hP : rd s0.memory (L0.base + BitVec.ofNat 64 0) = lP s0.memory L0 := rfl
@@ -253,16 +261,16 @@ theorem lu_hoare (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H) (hLH : Ls
     rcases h with ⟨h, -⟩ | ⟨-, hq⟩
     · exact absurd h hr
     · exact hq
-  · refine hoare_pre (lu_tail hF hM hLH hG0 hp0 hord0 hL0' hL0 hLt (IDX := IDX)) fun t _ h => ?_
+  · refine hoare_pre (lu_tail hF hM hLH hG0 hp0 hord0 hL0' hL0 hLb (IDX := IDX)) fun t _ h => ?_
     rcases h with ⟨-, h⟩ | ⟨⟨v, hv⟩, -⟩
     · exact h
     · cases hv
 
 end body
 
-/-- Preconditions: a list header, its element size, an arbitrary index. -/
+/-- Preconditions: a BAL list header, its element size, an arbitrary index. -/
 def LuPre (vs : List (ValueHOL 64)) (_ : State σ) (Γ : Gam) : Prop :=
-  ∃ L ∈ Γ, L.ty ∈ lstTys ∧ ∃ idx : BitVec 64,
+  ∃ L ∈ Γ, L.ty ∈ balLstTys ∧ ∃ idx : BitVec 64,
     vs = [.val (.word L.base), .val (.word (BitVec.ofNat 64 (lstE L.ty))), .val (.word idx)]
 
 def luSig : Sig := ⟨[.any, .any, .any], [], [], true⟩
@@ -270,15 +278,15 @@ def luSig : Sig := ⟨[.any, .any, .any], [], [], true⟩
 /-- A returned word is the first slot of an element of a list array (`E` bytes). -/
 def LuPost (vs : List (ValueHOL 64)) (_ : State σ) (Γ : Gam) (r : PanSemResultExact 64)
     (_ : State σ) (Γ' : Gam) : Prop :=
-  ∀ v, r = .returned v → ∃ L ∈ Γ, L.ty ∈ lstTys ∧ vs[0]? = some (.val (.word L.base)) ∧
-    ∃ w, v = .val (.word w) ∧ ∃ x ∈ Γ', IsLstA x.ty ∧ ∃ k, x.HasSlot k ∧ w = x.cell k ∧
+  ∀ v, r = .returned v → ∃ L ∈ Γ, L.ty ∈ balLstTys ∧ vs[0]? = some (.val (.word L.base)) ∧
+    ∃ w, v = .val (.word w) ∧ ∃ x ∈ Γ', x.ty = tLSTAb ∧ ∃ k, x.HasSlot k ∧ w = x.cell k ∧
       8 * k + lstE L.ty ≤ x.size
 
-/-- **`lst_upsert_idx(l, esz, idx)`**: for a list header `l` of `Γ` and its element size, writes only
-list header cells and list array cells; a return is the first slot of an element of a list array. -/
+/-- **`lst_upsert_idx(l, esz, idx)`**: for a BAL list header `l` of `Γ` and its element size, writes only
+BAL list header cells and BAL list array cells (`BalLaPW`); a return is the first slot of an element of a list array. -/
 theorem sumSpec_lst_upsert_idx {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : HooksMono guestC H)
     (hLH : LstHooks H) :
-    SumSpecA σ X guestC H (nm "lst_upsert_idx") luSig LuPre (fun _ _ Γ a => Inc.LaPW Γ a) LuPost := by
+    SumSpecA σ X guestC H (nm "lst_upsert_idx") luSig LuPre (fun _ _ Γ a => BalLaPW Γ a) LuPost := by
   refine sumSpecA_of_returns (noExc_lst_upsert_idx hF.hX) ?_
   intro vs body callee rs hl s0 hs hloc r hr v hv Γ0 hG0 hargs hpre
   have hH := hF.hH
@@ -286,7 +294,7 @@ theorem sumSpec_lst_upsert_idx {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : 
   rw [hF.hX] at hl'
   obtain ⟨rfl, -, A, B, C, rfl, sa, sb, sc, hA, hB, hC⟩ :=
     Spec.Inv.lookupCode_three_full code_lst_upsert_idx (by decide) (by decide) (by decide) hl'
-  obtain ⟨L0, hL0, hLt, IDX, hvs⟩ := hpre
+  obtain ⟨L0, hL0, hLb, IDX, hvs⟩ := hpre
   simp only [List.cons.injEq, and_true] at hvs
   obtain ⟨rfl, rfl, rfl⟩ := hvs
   obtain ⟨p0, hp0, -⟩ := hargs
@@ -297,18 +305,18 @@ theorem sumSpec_lst_upsert_idx {H : Hooks σ} (hF : FoldOK σ X guestC H) (hM : 
   have hee : s0.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 (lstE L0.ty)))) := by
     rw [hloc]; exact hB
   have hxx : s0.locals.lookup (nm "idx") = some (.val (.word IDX)) := by rw [hloc]; exact hC
-  have H' := lu_hoare hF hM hLH hG0 hp0 hord0 hL0' hL0 hLt hle hee hxx s0 hs rfl
+  have H' := lu_hoare hF hM hLH hG0 hp0 hord0 hL0' hL0 hLb hle hee hxx s0 hs rfl
     (by rw [hr, hv]; trivial)
   rw [hr, hv] at H'
   obtain ⟨Γ', hT, w, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩ := H' v rfl
-  obtain ⟨p', hc⟩ := Inc.trk_sumCoreA (sg := luSig) (PWs := fun a => ProtCell guestC Γ0 a ∧ Inc.LaPW Γ0 a)
+  obtain ⟨p', hc⟩ := Inc.trk_sumCoreA (sg := luSig) (PWs := fun a => ProtCell guestC Γ0 a ∧ BalLaPW Γ0 a)
     (vs := [.val (.word L0.base), .val (.word (BitVec.ofNat 64 (lstE L0.ty))), .val (.word IDX)])
     (r := r) hT hp0 (fun h => by simp [luSig] at h)
     (fun _ _ w _ i rt w' hi _ => by simp [luSig] at hi)
   refine ⟨Γ', p0, p', hc, fun v' hv' => ?_⟩
   rw [hv] at hv'
   cases hv'
-  exact ⟨L0, hL0, hLt, rfl, _, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩
+  exact ⟨L0, hL0, hLb, rfl, _, rfl, x, hx, hxt, k, hxk, rfl, hxe⟩
 
 
 end InitECandidate.Solver.MemSafe.Bal

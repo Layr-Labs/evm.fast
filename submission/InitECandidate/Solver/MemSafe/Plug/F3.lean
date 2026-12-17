@@ -37,7 +37,13 @@ theorem hypSft_closed : Eb.HypSft σ := by
   intro _ s _ t h v hv Γ p hG hp hJ hEC _
   obtain ⟨he, hc⟩ := hEC
   obtain ⟨Γ', p', hs, hprot, -, -, -, hJt, he', hc', hts⟩ := h v hv Γ p hG hp hJ he hc
-  refine ⟨Γ', p', ⟨stepD_eb hs, hJt, ⟨he', hc'⟩, fun a ha _ => ?_, fun o ho _ k hk hpk => ?_⟩, hts⟩
+  have hstep := stepD_eb hs
+  have hbl : Eb.BoLogsStep Γ p s Γ' p' t :=
+    Eb.boLogsStep_of_keep hG hp hstep.ext (by have := hstep.mono; simp only [Ptrs.Mono, Exb.gp0] at this; exact this.1)
+      (fun a ha => by unfold rd; rw [hprot a (bCell_prot ha)])
+      (fun o ho _ k hk hpk => by unfold rd; rw [hprot _ ⟨o, ho, k, hk, hpk, rfl⟩])
+      (fun o ho _ k hk hpk => by unfold rd; rw [hprot _ ⟨o, ho, k, hk, hpk, rfl⟩])
+  refine ⟨Γ', p', ⟨hstep, hJt, ⟨he', hc'⟩, fun a ha _ => ?_, fun o ho _ k hk hpk => ?_, hbl⟩, hts⟩
   · unfold rd; rw [hprot a (bCell_prot ha)]
   · unfold rd; rw [hprot _ ⟨o, ho, k, hk, hpk, rfl⟩]
 

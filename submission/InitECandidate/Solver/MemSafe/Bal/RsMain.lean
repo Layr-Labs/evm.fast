@@ -64,7 +64,7 @@ theorem rs_tail (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s
     rw [hpT] at hqT
     cases hqT
     obtain ⟨Γ1, pp, pp', hc, -, hT2⟩ := call_cs hH hT hord0 hL0 (sg := luSig) (Pre := LuPre)
-      (PW' := fun _ _ Γ a => Inc.LaPW Γ a) (Q := fun _ _ _ _ _ _ => True)
+      (PW' := fun _ _ Γ a => BalLaPW Γ a) (Q := fun _ _ _ _ _ _ => True)
       (vs := [.val (.word b2), .val (.word (BitVec.ofNat 64 40)), .val (.word IDX)])
       (r := .returned v) (callee := callee) (st := st) hS (by simp [Good]) (by simp [Abortive])
       ⟨pT, hpT, argsOK_any3⟩

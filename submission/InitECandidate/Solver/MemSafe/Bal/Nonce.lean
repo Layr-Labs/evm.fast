@@ -35,16 +35,18 @@ theorem nc_loop (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0)
     {u0 : State σ} {Γ1 : Gam}
     (hT1 : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (balPW Γ0 s0 p0) Γ1 u0)
     (hb0 : u0.globals.lookup (nm "bal_accounts") = s0.globals.lookup (nm "bal_accounts"))
-    {L0 : Obj} (hL0 : L0 ∈ Γ1) (hLt : L0.ty ∈ lstTys) (hE : lstE L0.ty = 16)
+    {L0 : Obj} (hL0 : L0 ∈ Γ1) (hLb : L0.ty ∈ balLstTys) (hE : lstE L0.ty = 16)
     {ADDR AD IDX NN : BitVec 64} :
     Hoare σ guestCtx (NL u0 L0 ADDR AD IDX NN) ncLoop (fun r t =>
       (r = none ∧ NL u0 L0 ADDR AD IDX NN t) ∨
       ((∃ v, r = some (.returned v)) ∧ BcQ Γ0 s0 p0 r t)) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hF := Rec.foldOK_guestR (σ := σ)
   have hH := hF.hH
   have hG1 := Struct.trk_G hT1
   obtain ⟨hE0, hE8, hE64⟩ := lstE_pos _ hLt
-  obtain ⟨x, hx, hxt, hxb, hxs, hnc, hhi⟩ := lst_arr lstHooks_guestR hG1 hL0 hLt
+  obtain ⟨x, hx, hxt, hxb, hxs, hnc, hhi⟩ := lst_arr_bal lstHooks_guestR hG1 hL0 hLb
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
   have hN32 := lu_small lstHooks_guestR hG1 hL0 hLt
   unfold ncLoop
   refine hoare_while (I := NL u0 L0 ADDR AD IDX NN) (fun s h => h) ?_ (fun s _ h _ => Or.inl ⟨rfl, h⟩)
@@ -93,10 +95,10 @@ theorem nc_loop (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0)
           have hTt := Struct.trk_congr hH hT1 hm hg hma hbe
           have hmem' : @panMemStoresHOL 64 _ (x.cell (I.toNat * 2 + 1)) (flattenHOL (ValueHOL.val (.word NN)))
               t.memaddrs (fun y => Classical.propDecidable (t.memaddrs y)) t.memory = some mem := hmem
-          have hT' := trk_wordsA hH lstHooks_guestR hTt hx hxt (k := I.toNat * 2 + 1) (n := 1) (by omega)
+          have hT' := trk_wordsA hH lstHooks_guestR hTt hx hxtA (k := I.toNat * 2 + 1) (n := 1) (by omega)
             (vals := flattenHOL (ValueHOL.val (.word NN))) (by simp [flattenHOL]) hmem'
             (fun j hj => pw_of_la hord0 hL0' hTt ⟨x, hx, I.toNat * 2 + 1 + j, by unfold Obj.HasSlot; omega,
-              lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, I.toNat * 2 + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
+              lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, I.toNat * 2 + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
           refine ⟨rfl, ?_, Γ1, hT'⟩
           show t.globals.lookup (nm "bal_accounts") = s0.globals.lookup (nm "bal_accounts")
           rw [hg]; exact hb0
@@ -149,7 +151,7 @@ def NS (s0 : State σ) (Γ0 : Gam) (p0 : Ptrs) (Γ : Gam) (x : Obj) (k : Nat) (I
   t.locals.lookup (nm "e") = some (.val (.word (x.cell k))) ∧
   t.locals.lookup (nm "idx") = some (.val (.word IDX)) ∧
   t.locals.lookup (nm "new_nonce") = some (.val (.word NN)) ∧
-  x ∈ Γ ∧ IsLstA x.ty ∧ x.HasSlot k ∧ 8 * k + 16 ≤ x.size
+  x ∈ Γ ∧ x.ty = tLSTAb ∧ x.HasSlot k ∧ 8 * k + 16 ≤ x.size
 
 theorem ns_st0 (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {Γ : Gam} {x : Obj} {k : Nat}
     {IDX NN : BitVec 64} :
@@ -161,10 +163,11 @@ theorem ns_st0 (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {Γ : Gam} {x 
   cases hw
   rw [Mpt.Leaves.ev_lv' hix] at hv
   cases hv
-  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxt (k := k) (n := 1) (by omega)
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
+  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxtA (k := k) (n := 1) (by omega)
     (vals := flattenHOL (ValueHOL.val (.word IDX))) (by simp [flattenHOL]) hmem
     (fun j hj => pw_of_la hord0 hL0' hT ⟨x, hx, k + j, by unfold Obj.HasSlot; omega,
-      lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + j, by unfold Obj.HasSlot; omega, rfl⟩))
+      lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + j, by unfold Obj.HasSlot; omega, rfl⟩))
   exact ⟨rfl, hT', hb, he, hix, hnn, hx, hxt, hk, hsz⟩
 
 theorem ns_st1 (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {Γ : Gam} {x : Obj} {k : Nat}
@@ -180,10 +183,11 @@ theorem ns_st1 (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0) {Γ : Gam} {x 
   cases hv
   have hcell : x.cell k + BitVec.ofNat 64 8 = x.cell (k + 1) := cell_add x k 1
   rw [hcell] at hmem
-  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxt (k := k + 1) (n := 1) (by omega)
+  have hxtA : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxt))
+  have hT' := trk_wordsA hH lstHooks_guestR hT hx hxtA (k := k + 1) (n := 1) (by omega)
     (vals := flattenHOL (ValueHOL.val (.word NN))) (by simp [flattenHOL]) hmem
     (fun j hj => pw_of_la hord0 hL0' hT ⟨x, hx, k + 1 + j, by unfold Obj.HasSlot; omega,
-      lstA_prot hxt _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
+      lstA_prot hxtA _, rfl⟩ (Or.inr ⟨x, hx, hxt, k + 1 + j, by unfold Obj.HasSlot; omega, rfl⟩))
   exact ⟨rfl, hT', hb, he, hix, hnn, hx, hxt, hk, hsz⟩
 
 theorem ns_ret :
@@ -195,9 +199,10 @@ theorem nc_tail (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0)
     {u0 : State σ} {Γ1 : Gam}
     (hT1 : Struct.Trk guestC (guestHooksR (σ := σ)) Γ0 s0 p0 (balPW Γ0 s0 p0) Γ1 u0)
     (hb0 : u0.globals.lookup (nm "bal_accounts") = s0.globals.lookup (nm "bal_accounts"))
-    {L0 : Obj} (hL0 : L0 ∈ Γ1) (hLt : L0.ty ∈ lstTys) (hE : lstE L0.ty = 16)
+    {L0 : Obj} (hL0 : L0 ∈ Γ1) (hLb : L0.ty ∈ balLstTys) (hE : lstE L0.ty = 16)
     {ADDR AD IDX NN : BitVec 64} :
     Hoare σ guestCtx (NL u0 L0 ADDR AD IDX NN) ncTail (BcQ Γ0 s0 p0) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hF := Rec.foldOK_guestR (σ := σ)
   have hH := hF.hH
   have hG1 := Struct.trk_G hT1
@@ -221,15 +226,19 @@ theorem nc_tail (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0)
     Struct.G_congr (s := u0) hH hm hg hma hbe0 hG1
   obtain ⟨pT, hpT, -⟩ := id hTs
   have hGs := Struct.trk_G hTs
+  obtain ⟨qs, hqs, hords, hLays, -⟩ := hGs
   obtain ⟨Γ2, q1, q2, hc, hq, hT2⟩ := call_cs hH hTs hord0 hL0' (sg := lpSigA) (Pre := LpPre)
     (PW' := LpPW) (Q := LpPost)
     (vs := [.val (.word L0.base), .val (.word (BitVec.ofNat 64 16))]) (r := .returned (.val (.word w)))
     (callee := callee) (st := st) hRel (by simp [Good]) (by simp [Abortive]) ⟨pT, hpT, Inc.argsOK_any2⟩
     ⟨L0, hL0, hLt, by rw [hE]⟩ (fun g _ => by simp [lpSigA])
     (fun y hy => absurd hy Inc.argCells_any2)
-    (fun a hpc ⟨L', hL', hL't, _, hcl⟩ => pw_of_la hord0 hL0' hTs hpc (Or.inl ⟨L', hL', hL't, hcl⟩)) hd hbe
+    (fun a hpc ⟨L', hL', hL't, hL'b, hcl⟩ => by
+      simp only [List.getElem?_cons_zero, Option.some.injEq, ValueHOL.val.injEq,
+        HolWordLab.word.injEq] at hL'b
+      have hEq : L' = L0 := base_eq (gamOK_of_layout hLays) hL0 hL' hL'b.symm
+      exact pw_of_la hord0 hL0' hTs hpc (Or.inl ⟨L', hL', hEq ▸ hLb, hcl⟩)) hd hbe
   obtain ⟨L', hL', hL't, hL'b, hR⟩ := hq _ rfl
-  obtain ⟨qs, hqs, hords, hLays, -⟩ := hGs
   have hLL : L0 = L' := by
     have hb : L0.base = L'.base := by
       simp only [List.getElem?_cons_zero, Option.some.injEq, ValueHOL.val.injEq,
@@ -237,7 +246,7 @@ theorem nc_tail (hord0 : p0.Ordered) (hL0' : Layout guestC p0 Γ0)
       exact hL'b
     exact base_eq (gamOK_of_layout hLays) hL' hL0 hb
   subst hLL
-  obtain ⟨w', hw', x, hx, hxt, k, hxk, hwk, hxe⟩ := lpR_slotE hR.1 (Struct.trk_G hT2) hLt
+  obtain ⟨w', hw', x, hx, hxt, k, hxk, hwk, hxe⟩ := lpR_slotE_bal hR.1 (Struct.trk_G hT2) hLb
   simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hw'
   subst hw'
   subst hwk
@@ -296,7 +305,7 @@ theorem nc_rest (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s
   rw [← hLb] at hv'
   subst hv'
   have hE : lstE L.ty = 16 := by rw [hLt]; decide
-  have hLl : L.ty ∈ lstTys := by rw [hLt]; decide
+  have hLl : L.ty ∈ balLstTys := by rw [hLt]; decide
   refine Mpt.Leaves.hoare_decL (bcQ_locals hH) fun u1 _ hu1 v2 hv2 _ => ?_
   subst hu1
   have hl1 : (setVarHOLFinite (nm "l") (.val (.word L.base)) u).locals.lookup (nm "l")

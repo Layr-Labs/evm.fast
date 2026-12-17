@@ -59,8 +59,9 @@ theorem logsIn_step {Γ Γ' : Gam} {u t : State σ} {p p' : Ptrs} {child : BitVe
   rcases hlog with h0 | hlog
   · exact Or.inl h0
   right
-  obtain ⟨hLm, hLb, hLt, hLe⟩ := hL
-  obtain ⟨q, hq, hordq, hLay, -⟩ := id hG
+  obtain ⟨hLm, hLb, hLtS, hLe⟩ := hL
+  have hLt : L.ty ∈ Hooks.lstTys := by rw [hLtS]; decide
+  obtain ⟨q, hq, hordq, hLay, -, -, hwf⟩ := id hG
   have hLsz : 24 ≤ L.size := Hooks.lst_size (Hooks.gamOK_of_layout hLay) hLm hLt
   have hc1 : rd t.memory (fld u.memory child 88 + 8) = rd u.memory (fld u.memory child 88 + 8) := by
     have := hk L hLm (Or.inl ⟨hLt, hLe⟩) 1 (by unfold Obj.HasSlot; omega)
@@ -72,7 +73,11 @@ theorem logsIn_step {Γ Γ' : Gam} {u t : State σ} {p p' : Ptrs} {child : BitVe
     unfold Obj.cell at this
     rw [hLb] at this
     simpa using this
-  obtain ⟨x, hx, hxt, hxb, hxs, hNC, -⟩ := Bal.lst_arr Hooks.lstHooks_guestR hG hLm hLt
+  obtain ⟨-, -, -, hNC, -, x, hx, hxb, hxt0, hxs⟩ := Hooks.lstHooks_guestR.get Γ u L hLt (hwf.2 L hLm)
+  have hxt : x.ty = tLSTAh ∨ x.ty = tLSTAs ∨ x.ty = Hooks.tLSTAf := by
+    rcases hxt0 with h | ⟨-, h, -⟩
+    · exact Or.inr (Or.inr (by rw [h, hLtS]; rfl))
+    · exact Or.inr (Or.inl h)
   have hlP : Hooks.lP u.memory L = rd u.memory (fld u.memory child 88) := by
     unfold Hooks.lP Obj.cell; rw [hLb]; simp
   have hlN : Hooks.lN u.memory L = rd u.memory (fld u.memory child 88 + 8) := by

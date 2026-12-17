@@ -58,7 +58,7 @@ theorem pmFinL_congr {Γe : Gam} {se : State σ} {child : BitVec 64} {t t' : Sta
 
 /-- The frame log-list types (package F3m: list headers with element size 8, i.e. `tLSTh`/`tLSTs`, their arrays,
 and the log records); all of them are in `Frames.msgTys`, so `create_finish`'s footprint `PWtopM` misses them. -/
-def LstTy (t : Nat) : Prop := (t ∈ Hooks.lstTys ∧ Hooks.lstE t = 8) ∨ Hooks.IsLstA t ∨ t = tLOG
+def LstTy (t : Nat) : Prop := (t ∈ Hooks.lstTys ∧ Hooks.lstE t = 8) ∨ (t = tLSTAh ∨ t = tLSTAs ∨ t = Hooks.tLSTAf) ∨ t = tLOG
 
 /-- Every cell of a list-typed object of `Γ` (all `prot`) reads the same in `m'` as in `m`. -/
 def LstKeep (Γ : Gam) (m m' : Mem) : Prop :=
@@ -83,21 +83,24 @@ theorem tLOG_prot (k : Nat) : (guestC.ty tLOG).slot k = .prot := by
 theorem lstTy_prot {t : Nat} (h : LstTy t) (k : Nat) : (guestC.ty t).slot k = .prot := by
   rcases h with ⟨h, -⟩ | h | h
   · exact Hooks.lst_prot t h k
-  · exact Hooks.lstA_prot h k
+  · rcases h with rfl | rfl | rfl
+    · exact Hooks.lstA_prot (Or.inl rfl) k
+    · exact Hooks.lstA_prot (Or.inr (Or.inl rfl)) k
+    · exact Hooks.lstA_prot (Or.inr (Or.inr (Or.inr rfl))) k
   · subst h; exact tLOG_prot k
 
 theorem lstTy_nst {t : Nat} (h : LstTy t) : guestSt t = false := by
   rcases h with ⟨h, -⟩ | h | h
   · simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
-  · rcases h with rfl | rfl <;> decide
+  · rcases h with rfl | rfl | rfl <;> decide
   · subst h; decide
 
 theorem lstTy_msgTys {t : Nat} (h : LstTy t) : t ∈ msgTys := by
   rcases h with ⟨h, he⟩ | h | h
   · simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl <;> revert he <;> decide
-  · rcases h with rfl | rfl <;> decide
+  · rcases h with rfl | rfl | rfl <;> decide
   · subst h; decide
 
 theorem lstKeep_of_protKeep {Γ : Gam} {s t : State σ} (hk : ProtKeep guestC (nst guestSt Γ) s t) :

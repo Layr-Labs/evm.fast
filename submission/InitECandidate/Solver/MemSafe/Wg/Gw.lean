@@ -96,7 +96,7 @@ theorem funSpec_wg_gw (hC : X.code.lookup = guestCode) {g : MlS} (hg : pucW.cont
     exact List.all_eq_true.mp wgc_ok e he
 
 theorem gwk_wg {f : MlS} (hf : wgNames.contains f = true) : GwK (σ := σ) f (fun g => pucW.contains g = true) :=
-  gwK_of fun g hg => funSpec_wg_gw guestCtx_code (by simpa using hg) hf
+  gwK_of (by decide) fun g hg => funSpec_wg_gw guestCtx_code (by simpa using hg) hf
 
 /-! ## `u256_mul` writes no global -/
 
@@ -116,7 +116,7 @@ theorem mulc_valid : ∀ e ∈ mulChunk, guestCode e.1 = some e.2 := by
   · exact entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 59) (by decide)) ⟨_, rfl⟩
 
 theorem gwk_mul : GwK (σ := σ) (nm "u256_mul") (fun _ => False) :=
-  gwK_of fun g _ => gw_direct (W := []) (S := mulNames) (E := mulChunk) rfl mulc_valid mulc_ok guestCtx_code
+  gwK_of (fun h => h) fun g _ => gw_direct (W := []) (S := mulNames) (E := mulChunk) rfl mulc_valid mulc_ok guestCtx_code
     (by simp) (by decide)
 
 end InitECandidate.Solver.MemSafe.Wg

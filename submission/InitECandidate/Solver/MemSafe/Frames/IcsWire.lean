@@ -48,7 +48,7 @@ theorem setCaps_g : ∀ c ∈ setCaps, c.g ≠ anyG →
 theorem setCaps_ks : ∀ c ∈ setCaps, c.ks = [] := by decide
 
 theorem setCaps_t : ∀ c ∈ setCaps, c.all = true →
-    c.t ≠ 0 ∧ c.t ≠ 1 ∧ c.t ≠ 4 ∧ c.t ≠ 5 ∧ c.t ≠ 76 ∧ c.t ≠ 77 ∧ c.t ≠ 78 ∧ c.t ≠ 80 ∧ c.t ≠ 46 ∧ c.t ≠ 49 ∧ c.t ≠ 50 ∧ c.t ≠ 51 ∧ c.t ≠ 15 ∧ c.t ≠ 16 ∧ c.t ≠ 17 ∧ c.t ≠ 18 := by
+    c.t ≠ 0 ∧ c.t ≠ 1 ∧ c.t ≠ 4 ∧ c.t ≠ 5 ∧ c.t ≠ 76 ∧ c.t ≠ 77 ∧ c.t ≠ 78 ∧ c.t ≠ 80 ∧ c.t ≠ 46 ∧ c.t ≠ 49 ∧ c.t ≠ 50 ∧ c.t ≠ 51 ∧ c.t ≠ 15 ∧ c.t ≠ 16 ∧ c.t ≠ 17 ∧ c.t ≠ 18 ∧ c.t ≠ 82 := by
   decide
 
 /-- The `prot` cells `set_code`'s capabilities allow are outside every frame / message record. -/
@@ -58,10 +58,10 @@ theorem setCaps_pw {σ : Type} {H : Hooks σ} {vs : List (ValueHOL 64)} {Γ : Ga
   obtain ⟨c, hc, ⟨e, -, k, hk, -⟩ | ⟨hall, e, he, hty, k, hks, rfl⟩⟩ := hw
   · rw [setCaps_ks c hc] at hk; cases hk
   · have := setCaps_t c hc hall
-    have hown : 80 < ownBase := by decide
+    have hown : 82 < ownBase := by decide
     unfold AllTy at hty
     have h01 : e.ty ≠ 0 ∧ e.ty ≠ 1 := by omega
-    exact noFrameM_cell hG he hks h01 (by simp [msgTys, blockTys]; omega)
+    exact noFrameM_cell hG he hks h01 (by simp [msgTys, keepTys, bkTys, blockTys, recKTys, logTys]; omega)
 
 /-- **`set_code` in `cf_spec`'s shape**: its hand summary (`Sc.sumSpecA_set_code_G`), with `JrNZ` giving
 its `ReqOK`. -/

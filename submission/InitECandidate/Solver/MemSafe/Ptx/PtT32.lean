@@ -51,11 +51,11 @@ theorem tl_g1 {RLv l : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
     (hsl : En (nm "stable_logs") = some (.val (.word l)))
     (hdel : En (nm "del") = none) (hdcap : En (nm "dcap") = none) (hs : En (nm "s") = none)
     (hmkv : En (nm "tx_frame_mark") = none) :
-    Hoare σ guestCtx (PAg (TL K.A ref Z O) En) ptS165
+    Hoare σ guestCtx (PAg (TLB K ref Z O) En) ptS165
       (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hQT := locIns_tail K
   refine tb5 hP hQT hz72 hRL (fun a ha => blkC_inl (hBC a ha)) hrl hsl ?_
-  refine hoare_pre (P := PAg (TL K.A ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
+  refine hoare_pre (P := PAg (TLB K ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
   have hne : ∀ y : MlS, y ≠ nm "i" → En.drop (nm "i") y = En y := fun y h => env_drop_ne _ h
   refine tb6 hP hQT h24 (by rw [hne _ (by decide)]; exact hout) (by rw [hne _ (by decide)]; exact hdel)
     (by rw [hne _ (by decide)]; exact hdcap) (by rw [hne _ (by decide)]; exact hs) (env_drop_none _ _) ?_

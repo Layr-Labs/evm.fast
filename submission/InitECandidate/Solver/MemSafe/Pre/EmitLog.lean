@@ -41,7 +41,7 @@ def etlSig : Sig := ⟨[.any, .any, .any], [], [], true⟩
 
 def EtlPre (_ : List (ValueHOL 64)) (s : State σ) (Γ : Gam) : Prop :=
   ∃ e0 ∈ Γ, e0.ty = tEV ∧ gword s (nm "ev") = some e0.base ∧
-    ∃ Lh ∈ Γ, Lh.ty ∈ lstTys ∧ lstE Lh.ty = 8 ∧
+    ∃ Lh ∈ Γ, Lh.ty = tLSTs ∧ lstE Lh.ty = 8 ∧
       Lh.base = rd s.memory (e0.base + BitVec.ofNat 64 88)
 
 /-! ## Locals -/

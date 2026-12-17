@@ -12,9 +12,9 @@ namespace InitECandidate.Solver.MemSafe
 open Flapjack Flapjack.PanSemStateFiniteExact
 open InitECandidate.Solver.MemSafe.Types
 
-/-- `a` is a cell of a list array object of `Γ`. -/
+/-- `a` is a cell of a log list array object of `Γ`. -/
 def ListArrCell (Γ : Gam) (a : BitVec 64) : Prop :=
-  ∃ x ∈ Γ, (x.ty = tLSTAh ∨ x.ty = tLSTAs) ∧ ∃ k, x.HasSlot k ∧ a = x.cell k
+  ∃ x ∈ Γ, (x.ty = tLSTAh ∨ x.ty = tLSTAs ∨ x.ty = 82) ∧ ∃ k, x.HasSlot k ∧ a = x.cell k
 
 /-- **Every list array cell is unchanged or now holds a record in range.** -/
 def LogW (Γ Γ' : Gam) (hp' : Nat) (m m' : Mem) : Prop :=

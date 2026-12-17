@@ -42,9 +42,21 @@ structure TailMid (K : TlCtx σ) (u : State σ) (Γ' : Gam) : Prop where
   jr : JrNZ u
   plk : ∀ o ∈ K.E.Γ0, o.ty ∈ recKTys → ∀ k, o.HasSlot k → (guestC.ty o.ty).slot k = .prot →
     rd u.memory (o.cell k) = rd K.E.s0.memory (o.cell k)
+  boLogs : ∀ p', ptrsOf u = some p' → BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo → BoLogsOK Γ' u.memory p'.hp K.E.bo
 
 theorem tailPost_of_mid {K : TlCtx σ} {u : State σ} {Γ' : Gam} (h : TailMid K u Γ') : TailPost K u :=
-  ⟨Γ', h.hG, h.owner, h.keep, h.blk, h.hev, h.hcc, h.tx, h.rc, h.jr, h.plk⟩
+  ⟨Γ', h.hG, h.owner, h.keep, h.blk, h.hev, h.hcc, h.tx, h.rc, h.jr, h.plk, h.boLogs⟩
+
+theorem boLogs_keepG {Γ : Gam} {m : Mem} {hp : Nat} {bo : BitVec 64} (h : BoLogsOK Γ m hp bo) :
+    BoLogsOK (keepG Γ) m hp bo := by
+  obtain ⟨⟨ob, hob, hobb, hobt⟩, ⟨lg, hlg, hlgb, hlgt⟩, ⟨rl, hrl, hrlb, hrlt⟩, hrb, hne1, hne2⟩ := h
+  exact ⟨⟨ob, mem_keepG.mpr ⟨hob, by rw [hobt]; decide, by rw [hobt]; decide⟩, hobb, hobt⟩,
+    ⟨lg, mem_keepG.mpr ⟨hlg, by rw [hlgt]; decide, by rw [hlgt]; decide⟩, hlgb, hlgt⟩,
+    ⟨rl, mem_keepG.mpr ⟨hrl, by rw [hrlt]; decide, by rw [hrlt]; decide⟩, hrlb, hrlt⟩,
+    fun i hi => by
+      obtain ⟨⟨h1, h2, o, ho, hb, ht, hsz⟩, h3, h4⟩ := hrb i hi
+      exact ⟨⟨h1, h2, o, mem_keepG.mpr ⟨ho, by rw [ht]; decide, by rw [ht]; decide⟩, hb, ht, hsz⟩, h3, h4⟩,
+    hne1, hne2⟩
 
 theorem vinR_keepG {Γ : Gam} {vp vl : BitVec 64} (h : Hooks.VInR tVAL Γ vp vl) :
     Hooks.VInR tVAL (keepG Γ) vp vl := by
@@ -57,7 +69,7 @@ variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop}
   {p : Ptrs}
 
 /-- The tail's state before the release gives `TailMid` for its heap part without scratch-owned arrays. -/
-theorem tailMid_of_tl (hP : TlPre K) (h : TlS K.A ref Z O u Γ p)
+theorem tailMid_of_tl (hP : TlPre K) (h : TlS K.A ref Z O u Γ p) (hbl : BoLogsImp K Γ u p)
     (hblk : ∀ a, BlkC K a → ¬ K.Wt a → Z a ∧ ref a = K.ref0 a)
     (hrc : Z (K.E.rcs + K.E.idx * 16) ∧ Z (K.E.rcs + K.E.idx * 16 + 8) ∧
       Hooks.VInR tVAL Γ (ref (K.E.rcs + K.E.idx * 16)) (ref (K.E.rcs + K.E.idx * 16 + 8))) :
@@ -83,7 +95,10 @@ theorem tailMid_of_tl (hP : TlPre K) (h : TlS K.A ref Z O u Γ p)
   refine ⟨hGk.1, fun o ho => (mem_keepG.mp ho).2.1, hGk.2, keepH_of_run K.hq0 h.hp h.mono hext hnf hLk hord,
     fun o ho hot k hk hpr hnw => hkc _ ⟨o, ho, bk_blk hot, k, hk, hpr, rfl⟩ hnw, h.hev, h.hcc, ?_, ?_, ⟨p, h.hp⟩, h.jr,
     fun o ho hot k hk hpr => hkc _ ⟨o, ho, List.mem_append_right _ hot, k, hk, hpr, rfl⟩
-      (fun hw => not_wset_ty hP.B ho (recK_ne hot).1 (recK_ne hot).2 hk (K.wt_wset hw))⟩
+      (fun hw => not_wset_ty hP.B ho (recK_ne hot).1 (recK_ne hot).2 hk (K.wt_wset hw)),
+    fun p' hp' h0 => by
+      obtain rfl : p' = p := Option.some.inj (hp'.symm.trans h.hp)
+      exact boLogs_keepG (hbl h0)⟩
   · have e1 := blk_txs hP (j := 0) (by norm_num)
     have e2 := blk_txs hP (j := 1) (by norm_num)
     have k1 := hkc _ e1.1 e1.2

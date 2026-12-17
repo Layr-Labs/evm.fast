@@ -68,7 +68,7 @@ theorem drv_step {Γ : Gam} {u t : State σ} {p : Ptrs} {e : Obj} {child : BitVe
     rw [hmod _ hn]
   · exact hkeepO o ho (fun h => by rw [h] at hty; exact absurd hty (by decide)) k hk
   · rw [h] at hty
-    rcases hty with h | h <;> simp [Hooks.lstTys, Hooks.IsLstA] at h <;> omega
+    rcases hty with ⟨h, -⟩ | (h | h | h) | h <;> simp [Hooks.lstTys, Hooks.tLSTAf] at h <;> omega
 
 /-- **Eon: `drv_step` with `EV_OUTPUT_N` among the written cells** (a bounded word `hv`). -/
 theorem drv_step16 {Γ : Gam} {u t : State σ} {p : Ptrs} {e : Obj} {child : BitVec 64}
@@ -119,7 +119,7 @@ theorem drv_step16 {Γ : Gam} {u t : State σ} {p : Ptrs} {e : Obj} {child : Bit
     rw [hmod _ hn]
   · exact hkeepO o ho (fun h => by rw [h] at hty; exact absurd hty (by decide)) k hk
   · rw [h] at hty
-    rcases hty with h | h <;> simp [Hooks.lstTys, Hooks.IsLstA] at h <;> omega
+    rcases hty with ⟨h, -⟩ | (h | h | h) | h <;> simp [Hooks.lstTys, Hooks.tLSTAf] at h <;> omega
 
 /-- **`G` after assigning `ev`** a small word or an `EV` object. -/
 theorem G_ev_set {Γ : Gam} {s t : State σ} (hG : G guestC (Hooks.guestHooksR (σ := σ)) Γ s)

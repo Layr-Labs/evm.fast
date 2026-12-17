@@ -33,6 +33,7 @@ inductive Fct where
   | sla (A : BitVec 64) (n : Nat)
   | inval (c : BitVec 64) (n : Nat)
   | ent (A : BitVec 64) (j : Nat)
+  | boLogs (bo : BitVec 64)
 
 /-- The cells a fact reads from memory. -/
 def Fct.reads : Fct → BitVec 64 → Prop
@@ -40,6 +41,7 @@ def Fct.reads : Fct → BitVec 64 → Prop
   | .pcv a _, x => x = a
   | .ent A j, x => x = A + BitVec.ofNat 64 (16 * j) ∨ x = A + BitVec.ofNat 64 (16 * j + 8)
   | .sla A n, x => ∃ j, j < n ∧ (x = A + BitVec.ofNat 64 (16 * j) ∨ x = A + BitVec.ofNat 64 (16 * j + 8))
+  | .boLogs bo, x => x = bo + BitVec.ofNat 64 40 ∨ x = bo + BitVec.ofNat 64 72
   | _, _ => False
 
 def Fct.holds (p0 : Ptrs) (Γ : Gam) (p : Ptrs) (u : State σ) : Fct → Prop
@@ -56,6 +58,7 @@ def Fct.holds (p0 : Ptrs) (Γ : Gam) (p : Ptrs) (u : State σ) : Fct → Prop
       Hooks.VInR tVAL Γ (rd u.memory (A + BitVec.ofNat 64 (16 * j))) (rd u.memory (A + BitVec.ofNat 64 (16 * j + 8)))
   | .ent A j => BCell guestC Γ (A + BitVec.ofNat 64 (16 * j)) ∧ BCell guestC Γ (A + BitVec.ofNat 64 (16 * j + 8)) ∧
       Hooks.VInR tVAL Γ (rd u.memory (A + BitVec.ofNat 64 (16 * j))) (rd u.memory (A + BitVec.ofNat 64 (16 * j + 8)))
+  | .boLogs bo => gword u (nm "bo") = some bo ∧ BoLogsOK Γ u.memory p.hp bo
 
 /-- A set of facts. -/
 abbrev FS := Fct → Prop
@@ -155,6 +158,7 @@ theorem holds_step {p0 : Ptrs} {Γ Γ' : Gam} {p p' : Ptrs} {u t : State σ} (h 
     (hmem : ∀ f, S f → ∀ a, f.reads a → t.memory a = u.memory a)
     (hgl : ∀ g w ty, S (Fct.gobj g w ty) → gword t g = gword u g)
     (hgv : ∀ g w, S (Fct.gval g w) → gword t g = gword u g)
+    (hbo : ∀ bo, S (Fct.boLogs bo) → gword t (nm "bo") = gword u (nm "bo") ∧ BoLogsOK Γ' t.memory p'.hp bo)
     (hL : HoldsAll p0 Γ p u S) : HoldsAll p0 Γ' p' t S := by
   have hord := ordered_of_G h.hG h.hp
   have hord' := ordered_of_G h.hG' h.hp'
@@ -227,6 +231,10 @@ theorem holds_step {p0 : Ptrs} {Γ Γ' : Gam} {p p' : Ptrs} {u t : State σ} (h 
     refine ⟨(hrd _ rfl).trans hr, o', ho', by rw [ht]; exact hst, k, ?_, by rw [ht]; exact hp, ?_⟩
     · unfold Obj.HasSlot at *; omega
     · unfold Obj.cell; rw [hb]
+  | boLogs bo =>
+    obtain ⟨hgw, -⟩ := hh
+    obtain ⟨hgw', hbl'⟩ := hbo bo hf
+    exact ⟨hgw'.trans hgw, hbl'⟩
 
 end InitECandidate.Solver.MemSafe.Eb
 

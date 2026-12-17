@@ -189,7 +189,7 @@ theorem tab_stride {a : AwE σ} (hc : CsE a) {t : State σ} (hinv : AwInv a t)
 /-- **What `sort_elems` on a list of the entry typing needs**: the count and array of the header `l`
 at the current state give the bounds and the cover of the array cells by scalar cells. -/
 theorem list_sort_facts {a : AwE σ} (hc : CsE a) {t : State σ} {l : BitVec 64} {T : Nat}
-    (hT : T ∈ lstTys) (hfit : Fits a.Γ0 (.ptr T) l) {Γ' : Gam} (hG : G a.C a.H Γ' t)
+    (hT : T ∈ Bal.balLstTys) (hfit : Fits a.Γ0 (.ptr T) l) {Γ' : Gam} (hG : G a.C a.H Γ' t)
     (hE : Ext a.Γ0 Γ') :
     (rd t.memory (l + BitVec.ofNat 64 8)).toNat < 2 ^ 63 →
       (rd t.memory (l + BitVec.ofNat 64 8)).toNat ≤ domTop ∧
@@ -202,7 +202,8 @@ theorem list_sort_facts {a : AwE σ} (hc : CsE a) {t : State σ} {l : BitVec 64}
   have hGc := csE_g hc hG
   obtain ⟨o, ho, hb, ht⟩ := hfit
   obtain ⟨o', ho', hb', ht', hsz⟩ := hE o ho
-  have hko : o'.ty ∈ lstTys := by rw [ht', ht]; exact hT
+  have hTb : o'.ty ∈ Bal.balLstTys := by rw [ht', ht]; exact hT
+  have hko : o'.ty ∈ lstTys := Bal.balLst_in_lst hTb
   have hwf : (guestHooksR (σ := σ)).wf Γ' t o' := by
     obtain ⟨pp, -, -, -, -, -, -, hW⟩ := hGc
     exact hW o' ho'
@@ -217,10 +218,7 @@ theorem list_sort_facts {a : AwE σ} (hc : CsE a) {t : State σ} {l : BitVec 64}
   have hET : lstE o'.ty = lstE T := by rw [ht', ht]
   rw [hP] at hxb
   rw [hN] at hNC
-  have hxA : IsLstA x.ty := by
-    rcases hxt with h | ⟨h, -⟩
-    · exact Or.inl h
-    · exact Or.inr h
+  have hxA : x.ty = tLSTAb := Bal.lstAb_of_larr hTb hxt
   obtain ⟨r1, r2, r3, r4, r5⟩ := obj_range hGc hx
   have hse : scratchEnd < 2 ^ 32 := by decide
   have hdt : domTop = 2 ^ 40 := rfl
@@ -242,7 +240,7 @@ theorem list_sort_facts {a : AwE σ} (hc : CsE a) {t : State σ} {l : BitVec 64}
   have hyP : x.lo ≤ y.toNat := by omega
   refine ⟨x, hx, (y.toNat - x.lo) / 8, ?_, ?_, ?_⟩
   · unfold Obj.HasSlot; omega
-  · rw [hc.C]; exact slot_cs_lstA hxA _
+  · rw [hc.C]; exact slot_cs_lstAb hxA _
   · have hse2 : scratchEnd < 2 ^ 64 := by decide
     have e := cellN (x := x) (k := (y.toNat - x.lo) / 8) (by omega)
     apply BitVec.eq_of_toNat_eq

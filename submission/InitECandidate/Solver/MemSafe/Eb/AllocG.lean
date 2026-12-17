@@ -46,7 +46,7 @@ theorem ebRun_setGlob {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {Γ : Gam} {u : St
 
 theorem holdsAll_setGlob {p0 : Ptrs} {Γ : Gam} {p : Ptrs} {u : State σ} {S : FS} {g : MlS} {w : BitVec 64}
     (hL : HoldsAll p0 Γ p u S) (hgo : ∀ g' w' ty, S (Fct.gobj g' w' ty) → g' ≠ g)
-    (hgv : ∀ g' w', S (Fct.gval g' w') → g' ≠ g) :
+    (hgv : ∀ g' w', S (Fct.gval g' w') → g' ≠ g) (hbo : ∀ bo, S (Fct.boLogs bo) → nm "bo" ≠ g) :
     HoldsAll p0 Γ p (setKvarHOLFinite .global g (.val (.word w)) u) S := by
   intro f hf
   have hh := hL f hf
@@ -55,6 +55,9 @@ theorem holdsAll_setGlob {p0 : Ptrs} {Γ : Gam} {p : Ptrs} {u : State σ} {S : F
     obtain ⟨h1, h2⟩ := hh
     exact ⟨(gword_setG_ne (hgo g' w' ty hf)).trans h1, h2⟩
   | gval g' w' => exact (gword_setG_ne (hgv g' w' hf)).trans hh
+  | boLogs bo =>
+    obtain ⟨h1, h2⟩ := hh
+    exact ⟨(gword_setG_ne (hbo bo hf)).trans h1, h2⟩
   | _ => exact hh
 
 section allocG
@@ -66,7 +69,8 @@ theorem hn_allocAdoptG {g : MlS} {e : ExpHOL 64} {n : BitVec 64} {ty : Nat}
     (hpos : 0 < n.toNat) (hgt : guestC.GT.lookup g = some (.nptr ty)) (hg : FreeG g)
     (he : ∀ s : State σ, PA E En S s → EvI s e (.val (.word n)))
     (hgS : ∀ g' w t, S (Fct.gobj g' w t) → g' ≠ gHeap ∧ g' ≠ g)
-    (hgv : ∀ g' w, S (Fct.gval g' w) → g' ≠ gHeap ∧ g' ≠ g) :
+    (hgv : ∀ g' w, S (Fct.gval g' w) → g' ≠ gHeap ∧ g' ≠ g)
+    (hbo : ∀ bo, S (Fct.boLogs bo) → nm "bo" ≠ g) :
     HN (PA E En S) (.call (some (some (.global, g), none)) (nm "alloc") [e])
       (fun t => ∃ w : BitVec 64, PA E En (fun f => S f ∨ AdoptNF S w ty n.toNat f ∨ f = Fct.gobj g w ty) t) := by
   refine hoare_callA (funSpec_allocRel (σ := σ)) ?_
@@ -79,12 +83,12 @@ theorem hn_allocAdoptG {g : MlS} {e : ExpHOL 64} {n : BitVec 64} {ty : Nat}
   have hGs : G guestC (HR σ) (Γ' ++ [⟨q, ty, n.toNat⟩]) (setKvarHOLFinite .global g (.val (.word q)) {st with locals := s.locals}) :=
     G_setGlobPtr (ebRun_G hrun) hgt hg.hpg hg.hne
       (Or.inr ⟨⟨q, ty, n.toNat⟩, List.mem_append_right _ (List.mem_singleton.mpr rfl), rfl, rfl⟩)
-  have hnogo : ∀ f, AdoptNF S q ty n.toNat f → (∀ g' w' t', f ≠ Fct.gobj g' w' t') ∧ (∀ g' w', f ≠ Fct.gval g' w') := by
+  have hnogo : ∀ f, AdoptNF S q ty n.toNat f → (∀ g' w' t', f ≠ Fct.gobj g' w' t') ∧ (∀ g' w', f ≠ Fct.gval g' w') ∧ (∀ bo, f ≠ Fct.boLogs bo) := by
     intro f hf
-    rcases hf with rfl | ⟨b, ty', n', -, rfl⟩ | ⟨g', b, ty', -, rfl⟩ | rfl <;> refine ⟨fun g' w' t' h => ?_, fun g' w' h => ?_⟩ <;> cases h
+    rcases hf with rfl | ⟨b, ty', n', -, rfl⟩ | ⟨g', b, ty', -, rfl⟩ | rfl <;> refine ⟨fun g' w' t' h => ?_, fun g' w' h => ?_, fun bo h => ?_⟩ <;> cases h
   have hS2 : HoldsAll E.p0 (Γ' ++ [⟨q, ty, n.toNat⟩]) p' (setKvarHOLFinite .global g (.val (.word q)) {st with locals := s.locals})
       (fun f => S f ∨ AdoptNF S q ty n.toNat f) := by
-    refine holdsAll_setGlob hH ?_ ?_
+    refine holdsAll_setGlob hH ?_ ?_ ?_
     · intro g' w' t' h'
       rcases h' with h' | h'
       · exact (hgS g' w' t' h').2
@@ -92,7 +96,11 @@ theorem hn_allocAdoptG {g : MlS} {e : ExpHOL 64} {n : BitVec 64} {ty : Nat}
     · intro g' w' h'
       rcases h' with h' | h'
       · exact (hgv g' w' h').2
-      · exact absurd rfl ((hnogo _ h').2 g' w')
+      · exact absurd rfl ((hnogo _ h').2.1 g' w')
+    · intro bo h'
+      rcases h' with h' | h'
+      · exact hbo bo h'
+      · exact absurd rfl ((hnogo _ h').2.2 bo)
   refine ⟨rfl, q, ⟨_, p', ebRun_setGlob hrun hg hGs, ?_⟩, fun x v hx => hlk x v hx⟩
   intro f hf
   rcases hf with hf | hf | rfl

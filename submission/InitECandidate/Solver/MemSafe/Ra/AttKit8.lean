@@ -49,7 +49,7 @@ theorem hn_assignSV {g : MlS} {e : ExpHOL 64} (hg : FreeG g) (hgt : guestC.GT.lo
   refine ⟨rfl, w, ⟨Γ, p, ebRun_setGlob hr hg hGs, ?_⟩, fun x v hx => hlk x v hx⟩
   intro f hf
   rcases hf with hf | rfl
-  · exact holdsAll_setGlob hL hgS hgv f hf
+  · exact holdsAll_setGlob hL hgS hgv (fun _ _ h => by rw [← h] at hgt; exact absurd hgt (by decide)) f hf
   · exact gword_setG_self
 
 theorem cw_assignSV {g : MlS} {e : ExpHOL 64} {k : ProgHOL 64} {Bk : Nat} (hg : FreeG g)

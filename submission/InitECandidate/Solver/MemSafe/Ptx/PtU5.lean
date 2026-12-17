@@ -20,7 +20,7 @@ theorem lstTy_small {t : Nat} (h : LstTy t) : t < ownBase ∧ t ≠ tHTs20 ∧ t
   rcases h with ⟨h, -⟩ | h | h
   · simp only [Hooks.lstTys, List.mem_cons, List.not_mem_nil, or_false] at h
     rcases h with rfl | rfl | rfl | rfl | rfl <;> decide
-  · rcases h with rfl | rfl <;> decide
+  · rcases h with rfl | rfl | rfl <;> decide
   · subst h; decide
 
 section lc

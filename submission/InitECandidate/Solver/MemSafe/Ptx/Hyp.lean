@@ -70,6 +70,16 @@ argument 3; `RecsBelow m h0 logs`: all its records lie in `[heapBase, h0)`. -/
 def RecsBelow (Γ : Gam) (m : Mem) (h0 : Nat) (logs : BitVec 64) : Prop :=
   ∀ i : Nat, i < (rd m (logs + 8)).toNat → RecOK Γ m h0 (rd m (rd m logs + BitVec.ofNat 64 (8 * i)))
 
+/-- `bo[40]` (`BO_LOGS`) and `bo[72]` (`BO_RECEIPT_LOGS`) are distinct `tLSTh` objects of `Γ` with distinct
+underlying arrays, and every log record currently in `bo[40]` is `RecOK` below `hp`. -/
+def BoLogsOK (Γ : Gam) (m : Mem) (hp : Nat) (bo : BitVec 64) : Prop :=
+  (∃ o ∈ Γ, o.base = bo ∧ o.ty = tBO) ∧
+  (∃ lg ∈ Γ, lg.base = rd m (bo + BitVec.ofNat 64 40) ∧ lg.ty = tLSTh) ∧
+  (∃ rl ∈ Γ, rl.base = rd m (bo + BitVec.ofNat 64 72) ∧ rl.ty = tLSTh) ∧
+  RecsBelow Γ m hp (rd m (bo + BitVec.ofNat 64 40)) ∧
+  rd m (bo + BitVec.ofNat 64 40) ≠ rd m (bo + BitVec.ofNat 64 72) ∧
+  rd m (rd m (bo + BitVec.ofNat 64 40)) ≠ rd m (rd m (bo + BitVec.ofNat 64 72))
+
 def HypRcptFresh (σ : Type) : Prop :=
   FunSpec σ guestCtx (nm "encode_receipt") (fun vs s r t => ∀ v, r = .returned v →
     ∀ (Γ : Gam) (h0 : Nat) (p : Ptrs) (logs : BitVec 64),

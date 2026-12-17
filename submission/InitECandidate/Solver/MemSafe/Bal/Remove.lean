@@ -39,13 +39,15 @@ def RmS (H : Hooks σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (L0 : Obj) (u : S
 /-- The match: `memcpy` of the last element over it, then shrink the list. -/
 theorem rm_copy (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hord0 : p0.Ordered)
-    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) {IDX : BitVec 64} :
+    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys) {IDX : BitVec 64} :
     Hoare σ X (fun u => LuI s0 L0 IDX u ∧ ∃ I : BitVec 64,
         u.locals.lookup (nm "i") = some (.val (.word I)) ∧ I.toNat < (lN s0.memory L0).toNat)
       rmCopy (fun r t => r = none ∧ RmS H Γ0 s0 p0 L0 t) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hH := hF.hH
   obtain ⟨hE0, hE8, hE64⟩ := lstE_pos _ hLt
-  obtain ⟨x, hx, hxt, hxb, hxs, hnc, hhi⟩ := lst_arr hLH hG0 hL0 hLt
+  obtain ⟨x, hx, hxtAb, hxb, hxs, hnc, hhi⟩ := lst_arr_bal hLH hG0 hL0 hLb
+  have hxt : IsLstA x.ty := Or.inr (Or.inr (Or.inl hxtAb))
   have hN32 := lu_small hLH hG0 hL0 hLt
   unfold rmCopy
   have hlo8 := (hL0'.1 x hx).1
@@ -97,7 +99,7 @@ theorem rm_copy (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
       rcases Inc.back_cell hord0 hL0' (Struct.trk_refl (PW := luPW Γ0 p0) hG0 hp0) hx hk' with
         ⟨o0, ho0, hob, hot, hok, hce⟩ | hna
       · exact Or.inl ⟨⟨o0, ho0, _, hok, lstA_prot (hot ▸ hxt) _, hce⟩,
-          Or.inr ⟨o0, ho0, hot ▸ hxt, _, hok, hce⟩⟩
+          Or.inr ⟨o0, ho0, hot ▸ hxtAb, _, hok, hce⟩⟩
       · exact Or.inr hna
     have hhi64 : x.hi < 2 ^ 64 := by
       have : scratchEnd < 2 ^ 32 := by decide
@@ -134,9 +136,10 @@ theorem rm_copy (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
 
 /-- The header store and the return. -/
 theorem rm_store (hH : HooksLawful guestC H) (hLH : LstHooks H) (hL0' : Layout guestC p0 Γ0)
-    (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) :
+    (hL0 : L0 ∈ Γ0) (hLbal : L0.ty ∈ balLstTys) :
     Hoare σ X (RmS H Γ0 s0 p0 L0) rmStore
       (fun r t => (∃ v, r = some (.returned v)) ∧ RmQ H Γ0 s0 p0 r t) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLbal
   unfold rmStore
   refine hoare_seq (R := fun r u => r = none ∧ ∃ Γ, Struct.Trk guestC H Γ0 s0 p0 (luPW Γ0 p0) Γ u)
     ?_ (fun _ _ _ hr _ h => absurd h.1 hr) ?_
@@ -168,7 +171,7 @@ theorem rm_store (hH : HooksLawful guestC H) (hLH : LstHooks H) (hL0' : Layout g
         · rw [lP_upd hne01, lC_upd hne21]; exact harr
       refine ⟨rfl, Γ, trk_lstore hH hLH hT hL hLt' (k := 1) (by omega) ha ?_ _ hok'⟩
       exact Or.inl ⟨⟨L0, hL0, 1, lst_slot hL0' hL0 hLt (by omega), lst_prot _ hLt 1, rfl⟩,
-        Or.inl ⟨L0, hL0, hLt, Or.inr (Or.inl rfl)⟩⟩
+        Or.inl ⟨L0, hL0, hLbal, Or.inr (Or.inl rfl)⟩⟩
   · refine hoare_return fun t _ ⟨_, Γ, hT⟩ w _ => ⟨⟨_, rfl⟩, fun v' hv' => ?_⟩
     exact ⟨Γ, Struct.trk_congr hH hT rfl rfl rfl rfl⟩
 
@@ -176,9 +179,10 @@ theorem rm_store (hH : HooksLawful guestC H) (hLH : LstHooks H) (hL0' : Layout g
 /-- The loop. -/
 theorem rm_loop (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hord0 : p0.Ordered)
-    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) {IDX : BitVec 64} :
+    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys) {IDX : BitVec 64} :
     Hoare σ X (LuI s0 L0 IDX) rmLoop (fun r t => (r = none ∧ LuI s0 L0 IDX t) ∨
       ((∃ v, r = some (.returned v)) ∧ RmQ H Γ0 s0 p0 r t)) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hH := hF.hH
   have hN32 := lu_small hLH hG0 hL0 hLt
   unfold rmLoop
@@ -190,8 +194,8 @@ theorem rm_loop (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
     · refine hoare_post (P := fun t => (LuI s0 L0 IDX t ∧ CondTrue t (.cmp .less (lv (nm "i")) (lv (nm "n"))))
           ∧ ∃ w, ev t (.cmp .equal (.load .one luAddr) (lv (nm "idx"))) = some (.val (.word w)) ∧ w ≠ 0)
         (hoare_seq (R := fun r t => r = none ∧ RmS H Γ0 s0 p0 L0 t) ?_ (fun _ _ _ hr _ h => absurd h.1 hr)
-          (hoare_pre (rm_store hH hLH hL0' hL0 hLt) fun t _ h => h.2)) ?_
-      · refine hoare_pre (rm_copy hF hLH hG0 hp0 hord0 hL0' hL0 hLt (IDX := IDX)) fun t _ ⟨⟨hI, hc⟩, _⟩ => ?_
+          (hoare_pre (rm_store hH hLH hL0' hL0 hLb) fun t _ h => h.2)) ?_
+      · refine hoare_pre (rm_copy hF hLH hG0 hp0 hord0 hL0' hL0 hLb (IDX := IDX)) fun t _ ⟨⟨hI, hc⟩, _⟩ => ?_
         obtain ⟨hm, hg, hma, hbe, hl, hesz, hidx, hn, hpp, I, hi, hIN⟩ := hI
         obtain ⟨w', hw', hne'⟩ := hc
         obtain ⟨a1, b1, ha1, hb1, hlt⟩ := cmp_true hw' hne'
@@ -242,11 +246,12 @@ theorem rm_loop (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
 
 theorem rm_hoare (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
     (hG0 : G guestC H Γ0 s0) (hp0 : ptrsOf s0 = some p0) (hord0 : p0.Ordered)
-    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLt : L0.ty ∈ lstTys) {IDX : BitVec 64}
+    (hL0' : Layout guestC p0 Γ0) (hL0 : L0 ∈ Γ0) (hLb : L0.ty ∈ balLstTys) {IDX : BitVec 64}
     (hl : s0.locals.lookup (nm "l") = some (.val (.word L0.base)))
     (he : s0.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 (lstE L0.ty)))))
     (hx : s0.locals.lookup (nm "idx") = some (.val (.word IDX))) :
     Hoare σ X (fun u => u = s0) rmBody (RmQ H Γ0 s0 p0) := by
+  have hLt : L0.ty ∈ lstTys := balLst_in_lst hLb
   have hH := hF.hH
   unfold rmBody
   refine Mpt.Leaves.hoare_decL (rmQ_locals hH) fun u _ hu v hv _ => ?_
@@ -265,7 +270,7 @@ theorem rm_hoare (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
   cases hv3
   refine hoare_seq (R := fun r t => (r = none ∧ LuI s0 L0 IDX t) ∨
       ((∃ v, r = some (.returned v)) ∧ RmQ H Γ0 s0 p0 r t)) ?_ ?_ ?_
-  · refine hoare_pre (rm_loop hF hLH hG0 hp0 hord0 hL0' hL0 hLt) fun u _ hu => ?_
+  · refine hoare_pre (rm_loop hF hLH hG0 hp0 hord0 hL0' hL0 hLb) fun u _ hu => ?_
     subst hu
     have hN : rd s0.memory (L0.base + BitVec.ofNat 64 8) = lN s0.memory L0 := rfl
     have hP : rd s0.memory (L0.base + BitVec.ofNat 64 0) = lP s0.memory L0 := rfl
@@ -296,10 +301,10 @@ theorem rm_hoare (hF : FoldOK σ X guestC H) (hLH : LstHooks H)
 
 end body
 
-/-- **`bal_list_remove_idx(l, esz, idx)`**: writes only list header cells and list array cells. -/
+/-- **`bal_list_remove_idx(l, esz, idx)`**: writes only BAL list header cells and BAL list array cells. -/
 theorem sumSpec_bal_list_remove_idx {H : Hooks σ} (hF : FoldOK σ X guestC H)
     (hLH : LstHooks H) :
-    SumSpecA σ X guestC H (nm "bal_list_remove_idx") luSig LuPre (fun _ _ Γ a => Inc.LaPW Γ a)
+    SumSpecA σ X guestC H (nm "bal_list_remove_idx") luSig LuPre (fun _ _ Γ a => BalLaPW Γ a)
       (fun _ _ _ _ _ _ => True) := by
   refine sumSpecA_of_returns (noExc_bal_list_remove_idx hF.hX) ?_
   intro vs body callee rs hl s0 hs hloc r hr v hv Γ0 hG0 hargs hpre
@@ -308,7 +313,7 @@ theorem sumSpec_bal_list_remove_idx {H : Hooks σ} (hF : FoldOK σ X guestC H)
   rw [hF.hX] at hl'
   obtain ⟨rfl, -, A, B, C, rfl, sa, sb, sc, hA, hB, hC⟩ :=
     Spec.Inv.lookupCode_three_full code_bal_list_remove_idx (by decide) (by decide) (by decide) hl'
-  obtain ⟨L0, hL0, hLt, IDX, hvs⟩ := hpre
+  obtain ⟨L0, hL0, hLb, IDX, hvs⟩ := hpre
   simp only [List.cons.injEq, and_true] at hvs
   obtain ⟨rfl, rfl, rfl⟩ := hvs
   obtain ⟨p0, hp0, -⟩ := hargs
@@ -319,11 +324,11 @@ theorem sumSpec_bal_list_remove_idx {H : Hooks σ} (hF : FoldOK σ X guestC H)
   have hee : s0.locals.lookup (nm "esz") = some (.val (.word (BitVec.ofNat 64 (lstE L0.ty)))) := by
     rw [hloc]; exact hB
   have hxx : s0.locals.lookup (nm "idx") = some (.val (.word IDX)) := by rw [hloc]; exact hC
-  have H' := rm_hoare hF hLH hG0 hp0 hord0 hL0' hL0 hLt hle hee hxx s0 hs rfl
+  have H' := rm_hoare hF hLH hG0 hp0 hord0 hL0' hL0 hLb hle hee hxx s0 hs rfl
     (by rw [hr, hv]; trivial)
   rw [hr, hv] at H'
   obtain ⟨Γ', hT⟩ := H' v rfl
-  obtain ⟨p', hc⟩ := Inc.trk_sumCoreA (sg := luSig) (PWs := fun a => ProtCell guestC Γ0 a ∧ Inc.LaPW Γ0 a)
+  obtain ⟨p', hc⟩ := Inc.trk_sumCoreA (sg := luSig) (PWs := fun a => ProtCell guestC Γ0 a ∧ BalLaPW Γ0 a)
     (vs := [.val (.word L0.base), .val (.word (BitVec.ofNat 64 (lstE L0.ty))), .val (.word IDX)])
     (r := r) hT hp0 (fun h => by simp [luSig] at h)
     (fun _ _ w _ i rt w' hi _ => by simp [luSig] at hi)
