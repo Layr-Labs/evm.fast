@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Compiler.StackPasses
 import InitECandidate.Solver.Compiler.WordToStack
 import InitECandidate.Solver.Compiler.CrepToLoop
+import InitECandidate.Solver.RvBound.StackCost
 import InitECandidate.Proofs.CompactComputation
 import InitECandidate.Proofs.CrepKernelComputation
 
@@ -34,11 +35,18 @@ open Flapjack.Basis.Pure.MlString (MlString)
 def crepS : Nat := 61
 /-- Word-stage bound: maximum of `wsize` over the baseline post-`word_to_word` program. -/
 def wordS : Nat := 4
-/-- Stack-stage bound: maximum of `psize` over the baseline `stack_remove` output. -/
-def stackS : Nat := 7313
+/-- Stack-stage bound: maximum of `rvSize` over the baseline `stack_remove` output. -/
+def stackS : Nat := 8913
+/-- Stack-stage loop bound: maximum of `maxLoopRv` over the baseline `stack_remove` output. -/
+def stackSlS : Nat := 993
+/-- Stack-stage raise-stub bound: `rvSize` of `raiseStubLocation` in `stack_remove` output. -/
+def stackSrS : Nat := 9
 
 theorem three_le_crepS : 3 ≤ crepS := by decide
 theorem one_le_wordS : 1 ≤ wordS := by decide
+theorem one_le_stackS : 1 ≤ stackS := by decide
+theorem stackSlS_add2_le : stackSlS + 2 ≤ stackS := by decide
+theorem stackSrS_le : stackSrS ≤ stackS := by decide
 
 /-- `noA` on the body, and `okP [storeConstsStubLocation]` unless the label is the
 `word_to_stack` constant-store stub. -/
@@ -46,8 +54,12 @@ def stackOkB (np : Nat × HolProg 64) : Bool :=
   StackPasses.noA np.2 &&
     (np.1 == storeConstsStubLocation || StackPasses.okP [storeConstsStubLocation] np.2)
 
-/-- `psize ≤ S` on a stack code entry. -/
-def flatOkB (S : Nat) (np : Nat × HolProg 64) : Bool := Nat.ble (Flatten.psize np.2) S
+/-- RISC-V straight-line, loop-body, and raise-stub bounds on a stack code entry. -/
+def flatOkB (S : Nat) (np : Nat × HolProg 64) : Bool :=
+  Nat.ble (InitECandidate.Solver.RvBound.rvSize np.2) S &&
+    Nat.ble (InitECandidate.Solver.RvBound.maxLoopRv np.2) stackSlS &&
+    (!(np.1 == raiseStubLocation) ||
+      Nat.ble (InitECandidate.Solver.RvBound.rvSize np.2) stackSrS)
 
 /-- `wsize ≤ S` on a word code entry. -/
 def wordOkB (S : Nat) (e : Nat × Nat × WordLangProgHOL (BitVec 64)) : Bool :=
@@ -104,8 +116,15 @@ theorem stackOkB_okP {np : Nat × HolProg 64} (h : stackOkB np = true)
   · exact h'
 
 theorem flatOkB_le {S : Nat} {np : Nat × HolProg 64} (h : flatOkB S np = true) :
-    Flatten.psize np.2 ≤ S :=
-  Nat.le_of_ble_eq_true h
+    InitECandidate.Solver.RvBound.rvSize np.2 ≤ S ∧
+      InitECandidate.Solver.RvBound.maxLoopRv np.2 ≤ stackSlS ∧
+      (np.1 = raiseStubLocation → InitECandidate.Solver.RvBound.rvSize np.2 ≤ stackSrS) := by
+  unfold flatOkB at h
+  simp only [Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne] at h
+  refine ⟨Nat.le_of_ble_eq_true h.1.1, Nat.le_of_ble_eq_true h.1.2, fun hEq => ?_⟩
+  rcases h.2 with hne | hle
+  · exact absurd hEq hne
+  · exact Nat.le_of_ble_eq_true hle
 
 theorem wordOkB_le {S : Nat} {e : Nat × Nat × WordLangProgHOL (BitVec 64)}
     (h : wordOkB S e = true) : WordToStack.wsize e.2.2 ≤ S :=

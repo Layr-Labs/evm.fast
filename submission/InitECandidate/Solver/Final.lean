@@ -25,9 +25,13 @@ open InitECandidate.Proofs.BootstrapSteps InitECandidate.Proofs.BootstrapCopy
 open InitECandidate.Solver.Assembly
 
 theorem baselineProgramBounds :
-    BaselineProgramBounds Concrete.crepS Concrete.wordS Concrete.stackS where
+    BaselineProgramBounds Concrete.crepS Concrete.wordS Concrete.stackS Concrete.stackSlS
+      Concrete.stackSrS where
   sc_ge := Concrete.three_le_crepS
   sw_ge := Concrete.one_le_wordS
+  scs_ge := Concrete.one_le_stackS
+  sls_le := Concrete.stackSlS_add2_le
+  srs_le := Concrete.stackSrS_le
   crep := Concrete.Crep.crep_code_csize
   word := Concrete.Word.programs_wsize
   noA := Concrete.Stack.stack_noA
@@ -37,6 +41,7 @@ theorem baselineProgramBounds :
 /-- Total step bound: bootstrap plus native part. -/
 def totalBound (Bm : Nat) : Nat :=
   23077 + nativeStepBound (1 + Bm) Concrete.crepS Concrete.wordS Concrete.stackS
+    Concrete.stackSlS Concrete.stackSrS
 
 def withScore (s : Submission) (k : NatE) : Submission := { s with K := k }
 
@@ -67,7 +72,7 @@ theorem certificate_of_main_bound {st : SourceCost.TblState}
       (baselineInitialState input) (baselineInitialState_related input)
   obtain ⟨n, hn, post', ffi', run, ev⟩ :=
     native_halts_within_param_of_table Bm Concrete.crepS Concrete.wordS Concrete.stackS
-      hst hm baselineProgramBounds
+      Concrete.stackSlS Concrete.stackSrS hst hm baselineProgramBounds
       input outcome events source post related
   refine ⟨count + n, ?_, outcome, post', ffi', ?_, ?_⟩
   · show count + n ≤ totalBound Bm
@@ -81,6 +86,7 @@ theorem certificate_of_main_bound {st : SourceCost.TblState}
 /-- Total step bound from a clock bound `Bsrc` of the source call of `main`. -/
 def totalBoundSrc (Bsrc : Nat) : Nat :=
   23077 + nativeStepBound Bsrc Concrete.crepS Concrete.wordS Concrete.stackS
+    Concrete.stackSlS Concrete.stackSrS
 
 /-- The certificate from a clock bound of `main` at the post-declaration states of the source
 run (`SrcBoundAt`). This is the form a conditional cost of `main` provides. -/
@@ -97,7 +103,8 @@ theorem certificate_of_srcBound (Bsrc : Nat)
       (baselineInitialState input) (baselineInitialState_related input)
   obtain ⟨n, hn, post', ffi', run, ev⟩ :=
     native_halts_within_param_src Bsrc Concrete.crepS Concrete.wordS Concrete.stackS
-      baselineProgramBounds input (hsrc input) outcome events source post related
+      Concrete.stackSlS Concrete.stackSrS baselineProgramBounds input (hsrc input) outcome events
+      source post related
   refine ⟨count + n, ?_, outcome, post', ffi', ?_, ?_⟩
   · show count + n ≤ totalBoundSrc Bsrc
     unfold totalBoundSrc
