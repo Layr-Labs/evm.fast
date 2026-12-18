@@ -10,44 +10,43 @@ set_option maxHeartbeats 0
 
 namespace InitECandidate.Solver.LineBound.Chunk304_319
 open InitECandidate.Proofs.BackendStages
-open InitECandidate.Solver.Compiler.LabToTarget
 
-theorem Padded304_bounded : secLinesBoundedB 24 Padded304 = true := by kernel_rfl
-theorem Padded305_bounded : secLinesBoundedB 24 Padded305 = true := by kernel_rfl
-theorem Padded306_bounded : secLinesBoundedB 24 Padded306 = true := by kernel_rfl
-theorem Padded307_bounded : secLinesBoundedB 24 Padded307 = true := by kernel_rfl
-theorem Padded308_bounded : secLinesBoundedB 24 Padded308 = true := by kernel_rfl
-theorem Padded309_bounded : secLinesBoundedB 24 Padded309 = true := by kernel_rfl
-theorem Padded310_bounded : secLinesBoundedB 24 Padded310 = true := by kernel_rfl
-theorem Padded311_bounded : secLinesBoundedB 24 Padded311 = true := by kernel_rfl
-theorem Padded312_bounded : secLinesBoundedB 24 Padded312 = true := by kernel_rfl
-theorem Padded313_bounded : secLinesBoundedB 24 Padded313 = true := by kernel_rfl
-theorem Padded314_bounded : secLinesBoundedB 24 Padded314 = true := by kernel_rfl
-theorem Padded315_bounded : secLinesBoundedB 24 Padded315 = true := by kernel_rfl
-theorem Padded316_bounded : secLinesBoundedB 24 Padded316 = true := by kernel_rfl
-theorem Padded317_bounded : secLinesBoundedB 24 Padded317 = true := by kernel_rfl
-theorem Padded318_bounded : secLinesBoundedB 24 Padded318 = true := by kernel_rfl
-theorem Padded319_bounded : secLinesBoundedB 24 Padded319 = true := by kernel_rfl
+theorem Padded304_bounded : secLinesWeightOkB Padded304 = true := by kernel_rfl
+theorem Padded305_bounded : secLinesWeightOkB Padded305 = true := by kernel_rfl
+theorem Padded306_bounded : secLinesWeightOkB Padded306 = true := by kernel_rfl
+theorem Padded307_bounded : secLinesWeightOkB Padded307 = true := by kernel_rfl
+theorem Padded308_bounded : secLinesWeightOkB Padded308 = true := by kernel_rfl
+theorem Padded309_bounded : secLinesWeightOkB Padded309 = true := by kernel_rfl
+theorem Padded310_bounded : secLinesWeightOkB Padded310 = true := by kernel_rfl
+theorem Padded311_bounded : secLinesWeightOkB Padded311 = true := by kernel_rfl
+theorem Padded312_bounded : secLinesWeightOkB Padded312 = true := by kernel_rfl
+theorem Padded313_bounded : secLinesWeightOkB Padded313 = true := by kernel_rfl
+theorem Padded314_bounded : secLinesWeightOkB Padded314 = true := by kernel_rfl
+theorem Padded315_bounded : secLinesWeightOkB Padded315 = true := by kernel_rfl
+theorem Padded316_bounded : secLinesWeightOkB Padded316 = true := by kernel_rfl
+theorem Padded317_bounded : secLinesWeightOkB Padded317 = true := by kernel_rfl
+theorem Padded318_bounded : secLinesWeightOkB Padded318 = true := by kernel_rfl
+theorem Padded319_bounded : secLinesWeightOkB Padded319 = true := by kernel_rfl
 
-theorem bounded : linesBoundedB 24 FinalChunk304_319.padded = true := by
+theorem bounded : linesWeightOkB FinalChunk304_319.padded = true := by
   unfold FinalChunk304_319.padded
-  exact (linesBoundedB_cons 24 Padded304_bounded
-    (linesBoundedB_cons 24 Padded305_bounded
-    (linesBoundedB_cons 24 Padded306_bounded
-    (linesBoundedB_cons 24 Padded307_bounded
-    (linesBoundedB_cons 24 Padded308_bounded
-    (linesBoundedB_cons 24 Padded309_bounded
-    (linesBoundedB_cons 24 Padded310_bounded
-    (linesBoundedB_cons 24 Padded311_bounded
-    (linesBoundedB_cons 24 Padded312_bounded
-    (linesBoundedB_cons 24 Padded313_bounded
-    (linesBoundedB_cons 24 Padded314_bounded
-    (linesBoundedB_cons 24 Padded315_bounded
-    (linesBoundedB_cons 24 Padded316_bounded
-    (linesBoundedB_cons 24 Padded317_bounded
-    (linesBoundedB_cons 24 Padded318_bounded
-    (linesBoundedB_cons 24 Padded319_bounded
-    (linesBoundedB_nil 24)))))))))))))))))
+  exact (linesWeightOkB_cons Padded304_bounded
+    (linesWeightOkB_cons Padded305_bounded
+    (linesWeightOkB_cons Padded306_bounded
+    (linesWeightOkB_cons Padded307_bounded
+    (linesWeightOkB_cons Padded308_bounded
+    (linesWeightOkB_cons Padded309_bounded
+    (linesWeightOkB_cons Padded310_bounded
+    (linesWeightOkB_cons Padded311_bounded
+    (linesWeightOkB_cons Padded312_bounded
+    (linesWeightOkB_cons Padded313_bounded
+    (linesWeightOkB_cons Padded314_bounded
+    (linesWeightOkB_cons Padded315_bounded
+    (linesWeightOkB_cons Padded316_bounded
+    (linesWeightOkB_cons Padded317_bounded
+    (linesWeightOkB_cons Padded318_bounded
+    (linesWeightOkB_cons Padded319_bounded
+    (linesWeightOkB_nil)))))))))))))))))
 
 end InitECandidate.Solver.LineBound.Chunk304_319
 

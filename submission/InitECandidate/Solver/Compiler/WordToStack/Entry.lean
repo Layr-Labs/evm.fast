@@ -41,10 +41,15 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
           (res1, t1) ∧ (1 : BitVec width) ≠ 0 ∧ (2 : BitVec width) ≠ 0 ∧
         (open Classical in if res.map compileResult = res1 then s1.ffi = t1.ffi ∧ s1.clock = t1.clock
          else res1 = some (.halt (.word 2)) ∧ List.IsPrefix t1.ffi.ioEvents s1.ffi.ioEvents ∧
-           s1.stackMax.getD (s1.stackLimit + 1) > s1.stackLimit) := by
+           s1.stackMax.getD (s1.stackLimit + 1) > s1.stackLimit) ∧
+        (∀ Sc Sl Sr, Sr ≤ Sc →
+          InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr (.call none (.inl start) none)
+            {t with clock := t.clock + ck} ≤
+            InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
+              (.call none (some start) [0] none) s) := by
   intro start s k res s1 t lens ⟨run, notError, related⟩ hcb
   have kBound : 4 < k := related.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨ck, t1, res1, targetRun, resultRel, bound⟩ :=
+  obtain ⟨ck, t1, res1, targetRun, resultRel, bound, rvB⟩ :=
     compCorrect_bounded ac S (.call none (some start) [0] none) s k 0 0 s1 t res
       .nil .nil t.bitmaps.length t.bitmaps.length (.seq .skip (.call none (.inl start) none)) lens
       ⟨run, notError, related, by simp [postAllocConventionsHOL, everyVarHOL, everyStackVarHOL, callArgConventionHOL, isPhyVar], by simp [flatExpConventions], by
@@ -61,7 +66,7 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
     calc 2 < 2 ^ 8 := by norm_num
       _ ≤ 2 ^ width := Nat.pow_le_pow_right (by norm_num) wide
   refine ⟨ck, t1, res1, by simpa only [wsize, wsizePair, Nat.add_zero] using bound,
-    (CompCall.evaluateSeqSkip _ _).symm.trans targetRun, ?_, ?_, ?_⟩
+    (CompCall.evaluateSeqSkip _ _).symm.trans targetRun, ?_, ?_, ?_, fun Sc Sl Sr hSr => ?_⟩
   · intro h
     have := congrArg BitVec.toNat h
     simp [Nat.mod_eq_of_lt oneLt] at this
@@ -88,6 +93,9 @@ theorem compCall_bounded {width : Nat} [NeZero width] {C F : Type}
     · rw [if_neg same]
       rw [if_pos same] at resultRel
       exact resultRel
+  · have h := rvB Sc Sl Sr hSr
+    rwa [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl
+      (StackSemEvaluate.evaluate_skip _)] at h
 
 section
 variable {width : Nat} [NeZero width] {C F : Type}
@@ -100,13 +108,18 @@ def EntrySimulationB (S : Nat) (s : WordSemStateFiniteExact width (Nat × C) F)
       (res.map compileResult = res1 ∧ s1.ffi = t1.ffi ∧ s1.clock = t1.clock ∨
         res.map compileResult ≠ res1 ∧ res1 = some (.halt (.word 2)) ∧
           t1.ffi.ioEvents <+: s1.ffi.ioEvents ∧
-          s1.stackMax.getD (s1.stackLimit + 1) > s1.stackLimit)
+          s1.stackMax.getD (s1.stackLimit + 1) > s1.stackLimit) ∧
+      (∀ Sc Sl Sr, Sr ≤ Sc →
+        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr (.call none (.inl start) none)
+          {t with clock := k + ck} ≤
+          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
+            (.call none (some start) [0] none) {s with clock := k})
 
 theorem EntrySimulationB.toEntrySimulation {S : Nat} {s : WordSemStateFiniteExact width (Nat × C) F}
     {t : StackSemStateFiniteExact width C F} {start : Nat} (h : EntrySimulationB S s t start) :
     EntrySimulation s t start := by
   intro k res s1 run notError
-  obtain ⟨ck, res1, t1, -, run1, out⟩ := h k res s1 run notError
+  obtain ⟨ck, res1, t1, -, run1, out, -⟩ := h k res s1 run notError
   refine ⟨ck, res1, t1, run1, ?_⟩
   rcases out with ⟨a, b, -⟩ | b
   · exact Or.inl ⟨a, b⟩
@@ -129,10 +142,10 @@ theorem entrySimulationB_ofStateRel (ac : AsmConfigExact width) (k : Nat) (S : N
     EntrySimulationB S s t start := by
   intro clock res s1 run notError
   have moved := SemanticsHelpers.stateRelWithClock ac k clock s t lens 0 related
-  obtain ⟨ck, t1, res1, bound, targetRun, _, _, outcome⟩ :=
+  obtain ⟨ck, t1, res1, bound, targetRun, _, _, outcome, rvB⟩ :=
     compCall_bounded ac S hS start {s with clock := clock} k res s1 {t with clock := clock} lens
       ⟨run, notError, moved⟩ (CodeBoundedW.of_eq rfl rfl hcb)
-  refine ⟨ck, res1, t1, bound, by simpa only [stackEntry] using targetRun, ?_⟩
+  refine ⟨ck, res1, t1, bound, by simpa only [stackEntry] using targetRun, ?_, rvB⟩
   by_cases same : res.map compileResult = res1
   · rw [if_pos same] at outcome
     exact Or.inl ⟨same, outcome.1, outcome.2⟩

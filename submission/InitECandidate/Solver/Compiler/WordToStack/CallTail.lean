@@ -55,7 +55,12 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
       extraClock + S * sourcePost.clock ≤
-        S * source.clock + wsizeRes ((.call none dest args handler) : WordLangProgHOL (BitVec width)) result := by
+        S * source.clock + wsizeRes ((.call none dest args handler) : WordLangProgHOL (BitVec width)) result ∧
+      (∀ Sc Sl Sr, Sr ≤ Sc →
+        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
+          {target with clock := target.clock + extraClock} ≤
+          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
+            ((.call none dest args handler) : WordLangProgHOL (BitVec width)) source) := by
   have hbound0 := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, flat, compilation, hbsn, hbsl, hpre,
     labels, maxVar⟩ := premises
@@ -157,6 +162,35 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
         ⟨huse4, by simp only; omega⟩, StackSemEvaluate.evaluate_seq,
       StackSemEvaluate.evaluate_stackFree, if_neg (by simp [huse4]), if_neg (by simp; omega)]
     simp only [StackSemControl.fixClock, Nat.min_self]
+  have ht4clk : t4.clock = target.clock := r1.symm.trans related.1
+  have hcallRv : ∀ Sc Sl Sr (extra : Nat),
+      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
+          (Compiler.Backend.StackLang.Prog.seq q0
+            (seqStackFreeNative (Compiler.Backend.WordToStack.stackFree dest' args.length k f frame)
+              (Compiler.Backend.StackLang.Prog.call none dest' none)))
+          {target with clock := target.clock + extra} =
+        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
+          (Compiler.Backend.StackLang.Prog.call none dest' none)
+          {t4 with
+            stackSpace := t4.stackSpace +
+              Compiler.Backend.WordToStack.stackFree dest' args.length k f frame
+            clock := t4.clock + extra} := by
+    intro Sc Sl Sr extra
+    have hev4' := Compiler.Backend.StackProps.evaluateAddClock extra q0 target none t4
+      ⟨hev4, by simp⟩
+    rw [stackRvBudget_seq_clock_eq_none Sc Sl Sr hev4' (by dsimp only; omega)]
+    unfold seqStackFreeNative
+    split_ifs with hzf
+    · simp [hzf]
+    · have hsf : StackSemEvaluate.evaluate
+          (.stackFree (Compiler.Backend.WordToStack.stackFree dest' args.length k f frame),
+            {t4 with clock := t4.clock + extra}) =
+          (none, {t4 with
+            stackSpace := t4.stackSpace +
+              Compiler.Backend.WordToStack.stackFree dest' args.length k f frame
+            clock := t4.clock + extra}) := by
+        rw [StackSemEvaluate.evaluate_stackFree, if_neg (by simp [huse4]), if_neg (by simp; omega)]
+      rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl hsf]
   by_cases hclk : source.clock = 0
   · -- the clock runs out at the call
     rw [dif_pos hclk] at execution
@@ -165,10 +199,15 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
     have hrun := hcall 0
     rw [StackSemEvaluate.evaluate_call] at hrun
     simp only [hfind, Nat.add_zero, r1.symm.trans hclk, if_true] at hrun
-    refine ⟨0, _, _, hrun, ?_, hbound0⟩
+    refine ⟨0, _, _, hrun, ?_, hbound0, ?_⟩
     · unfold compCorrectResult
       simp only [Option.map_some, compileResult, ne_eq, not_true_eq_false, if_false]
       exact ⟨r4.symm, hclk⟩
+    · intro Sc Sl Sr _
+      rw [hcallRv Sc Sl Sr 0]
+      rw [InitECandidate.Solver.RvBound.stackRvBudget]
+      simp only [hfind, Nat.add_zero, r1.symm.trans hclk, ↓reduceDIte]
+      exact Nat.zero_le _
   · rw [dif_neg hclk] at execution
     rcases hbody : WordSemStateFiniteExact.evaluate prog
         (WordSemStateFiniteExact.callEnv args1 ss (WordSemStateFiniteExact.decClock source)) with
@@ -219,48 +258,64 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
         StackSemEvaluate.evaluate_stackAlloc, if_neg (by simp [r5]),
         if_pos (by simp only; omega)] at hrun
       simp only [StackSemControl.fixClock, StackSemControl.badFunReturn] at hrun
-      refine ⟨0, _, _, hrun, ?_, hbound0⟩
-      unfold compCorrectResult
-      have hne : res'.map compileResult ≠ some (.halt (.word (BitVec.ofNat width 2))) := by
-        rcases res' with _ | r
-        · simp [wordSemBadFunReturn] at hbf
-        · simp only [Option.map_some, ne_eq, Option.some.injEq]
-          exact CallHelpers.compileResultNot2 r r28
-      rw [if_pos hne]
-      refine ⟨rfl, ?_, ?_⟩
-      · show List.IsPrefix t4.ffi.ioEvents s'.ffi.ioEvents
-        rw [r4]
-        exact WordSemStateFiniteExact.evaluate_io_events_mono prog
-          (WordSemStateFiniteExact.callEnv args1 ss (WordSemStateFiniteExact.decClock source))
-          res' s' hbody
-      · have hlimS := WordSemStateFiniteExact.evaluate_stack_limit prog _ res' s' hbody
-        have hmaxS := WordSemStateFiniteExact.evaluate_stack_max prog _ res' s' hbody
-        obtain ⟨-, rlim, rmax⟩ := r37
-        simp only [WordSemStateFiniteExact.callEnv, WordSemStateFiniteExact.decClock] at hlimS hmaxS
-        rw [hlimS, rlim]
-        rcases hsm : source.stackMax with _ | a
-        · rw [hsm] at hmaxS
-          simp only [wordSemOptionMax] at hmaxS
-          rw [hmaxS]; simp
-        rcases hssc : ss with _ | c
-        · rw [hsm, hssc] at hmaxS
-          rcases hst : wordSemStackSize source.stack with _ | b <;>
-            simp only [hst, wordSemOptionMax, wordSemOptionAdd] at hmaxS <;> (rw [hmaxS]; simp)
-        rw [hssc] at hss
-        simp only [Option.getD_some] at hss
-        subst hss
-        obtain ⟨-, -, b, hb, hbv⟩ := rmax a hsm
-        rw [hsm, hssc, hb] at hmaxS
-        simp only [wordSemOptionMax, wordSemOptionAdd] at hmaxS
-        have hbig : t4.stack.length < max a (b + c) := by
-          have := Nat.le_max_right a (b + c)
-          omega
-        rcases hs'm : s'.stackMax with _ | x
-        · simp
-        · rw [hs'm] at hmaxS
-          simp only [miscThe] at hmaxS
-          simp only [Option.getD_some]
-          omega
+      refine ⟨0, _, _, hrun, ?_, hbound0, ?_⟩
+      · unfold compCorrectResult
+        have hne : res'.map compileResult ≠ some (.halt (.word (BitVec.ofNat width 2))) := by
+          rcases res' with _ | r
+          · simp [wordSemBadFunReturn] at hbf
+          · simp only [Option.map_some, ne_eq, Option.some.injEq]
+            exact CallHelpers.compileResultNot2 r r28
+        rw [if_pos hne]
+        refine ⟨rfl, ?_, ?_⟩
+        · show List.IsPrefix t4.ffi.ioEvents s'.ffi.ioEvents
+          rw [r4]
+          exact WordSemStateFiniteExact.evaluate_io_events_mono prog
+            (WordSemStateFiniteExact.callEnv args1 ss (WordSemStateFiniteExact.decClock source))
+            res' s' hbody
+        · have hlimS := WordSemStateFiniteExact.evaluate_stack_limit prog _ res' s' hbody
+          have hmaxS := WordSemStateFiniteExact.evaluate_stack_max prog _ res' s' hbody
+          obtain ⟨-, rlim, rmax⟩ := r37
+          simp only [WordSemStateFiniteExact.callEnv, WordSemStateFiniteExact.decClock] at hlimS hmaxS
+          rw [hlimS, rlim]
+          rcases hsm : source.stackMax with _ | a
+          · rw [hsm] at hmaxS
+            simp only [wordSemOptionMax] at hmaxS
+            rw [hmaxS]; simp
+          rcases hssc : ss with _ | c
+          · rw [hsm, hssc] at hmaxS
+            rcases hst : wordSemStackSize source.stack with _ | b <;>
+              simp only [hst, wordSemOptionMax, wordSemOptionAdd] at hmaxS <;> (rw [hmaxS]; simp)
+          rw [hssc] at hss
+          simp only [Option.getD_some] at hss
+          subst hss
+          obtain ⟨-, -, b, hb, hbv⟩ := rmax a hsm
+          rw [hsm, hssc, hb] at hmaxS
+          simp only [wordSemOptionMax, wordSemOptionAdd] at hmaxS
+          have hbig : t4.stack.length < max a (b + c) := by
+            have := Nat.le_max_right a (b + c)
+            omega
+          rcases hs'm : s'.stackMax with _ | x
+          · simp
+          · rw [hs'm] at hmaxS
+            simp only [miscThe] at hmaxS
+            simp only [Option.getD_some]
+            omega
+      · intro Sc Sl Sr hSr
+        rw [hcallRv Sc Sl Sr 0]
+        rw [InitECandidate.Solver.RvBound.stackRvBudget]
+        have hnz4 : ¬ t4.clock + 0 = 0 := by omega
+        simp only [hfind, hnz4, ↓reduceDIte]
+        have hsa : StackSemEvaluate.evaluate (.stackAlloc m,
+            StackSemStateOps.decClock {t4 with stackSpace := t4.stackSpace + nfree, clock := t4.clock + 0}) =
+            (some (.halt (.word (BitVec.ofNat width 2))),
+              StackSemStateOps.emptyEnv (StackSemStateOps.decClock {t4 with stackSpace := t4.stackSpace + nfree, clock := t4.clock + 0})) := by
+          rw [StackSemEvaluate.evaluate_stackAlloc]
+          simp only [StackSemStateOps.decClock, r5, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+            hlim]
+        rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_some Sc Sl Sr rfl hsa, Nat.add_zero]
+        rw [InitECandidate.Solver.RvBound.wordRvBudget]
+        simp only [hgv, hbad, Bool.false_eq_true, ↓reduceIte, hfc, hclk, ↓reduceDIte]
+        exact Nat.le_trans (callDestWeight_le_Sc hSr dest') (Nat.le_add_right _ _)
     · -- the callee's frame fits: the body runs under the induction hypothesis
       set t5 : StackSemStateFiniteExact width C F :=
         {t4 with stackSpace := t4.stackSpace + nfree - m, clock := t4.clock - 1} with ht5
@@ -356,7 +411,7 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
         have := Nat.le_max_left (maxVarHOL prog / 2 + 1 - k) (args1.length - k)
         rw [← hsvc] at this
         omega
-      obtain ⟨ck, tpost, tres, hrunb, hresb, hbndb⟩ := ih xs args1 prog ss ⟨hgv, hbad, hfc, rfl, hclk⟩
+      obtain ⟨ck, tpost, tres, hrunb, hresb, hbndb, hrvb⟩ := ih xs args1 prog ss ⟨hgv, hbad, hfc, rfl, hclk⟩
         k fs svc s' t5 res' bs0 bs2 i0 i2 body lens
         ⟨hbody, notError, hrelC, hpa, hflatp, hbc, hb1, by rw [hbm4]; exact hb2,
           by rw [hbm4]; exact hb3, hlabels, hmaxv⟩ (bndCode.1 pLoc _ prog hpLoc)
@@ -372,10 +427,7 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
       have hle : tpost.clock ≤ t4.clock - 1 + ck := by
         have := StackSemEvaluateClock.evaluateClock body _ tres tpost hrunb
         exact this
-      refine ⟨ck, tpost, tres, ?_, ?_, ?_⟩
-      rotate_right
-      · simp only [WordSemStateFiniteExact.callEnv, WordSemStateFiniteExact.decClock] at hbndb
-        exact callBound1 hclk (Nat.le_trans (wsizeRes_le_wsize prog _) (bndCode.1 pLoc _ prog hpLoc)) hbndb le_rfl
+      refine ⟨ck, tpost, tres, ?_, ?_, ?_, ?_⟩
       · rw [hreach ck, show t4.clock + ck - 1 = t4.clock - 1 + ck by omega,
           StackSemEvaluate.evaluate_seq (Prog.stackAlloc m) body,
           StackSemEvaluate.evaluate_stackAlloc, if_neg (by simp [r5]),
@@ -392,5 +444,23 @@ theorem compCorrectCallTailB {width : Nat} [NeZero width] {C F : Type}
             | «break» l => simp [wordSemBadFunReturn] at hbf
             | «continue» l => simp [wordSemBadFunReturn] at hbf
             | _ => exact hresb
+      · simp only [WordSemStateFiniteExact.callEnv, WordSemStateFiniteExact.decClock] at hbndb
+        exact callBound1 hclk (Nat.le_trans (wsizeRes_le_wsize prog _) (bndCode.1 pLoc _ prog hpLoc)) hbndb le_rfl
+      · intro Sc Sl Sr hSr
+        rw [hcallRv Sc Sl Sr ck]
+        rw [InitECandidate.Solver.RvBound.stackRvBudget]
+        have hnz4 : ¬ t4.clock + ck = 0 := by omega
+        simp only [hfind, hnz4, ↓reduceDIte]
+        have hsa : StackSemEvaluate.evaluate (.stackAlloc m,
+            StackSemStateOps.decClock {t4 with stackSpace := t4.stackSpace + nfree, clock := t4.clock + ck}) =
+            (none, {t5 with clock := t5.clock + ck}) := by
+          rw [StackSemEvaluate.evaluate_stackAlloc]
+          simp only [StackSemStateOps.decClock, r5, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+            hlim, t5]
+          congr 2; omega
+        rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl hsa]
+        rw [InitECandidate.Solver.RvBound.wordRvBudget]
+        simp only [hgv, hbad, Bool.false_eq_true, ↓reduceIte, hfc, hclk, ↓reduceDIte]
+        exact Nat.add_le_add (callDestWeight_le_Sc hSr dest') (hrvb Sc Sl Sr hSr)
 
 end Flapjack.WordToStackProofs.CompCorrect.CallTail

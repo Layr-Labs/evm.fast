@@ -10,24 +10,23 @@ set_option maxHeartbeats 0
 
 namespace InitECandidate.Solver.LineBound.ChunkStubs
 open InitECandidate.Proofs.BackendStages
-open InitECandidate.Solver.Compiler.LabToTarget
 
-theorem Padded0_bounded : secLinesBoundedB 24 Padded0 = true := by kernel_rfl
-theorem Padded1_bounded : secLinesBoundedB 24 Padded1 = true := by kernel_rfl
-theorem Padded2_bounded : secLinesBoundedB 24 Padded2 = true := by kernel_rfl
-theorem Padded4_bounded : secLinesBoundedB 24 Padded4 = true := by kernel_rfl
-theorem Padded5_bounded : secLinesBoundedB 24 Padded5 = true := by kernel_rfl
-theorem Padded6_bounded : secLinesBoundedB 24 Padded6 = true := by kernel_rfl
+theorem Padded0_bounded : secLinesWeightOkB Padded0 = true := by kernel_rfl
+theorem Padded1_bounded : secLinesWeightOkB Padded1 = true := by kernel_rfl
+theorem Padded2_bounded : secLinesWeightOkB Padded2 = true := by kernel_rfl
+theorem Padded4_bounded : secLinesWeightOkB Padded4 = true := by kernel_rfl
+theorem Padded5_bounded : secLinesWeightOkB Padded5 = true := by kernel_rfl
+theorem Padded6_bounded : secLinesWeightOkB Padded6 = true := by kernel_rfl
 
-theorem bounded : linesBoundedB 24 FinalChunkStubs.padded = true := by
+theorem bounded : linesWeightOkB FinalChunkStubs.padded = true := by
   unfold FinalChunkStubs.padded
-  exact (linesBoundedB_cons 24 Padded0_bounded
-    (linesBoundedB_cons 24 Padded1_bounded
-    (linesBoundedB_cons 24 Padded2_bounded
-    (linesBoundedB_cons 24 Padded4_bounded
-    (linesBoundedB_cons 24 Padded5_bounded
-    (linesBoundedB_cons 24 Padded6_bounded
-    (linesBoundedB_nil 24)))))))
+  exact (linesWeightOkB_cons Padded0_bounded
+    (linesWeightOkB_cons Padded1_bounded
+    (linesWeightOkB_cons Padded2_bounded
+    (linesWeightOkB_cons Padded4_bounded
+    (linesWeightOkB_cons Padded5_bounded
+    (linesWeightOkB_cons Padded6_bounded
+    (linesWeightOkB_nil)))))))
 
 end InitECandidate.Solver.LineBound.ChunkStubs
 
