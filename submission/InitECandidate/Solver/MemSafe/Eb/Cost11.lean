@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Eb.Cost10
 import InitECandidate.Solver.MemSafe.Eb.Tail17
 import InitECandidate.Solver.MemSafe.Eb.FastTailCost
+import InitECandidate.Solver.Wave4.VbalFastG
 
 /-!
 # `execute_block`: the cost walk, part 11 (`tail_mid`: ebS40 to the end)
@@ -26,7 +27,7 @@ theorem costU {E : EbE σ} {En : Env} {S : FS} {f : MlS} {args : List (ExpHOL 64
 
 /-- The cost of `ebS40`, in the shape the walk produces (using `FastTailCost` under `G`). -/
 def bTM (Bcsr Bbmi : Nat) : Nat :=
-  (1 + FastTailCost.cVbalG + 0) + (0 + (1 + cAlloc + ((1 + Bcsr + 0) + (0 + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
+  (1 + InitECandidate.Solver.Wave4.VbalFastG.cVbalGFast + 0) + (0 + (1 + cAlloc + ((1 + Bcsr + 0) + (0 + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
     ((1 + Bbmi + 0) + (1 + cAlloc + ((1 + FastTailCost.cLogsBloomG + 0) + (1 + cAlloc + ((1 + Bbmi + 0) + (1 + cAlloc +
     ((1 + cCrh + 0) + (1 + cAlloc + ((1 + cKeccak + 0) + bTE))))))))))))))))
 
@@ -116,8 +117,8 @@ theorem cw_tail_mid {Bcsr Bbmi : Nat} (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmi
   unfold ebS40
   have hVbalC : Inv.CostP σ guestCtx (PA E En S)
       (callD (nm "validate_block_access_list_gas_limit") [.load .one (.op .add [gv (nm "be"), cw 8])])
-      (1 + FastTailCost.cVbalG + 0) := by
-    refine Inv.costP_callD FastTailCost.vbal_condCostG ?_
+      (1 + InitECandidate.Solver.Wave4.VbalFastG.cVbalGFast + 0) := by
+    refine Inv.costP_callD InitECandidate.Solver.Wave4.VbalFastG.vbal_condCostG_fast ?_
     intro s _ hpa vs hvs callee
     obtain ⟨⟨Γ, p, hr, hL⟩, _⟩ := hpa
     have hre := ebRun_loc hr callee (s.clock - 1)

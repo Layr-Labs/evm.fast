@@ -18,10 +18,10 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_33 : cbd ptS33 = 272798144191641333793534 := by
+theorem cbk_33 : cbd ptS33 = 198468250565511009953462 := by
   rw [ptS33, cbd, cbk_34]
 
-theorem cbk_32 : cbd ptS32 = 272798144340255942313402 := by
+theorem cbk_32 : cbd ptS32 = 198468250714125618473330 := by
   let callCost := cbd (callD (nm "increment_nonce") [(lv (nm "sender"))])
   let tailCost := cbd ptS33
   have splitCost : cbd ptS32 = callCost + tailCost := by
@@ -30,28 +30,28 @@ theorem cbk_32 : cbd ptS32 = 272798144340255942313402 := by
   have callValue : callCost = 148614608519868 := by
     dsimp only [callCost]
     (conv_lhs => rw [callD, cbd, callPrice]) <;> decide +kernel
-  have tailValue : tailCost = 272798144191641333793534 := cbk_33
-  have total : 148614608519868 + 272798144191641333793534 = 272798144340255942313402 := by
+  have tailValue : tailCost = 198468250565511009953462 := cbk_33
+  have total : 148614608519868 + 198468250565511009953462 = 198468250714125618473330 := by
     decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
-theorem cbk_31 : cbd ptS31 = 272798144340255942313402 := by
+theorem cbk_31 : cbd ptS31 = 198468250714125618473330 := by
   rw [ptS31, cbd, cbk_32]
 
-theorem cbk_30 : cbd ptS30 = 272798144340255942313403 := by
+theorem cbk_30 : cbd ptS30 = 198468250714125618473331 := by
   have callPrice : tbl (nm "min") = 0 := by decide +kernel
   (conv_lhs => rw [ptS30, cbd, callPrice, cbk_31]) <;> decide +kernel
 
-theorem cbk_29 : cbd ptS29 = 272798144340255942313403 := by
+theorem cbk_29 : cbd ptS29 = 198468250714125618473331 := by
   rw [ptS29, cbd, cbk_30]
 
-theorem cbk_28 : cbd ptS28 = 272798144340255942313403 := by
+theorem cbk_28 : cbd ptS28 = 198468250714125618473331 := by
   rw [ptS28, cbd, cbk_29]
 
-theorem cbk_27 : cbd ptS27 = 272798144340255942313403 := by
+theorem cbk_27 : cbd ptS27 = 198468250714125618473331 := by
   rw [ptS27, cbd, cbk_28]
 
-theorem cbk_26 : cbd ptS26 = 272798144340255942313421 := by
+theorem cbk_26 : cbd ptS26 = 198468250714125618473349 := by
   have callPrice : tbl (nm "fee_mul") = 17 := by decide +kernel
   (conv_lhs => rw [ptS26, cbd, callPrice, cbk_27]) <;> decide +kernel
 
@@ -59,13 +59,13 @@ theorem cbk_25 : cbd ptS25 = 2115460371850646 := by
   have noCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS25, cbd, cbk_222, noCost]) <;> decide +kernel
 
-theorem cbk_24 : cbd ptS24 = 272798144340255942313421 := by
+theorem cbk_24 : cbd ptS24 = 198468250714125618473349 := by
   rw [ptS24, cbd, cbk_26]
 
-theorem cbk_23 : cbd ptS23 = 272798146455716314164067 := by
+theorem cbk_23 : cbd ptS23 = 198468252829585990323995 := by
   (conv_lhs => rw [ptS23, cbd, cbk_25, cbk_24]) <;> decide +kernel
 
-theorem cbk_22 : cbd ptS22 = 272798146455716314164067 := by
+theorem cbk_22 : cbd ptS22 = 198468252829585990323995 := by
   rw [ptS22, cbd, cbk_23]
 
 end InitECandidate.Solver.MemSafe.PtC

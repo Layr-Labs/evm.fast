@@ -18,7 +18,7 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_57 : cbd ptS57 = 272779697298943352045606 := by
+theorem cbk_57 : cbd ptS57 = 198449803672813028205534 := by
   (conv_lhs => rw [ptS57, cbd, cbk_58]) <;> decide +kernel
 
 theorem cbk_56 : cbd ptS56 = 18446744073709551617 := by
@@ -26,20 +26,20 @@ theorem cbk_56 : cbd ptS56 = 18446744073709551617 := by
   try simp only [callD, cbd, cbk_218]
   try decide_cbv
 
-theorem cbk_55 : cbd ptS55 = 272779697298943352045609 := by
+theorem cbk_55 : cbd ptS55 = 198449803672813028205537 := by
   have callPrice : tbl (nm "alloc") = 2 := by decide +kernel
   (conv_lhs => rw [ptS55, cbd, callPrice, cbk_57]) <;> decide +kernel
 
-theorem cbk_54 : cbd ptS54 = 272798144043017061597226 := by
+theorem cbk_54 : cbd ptS54 = 198468250416886737757154 := by
   (conv_lhs => rw [ptS54, cbd, cbk_56, cbk_55]) <;> decide +kernel
 
-theorem cbk_53 : cbd ptS53 = 272798144043017061597226 := by
+theorem cbk_53 : cbd ptS53 = 198468250416886737757154 := by
   (conv_lhs => rw [ptS53, cbd, cbk_54]) <;> decide +kernel
 
-theorem cbk_52 : cbd ptS52 = 272798144043017061597226 := by
+theorem cbk_52 : cbd ptS52 = 198468250416886737757154 := by
   (conv_lhs => rw [ptS52, cbd, cbk_53]) <;> decide +kernel
 
-theorem cbk_51 : cbd ptS51 = 272798144043017061597226 := by
+theorem cbk_51 : cbd ptS51 = 198468250416886737757154 := by
   have leftCost : cbd (.store (lv (nm "al_addrs")) (.load .one (.op .add [(gv (nm "be")), (cw 32)]))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS51, cbd, leftCost, cbk_52, Nat.zero_add]) <;> decide +kernel
 
@@ -48,18 +48,18 @@ theorem cbk_50 : cbd ptS50 = 0 := by
   have noCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS50, cbd, yesCost, noCost]) <;> decide +kernel
 
-theorem cbk_49 : cbd ptS49 = 272798144043017061597229 := by
+theorem cbk_49 : cbd ptS49 = 198468250416886737757157 := by
   have callPrice : tbl (nm "alloc") = 2 := by decide +kernel
   (conv_lhs => rw [ptS49, cbd, callPrice, cbk_51]) <;> decide +kernel
 
-theorem cbk_48 : cbd ptS48 = 272798144043017061597229 := by
+theorem cbk_48 : cbd ptS48 = 198468250416886737757157 := by
   (conv_lhs => rw [ptS48, cbd, cbk_50, cbk_49, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_47 : cbd ptS47 = 272798144043017061597230 := by
+theorem cbk_47 : cbd ptS47 = 198468250416886737757158 := by
   have callPrice : tbl (nm "tx_has_access_list") = 0 := by decide +kernel
   (conv_lhs => rw [ptS47, cbd, callPrice, cbk_48]) <;> decide +kernel
 
-theorem cbk_46 : cbd ptS46 = 272798144043017061597230 := by
+theorem cbk_46 : cbd ptS46 = 198468250416886737757158 := by
   (conv_lhs => rw [ptS46, cbd, cbk_47]) <;> decide +kernel
 
 end InitECandidate.Solver.MemSafe.PtC

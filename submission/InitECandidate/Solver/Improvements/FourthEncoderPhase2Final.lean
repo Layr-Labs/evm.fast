@@ -1,6 +1,6 @@
 import InitECandidate.Solver.Improvements.FourthEncoderPhase2Prices
 import InitECandidate.Solver.Improvements.FourthEncoderTypedPhase2
-import InitECandidate.Solver.Improvements.FourthBalEncodeCallee
+import InitECandidate.Solver.Wave4.BalEncFast
 
 /-! Discharge the conditional encoder premise from the concrete fourth-lane
 source theorem, preserving the original phase-2 caller interface. -/
@@ -13,7 +13,7 @@ open InitECandidate.Solver.MemSafe.BalEnc
 variable {σ : Type}
 
 def phase2BoundTight : Nat :=
-  666816219830373698564755544
+  939174978665416299483224
 open InitECandidate.Solver.MemSafe.BalCost FourthEncoderPhase2Prices
 
 /-- Shared arithmetic for the sort, size loop, allocator, encoding loop, and tail. -/
@@ -44,11 +44,11 @@ private theorem phase_at_prices (E : Nat) :
   rfl
 
 theorem phase2Bound_eq :
-    FourthEncoderTypedPhase2.phase2Bound FourthBalEncodeCallee.encoderCost = phase2BoundTight :=
-  (phase_at_prices FourthBalEncodeCallee.encoderCost).trans
+    FourthEncoderTypedPhase2.phase2Bound InitECandidate.Solver.Wave4.BalEncFast.encoderCostUltra = phase2BoundTight :=
+  (phase_at_prices InitECandidate.Solver.Wave4.BalEncFast.encoderCostUltra).trans
     ((budget_eq _).trans (by decide +kernel))
 
-private theorem cast_price (P : Nat → Prop) (h : P (FourthEncoderTypedPhase2.phase2Bound FourthBalEncodeCallee.encoderCost)) : P phase2BoundTight :=
+private theorem cast_price (P : Nat → Prop) (h : P (FourthEncoderTypedPhase2.phase2Bound InitECandidate.Solver.Wave4.BalEncFast.encoderCostUltra)) : P phase2BoundTight :=
   Eq.mp (congrArg P phase2Bound_eq) h
 
 theorem phase2_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a)
@@ -56,7 +56,7 @@ theorem phase2_cost {a : AwE σ} (hK : AwOK a) (hc : CsE a)
     Inv.CostP σ guestCtx (AwInv a) phase2 phase2BoundTight := by
   apply cast_price (Inv.CostP σ guestCtx (AwInv a) phase2)
   exact FourthEncoderTypedPhase2.phase2_cost hK hc hgw hBA
-    (FourthBalEncodeCallee.callee_cost hK hc)
+    (InitECandidate.Solver.Wave4.BalEncFast.callee_cost_ultra hK hc)
 
 #print axioms phase2Bound_eq
 #print axioms phase2_cost

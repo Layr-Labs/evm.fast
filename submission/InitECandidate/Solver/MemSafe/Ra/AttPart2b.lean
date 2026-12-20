@@ -60,9 +60,29 @@ theorem p2_front (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : �
   refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
   unfold raS29
   have hsi2 : _ := hOk2.en (nm "si") _ (by simp (config := { decide := true }) [En2, Env.set] : En2 si0 pl0 H (nm "si") = some (.val (.word si0)))
-  refine cw_decCallRk (PreC := InitECandidate.Solver.MemSafe.IvvhCost.Pre) hK hE0 hOk2.safe (hQ _) cr_ivvh (gwk_a (by decide)) (fun _ _ => False)
-    cc_ivvh_cond (InitECandidate.Solver.MemSafe.IvvhCost.Caller.pre_at_call hOk2) ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h,
+  refine cw_decCallRk (PreC := InitECandidate.Solver.Wave4.IvvhHeapFast.IvvhPreH) hK hE0 hOk2.safe (hQ _) cr_ivvh (gwk_a (by decide)) (fun _ _ => False)
+    cc_ivvh_cond ?_ ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h,
       (tidy_gmiss hOk2.tidy z2_a).1, (tidy_gmiss hOk2.tidy z2_a).2⟩ ?_ ?_
+  · intro s _ hpa vs _ callee
+    obtain ⟨⟨Γ, p, hr, _⟩, _⟩ := hpa
+    have hG := ebRun_G (ebRun_loc hr callee (s.clock - 1))
+    obtain ⟨q, hq, hord, _, _⟩ := hG
+    have hq' : ptrsOf (callEntryStateHOLFinite s callee) = some q := by
+      have : (callEntryStateHOLFinite s callee).globals = { s with locals := callee, clock := s.clock - 1 }.globals := rfl
+      exact (Frames.ptrsOf_congr this).trans hq
+    unfold ptrsOf at hq'
+    cases hhp : gword (callEntryStateHOLFinite s callee) gHeap with
+    | none => rw [hhp] at hq'; cases hq'
+    | some w =>
+      cases hfp : gword (callEntryStateHOLFinite s callee) gFrame with
+      | none => rw [hhp, hfp] at hq'; cases hq'
+      | some wf =>
+        cases hsp : gword (callEntryStateHOLFinite s callee) gScratch with
+        | none => rw [hhp, hfp, hsp] at hq'; cases hq'
+        | some ws =>
+          rw [hhp, hfp, hsp] at hq'
+          cases hq'
+          exact ⟨w.toNat, hord.1, w, Frames.gword_some hhp, rfl, hord.2.1, hord.2.2.2.2.2.1⟩
   · intro s hpak vs hvs callee Γ p hr hL hC
     obtain ⟨v1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
     rw [evs_nil] at hr1

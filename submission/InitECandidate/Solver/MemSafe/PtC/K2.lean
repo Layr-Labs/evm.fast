@@ -1,3 +1,5 @@
+import InitECandidate.Solver.Wave4.EncLogsFast
+import InitECandidate.Solver.Wave4.RecoverUltraFast
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.TxAl.Replay
 import InitECandidate.Solver.TxAl.RecoverFast
@@ -41,9 +43,9 @@ def bPmc : Nat := 37127960252665092614688
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
-  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
-      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.RecoverFast.recoverPriceFast
-      else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
+  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Wave4.EncLogsFast.rcptPrice4
+      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.Wave4.RecoverUltraFast.recoverPriceUltra
+      else if f = nm "encode_transaction" then InitECandidate.Solver.Wave4.RecoverUltraFast.encodePriceUltra
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN

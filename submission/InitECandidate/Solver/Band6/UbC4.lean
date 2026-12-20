@@ -266,7 +266,7 @@ def bL2BN : Nat := 1 + 0 + bILN
 def bL2BA : Nat := max (1 + 0) (1 + 0 + bILA)
 
 def bL2 : Nat :=
-  HpAm.hPotMax +
+  HpAm.hPotMaxBase +
     max ((BuilderHeapCountFast.cap20) * (bL2BN + 1)) ((BuilderHeapCountFast.cap20) * (bL2BN + 1) + bL2BA)
 
 private theorem bInnerN_le_A : bInnerN ≤ bInnerA := Nat.le_max_right _ _
@@ -478,23 +478,26 @@ theorem c_loop2 (_hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWS
       BoundedInitializedLoop.LocalCap (nm "cap") (BuilderHeapCountFast.cap20) s) ubLoop2 bL2 := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   unfold ubLoop2 bL2
-  refine amh_to_costP ?_
-  refine (amh_while_local_cap (I := fun s => ∃ IW, PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW) s)
-    (i := nm "i") (cap := nm "cap") (C := BuilderHeapCountFast.cap20) (body := ubL2Body)
-    (by decide)
-    (fun s ⟨IW, h⟩ => ⟨IW, pe_clk hH h⟩)
-    (fun s hs ⟨⟨IW, hpe⟩, hc⟩ hg => c_l2_body_amort Ent hgs hfr hidx OW IW s hs hpe hg) ?_
-    (noContB_sound _ (by decide_cbv)) noBrk_ubL2Body
-    (stepsB_sound (nm "i") true _ (by decide_cbv))
-    (keepsB_sound (nm "cap") _ (by decide_cbv))).pre ?_
-  · intro s hs ⟨⟨IW, hpe⟩, hc⟩ ht hr
-    rcases hr with hr | hr
-    · exact ⟨_, inv_of_hoareG (ub_l2_body Ent hgs hfr hidx OW IW) s hs hpe ht hr⟩
-    · exact absurd hr (noContB_sound _ (by decide_cbv) s)
-  · intro s _ h
-    refine ⟨⟨_, h.1⟩, ⟨0, ?_, by decide⟩, h.2⟩
-    obtain ⟨Γ, hIV, hLL, hFF⟩ := h.1
-    exact hLL (nm "i") _ (by simp [EL2, Env.set])
+  refine amh_to_costP_base ?_ fun s h => ?_
+  · refine (amh_while_local_cap (I := fun s => ∃ IW, PE ubc Γ0 s0 p0 (EL2 E OW IW) (FL2 OW) s)
+      (i := nm "i") (cap := nm "cap") (C := BuilderHeapCountFast.cap20) (body := ubL2Body)
+      (by decide)
+      (fun s ⟨IW, h⟩ => ⟨IW, pe_clk hH h⟩)
+      (fun s hs ⟨⟨IW, hpe⟩, hc⟩ hg => c_l2_body_amort Ent hgs hfr hidx OW IW s hs hpe hg) ?_
+      (noContB_sound _ (by decide_cbv)) noBrk_ubL2Body
+      (stepsB_sound (nm "i") true _ (by decide_cbv))
+      (keepsB_sound (nm "cap") _ (by decide_cbv))).pre ?_
+    · intro s hs ⟨⟨IW, hpe⟩, hc⟩ ht hr
+      rcases hr with hr | hr
+      · exact ⟨_, inv_of_hoareG (ub_l2_body Ent hgs hfr hidx OW IW) s hs hpe ht hr⟩
+      · exact absurd hr (noContB_sound _ (by decide_cbv) s)
+    · intro s _ h
+      refine ⟨⟨_, h.1⟩, ⟨0, ?_, by decide⟩, h.2⟩
+      obtain ⟨Γ, hIV, hLL, hFF⟩ := h.1
+      exact hLL (nm "i") _ (by simp [EL2, Env.set])
+  · obtain ⟨Γ, hIV, _, _⟩ := h.1
+    obtain ⟨p, hp, hord, _, _⟩ := Struct.trk_G hIV.1
+    rw [hpOf_of hp]; exact hord.1
 
 end c6
 

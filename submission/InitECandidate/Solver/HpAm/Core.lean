@@ -38,10 +38,19 @@ def hPot (s : State σ) : Nat := wstPot s + hpU * (MemSafe.heapEnd - hpOf s)
 
 abbrev hPotMax : Nat := wstCap * wstUnit + hpU * MemSafe.heapEnd
 
+abbrev hPotMaxBase : Nat := wstCap * wstUnit + hpU * (MemSafe.heapEnd - MemSafe.heapBase)
+
 theorem hPot_le (s : State σ) : hPot s ≤ hPotMax := by
   unfold hPot hPotMax
   have := wstPot_le s
   have : hpU * (MemSafe.heapEnd - hpOf s) ≤ hpU * MemSafe.heapEnd := Nat.mul_le_mul_left _ (Nat.sub_le _ _)
+  omega
+
+theorem hPot_le_base {s : State σ} (hb : MemSafe.heapBase ≤ hpOf s) : hPot s ≤ hPotMaxBase := by
+  unfold hPot hPotMaxBase
+  have := wstPot_le s
+  have : hpU * (MemSafe.heapEnd - hpOf s) ≤ hpU * (MemSafe.heapEnd - MemSafe.heapBase) :=
+    Nat.mul_le_mul_left _ (by omega)
   omega
 
 theorem hpOf_of {s : State σ} {p : MemSafe.Ptrs} (h : ptrsOf s = some p) : hpOf s = p.hp := by
@@ -74,6 +83,16 @@ theorem amh_to_costP {X : Ctx 64} {P : State σ → Prop} {p : ProgHOL 64} {Bn B
     Inv.CostP σ X P p (hPotMax + max Bn Ba) := by
   intro s hs hP hg
   have hple := hPot_le s
+  by_cases hN : IsNorm (evaluateHOLFiniteState s p).1
+  · have := (h s hs hP hg).1 hN; omega
+  · have := (h s hs hP hg).2 hN; omega
+
+theorem amh_to_costP_base {X : Ctx 64} {P : State σ → Prop} {p : ProgHOL 64} {Bn Ba : Nat}
+    (h : AmortH σ X P p Bn Ba)
+    (hb : ∀ s, P s → MemSafe.heapBase ≤ hpOf s) :
+    Inv.CostP σ X P p (hPotMaxBase + max Bn Ba) := by
+  intro s hs hP hg
+  have hple := hPot_le_base (hb s hP)
   by_cases hN : IsNorm (evaluateHOLFiniteState s p).1
   · have := (h s hs hP hg).1 hN; omega
   · have := (h s hs hP hg).2 hN; omega

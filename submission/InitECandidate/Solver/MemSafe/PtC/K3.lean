@@ -116,13 +116,13 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.RecoverFast.recover_cost_fast (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Wave4.RecoverUltraFast.recover_cost_ultra (σ := σ)))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
     have hne2 : nm "encode_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     simpa [tbl, hB, hne, hne2] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.encode_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Wave4.RecoverUltraFast.encode_cost_ultra (σ := σ)))
   by_cases h4 : f = nm "check_transaction"
   · subst f
     have hne : nm "check_transaction" ≠ nm "encode_receipt" := by decide
@@ -175,13 +175,13 @@ theorem calleeCost_tbl {f : MlS}
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (InitECandidate.Solver.TxAl.RecoverFast.recover_cost_fast (σ := σ))
+      (InitECandidate.Solver.Wave4.RecoverUltraFast.recover_cost_ultra (σ := σ))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
     have hne2 : nm "encode_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     simpa [tbl, hB, hne, hne2] using
-      (InitECandidate.Solver.TxAl.encode_cost (σ := σ))
+      (InitECandidate.Solver.Wave4.RecoverUltraFast.encode_cost_ultra (σ := σ))
   by_cases h4 : f = nm "check_transaction"
   · subst f
     have hne : nm "check_transaction" ≠ nm "encode_receipt" := by decide

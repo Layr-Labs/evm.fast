@@ -18,11 +18,11 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_45 : cbd ptS45 = 272798144043017061597230 := by
+theorem cbk_45 : cbd ptS45 = 198468250416886737757158 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 88)]) (lv (nm "reservoir"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS45, cbd, leftCost, cbk_46, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_44 : cbd ptS44 = 272798144043017061597230 := by
+theorem cbk_44 : cbd ptS44 = 198468250416886737757158 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 80)]) (lv (nm "mgas"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS44, cbd, leftCost, cbk_45, Nat.zero_add]) <;> decide +kernel
 
@@ -31,30 +31,30 @@ theorem cbk_43 : cbd ptS43 = 0 := by
   try simp only [callD, cbd]
   try decide_cbv
 
-theorem cbk_42 : cbd ptS42 = 272798144043017061597230 := by
+theorem cbk_42 : cbd ptS42 = 198468250416886737757158 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 48)]) (lv (nm "price"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS42, cbd, leftCost, cbk_44, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_41 : cbd ptS41 = 272798144043017061597230 := by
+theorem cbk_41 : cbd ptS41 = 198468250416886737757158 := by
   (conv_lhs => rw [ptS41, cbd, cbk_43, cbk_42, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_40 : cbd ptS40 = 272798144043017061597230 := by
+theorem cbk_40 : cbd ptS40 = 198468250416886737757158 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 8)]) (.load .one (.op .add [(lv (nm "tx")), (cw 152)]))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS40, cbd, leftCost, cbk_41, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_39 : cbd ptS39 = 272798144043017061597230 := by
+theorem cbk_39 : cbd ptS39 = 198468250416886737757158 := by
   have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 0)]) (lv (nm "sender"))) = 0 := by decide_cbv
   (conv_lhs => rw [ptS39, cbd, leftCost, cbk_40, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_38 : cbd ptS38 = 272798144043026725273664 := by
+theorem cbk_38 : cbd ptS38 = 198468250416896401433592 := by
   have callPrice : tbl (nm "te_new") = 9663676433 := by decide +kernel
   (conv_lhs => rw [ptS38, cbd, callPrice, cbk_39]) <;> decide +kernel
 
-theorem cbk_37 : cbd ptS37 = 272798144043026725273664 := by
+theorem cbk_37 : cbd ptS37 = 198468250416896401433592 := by
   have leftCost : cbd .skip = 0 := by decide_cbv
   (conv_lhs => rw [ptS37, cbd, leftCost, cbk_38, Nat.zero_add]) <;> decide +kernel
 
-theorem cbk_36 : cbd ptS36 = 272798144191641333793532 := by
+theorem cbk_36 : cbd ptS36 = 198468250565511009953460 := by
   let callCost := cbd (callD (nm "set_account_balance") [(lv (nm "sender")), (lv (nm "bal"))])
   let tailCost := cbd ptS37
   have splitCost : cbd ptS36 = callCost + tailCost := by
@@ -63,12 +63,12 @@ theorem cbk_36 : cbd ptS36 = 272798144191641333793532 := by
   have callValue : callCost = 148614608519868 := by
     dsimp only [callCost]
     (conv_lhs => rw [callD, cbd, callPrice]) <;> decide +kernel
-  have tailValue : tailCost = 272798144043026725273664 := cbk_37
-  have total : 148614608519868 + 272798144043026725273664 = 272798144191641333793532 := by
+  have tailValue : tailCost = 198468250416896401433592 := cbk_37
+  have total : 148614608519868 + 198468250416896401433592 = 198468250565511009953460 := by
     decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
-theorem cbk_35 : cbd ptS35 = 272798144191641333793533 := by
+theorem cbk_35 : cbd ptS35 = 198468250565511009953461 := by
   let callCost := cbd (.call (some (some (.local, (nm "bal")), none)) (nm "u256_sub") [(lv (nm "bal")), (lv (nm "blob_gas_fee"))])
   let tailCost := cbd ptS36
   have splitCost : cbd ptS35 = callCost + tailCost := by
@@ -77,12 +77,12 @@ theorem cbk_35 : cbd ptS35 = 272798144191641333793533 := by
   have callValue : callCost = 1 := by
     dsimp only [callCost]
     (conv_lhs => rw [cbd, callPrice]) <;> decide +kernel
-  have tailValue : tailCost = 272798144191641333793532 := cbk_36
-  have total : 1 + 272798144191641333793532 = 272798144191641333793533 := by
+  have tailValue : tailCost = 198468250565511009953460 := cbk_36
+  have total : 1 + 198468250565511009953460 = 198468250565511009953461 := by
     decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
-theorem cbk_34 : cbd ptS34 = 272798144191641333793534 := by
+theorem cbk_34 : cbd ptS34 = 198468250565511009953462 := by
   let callCost := cbd (.call (some (some (.local, (nm "bal")), none)) (nm "u256_sub") [(lv (nm "bal")), (lv (nm "effective_gas_fee"))])
   let tailCost := cbd ptS35
   have splitCost : cbd ptS34 = callCost + tailCost := by
@@ -91,8 +91,8 @@ theorem cbk_34 : cbd ptS34 = 272798144191641333793534 := by
   have callValue : callCost = 1 := by
     dsimp only [callCost]
     (conv_lhs => rw [cbd, callPrice]) <;> decide +kernel
-  have tailValue : tailCost = 272798144191641333793533 := cbk_35
-  have total : 1 + 272798144191641333793533 = 272798144191641333793534 := by
+  have tailValue : tailCost = 198468250565511009953461 := cbk_35
+  have total : 1 + 198468250565511009953461 = 198468250565511009953462 := by
     decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
