@@ -100,13 +100,15 @@ theorem baseline_lines : ∀ code2 labs,
 `csize` of the Crep program, `wsize` of `BackendStages.Native.programs0`, `noA` / `okP` of
 `BackendStages.Native.stack`, and RV-weighted `rvSize` / `maxLoopRv` / raise-stub bounds on its
 `stack_remove` image. -/
-structure BaselineProgramBounds (Sc Sw ScS SlS SrS : Nat) : Prop where
+structure BaselineProgramBounds (Sc Sw ScS SlS SrS CrepSrS : Nat) : Prop where
   sc_ge : 3 ≤ Sc
   sw_ge : 1 ≤ Sw
   scs_ge : 1 ≤ ScS
   sls_le : SlS + 2 ≤ ScS
   srs_le : SrS ≤ ScS
   crep : ∀ e ∈ crepCodeOf sourceDeclarations, csize e.2.2 ≤ Sc
+  crepSr : ∀ e ∈ crepCodeOf sourceDeclarations,
+    InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS
   word : ∀ e ∈ BackendStages.Native.programs0, wsize e.2.2 ≤ Sw
   noA : ∀ np ∈ BackendStages.Native.stack, noA np.2 = true
   okP : ∀ np ∈ BackendStages.Native.stack, np.1 ≠ storeConstsStubLocation →
@@ -120,10 +122,10 @@ structure BaselineProgramBounds (Sc Sw ScS SlS SrS : Nat) : Prop where
       rvSize np.2 ≤ ScS ∧ maxLoopRv np.2 ≤ SlS ∧
         (np.1 = raiseStubLocation → rvSize np.2 ≤ SrS)
 
-theorem programBounds_baseline {Sc Sw ScS SlS SrS : Nat}
-    (h : BaselineProgramBounds Sc Sw ScS SlS SrS) :
-    ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw ScS SlS SrS := by
-  refine ⟨h.sc_ge, h.sw_ge, h.scs_ge, h.sls_le, h.srs_le, h.crep, ?_, ?_⟩
+theorem programBounds_baseline {Sc Sw ScS SlS SrS CrepSrS : Nat}
+    (h : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS) :
+    ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw ScS SlS SrS CrepSrS := by
+  refine ⟨h.sc_ge, h.sw_ge, h.scs_ge, h.sls_le, h.srs_le, h.crep, h.crepSr, ?_, ?_⟩
   · intro col wprog hw
     rw [baseline_wordToWord_eq] at hw
     simp only [Prod.mk.injEq] at hw

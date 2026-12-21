@@ -2,6 +2,7 @@ import InitECandidate.Solver.Compiler.StackPasses
 import InitECandidate.Solver.Compiler.WordToStack
 import InitECandidate.Solver.Compiler.CrepToLoop
 import InitECandidate.Solver.RvBound.StackCost
+import InitECandidate.Solver.RvBound.CrepCost
 import InitECandidate.Proofs.CompactComputation
 import InitECandidate.Proofs.CrepKernelComputation
 
@@ -33,6 +34,8 @@ open Flapjack.Basis.Pure.MlString (MlString)
 
 /-- Crep-stage bound: maximum of `csize` over the baseline crep program. -/
 def crepS : Nat := 61
+/-- Crep-stage straight-line `shMem`/`raise` bound at `stackSrS = 9`. -/
+def crepSrS : Nat := 72
 /-- Word-stage bound: maximum of `wsize` over the baseline post-`word_to_word` program. -/
 def wordS : Nat := 4
 /-- Stack-stage bound: maximum of `rvSize` over the baseline `stack_remove` output. -/
@@ -65,19 +68,23 @@ def flatOkB (S : Nat) (np : Nat × HolProg 64) : Bool :=
 def wordOkB (S : Nat) (e : Nat × Nat × WordLangProgHOL (BitVec 64)) : Bool :=
   Nat.ble (WordToStack.wsize e.2.2) S
 
-/-- `csize ≤ S` on a crep code entry. -/
+/-- `csize ≤ S` and `crepSrSize stackSrS ≤ crepSrS` on a crep code entry. -/
 def crepOkB (S : Nat) (e : MlString × List Nat × CrepProgHOL 64) : Bool :=
-  Nat.ble (CrepToLoop.csize e.2.2) S
+  Nat.ble (CrepToLoop.csize e.2.2) S &&
+    Nat.ble (InitECandidate.Solver.RvBound.crepSrSize stackSrS e.2.2) crepSrS
 
 /-- `crepOkB` on the conversion of a raw crep program, through the baseline's structural copy
 of `crepProgToHOL` (Flapjack's is well-founded, hence not kernel-reducible). -/
 def crepRawOkB (S : Nat) (p : CrepProg (BitVec 64)) : Bool :=
-  Nat.ble (CrepToLoop.csize (InitECandidate.Proofs.CrepKernelComputation.crepProgToHOL p)) S
+  let hp := InitECandidate.Proofs.CrepKernelComputation.crepProgToHOL p
+  Nat.ble (CrepToLoop.csize hp) S &&
+    Nat.ble (InitECandidate.Solver.RvBound.crepSrSize stackSrS hp) crepSrS
 
 theorem crepOkB_of_raw {S : Nat} {n : MlString} {ps : List Nat} (p : CrepProg (BitVec 64))
     (h : crepRawOkB S p = true) : crepOkB S (n, ps, Flapjack.crepProgToHOL p) = true := by
   unfold crepOkB
   unfold crepRawOkB at h
+  dsimp only at h
   rw [InitECandidate.Proofs.CrepKernelComputation.crepProgToHOL_function_eq]
   exact h
 
@@ -131,8 +138,17 @@ theorem wordOkB_le {S : Nat} {e : Nat × Nat × WordLangProgHOL (BitVec 64)}
   Nat.le_of_ble_eq_true h
 
 theorem crepOkB_le {S : Nat} {e : MlString × List Nat × CrepProgHOL 64}
-    (h : crepOkB S e = true) : CrepToLoop.csize e.2.2 ≤ S :=
-  Nat.le_of_ble_eq_true h
+    (h : crepOkB S e = true) : CrepToLoop.csize e.2.2 ≤ S := by
+  unfold crepOkB at h
+  simp only [Bool.and_eq_true] at h
+  exact Nat.le_of_ble_eq_true h.1
+
+theorem crepOkB_sr_le {S : Nat} {e : MlString × List Nat × CrepProgHOL 64}
+    (h : crepOkB S e = true) :
+    InitECandidate.Solver.RvBound.crepSrSize stackSrS e.2.2 ≤ crepSrS := by
+  unfold crepOkB at h
+  simp only [Bool.and_eq_true] at h
+  exact Nat.le_of_ble_eq_true h.2
 
 end InitECandidate.Solver.Concrete
 

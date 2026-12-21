@@ -51,21 +51,19 @@ open InitECandidate.Solver.RvBound (rvSize maxLoopRv LinesWeightOk)
 
 set_option autoImplicit false
 
-/-- **The explicit RV-weighted native step bound** `F(k, Sc, Sw, ScS, SlS, SrS)` for a minimal
-source run of `k` clock ticks and code-size bounds `Sc` (crep `csize`), `Sw` (word `wsize`),
-`ScS` (max `rvSize` of `stack_remove` output), `SlS` (max `maxLoopRv`, `SlS + 2 ≤ ScS`),
-`SrS` (`rvSize` of `raiseStubLocation`, `SrS ≤ ScS`):
+/-- **The explicit RV-weighted native step bound** `F(k, Sc, Sw, ScS, SlS, SrS, CrepSrS)` for a
+minimal source run of `k` clock ticks, using end-to-end RISC-V budget preservation across
+`crep_to_loop → loop_optimise → loop_to_word → word_to_word → word_to_stack → stack_passes →
+flatten → lab_to_target`:
 
-`F = (ScS + max 1 SrS * Sw) * ((Sc + 2) * (k + 1) + 3) + 3 * ScS + 1`. -/
-def nativeStepBound (k Sc Sw ScS _SlS SrS : Nat) : Nat :=
-  (ScS + max 1 SrS * Sw) * ((Sc + 2) * (k + 1) + 3) + 3 * ScS + 1
+`F = (ScS + CrepSrS) * (k + 1) + 3 * ScS + 1`. -/
+def nativeStepBound (k _Sc _Sw ScS _SlS _SrS CrepSrS : Nat) : Nat :=
+  (ScS + CrepSrS) * (k + 1) + 3 * ScS + 1
 
-theorem nativeStepBound_mono {k k' Sc Sw ScS SlS SrS : Nat} (h : k ≤ k') :
-    nativeStepBound k Sc Sw ScS SlS SrS ≤ nativeStepBound k' Sc Sw ScS SlS SrS := by
+theorem nativeStepBound_mono {k k' Sc Sw ScS SlS SrS CrepSrS : Nat} (h : k ≤ k') :
+    nativeStepBound k Sc Sw ScS SlS SrS CrepSrS ≤ nativeStepBound k' Sc Sw ScS SlS SrS CrepSrS := by
   unfold nativeStepBound
-  have h1 : (Sc + 2) * (k + 1) ≤ (Sc + 2) * (k' + 1) := Nat.mul_le_mul_left _ (by omega)
-  have h2 : (ScS + max 1 SrS * Sw) * ((Sc + 2) * (k + 1) + 3) ≤
-      (ScS + max 1 SrS * Sw) * ((Sc + 2) * (k' + 1) + 3) :=
+  have h1 : (ScS + CrepSrS) * (k + 1) ≤ (ScS + CrepSrS) * (k' + 1) :=
     Nat.mul_le_mul_left _ (by omega)
   omega
 
@@ -86,13 +84,14 @@ compiled programs):
 * `lines`: the target code of `LabToTarget.compile`'s `removeLabels` call has lines of at most
   24 bytes (`LinesBounded 24`; for the baseline see `LineBound.linesBounded_of_removeLabels`). -/
 structure ProgramBounds (c : Backend.Config) (ac : AsmConfigExact 64)
-    (panCode : List (DeclHOL 64)) (Sc Sw ScS SlS SrS : Nat) : Prop where
+    (panCode : List (DeclHOL 64)) (Sc Sw ScS SlS SrS CrepSrS : Nat) : Prop where
   sc_ge : 3 ≤ Sc
   sw_ge : 1 ≤ Sw
   scs_ge : 1 ≤ ScS
   sls_le : SlS + 2 ≤ ScS
   srs_le : SrS ≤ ScS
   crep : ∀ e ∈ crepCodeOf panCode, csize e.2.2 ≤ Sc
+  crepSr : ∀ e ∈ crepCodeOf panCode, InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS
   word : ∀ col wprog, WordToWord.compile c.wordToWordConf ac
       (panToWordCompileProgHOL ac.isa panCode) = (col, wprog) →
     ∀ e ∈ wprog, wsize e.2.2 ≤ Sw
@@ -137,7 +136,8 @@ theorem panToTarget_halts_bounded {σ : Type}
     (c' : Backend.Config) (stack_max : Option Nat) (s : PanSemStateFiniteExact 64 σ)
     (ffi : HolFfiState σ) (ms : riscv_state) (globals_size heap_len : Nat)
     (adj_ptr2 adj_ptr4 : BitVec 64) (cbspace data_sp : Nat) (start : MlS)
-    (Sc Sw ScS SlS SrS : Nat) (hB : ProgramBounds c mc.target.config pan_code Sc Sw ScS SlS SrS)
+    (Sc Sw ScS SlS SrS CrepSrS : Nat)
+    (hB : ProgramBounds c mc.target.config pan_code Sc Sw ScS SlS SrS CrepSrS)
     (hprecise : optionLt stack_max (some (readLimits mc.target.config c mc ms).1) = true)
     (hpre : let getReg := mc.target.getReg ms
       compileProgMax c mc pan_code = (some (bytes, bitmaps, c'), stack_max) ∧
@@ -186,7 +186,7 @@ theorem panToTarget_halts_bounded {σ : Type}
       PanSemStateFiniteExact.semanticsDecls s start pan_code ≠ HolBehaviour.fail) :
     ∃ s0, panDeclsInit s pan_code = some s0 ∧
       ∀ k r s1 o, panRun s0 start k = (r, s1) → SrcOutcome r o → s1.clock = 0 →
-        ∃ (N : Nat) (ms' : riscv_state), N ≤ nativeStepBound k Sc Sw ScS SlS SrS ∧
+        ∃ (N : Nat) (ms' : riscv_state), N ≤ nativeStepBound k Sc Sw ScS SlS SrS CrepSrS ∧
           evaluateTargetHOL mc ffi N ms = (.halt o, ms', s1.ffi) := by
   classical
   obtain ⟨hcomp, hgood, hparams, hnodup, hcode, hlocals, hglobals, heids, heshapes, hcfg, hmc,
@@ -296,12 +296,13 @@ theorem panToTarget_halts_bounded {σ : Type}
     (fun _ => (ltconf, StackToLab.compileNoStubs regNames c.stackConf.jump
       mc.target.config.addrOffset sp []))
     bytes mc.target.config k (sptFromAList wprog) worac s mc.target.config.isa pan_code start
-    globals_size heap_len Sc hB.sc_ge hB.crep c.wordToWordConf col wprog hwtw rfl hA hfm hmc
+    globals_size heap_len Sc hB.sc_ge hB.crep ScS SlS SrS CrepSrS hB.sls_le hB.crepSr
+    c.wordToWordConf col wprog hwtw rfl hA hfm hmc
     hpm' hgi hsdm' hbase hlt hlo hhi hheap hheapLt halign hbe hffi hheapLen hglobLe hmemaddrs
     htop hstart hsize hparams hnodup halloc hcode hglobals hlocals heids heshapes hfail
   refine ⟨s0, hs0, ?_⟩
   intro kk r s1 o hrun hout hmin
-  obtain ⟨kw, rw', tw, hkw, hwrun, hwout, hwffi⟩ := hpw kk r s1 o hrun hout hmin
+  obtain ⟨kw, rw', tw, _hkw, hwrun, hwout, hwffi, hrvWord⟩ := hpw kk r s1 o hrun hout hmin
   obtain ⟨ck, res1, tst, hck, hsrun, hbranch, hrvW2S⟩ := hES kw rw' tw hwrun (WordOutcome.ne_error hwout)
   rcases hbranch with ⟨hres1, hffi1, hclk1⟩ | ⟨-, -, -, hbad⟩
   swap
@@ -339,28 +340,10 @@ theorem panToTarget_halts_bounded {σ : Type}
   -- lab → target (RV-weighted)
   obtain ⟨N, ms', hN, htgt⟩ := hLT (k3 - 1 + ck2) o t3 hlabrun
   refine ⟨N, ms', ?_, ?_⟩
-  · -- the arithmetic of the RV-weighted bound
-    have hwnt : rw' ≠ some .timeOut := by
-      rintro rfl; simp [WordOutcome] at hwout
-    have hcbW : InitECandidate.Solver.Compiler.WordToStack.CodeBoundedW Sw { wst with clock := kw } := by
-      refine ⟨?_, fun i e he => by simp [wst, WordToStack.Native.Initialization.makeInit, worac] at he⟩
-      intro n a prog hl
-      change sptLookup n (sptFromAList wprog) = some (a, prog) at hl
-      rw [sptLookup_sptFromAList] at hl
-      exact hB.word col wprog hwtw (n, a, prog)
-        (InitECandidate.Solver.Compiler.Flatten.sptAListLookup_mem hl)
-    have hrvWord := InitECandidate.Solver.RvBound.wordRvBudget_le_ticks ScS SlS SrS Sw hB.sls_le
-      (.call none (some BvlToBvi.initGlobalsLocation) [0] none)
-      { wst with clock := kw } rw' tw hwrun (WordOutcome.ne_error hwout) hwnt
-      (by rfl) (by simp only [wsize, InitECandidate.Solver.Compiler.WordToStack.wsizePair]; exact Nat.zero_le _)
-      hcbW
-    have hwRes0 : InitECandidate.Solver.Compiler.WordToStack.wsizeRes
-        ((.call none (some BvlToBvi.initGlobalsLocation) [0] none) : WordLangProgHOL (BitVec 64)) rw' = 0 := by
-      rcases rw' with _ | r
-      · rfl
-      · cases r <;> rfl
-    rw [hwRes0, Nat.mul_zero, Nat.add_zero] at hrvWord
-    dsimp only at hrvWord
+  · -- the arithmetic of the end-to-end RV-weighted bound
+    have hrvWord' : InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+        (.call none (some BvlToBvi.initGlobalsLocation) [0] none) { wst with clock := kw } ≤
+        (ScS + CrepSrS) * (kk + 1) := hrvWord
     have hrvW2S' : InitECandidate.Solver.RvBound.stackRvBudget ScS SlS SrS
         (.call none (.inl BvlToBvi.initGlobalsLocation) none) { sst with clock := kw + ck } ≤
         InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
@@ -386,9 +369,6 @@ theorem panToTarget_halts_bounded {σ : Type}
       calc ScS * InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1
           ≤ ScS * 1 := Nat.mul_le_mul_left ScS hx
         _ = ScS := Nat.mul_one ScS
-    have hmulW : (ScS + max 1 SrS * Sw) * (kw - tw.clock) ≤
-        (ScS + max 1 SrS * Sw) * ((Sc + 2) * (kk + 1) + 3) :=
-      Nat.mul_le_mul_left _ (Nat.le_trans (Nat.sub_le _ _) hkw)
     unfold nativeStepBound
     omega
   · rw [htgt, hffiL, hffi3, ← hffi1, hwffi]
