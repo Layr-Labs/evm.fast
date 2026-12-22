@@ -52,3 +52,10 @@ For `full`, compare `reuse.json` with the verdict and claim of a normal run of t
     python3 -m unittest discover -s experiments/library-prebuild -v
 
 They need no Linux sandbox. One test uses the pinned Lean toolchain and is skipped without it.
+
+    python3 experiments/library-prebuild/local_check.py
+
+This one uses 81 real library files and a tiny solver module of its own, so it runs without root and
+without the memory that real solver modules need. It takes about 5 minutes once `lake build InitE` is
+done, and about 26 GB of disk where files cannot be cloned. It checks that Lake accepts the moved
+library, rebuilds only changed solver code, and refuses changed library sources.

@@ -38,6 +38,7 @@ KEY_FILES = ("lean-toolchain", "lakefile.toml", "lake-manifest.json", "Guest.lea
              f"verifier/{FROZEN_MANIFEST_NAME}")
 KEY_TREES = ("Guest", "InitE")
 # A solver module with a small import closure: 75 library and 10 solver modules at 4cd98a1.
+# Not light: Solver.Gate makes every solver module need two library files of 31-38 GB each.
 SMOKE_TARGET = "InitECandidate.Solver.LineBound.Basic"
 BUILT = re.compile(r"\bBuilt ([A-Za-z_][\w'.]*)")
 
