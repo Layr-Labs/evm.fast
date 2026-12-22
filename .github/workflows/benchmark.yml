@@ -1,24 +1,34 @@
-name: Benchmark
+name: Library prebuild experiment
+# TEST BRANCH ONLY. This replaces the scored benchmark, because GitHub can only dispatch a
+# workflow file that also exists on the default branch. Never merge it to main.
+# It writes no score.json and uploads no benchmark-score artifact.
 on:
   workflow_dispatch:
+    inputs:
+      stage:
+        description: "smoke: under an hour expected. pairs: 3 build-only pairs, about 28 runner-hours. full: one complete run, about 19."
+        type: choice
+        options: [smoke, pairs, full]
+        default: smoke
 permissions:
   contents: read
 jobs:
-  benchmark:
-    # 128 GB host: the verifier caps each build unit at 112 GiB, with up to 30 Lean processes.
+  experiment:
+    if: github.ref_name != github.event.repository.default_branch
     runs-on: blacksmith-32vcpu-ubuntu-2404
-    # The verifier has no time limit of its own; stay under the 24-hour job token.
-    timeout-minutes: 1380
+    timeout-minutes: ${{ inputs.stage == 'smoke' && 120 || inputs.stage == 'pairs' && 900 || 1380 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: ${{ fromJSON(inputs.stage == 'pairs' && '[1, 2, 3]' || '[1]') }}
     env:
-      # Full verification: comparator export and Lean kernel replay (see AGENTS.md).
-      INIT_E_VERIFICATION: comparator
+      CHECK: ${{ inputs.stage == 'pairs' && 'build' || inputs.stage }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        id: cache
         with:
           path: work/trusted-cache.tar.zst
           key: verifier-ubuntu26-vm-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json', 'Guest.lean', 'Guest/**', 'InitE.lean', 'InitE/**', 'verifier/**', 'tools/build-lean.sh', 'tools/limited-lake.py', 'tools/lean-process-limit.c', 'scripts/setup.sh', 'scripts/blacksmith.sh', 'scripts/vm-setup.sh') }}-v1
@@ -26,41 +36,30 @@ jobs:
         run: bash scripts/blacksmith.sh start
       - name: Setup
         run: bash scripts/blacksmith.sh setup
-      # Save trusted builds before candidate verification, even if the proof fails.
-      # Only the default branch publishes caches shared with submission branches.
-      - name: Export trusted cache
-        if: steps.cache.outputs.cache-hit != 'true' && github.ref_name == github.event.repository.default_branch
-        run: bash scripts/blacksmith.sh cache
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        if: steps.cache.outputs.cache-hit != 'true' && github.ref_name == github.event.repository.default_branch
-        continue-on-error: true
-        with:
-          path: work/trusted-cache.tar.zst
-          key: ${{ steps.cache.outputs.cache-primary-key }}
-      - name: Benchmark
-        run: bash scripts/blacksmith.sh run
+      - name: Prebuild the library
+        run: bash experiments/library-prebuild/guest.sh prebuild "$CHECK"
+      # Alternate which arm goes first, so drift during a job does not favour one of them.
+      - name: Clean arm (odd pairs run it first)
+        if: inputs.stage != 'full' && matrix.pair != 2
+        run: bash experiments/library-prebuild/guest.sh arm clean "$CHECK"
+      - name: Reuse arm
+        run: bash experiments/library-prebuild/guest.sh arm reuse "$CHECK"
+      - name: Clean arm (even pairs run it second)
+        if: inputs.stage != 'full' && matrix.pair == 2
+        run: bash experiments/library-prebuild/guest.sh arm clean "$CHECK"
       - name: Collect results
         if: always()
-        run: bash scripts/blacksmith.sh collect
-      # On the host, outside the verifier VM: reads the current record from Yukon's public API.
-      - name: Add verification time to the score
-        env:
-          YUKON_API_URL: ${{ vars.YUKON_API_URL }}
-        run: python3 scripts/time_score.py
+        run: bash experiments/library-prebuild/guest.sh collect "results/pair-${{ matrix.pair }}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: benchmark-score
-          path: scripts/score.json
-          if-no-files-found: error
-      - name: Upload verifier logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: verifier-logs
-          path: |
-            work/yukon/*/*.log
-            work/vm-console.log
-          if-no-files-found: ignore
+          name: library-prebuild-${{ inputs.stage }}-${{ matrix.pair }}
+          path: results
+          if-no-files-found: warn
+      - name: Compare
+        if: inputs.stage != 'full'
+        # A single pair is judged on agreement only; the README explains the three-pair decision.
+        run: python3 experiments/library-prebuild/prebuild.py compare --minimum-hours=-1000 "results/pair-${{ matrix.pair }}"
       - name: Stop verifier VM
         if: always()
         run: bash scripts/blacksmith.sh stop
