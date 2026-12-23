@@ -56,9 +56,9 @@ minimal source run of `k` clock ticks, using end-to-end RISC-V budget preservati
 `crep_to_loop → loop_optimise → loop_to_word → word_to_word → word_to_stack → stack_passes →
 flatten → lab_to_target`:
 
-`F = (ScS + CrepSrS) * (k + 1) + 3 * ScS + 1`. -/
+`F = (ScS + CrepSrS) * (k + 1) + 2 * ScS + 1`. -/
 def nativeStepBound (k _Sc _Sw ScS _SlS _SrS CrepSrS : Nat) : Nat :=
-  (ScS + CrepSrS) * (k + 1) + 3 * ScS + 1
+  (ScS + CrepSrS) * (k + 1) + 2 * ScS + 1
 
 theorem nativeStepBound_mono {k k' Sc Sw ScS SlS SrS CrepSrS : Nat} (h : k ≤ k') :
     nativeStepBound k Sc Sw ScS SlS SrS CrepSrS ≤ nativeStepBound k' Sc Sw ScS SlS SrS CrepSrS := by
@@ -362,13 +362,14 @@ theorem panToTarget_halts_bounded {σ : Type}
         InitECandidate.Solver.RvBound.stackRvBudget ScS SlS SrS
           (.call none (.inl BvlToBvi.initGlobalsLocation) none) { sst with clock := kw + ck } +
           ScS + ScS * InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1 := hrvStack
-    have hx : InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1 ≤ 1 := by
-      rcases res1 with _ | ⟨v | v | n | n | w | _ | e | _⟩ <;>
-        simp [InitECandidate.Solver.Compiler.StackPasses.Remove.extraR]
-    have hmulX : ScS * InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1 ≤ ScS := by
-      calc ScS * InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1
-          ≤ ScS * 1 := Nat.mul_le_mul_left ScS hx
-        _ = ScS := Nat.mul_one ScS
+    -- A successful Word evaluation returns a result or ends at an FFI event.
+    -- Neither compiles to the halt case charged by Remove.extraR.
+    have hzero : InitECandidate.Solver.Compiler.StackPasses.Remove.extraR res1 = 0 := by
+      rw [← hres1]
+      have h := hwout
+      rcases rw' with _ | (_ | _ | _ | _ | _ | _ | _ | _) <;> simp only [WordOutcome] at h
+      all_goals rfl
+    rw [hzero, Nat.mul_zero, Nat.add_zero] at hrvStack'
     unfold nativeStepBound
     omega
   · rw [htgt, hffiL, hffi3, ← hffi1, hwffi]
