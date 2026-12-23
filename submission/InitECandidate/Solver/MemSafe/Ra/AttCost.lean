@@ -3,6 +3,7 @@ import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Divm.Replay
 import InitECandidate.Solver.Divm.Vhd
 import InitECandidate.Solver.MemSafe.IvvhCost.Main
+import InitECandidate.Solver.Tight2.IvvhTight
 import InitECandidate.Solver.Vh.Cost
 import InitECandidate.Solver.MemSafe.Ra.NdbCost
 
@@ -27,7 +28,7 @@ def cHh : Nat := 4132070674984840725659
 def cVhd : Nat := InitECandidate.Solver.Divm.Vhd.vhdPrice
 def cCgl : Nat := 18446744073709551620
 def cNdb : Nat := InitECandidate.Solver.MemSafe.Ini.ndbPrice
-def cIvvh : Nat := 529384046376830950516414674
+def cIvvh : Nat := InitECandidate.Solver.Tight2.bIvvhTight
 
 theorem cc_vh : CalleeCost σ guestCtx (nm "validate_headers") cVh := InitECandidate.Solver.Vh.vh_cost
 theorem cc_hh : CalleeCost σ guestCtx (nm "header_hash") cHh := InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
@@ -42,6 +43,6 @@ end InitECandidate.Solver.MemSafe.Att
 namespace InitECandidate.Solver.MemSafe.Att
  theorem cc_ivvh_cond {σ : Type} : InitECandidate.Solver.Spec.Inv.CalleeCostP σ
      InitECandidate.Solver.SourceCost.guestCtx (InitECandidate.Solver.Spec.nm "is_valid_versioned_hashes")
-     InitECandidate.Solver.MemSafe.IvvhCost.Pre cIvvh :=
-   InitECandidate.Solver.MemSafe.IvvhCost.callee_cost
+     InitECandidate.Solver.Tight2.IvPreG cIvvh :=
+   InitECandidate.Solver.Tight2.ivvh_cost_tight
 end InitECandidate.Solver.MemSafe.Att

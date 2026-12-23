@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (ExpHOL 64)}
     (regular : f ≠ nm "encode_receipt" := by decide)

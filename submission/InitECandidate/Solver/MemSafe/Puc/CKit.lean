@@ -21,9 +21,120 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
-open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz_comb sz_one hszW hszW' cw_pre_ex)
+open InitECandidate.Solver.MemSafe.PtC (BLocV costP_decCall_ex eval_decCall_ret)
 
 variable {σ : Type}
+
+theorem shEq_wv (ws : List (BitVec 64)) (sh : ShapeHOL) (h : shK ws.length = sh) :
+    shapeEqHOL (shapeOfHOLExact (wv ws)) sh = true :=
+  (shapeEqHOL_eq_true _ _).mpr (by rw [shapeOf_wv, h])
+
+theorem sz_comb (k : Nat) (hk : k ≤ 32) : ∀ c : Flapjack.Pancake.PanLang.StructContextExact,
+    Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c (shK k) ≤ 32 := by
+  intro c
+  have : ∀ j : Nat, Flapjack.Pancake.PanLang.sizeOfShapesWithContextHOL c (List.replicate j ShapeHOL.one) = j := by
+    intro j
+    induction j with
+    | zero => rfl
+    | succ j ih => simp [List.replicate_succ, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, ih]; omega
+  simp only [shK, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, this]
+  exact hk
+
+theorem sz_one : ∀ c : Flapjack.Pancake.PanLang.StructContextExact,
+    Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c .one ≤ 32 := by
+  intro c; simp [Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
+
+theorem hszW (sh : ShapeHOL) (h : ∀ c : Flapjack.Pancake.PanLang.StructContextExact,
+      Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c sh ≤ 32) :
+    ∀ (t : State σ) (v : ValueHOL 64), shapeEqHOL (shapeOfHOLExact v) sh = true →
+      Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL t.structs (shapeOfHOLExact v) ≤ 32 := by
+  intro t v hv; rw [(shapeEqHOL_eq_true _ _).mp hv]; exact h _
+
+theorem hszW' (sh : ShapeHOL) (h : ∀ c : Flapjack.Pancake.PanLang.StructContextExact,
+      Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL c sh ≤ 32) :
+    ∀ (t : State σ) (v : ValueHOL 64), shapeEqHOL sh (shapeOfHOLExact v) = true →
+      Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL t.structs (shapeOfHOLExact v) ≤ 32 := by
+  intro t v hv; rw [← (shapeEqHOL_eq_true _ _).mp hv]; exact h _
+
+/-- Plain cost-and-Hoare package for `Puc` (`Eb.CW`, without `PtC.BaseHp`). -/
+abbrev CW' (P : State σ → Prop) (c : ProgHOL 64) (B : Nat)
+    (Q : Option (PanSemResultExact 64) → State σ → Prop) : Prop :=
+  Eb.CW P c B Q
+
+theorem cw_pre_ex {P' : State σ → Prop} {c : ProgHOL 64} {B : Nat} {Q : Option (PanSemResultExact 64) → State σ → Prop}
+    (h : ∀ s : State σ, InCtx s guestCtx → P' s → ∃ P : State σ → Prop, P s ∧ CW' P c B Q) : CW' P' c B Q :=
+  ⟨fun s hs hp hg => by obtain ⟨P, hP, hc⟩ := h s hs hp; exact hc.1 s hs hP hg,
+   fun s hs hp ht => by obtain ⟨P, hP, hc⟩ := h s hs hp; exact hc.2 s hs hP ht⟩
+
+theorem cw_decCall_gen
+    {B : State σ → Prop} {En : Env} {Bk : ValueHOL 64 → State σ → Prop} {Ek : ValueHOL 64 → Env}
+    {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : ProgHOL 64}
+    {QT : Option (PanSemResultExact 64) → State σ → Prop} {Bf Bc : Nat}
+    {PreC : List (ValueHOL 64) → State σ → Prop}
+    (hQ : ResIns rn QT)
+    (hrule : ∀ (k' : ProgHOL 64) (Q' : Option (PanSemResultExact 64) → State σ → Prop), ResIns rn Q' →
+      (∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true →
+        Hoare σ guestCtx (fun t => Bk v t ∧ LKE (Ek v) t) k' Q') →
+      Hoare σ guestCtx (fun t => B t ∧ LKE En t) (.decCall rn sh f args k') Q')
+    (hBk : BLocV Bk)
+    (hLK : ∀ (s st : State σ) (v : ValueHOL 64), LKE En s → LKE (Ek v) (setVarHOLFinite rn v { st with locals := s.locals }))
+    (hrv : ∀ (v : ValueHOL 64) (t : State σ) (w : ValueHOL 64), LKE (Ek v) t → t.locals.lookup rn = some w → Bk v t → Bk w t)
+    (hsz : ∀ (t : State σ) (v : ValueHOL 64), shapeEqHOL (shapeOfHOLExact v) sh = true →
+      Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL t.structs (shapeOfHOLExact v) ≤ 32)
+    (hc : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hpre : ∀ s : State σ, InCtx s guestCtx → (B s ∧ LKE En s) → ∀ vs, evs s args = some vs →
+      ∀ callee, PreC vs (callEntryStateHOLFinite s callee))
+    (hk : ∀ v, shapeEqHOL (shapeOfHOLExact v) sh = true →
+      CW' (fun t => Bk v t ∧ LKE (Ek v) t) k Bc QT) :
+    CW' (fun t => B t ∧ LKE En t) (.decCall rn sh f args k) (1 + Bf + Bc) QT := by
+  refine ⟨?_, hrule k QT hQ (fun v hv => (hk v hv).2)⟩
+  let Qp : Option (PanSemResultExact 64) → State σ → Prop :=
+    fun r t => ∃ w, r = some (.returned w) ∧ Bk w t
+  have hQp : ResIns rn Qp := by
+    intro r t old ⟨w, hr, hb⟩
+    exact ⟨w, hr, hBk w t _ t.clock hb⟩
+  have hprobe := hrule (.return (lv rn)) Qp hQp (by
+    intro v hv s hs hp ht
+    rw [evaluateHOLFiniteState_return] at ht ⊢
+    obtain ⟨hpb, hlk⟩ := hp
+    cases hev : ev s (lv rn) with
+    | none => simp only [ev] at hev; rw [hev] at ht; simp at ht
+    | some w =>
+      have hlw : s.locals.lookup rn = some w := hev
+      have hbw := hrv v s w hlk hlw hpb
+      simp only [ev] at hev
+      rw [hev] at ht ⊢
+      dsimp only at ht ⊢
+      split at ht
+      · rename_i hle
+        rw [if_pos hle]
+        exact ⟨w, rfl, hBk w s _ s.clock hbw⟩
+      · simp at ht)
+  refine costP_decCall_ex hc hpre ?_
+  intro s hs hp vs hvs body callee rs v st hlook hclk hbody hsh hrs hctx
+  refine (hk v hsh).1.pre fun t _ ht => ?_
+  subst ht
+  have hev := eval_decCall_ret (rn := rn) (sh := sh) (args := args) (.return (lv rn)) hs hvs hlook hclk hbody hsh hrs
+  have hX : ev (setVarHOLFinite rn v { st with locals := s.locals }) (lv rn) = some v := by
+    show (setVarHOLFinite rn v { st with locals := s.locals }).locals.lookup rn = some v
+    exact lk_set_self _ _ _
+  have hr1 : evaluateHOLFiniteState (setVarHOLFinite rn v { st with locals := s.locals }) (.return (lv rn)) =
+      (some (.returned v), emptyLocalsHOLFinite (setVarHOLFinite rn v { st with locals := s.locals })) := by
+    simp only [ev] at hX
+    rw [evaluateHOLFiniteState_return, hX]
+    dsimp only
+    rw [if_pos (hsz _ v hsh)]
+  have := hprobe s hs hp (by rw [hev, hr1]; trivial)
+  rw [hev, hr1] at this
+  obtain ⟨w, hw, hbw⟩ := this
+  have hwv : w = v := by simpa using hw.symm
+  rw [hwv] at hbw
+  dsimp only at hbw
+  have hB' : Bk v (setVarHOLFinite rn v { st with locals := s.locals }) := by
+    have := hBk v _ (setVarHOLFinite rn v { st with locals := s.locals }).locals
+      (setVarHOLFinite rn v { st with locals := s.locals }).clock hbw
+    exact this
+  exact ⟨hB', hLK s st v hp.2⟩
 
 /-- The bound of `process_message_call` at `M = 30000002`. -/
 def bPmcP : Nat := 65100363590911878600352

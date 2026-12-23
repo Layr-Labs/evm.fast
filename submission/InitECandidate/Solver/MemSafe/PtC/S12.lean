@@ -20,13 +20,26 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
+variable [BaseHp]
 
 private theorem cw_ite {P : State σ → Prop} {c : ExpHOL 64} {a b : ProgHOL 64}
     {Q : Option (PanSemResultExact 64) → State σ → Prop}
-    (ha : CW' (fun s => P s ∧ CondTrue s c) a (cbd a) Q)
-    (hb : CW' (fun s => P s ∧ ev s c = some (.val (.word 0))) b (cbd b) Q) :
-    CW' P (.ite c a b) (cbd (.ite c a b)) Q :=
+    (ha : Eb.CW (fun s => P s ∧ CondTrue s c) a (cbd a) Q)
+    (hb : Eb.CW (fun s => P s ∧ ev s c = some (.val (.word 0))) b (cbd b) Q) :
+    Eb.CW P (.ite c a b) (cbd (.ite c a b)) Q :=
   ⟨Inv.costP_ite ha.1 hb.1, hoare_ite ha.2 hb.2⟩
+
+private theorem eb_decT_g {B : State σ → Prop} {En : Env} {QT : Option (PanSemResultExact 64) → State σ → Prop}
+    (hB : BLoc B) {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {body : ProgHOL 64}
+    {w : BitVec 64} (he : ∀ s : State σ, PAg B En s → ∀ v, ev s e = some v → v = .val (.word w))
+    (hk : Eb.CW (PAg B (En.set n (.val (.word w)))) body (cbd body) QT) :
+    Eb.CW (PAg B En) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
+  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+      subst ht
+      have := he s hP v hv
+      subst this
+      exact pag_set hB hP n _,
+   hdecT_g hB hQT he hk.2⟩
 
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
@@ -64,7 +77,7 @@ theorem ctb6 (hP : TlPre K) (hQT : LocIns QT)
     have hdc : (En.set (nm "del") (.val (.word d))) (nm "dcap") = none := by
       rw [env_set_ne _ _ (by decide)]; exact hdcap
     unfold ptS176
-    refine cw_decT_g hB (resIns_PAg hB hdc) (w := Inv.hdr K.E.s0.memory d 24) ?_ ?_
+    refine eb_decT_g hB (resIns_PAg hB hdc) (w := Inv.hdr K.E.s0.memory d 24) ?_ ?_
     · intro s hpa v hv
       obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
       have h1 := evI_ld (evI_add (evI_lv (hlk _ _ hdl)) (evI_cw s 24))
@@ -82,13 +95,13 @@ theorem ctb6 (hP : TlPre K) (hQT : LocIns QT)
     have hdE : E1 (nm "del") = some (.val (.word d)) := by
       rw [hE1, env_set_ne _ _ (by decide)]; exact hdl
     have hcE : E1 (nm "dcap") = some (.val (.word (Inv.hdr K.E.s0.memory d 24))) := env_set_self _ _ _
-    refine cw_seqN (hassignT_g hB (w' := 0) (fun s hpa v hv => (evI_cw s 0) v hv)) ?_
+    refine Eb.cw_seq (cw_hnN (hassignT_g hB (w' := 0) (fun s hpa v hv => (evI_cw s 0) v hv))) ?_
     refine Eb.cw_post ⟨costP_deletionLoop hF rfl hdE hcE hsE, hn_delLoop hF rfl hdE hcE hsE⟩ ?_
     intro r t _ h
     refine ⟨h.1, pag_mono h.2 ?_ (fun s h => h)⟩
     intro y v hy
     exact env_mono_set hiE _ y v (env_mono_set hdc _ y v hy)
-  · refine Eb.cw_pre hk ?_
+  · refine cw_pre hk ?_
     intro t _ ht
     exact pag_mono ht (env_mono_set hdel _) (fun s h => h)
 

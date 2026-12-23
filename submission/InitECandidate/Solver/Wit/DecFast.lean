@@ -4,6 +4,7 @@ import InitECandidate.Solver.Rlp.Hdr
 import InitECandidate.Solver.Rlp.Itu
 import InitECandidate.Solver.Rlp.HdrFast
 import InitECandidate.Solver.Rlp.LcFast
+import InitECandidate.Solver.Tight2.RlpLcTight
 import InitECandidate.Solver.Wit.NdbFast
 import InitECandidate.Solver.Wit.MuFast
 import InitECandidate.Solver.Copy.Memeq
@@ -158,14 +159,14 @@ theorem notLower_true_le {a b : BitVec 64} (h : wordCmpHOL .notLower a b = true)
 
 /-! ## 1. `rlp_list_count(P, L)` under `L.toNat ≤ Hspan` -/
 
-def bLcHspan : Nat := Rlp.LcFast.bLcFast
+def bLcHspan : Nat := InitECandidate.Solver.Tight2.bLcTight
 
 def LenHspan (vs : List (ValueHOL 64)) (_ : State σ) : Prop :=
   ∃ P L : BitVec 64, vs = [.val (.word P), .val (.word L)] ∧ L.toNat ≤ Hspan
 
 theorem lc_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_count") LenHspan bLcHspan :=
   fun vs body callee rs hl s hs ⟨hloc, P, L, hvs, hL⟩ hg =>
-    Rlp.LcFast.lc_callee_hspan_fast vs body callee rs hl s hs ⟨hloc, P, L, hvs, hL⟩ hg
+    InitECandidate.Solver.Tight2.lc_callee_hspan_tight vs body callee rs hl s hs ⟨hloc, P, L, hvs, hL⟩ hg
 
 /-! ## 2. `rlp_item(P, L)` (with result-dependent string cost `15`) and `rlp_decode_fully(P, L)` -/
 
@@ -659,14 +660,15 @@ def SlPreOrd (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ P N : BitVec 64, vs = [.val (.word P), .val (.word N)] ∧ heapBase ≤ P.toNat ∧
     ∃ p : Ptrs, ptrsOf s = some p ∧ p.Ordered ∧ P.toNat + N.toNat ≤ p.hp
 
-def bSlHspan : Nat := 1 + bLcHspan + (1 + 2 + ((Hspan + 1) * ((1 + Rlp.HdrFast.ituPFast + 0) + 1) + 0))
+def bSlHspan : Nat := 1 + bLcHspan + (1 + 2 + ((Hspan / 16 + 1) * ((1 + Rlp.HdrFast.ituPFast + 0) + 1) + 0))
 
 theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") SlPreOrd bSlHspan := by
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two code_rlp_list_to_slices (by decide) hl
   unfold slBody bSlHspan
-  refine Band.costP_decCall lc_callee_hspan ?_ (funSpec_rlp_list_count_parsed guestCtx_code) ?_
+  refine Band.costP_decCall lc_callee_hspan ?_
+    ((freshFoot_rlp_list_count guestCtx_code).and (funSpec_rlp_list_count_parsed guestCtx_code)) ?_
   · rintro s _ ⟨hloc, P, N, hvs, hP, p, hp, hord, hPN⟩ vs' hvs' _
     simp only [List.cons.injEq, and_true] at hvs
     obtain ⟨rfl, rfl⟩ := hvs
@@ -674,18 +676,68 @@ theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") 
     cases hvs'
     have hhp := hord.2.1
     exact ⟨P, N, rfl, by unfold Hspan; omega⟩
-  · rintro s _ ⟨hloc, P, N, hvs, hP, p, hp, hord, hPN⟩ vs' hvs' callee' v st hR _ _
+  · rintro s _ ⟨hloc, P, N, hvs, hP, p, hp, hord, hPN⟩ vs' hvs' callee' v st ⟨hR1, hR2⟩ _ _
     simp only [List.cons.injEq, and_true] at hvs
     obtain ⟨rfl, rfl⟩ := hvs
     rw [evs_cons (by rw [ev_lv, hloc]; exact hA) (evs_cons (by rw [ev_lv, hloc]; exact hB) evs_nil)] at hvs'
     cases hvs'
-    obtain ⟨C, rfl, hpar⟩ := hR _ rfl p hp hord P N rfl hP hPN
+    obtain ⟨C, rfl, hpar⟩ := hR2 _ rfl p ((Band.ptrsOf_glob rfl).trans hp) hord P N rfl hP hPN
+    obtain ⟨q, hq, hordq, -, -, -⟩ := hR1 _ rfl p ((Band.ptrsOf_glob rfl).trans hp) hord trivial
     have hCN : C.toNat ≤ Hspan := by
       have := parsed_le hpar
       have := hord.2.1
       unfold Hspan; omega
-    refine Band.costP_decCallT cAlloc fun s1 _ hs1 va st2 => ?_
-    subst hs1
+    have hqhp : ∃ P0 : BitVec 64, st.globals.lookup Inv.hpN = some (.val (.word P0)) ∧
+        heapBase ≤ P0.toNat ∧ P0.toNat ≤ heapEnd := by
+      unfold ptrsOf at hq
+      cases hgh : MemSafe.gword st MemSafe.gHeap with
+      | none => simp [hgh] at hq
+      | some wh =>
+        cases hgf : MemSafe.gword st MemSafe.gFrame with
+        | none => simp [hgh, hgf] at hq
+        | some wf =>
+          cases hgs : MemSafe.gword st MemSafe.gScratch with
+          | none => simp [hgh, hgf, hgs] at hq
+          | some ws =>
+            simp [hgh, hgf, hgs] at hq
+            have hwp : wh.toNat = q.hp := by rw [← hq]
+            refine ⟨wh, ?_, by rw [hwp]; exact hordq.1, by rw [hwp]; exact hordq.2.1⟩
+            unfold MemSafe.gword at hgh
+            cases hlk : st.globals.lookup Inv.hpN with
+            | none => simp [Inv.hpN, MemSafe.gHeap] at hgh hlk; rw [hlk] at hgh; simp at hgh
+            | some vv =>
+              cases vv with
+              | val wl =>
+                cases wl with
+                | word wv =>
+                  have : st.globals.lookup MemSafe.gHeap = some (.val (.word wv)) := hlk
+                  rw [this] at hgh; simp only [Option.some.injEq] at hgh; rw [← hgh]
+              | rStruct _ =>
+                have : st.globals.lookup MemSafe.gHeap = _ := hlk
+                rw [this] at hgh; simp at hgh
+              | nStruct _ =>
+                have : st.globals.lookup MemSafe.gHeap = _ := hlk
+                rw [this] at hgh; simp at hgh
+    obtain ⟨P0, hP0, hP0lo, hP0hi⟩ := hqhp
+    refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cAlloc)
+      (fun _ _ _ _ _ _ => trivial) (Inv.funSpec_alloc guestCtx_code) ?_
+    rintro s1 _ rfl vs1 hvs1 callee1 va st2 hAlloc _ _
+    have hmul : ev (setVarHOLFinite (nm "count") (.val (.word C)) { st with locals := s.locals })
+        (.panop .mul [lv (nm "count"), cw 16]) = some (.val (.word (C * BitVec.ofNat 64 16))) :=
+      ev_mul2 (ev_lw (lk_set_self _ _ _)) (ev_cw _ 16)
+    rw [evs_cons hmul evs_nil] at hvs1; cases hvs1
+    obtain ⟨N1, P0', _, hN1eq, hP0', _, _, _, _, hN1le, _, _⟩ := hAlloc va rfl
+    simp only [List.cons.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, and_true] at hN1eq
+    subst hN1eq
+    change st.globals.lookup Inv.hpN = some (.val (.word P0')) at hP0'
+    rw [hP0] at hP0'; cases hP0'
+    have hC16 : C.toNat ≤ Hspan / 16 := by
+      have hhe : (BitVec.ofNat 64 Inv.heapEnd - P0).toNat = heapEnd - P0.toNat := by
+        rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def, BitVec.toNat_ofNat]; unfold Inv.heapEnd heapEnd at *; omega)]
+        rw [BitVec.toNat_ofNat]; unfold Inv.heapEnd heapEnd at *; omega
+      have hmuln : (C * BitVec.ofNat 64 16).toNat = C.toNat * 16 := by
+        rw [BitVec.toNat_mul, BitVec.toNat_ofNat]; unfold Hspan heapEnd heapBase at hCN; omega
+      unfold Hspan at *; omega
     refine Inv.costP_dec fun s2 _ hs2 vi hvi _ => ?_
     subst hs2; rw [ev_cw] at hvi; cases hvi
     refine Inv.costP_dec fun s3 _ hs3 vo hvo _ => ?_
@@ -744,7 +796,7 @@ theorem sl_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") 
           rw [lookup_resVarEq_ne _ _ (by decide)]; exact hiw
         rw [wl_of hiw']
         rwa [wl_of hiw] at hmu
-    refine Inv.CostP.pre (Inv.costP_while mu Hspan (fun _ h => h) (fun _ => rfl)
+    refine Inv.CostP.pre (Inv.costP_while mu (Hspan / 16) (fun _ h => h) (fun _ => rfl)
       (Inv.costP_of_cost hBodyCost)
       (fun t ht ⟨hI, hc⟩ hg hr => (hStep (mu t) t ht ⟨hI, hc, rfl⟩ hg hr).1)
       (fun t _ ⟨_, _, _, _⟩ _ => by unfold mu; omega)

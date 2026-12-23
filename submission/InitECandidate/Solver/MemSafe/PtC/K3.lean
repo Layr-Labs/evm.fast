@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 theorem shEq_wv (ws : List (BitVec 64)) (sh : ShapeHOL) (h : shK ws.length = sh) :
     shapeEqHOL (shapeOfHOLExact (wv ws)) sh = true :=
@@ -48,25 +49,25 @@ theorem cost_cbd {c : ProgHOL 64} (h : CostLeaf c) : Cost σ guestCtx c (cbd c) 
 
 theorem cw_hnN {P P1 : State σ → Prop} {c : ProgHOL 64} (hn : HN P c P1)
     (hc : CostLeaf c := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
-    CW' P c (cbd c) (fun r t => r = none ∧ P1 t) :=
+    Eb.CW P c (cbd c) (fun r t => r = none ∧ P1 t) :=
   ⟨Inv.costP_of_cost (cost_cbd hc), hn⟩
 
 theorem cw_leafN {P : State σ → Prop} {c : ProgHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (hh : Hoare σ guestCtx P c Q)
     (hc : CostLeaf c := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
-    CW' P c (cbd c) Q :=
+    Eb.CW P c (cbd c) Q :=
   ⟨Inv.costP_of_cost (cost_cbd hc), hh⟩
 
 theorem cw_seqN {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {a b : ProgHOL 64}
     (ha : HN P a P1) (hb : CW' P1 b (cbd b) Q)
     (hc : CostLeaf a := by first | exact Or.inl (by decide_cbv) | exact Or.inr (by decide_cbv)) :
     CW' P (.seq a b) (cbd (.seq a b)) Q :=
-  Eb.cw_seq (cw_hnN ha hc) hb
+  cw_seq_eb (cw_hnN ha hc) hb
 
 theorem cw_seqC {P P1 : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {a b : ProgHOL 64}
-    (ha : CW' P a (cbd a) (fun r t => r = none ∧ P1 t)) (hb : CW' P1 b (cbd b) Q) :
+    (ha : Eb.CW P a (cbd a) (fun r t => r = none ∧ P1 t)) (hb : CW' P1 b (cbd b) Q) :
     CW' P (.seq a b) (cbd (.seq a b)) Q :=
-  Eb.cw_seq ha hb
+  cw_seq_eb ha hb
 
 theorem tbl_in : tbl (nm "increment_nonce") = InitECandidate.Solver.Dst.bIN := by
   have h : (Shards.finalState.1.lookup (nm "increment_nonce")).isSome = true := by decide_cbv
@@ -116,13 +117,13 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.RecoverFast.recover_cost_fast (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Tight2.recover_sender_cost_fast (σ := σ)))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
     have hne2 : nm "encode_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     simpa [tbl, hB, hne, hne2] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.TxAl.encode_cost (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Tight2.encode_transaction_cost_fast (σ := σ)))
   by_cases h4 : f = nm "check_transaction"
   · subst f
     have hne : nm "check_transaction" ≠ nm "encode_receipt" := by decide
@@ -175,13 +176,13 @@ theorem calleeCost_tbl {f : MlS}
   · subst f
     have hne : nm "recover_sender_with_chain_id" ≠ nm "encode_receipt" := by decide
     simpa [tbl, hB, hne] using
-      (InitECandidate.Solver.TxAl.RecoverFast.recover_cost_fast (σ := σ))
+      (InitECandidate.Solver.Tight2.recover_sender_cost_fast (σ := σ))
   by_cases h3 : f = nm "encode_transaction"
   · subst f
     have hne : nm "encode_transaction" ≠ nm "encode_receipt" := by decide
     have hne2 : nm "encode_transaction" ≠ nm "recover_sender_with_chain_id" := by decide
     simpa [tbl, hB, hne, hne2] using
-      (InitECandidate.Solver.TxAl.encode_cost (σ := σ))
+      (InitECandidate.Solver.Tight2.encode_transaction_cost_fast (σ := σ))
   by_cases h4 : f = nm "check_transaction"
   · subst f
     have hne : nm "check_transaction" ≠ nm "encode_receipt" := by decide
@@ -255,7 +256,7 @@ theorem cw_decT {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {b
     (he : ∀ s : State σ, PA E En S s → ∀ v, ev s e = some v → v = .val (.word w))
     (hk : CW' (PA E (En.set n (.val (.word w))) S) body (cbd body) QT) :
     CW' (PA E En S) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
-  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+  ⟨amortFrom_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
       subst ht
       have := he s hP v hv
       subst this
@@ -265,7 +266,7 @@ theorem cw_decT {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {b
 theorem cw_decF {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {body : ProgHOL 64} (hn : En n = none)
     (hk : CW' (PA E En S) body (cbd body) QT) :
     CW' (PA E En S) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
-  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+  ⟨amortFrom_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
       subst ht
       exact pa_set_other hP hn v,
    hdecF hQT hn hk.2⟩
@@ -273,7 +274,7 @@ theorem cw_decF {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {b
 theorem cw_decW {n : MlS} (hQT : ResIns n QT) {e : ExpHOL 64} {body : ProgHOL 64}
     (hk : ∀ w : BitVec 64, CW' (PA E (En.set n (.val (.word w))) S) body (cbd body) QT) :
     CW' (PA E En S) (.dec n .one e body) (cbd (.dec n .one e body)) QT :=
-  ⟨Inv.costP_dec fun s hs hP v hv hsh => by
+  ⟨amortFrom_dec fun s hs hP v hv hsh => by
       obtain ⟨w, rfl⟩ := val_of_shapeEq_one hsh
       exact (hk w).1.pre fun t _ ht => by subst ht; exact pa_set hP n _,
    hdecW hQT fun w => (hk w).2⟩
@@ -307,7 +308,7 @@ theorem cw_decCallW {rn f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {SW 
     exact ⟨w', hv, hb⟩
   · intro v hv
     obtain ⟨w, rfl⟩ := val_of_shapeEq_one' hv
-    refine Eb.cw_pre (hk w) fun t _ ht => ?_
+    refine cw_pre (hk w) fun t _ ht => ?_
     obtain ⟨⟨w', hw', hb⟩, hl⟩ := ht
     simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hw'
     subst hw'

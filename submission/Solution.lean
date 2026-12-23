@@ -1,19 +1,18 @@
 import InitE
-import InitECandidate.Solver.MemSafe.Init.FinalK
+import InitECandidate.Solver.PanDirect.GuestInstance
 
 namespace InitE.Challenge
 open Flapjack
 
-/-- The baseline ROM (bootstrap, data initializer, literal image), claimed at a finite score. -/
+/-- The direct-ROM submission compiled from `Guest.Software.guestAst` via `PanDirect`,
+claimed at a finite step bound (`bootSteps + 11211 * bMain`). -/
 def submission : InitE.Submission :=
-  InitECandidate.Solver.Final.withScore InitE.baselineSubmission (.finite 44348056260307581722383823001782)
+  InitECandidate.Solver.PanDirect.guestSubmission
 
 /-- The certified step bound. -/
-def claimedScore : InitE.NatE := .finite 44348056260307581722383823001782
+def claimedScore : InitE.NatE := .finite 2877126040622453568713643058620
 
 theorem certificate : InitE.Certificate submission claimedScore :=
-  InitECandidate.Solver.MemSafe.Init.certificate_lit
+  InitECandidate.Solver.PanDirect.guest_certificate
 
 end InitE.Challenge
-
-#print axioms InitE.Challenge.certificate

@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 
 section pag
@@ -28,7 +29,7 @@ theorem cw_decT_g (hB : BLoc B) {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e
     {w : BitVec 64} (he : ∀ s : State σ, PAg B En s → ∀ v, ev s e = some v → v = .val (.word w))
     (hk : CW' (PAg B (En.set n (.val (.word w)))) body (cbd body) QT) :
     CW' (PAg B En) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
-  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+  ⟨amortFrom_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
       subst ht
       have := he s hP v hv
       subst this
@@ -38,7 +39,7 @@ theorem cw_decT_g (hB : BLoc B) {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e
 theorem cw_decF_g (hB : BLoc B) {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {body : ProgHOL 64}
     (hn : En n = none) (hk : CW' (PAg B En) body (cbd body) QT) :
     CW' (PAg B En) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
-  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+  ⟨amortFrom_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
       subst ht
       exact pag_set_other hB hP hn v,
    hdecF_g hB hQT hn hk.2⟩

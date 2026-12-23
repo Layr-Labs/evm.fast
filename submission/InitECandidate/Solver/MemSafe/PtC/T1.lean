@@ -19,9 +19,10 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 
-theorem tbl_rcpt : tbl (nm "encode_receipt") = InitECandidate.Solver.Bloom.rcptPrice3 := by
+theorem tbl_rcpt : tbl (nm "encode_receipt") = InitECandidate.Solver.Tight2.rcptPriceFast := by
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp
     (show (Shards.finalState.1.lookup (nm "encode_receipt")).isSome = true by decide_cbv)
   simp [tbl, hB]
@@ -42,7 +43,7 @@ theorem cw_rcpt {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 �
       rp.toNat + rl.toNat ≤ buf + n ∧ buf + n < 2 ^ 64 ∧ v = wv [rp, rl] ∧
       TL K.A ref Z (O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩]) t)
     (Ek := fun v => En.set (nm "rc") v) (PreC := InitECandidate.Solver.Bloom.RPre) hQT ?_ ?_ ?_ ?_
-    (hszW _ (sz_comb 2 (by norm_num))) (by rw [tbl_rcpt]; exact InitECandidate.Solver.Bloom.rcpt_costP) ?_ ?_
+    (hszW _ (sz_comb 2 (by norm_num))) (by rw [tbl_rcpt]; exact InitECandidate.Solver.Tight2.rcpt_costP_fast) ?_ ?_
   · intro k' Q' hQ' hk'
     refine tl_rcpt hP hR hLg hQ' hlg fun rp rl buf n h1 h2 h3 h4 => ?_
     exact hoare_pre (hk' (wv [rp, rl]) (shEq_wv _ _ rfl)) fun t _ ht => ⟨⟨rp, rl, buf, n, h1, h2, h3, h4, rfl, ht.1⟩, ht.2⟩
@@ -83,6 +84,6 @@ theorem cw_decCallKT {P : State σ → Prop} {Q : Option (PanSemResultExact 64) 
     (hneSAB : f ≠ nm "set_account_balance" := by decide)
     (hneCE : f ≠ nm "create_ether" := by decide) :
     CW' P (.decCall rn sh f args k) (cbd (.decCall rn sh f args k)) Q :=
-  Eb.cw_decCallK (PreC := fun _ _ => True) hQ hf (calleeCostP_tbl hc hneR hneIN hneSAB hneCE) (fun _ _ _ _ _ _ => trivial) h
+  cw_decCallK (PreC := fun _ _ => True) hQ hf (calleeCostP_tbl hc hneR hneIN hneSAB hneCE) (fun _ _ _ _ _ _ => trivial) h
 
 end InitECandidate.Solver.MemSafe.PtC

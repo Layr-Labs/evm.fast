@@ -61,10 +61,22 @@ theorem cw_pt (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M) {BT : Nat} (hc : HypPtC
     (hled : Led S w t r lg rl be0 c0 wd0 ntx0 nwd0 iv) (hlt : iv.toNat < ntx0.toNat)
     (hEnTx : En (nm "tx") = some (.val (.word T))) (hEnI : En (nm "i") = some (.val (.word iv)))
     (hTx : S (Fct.obj T tTX 0)) :
-    CW (PAX E En S (fun Γ p u => CPre Γ ∧ Rec.TxBuf Γ (Exb.gp0 p) u.memory T 152))
-      (callD (nm "process_transaction") [lv (nm "tx"), lv (nm "i")]) (1 + BT + 0)
-      (fun r' t' => r' = none ∧ PA E En (fun f => S f ∨ (f = Fct.ent t iv.toNat ∨ f = Fct.ent r iv.toNat)) t') :=
-  ⟨cp_callX hc rfl (pt_obl hM hT hz hled hlt hEnTx hEnI hTx), hn_pt hPt hM hT hz hled hlt hEnTx hEnI hTx⟩
+    InitECandidate.Solver.Tight2.AmortHp σ guestCtx
+      (PAX E En S (fun Γ p u => CPre Γ ∧ Rec.TxBuf Γ (Exb.gp0 p) u.memory T 152))
+      (callD (nm "process_transaction") [lv (nm "tx"), lv (nm "i")]) (1 + BT + 0) (1 + BT + 0) ∧
+    HN (PAX E En S (fun Γ p u => CPre Γ ∧ Rec.TxBuf Γ (Exb.gp0 p) u.memory T 152))
+      (callD (nm "process_transaction") [lv (nm "tx"), lv (nm "i")])
+      (PA E En (fun f => S f ∨ (f = Fct.ent t iv.toNat ∨ f = Fct.ent r iv.toNat))) := by
+  refine ⟨?_, hn_pt hPt hM hT hz hled hlt hEnTx hEnI hTx⟩
+  rw [Nat.add_zero]
+  refine InitECandidate.Solver.Tight2.amhp_callD hc ?_
+  intro s _ hpa vs hvs callee
+  have hobl := pt_obl (σ := σ) (E := E) (En := En) (S := S) (Z := Z) (M := M) hM hT hz hled hlt hEnTx hEnI hTx
+  obtain ⟨⟨Γ, p, hr, hL, hX⟩, hlk⟩ := hpa
+  have hre := ebRun_loc hr callee (s.clock - 1)
+  have hpre := hobl.pre s ⟨⟨Γ, p, hr, hL, hX⟩, hlk⟩ vs hvs callee Γ p hr hL hX
+  exact ⟨Γ, p, ebRun_G hre, ebRun_ptrs hre, argsOK_cc (by rw [evs_length hvs]; rfl),
+    ebRun_jr hre, ⟨ebRun_ev hre, ebRun_cc hre⟩, p, ebRun_ptrs hre, hpre⟩
 
 end cw15
 

@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 theorem ctl_p1 {K : TlCtx σ} {O : List Obj} {QT : Option (PanSemResultExact 64) → State σ → Prop} (hP : TlPre K) (hQT : LocIns QT)
     (hk : CW' (PAg (TL K.A K.ref0 (Za K) O) (EnT0 K)) ptS132 (cbd ptS132) QT) :

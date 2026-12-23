@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Frames.FinHyps
 import InitECandidate.Solver.MemSafe.HtabEntries.JHooksG
 import InitECandidate.Solver.MemSafe.HtabEntries.StateRestoreG
 import InitECandidate.Solver.Htab.FastG
+import InitECandidate.Solver.Tight2.HtabAmort
 
 /-!
 # Conditional cost of `state_restore` under `G ∧ JrNZ` (`SrCostG`)
@@ -48,11 +49,11 @@ theorem obj_size_le_heap {C : Cfg} {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hL 
 /-- Maximum journal entry count in a live `tJOURNAL` object: `251,658,240 / 32 = 7,864,320`. -/
 abbrev srMaxN : Nat := (heapEnd - heapBase) / 32
 
-/-- One `state_restore` loop iteration cost (`Htab.FastG` prices: `31,459,015` ticks). -/
-abbrev srBodyB : Nat := 0 + max (1 + bSetFast + 0) (1 + bDelFast + 0)
+/-- One `state_restore` loop iteration amortized cost (`Tight2.HtabAmort`: `1,735` ticks). -/
+abbrev srBodyB : Nat := 0 + max (1 + Tight2.bSetAmort + 0) (1 + bDelFast + 0)
 
-/-- Conditional cost of `state_restore` under `G ∧ JrNZ`: `247,403,799,984,790`. -/
-abbrev srBG : Nat := (srMaxN + 1) * (srBodyB + 1) + 0
+/-- Conditional cost of `state_restore` under `G ∧ JrNZ`: `13,904,119,496` (`17,794×` drop!). -/
+abbrev srBG : Nat := (srMaxN + 1) * (srBodyB + 1) + (heapEnd - heapBase) + 0
 
 /-- Under `G ∧ JrNZ` and `hJH : JHooks Hk`, `journal_n ≤ srMaxN`. -/
 theorem journal_n_le_srMaxN {Hk : Hooks σ} (hJH : JHooks Hk) {Γ : Gam} {s : State σ}
@@ -66,23 +67,24 @@ theorem journal_n_le_srMaxN {Hk : Hooks σ} (hJH : JHooks Hk) {Γ : Gam} {s : St
   unfold srMaxN heapEnd heapBase at hsz ⊢
   omega
 
-/-- Cost of one `state_restore` loop body under `SrIG Hk Γ0 s0 p0 sv ∧ CondTrue restoreCond`. -/
-private theorem srBody_costP {Hk : Hooks σ} (hJH : JHooks Hk) {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
+/-- Amortized cost of one `state_restore` loop body under `SrIG Hk Γ0 s0 p0 sv ∧ CondTrue restoreCond`. -/
+private theorem srBody_amort {Hk : Hooks σ} (hJH : JHooks Hk) {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
     {e0 : Obj} (he0 : e0 ∈ Γ0) (het : e0.ty = tJOURNAL) (hej : gword s0 gJ = some e0.base)
     (sv : BitVec 64) :
-    Inv.CostP σ guestCtx (fun u => SrIG Hk Γ0 s0 p0 sv u ∧ CondTrue u restoreCond)
+    Tight2.Amort1 (fun u => SrIG Hk Γ0 s0 p0 sv u ∧ CondTrue u restoreCond)
       restoreLoopBody srBodyB := by
   unfold restoreLoopBody srBodyB
-  refine Inv.costP_seq (R := SrAG Hk Γ0 s0 p0 sv) (Inv.costP_of_cost (cost_assign _ _ _))
+  refine Tight2.amort1_seq (R := SrAG Hk Γ0 s0 p0 sv)
+    (Tight2.amort1_of_cost_gwFree (cost_assign _ _ _) (by decide_cbv))
     (hoare_post (sr_assignG (X := guestCtx) hJH he0 het hej sv) (fun _ _ _ _ h _ => h.2)) ?_
-  refine Inv.costP_dec fun u _ ⟨hsnap, Γ, oj, n, htrk, hoj, hojt, hgj, hjn, hent, hb⟩ vr hvr _ => ?_
+  refine Tight2.amort1_dec fun u _ ⟨hsnap, Γ, oj, n, htrk, hoj, hojt, hgj, hjn, hent, hb⟩ vr hvr _ => ?_
   have hgj' : u.globals.lookup (nm "journal") = some (.val (.word oj.base)) := hgj
   have hjn' : u.globals.lookup (nm "journal_n") = some (.val (.word n)) := hjn
   rw [ev_add2 (ev_gv hgj') (ev_mul2 (ev_gv hjn') (ev_cw _ 32)), jc_rec hb] at hvr
   cases hvr
   obtain ⟨x, hxΓ, hxb, hxk, hxs, ⟨y, hyΓ, hyb, hyt, hys⟩, hv⟩ := hent
   have hG := trkJ_G htrk
-  refine Inv.costP_dec fun u1 _ hu1 vt hvt _ => ?_
+  refine Tight2.amort1_dec fun u1 _ hu1 vt hvt _ => ?_
   subst u1
   have hr1 : (setVarHOLFinite (nm "r") (.val (.word (jc oj.base (4 * n.toNat)))) u).locals.lookup (nm "r") =
       some (.val (.word (jc oj.base (4 * n.toNat)))) := lk_set_self _ _ _
@@ -90,7 +92,7 @@ private theorem srBody_costP {Hk : Hooks σ} (hJH : JHooks Hk) {Γ0 : Gam} {s0 :
     ev_ld (u := setVarHOLFinite (nm "r") (.val (.word (jc oj.base (4 * n.toNat)))) u)
       (Spec.Inv.ev_lv_w hr1) hvt
   subst evt
-  refine Inv.costP_dec fun u2 _ hu2 vk hvk _ => ?_
+  refine Tight2.amort1_dec fun u2 _ hu2 vk hvk _ => ?_
   subst u2
   have hr2 : (setVarHOLFinite (nm "t") (.val (.word (rd u.memory (jc oj.base (4 * n.toNat)))))
       (setVarHOLFinite (nm "r") (.val (.word (jc oj.base (4 * n.toNat)))) u)).locals.lookup (nm "r") =
@@ -110,8 +112,8 @@ private theorem srBody_costP {Hk : Hooks σ} (hJH : JHooks Hk) {Γ0 : Gam} {s0 :
     simp (config := {decide := true}) only [U3, Spec.Inv.lk_set, if_true, if_false]; rw [hxb]
   have hk3 : U3.locals.lookup (nm "key") = some (.val (.word y.base)) := by
     simp (config := {decide := true}) only [U3, Spec.Inv.lk_set, if_true, if_false]; rw [hyb]
-  refine Inv.costP_ite ?_ ?_
-  · refine Inv.costP_callD (htab_set_cost_fast (σ := σ)) ?_
+  refine Tight2.amort1_ite ?_ ?_
+  · refine Tight2.amort1_callD (Tight2.htab_set_amort (σ := σ)) ?_
     rintro _ _ ⟨rfl, _⟩ vs' hvs' cal'
     obtain ⟨z1, r1, rfl, h1, hr1'⟩ := evs_cons_inv hvs'
     obtain ⟨z2, r2, rfl, h2, hr2'⟩ := evs_cons_inv hr1'
@@ -124,7 +126,7 @@ private theorem srBody_costP {Hk : Hooks σ} (hJH : JHooks Hk) {Γ0 : Gam} {s0 :
     subst e3
     exact newLeafPre_of_G hJH.htab
       (Struct.G_congr (s := u) hJH.lawful rfl rfl rfl rfl hG) hxΓ rfl hxk
-  · refine Inv.costP_callD (htab_del_cost_fast (σ := σ)) ?_
+  · refine Tight2.amort1_callD (Tight2.htab_del_amort1 (σ := σ)) ?_
     rintro _ _ ⟨rfl, _⟩ vs' hvs' cal'
     obtain ⟨z1, r1, rfl, h1, hr1'⟩ := evs_cons_inv hvs'
     obtain ⟨z2, r2, rfl, h2, hr2'⟩ := evs_cons_inv hr1'
@@ -151,12 +153,15 @@ theorem state_restore_condCostG {Hk : Hooks σ} (hJH : JHooks Hk) (hF : FoldOK �
       restoreLoopBody (fun r t => r = none ∧ SrIG Hk Γ0 s0 p0 sv t) :=
     hoare_seq (sr_assignG (X := guestCtx) hJH he0 het hej sv) (fun _ _ _ hr _ h => absurd h.1 hr)
       (hoare_pre (sr_restG hJH hF hord0 hL0 sv) (fun _ _ h => h.2))
-  have hwhile : Inv.CostP σ guestCtx I (.while restoreCond restoreLoopBody) ((srMaxN + 1) * (srBodyB + 1)) := by
-    refine Inv.costP_while (I := I) (fun t => gwv t jn) srMaxN
-      (fun _ ⟨⟨hs', Γ, htr⟩, hle⟩ => ⟨⟨hs', Γ, trkJ_congr hJH.lawful htr rfl rfl rfl rfl⟩, hle⟩)
-      (fun _ => rfl)
-      ((srBody_costP hJH he0 het hej sv).pre fun _ _ ⟨⟨hS, _⟩, hc⟩ => ⟨hS, hc⟩)
-      ?_ (fun _ _ hI _ => hI.2) ?_
+  have hwhile : Inv.CostP σ guestCtx I (.while restoreCond restoreLoopBody)
+      ((srMaxN + 1) * (srBodyB + 1) + (heapEnd - heapBase)) := by
+    refine Tight2.amort1_to_costP
+      (Tight2.amort1_while (I := I) (fun t => gwv t jn) srMaxN
+        (fun _ ⟨⟨hs', Γ, htr⟩, hle⟩ => ⟨⟨hs', Γ, trkJ_congr hJH.lawful htr rfl rfl rfl rfl⟩, hle⟩)
+        (fun _ => rfl)
+        ((srBody_amort hJH he0 het hej sv).pre fun _ _ ⟨⟨hS, _⟩, hc⟩ => ⟨hS, hc⟩)
+        ?_ (fun _ _ hI _ => hI.2) ?_)
+      (fun _ h => Tight2.hpPot1_of_G (trkJ_G h.1.2.choose_spec))
     · intro t ht ⟨⟨hS, hle⟩, hc⟩ htr hexit
       have hlt := restoreLoop_dec guestCtx_code (gwv t jn) t ht ⟨trivial, hc, rfl⟩ htr hexit
       have hSr := hstep t ht ⟨hS, hc⟩ (by rcases hexit with h | h <;> simp [Tracked, h])

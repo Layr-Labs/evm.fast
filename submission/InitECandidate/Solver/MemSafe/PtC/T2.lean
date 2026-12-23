@@ -24,7 +24,7 @@ variable {σ : Type}
 theorem lookup_inc : Shards.finalState.1.lookup (nm "incorporate_tx_into_block") = none := by decide_cbv
 theorem lookup_pmc : Shards.finalState.1.lookup (nm "process_message_call") = none := by decide_cbv
 
-theorem tbl_inc : tbl (nm "incorporate_tx_into_block") = Wg.bInc := by
+theorem tbl_inc : tbl (nm "incorporate_tx_into_block") = InitECandidate.Solver.Tight2.bIncTight := by
   unfold tbl; rw [lookup_inc]
   simp only []
   rw [if_neg (by decide)]
@@ -38,15 +38,19 @@ theorem tbl_pmc : tbl (nm "process_message_call") = bPmc := by
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
 
-/-- The call `incorporate_tx_into_block();` with its conditional cost. -/
-theorem cw_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
+/-- The call `incorporate_tx_into_block();` with its pure-heap amortized cost. -/
+theorem amhp_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → ∃ o ∈ K.E.Γ0, o.ty ∈ bkTys ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) :
-    CW' (PAg (TLB K ref Z O) En) (callD (nm "incorporate_tx_into_block") []) (cbd (callD (nm "incorporate_tx_into_block") []))
-      (fun r t => r = none ∧ PAg (TLB K ref Z O) En t) := by
+    InitECandidate.Solver.Tight2.AmortHp σ guestCtx (PAg (TLB K ref Z O) En)
+      (callD (nm "incorporate_tx_into_block") [])
+      (cbd (callD (nm "incorporate_tx_into_block") []))
+      (cbd (callD (nm "incorporate_tx_into_block") [])) ∧
+    HN (PAg (TLB K ref Z O) En) (callD (nm "incorporate_tx_into_block") []) (PAg (TLB K ref Z O) En) := by
   refine ⟨?_, hn_incorp hP hgs hBC⟩
-  show Inv.CostP σ guestCtx _ _ (1 + tbl (nm "incorporate_tx_into_block") + 0)
-  rw [tbl_inc]
-  refine Inv.costP_callD (Wg.incCost (σ := σ)) ?_
+  show InitECandidate.Solver.Tight2.AmortHp σ guestCtx _ _
+    (1 + tbl (nm "incorporate_tx_into_block") + 0) (1 + tbl (nm "incorporate_tx_into_block") + 0)
+  rw [tbl_inc, Nat.add_zero]
+  refine InitECandidate.Solver.Tight2.amhp_callD (InitECandidate.Solver.Tight2.incorp_amhp_symm (σ := σ)) ?_
   intro s hs hpa vs hvs callee
   obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
   have hvs' : vs = [] := by rw [evs_nil] at hvs; exact (Option.some.inj hvs).symm

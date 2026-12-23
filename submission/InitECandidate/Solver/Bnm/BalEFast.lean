@@ -72,7 +72,7 @@ theorem wrapS_cost_fast (hc : CalleeCosts σ guestCtx) {hl b c : MlS} {k : ProgH
 def entryCostSmall : Nat := 5 + 20 + RlpPutFast.bRlpPutU256Fast + cL + Copy.Tiny.tinyCopy 50 + 21
 def entryCostNonce : Nat := 5 + 20 + 20 + cL + Copy.Tiny.tinyCopy 18 + 21
 
-private theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx)
+theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx)
     {i b lp e c hl : MlS} {E : Nat}
     (hcb : c ≠ b) (hwb : bW ≠ b) (hwc : bW ≠ c) (hhb : hl ≠ b) (hhc : hl ≠ c) :
     Cost σ guestCtx (entryBody i b lp e c hl E (AcceptedIvvhCalleeCore.nm "rlp_put_u256") [ld4 e 8])
@@ -173,7 +173,7 @@ private theorem entryBody_slot_cost_small (hc : CalleeCosts σ guestCtx)
   refine ⟨by rw [TxAl.lk_setVar_ne hcb]; exact hB', ?_⟩
   simpa [BitVec.add_zero] using lk_set_self _ _ _
 
-private theorem entryBody_nonce_cost_small (hc : CalleeCosts σ guestCtx)
+theorem entryBody_nonce_cost_small (hc : CalleeCosts σ guestCtx)
     {i b lp e c hl : MlS} {E : Nat}
     (hcb : c ≠ b) (hwb : bW ≠ b) (hwc : bW ≠ c) (hhb : hl ≠ b) (hhc : hl ≠ c) :
     Cost σ guestCtx (entryBody i b lp e c hl E (AcceptedIvvhCalleeCore.nm "rlp_encode_word") [ld1 e 8])
@@ -494,7 +494,7 @@ theorem htab_keys_ret_bound :
 
 def entryCostFast (F : Nat) : Nat := 5 + 20 + F + cL + CopyS.copyPriceT + 21
 
-private theorem entryBody_cost_fast (hc : CalleeCosts σ guestCtx) {i b lp e c hl : MlS} {E F : Nat}
+theorem entryBody_cost_fast (hc : CalleeCosts σ guestCtx) {i b lp e c hl : MlS} {E F : Nat}
     {f2 : MlS} {args2 : List (ExpHOL 64)} (hf : AcceptedIvvhCalleeCore.CalleeBound σ guestCtx f2 F) :
     Cost σ guestCtx (entryBody i b lp e c hl E f2 args2) (entryCostFast F) := by
   unfold entryBody stepW wrapS entryCostFast
@@ -564,7 +564,7 @@ theorem balSec_cost_fast (hc : CalleeCosts σ guestCtx) :
 private def filterBody : ProgHOL 64 :=
   match filterLoop with | .while _ b => b | p => p
 
-private def keysBody' : ProgHOL 64 :=
+def keysBody' : ProgHOL 64 :=
   match keysLoop with | .while _ b => b | p => p
 
 def filterBodyCostFast : Nat := 1 + cHHFast + (max (0 + 0) 0 + 0)
@@ -575,7 +575,7 @@ private theorem filterBody_cost_fast : Cost σ guestCtx filterBody filterBodyCos
   exact cost_decCall htab_has_fast
     (cost_seq (cost_ite (cost_seq (cost_store _ _) (cost_assign _ _ _)) cost_skip) (cost_assign _ _ _))
 
-private theorem keysBody_cost_fast :
+theorem keysBody_cost_fast :
     Cost σ guestCtx keysBody' keysBodyCostFast := by
   unfold keysBody' keysLoop keysBodyCostFast
   exact U256FromBeFast.cost_decCall_u256_32 (by decide)

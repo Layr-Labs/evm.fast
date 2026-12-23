@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 theorem cw_ex2 {E : PtE σ} {En : Env} {S : FS} {wm : BitVec 64} {c : ProgHOL 64} {B : Nat}
     {Q : Option (PanSemResultExact 64) → State σ → Prop} {t0 : BitVec 64}
@@ -78,7 +79,7 @@ theorem cpt_branch {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultEx
     have K5d := msk_addM K5c2 (off := 120) (x := v120) (by norm_num) (by norm_num)
     have K5e := msk_addF K5d [tgtF (rd E.s0.memory (E.tx + BitVec.ofNat 64 152)) v32]
       (by intro X hX; rw [List.mem_singleton] at hX; subst hX; exact benign_tgtF _ _)
-    exact Eb.cw_pre (hk v32 v96 v120 K5e) (fun t _ ht => pa_mono ht (fun x v h => h) (sc_sub_sb S wm v32 v96 v120 _))
+    exact cw_pre (hk v32 v96 v120 K5e) (fun t _ ht => pa_mono ht (fun x v h => h) (sc_sub_sb S wm v32 v96 v120 _))
 
 theorem cpt_c11 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w wt wa ak nv nkv wm aaw akw : BitVec 64} {nbl : Nat}
@@ -123,7 +124,7 @@ theorem cpt_c11 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     rw [env_del_ne _ (by decide)]; exact env_del_self _ _
   have hct : (((En.set (nm "empty") (.val (.word we))).del (nm "sa")).del (nm "ct")) (nm "ct") = none :=
     env_del_self _ _
-  refine Eb.cw_pre (cpt_branch hP Kp hL hemp hsa hct ?_) (fun t _ ht => pa_del (pa_del ht _) _)
+  refine cw_pre (cpt_branch hP Kp hL hemp hsa hct ?_) (fun t _ ht => pa_del (pa_del ht _) _)
   intro v32 v96 v120 Kc
   refine hk _ _ v32 v96 v120 Kc ?_ ?_ ?_ ?_ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (by simp))))))))
     (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (by simp)))))))

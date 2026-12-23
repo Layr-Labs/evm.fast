@@ -4,6 +4,9 @@ import InitECandidate.Solver.TxAl.RecoverFast
 import InitECandidate.Solver.Band3.GetAcctFast
 import InitECandidate.Solver.AddrDec.Receipt
 import InitECandidate.Solver.Bloom.Rcpt
+import InitECandidate.Solver.Tight2.TxAccessLinear
+import InitECandidate.Solver.Tight2.EncodeLogsFast
+import InitECandidate.Solver.Tight2.Band6Tight
 import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
@@ -36,14 +39,14 @@ open InitECandidate.Solver.MemSafe.Ptx
 variable {σ : Type}
 
 /-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 37127960252665092614688
+def bPmc : Nat := 10116038081450744231869
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
   match Shards.finalState.1.lookup f with
-  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Bloom.rcptPrice3
-      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.TxAl.RecoverFast.recoverPriceFast
-      else if f = nm "encode_transaction" then InitECandidate.Solver.TxAl.encodePrice
+  | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Tight2.rcptPriceFast
+      else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.Tight2.recoverSenderFastPrice
+      else if f = nm "encode_transaction" then InitECandidate.Solver.Tight2.encodeTxFastPrice
       else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
@@ -53,10 +56,10 @@ def tbl (f : MlS) : Nat :=
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B
-  | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then Wg.bInc else 0
+  | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncTight else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 278563213661741
+def deletionBodyPrice : Nat := 18876572489261
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)

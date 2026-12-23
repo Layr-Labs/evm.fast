@@ -3,6 +3,7 @@ import InitECandidate.Solver.Improvements.FastPrimitives
 import InitECandidate.Solver.MemSafe.Frames.DearG
 import InitECandidate.Solver.MemSafe.Stor3.SdCost
 import InitECandidate.Solver.Band3.OpSstoreFast
+import InitECandidate.Solver.Tight2.BlobTight
 import InitECandidate.Solver.Walk.HFind23
 
 /-! # `op_dispatch` with the `start_child` handlers priced under `G`
@@ -31,16 +32,18 @@ def dear : List MlS := [nm "op_create", nm "op_create2", nm "op_call", nm "op_ca
 def odRest : List MlS := BlsCompactDispatch.odTab.filter fun n => !(dear.contains n)
 
 def stateFast : TblState :=
-  overrideCost (overrideCost BlsCompactDispatch.state
+  overrideCost (overrideCost (overrideCost BlsCompactDispatch.state
     (nm "op_log") InitECandidate.Solver.Improvements.FastPrimitives.opLogPFast)
-    (nm "op_exp") InitECandidate.Solver.Improvements.FastPrimitives.opExpPFast
+    (nm "op_exp") InitECandidate.Solver.Improvements.FastPrimitives.opExpPFast)
+    (nm "op_blobbasefee") InitECandidate.Solver.Tight2.bOpBlobbasefeeTight
 
 theorem stateFast_sound {σ : Type} : StateSound σ guestCtx stateFast :=
-  overrideCost_sound (overrideCost_sound (BlsCompactDispatch.state_sound (σ := σ))
+  overrideCost_sound (overrideCost_sound (overrideCost_sound (BlsCompactDispatch.state_sound (σ := σ))
     InitECandidate.Solver.Improvements.FastPrimitives.op_log_cost_fast)
-    InitECandidate.Solver.Improvements.FastPrimitives.op_exp_cost_fast
+    InitECandidate.Solver.Improvements.FastPrimitives.op_exp_cost_fast)
+    InitECandidate.Solver.Tight2.op_blobbasefee_cost_tight
 
-def boundR : Nat := 2115470035527065
+def boundR : Nat := 20000000000000
 
 def odS : List MlS :=
   [nm "op_stop", nm "op_div", nm "op_sdiv", nm "op_mod", nm "op_smod", nm "op_addmod",

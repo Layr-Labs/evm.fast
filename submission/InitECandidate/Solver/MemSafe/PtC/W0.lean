@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
+variable [BaseHp]
 
 
 section ghost
@@ -27,13 +28,13 @@ variable {E : PtE σ} {En : Env} {S : FS} {c : ProgHOL 64} {B : Nat}
 
 theorem cw_ghost {P : Prop} (hP : ∀ s : State σ, PA E En S s → P)
     (h : CW' (PA E En (fun f => S f ∨ f = Fct.prop P)) c B Q) : CW' (PA E En S) c B Q :=
-  Eb.cw_pre h (fun t _ ht => pa_addprop ht P (hP t ht))
+  cw_pre h (fun t _ ht => pa_addprop ht P (hP t ht))
 
 theorem cw_ghostF (f : Fct)
     (hf : ∀ s : State σ, PA E En S s → ∀ D Γ p, PtRun D E.Γ0 E.s0 E.p0 Γ s p →
       HoldsAll E.p0 Γ p s S → f.holds E.p0 Γ p s)
     (h : CW' (PA E En (addF S [f])) c B Q) : CW' (PA E En S) c B Q := by
-  refine Eb.cw_pre h (fun t _ ht => ?_)
+  refine cw_pre h (fun t _ ht => ?_)
   obtain ⟨⟨D, Γ, p, hr, hD, hL⟩, hk⟩ := ht
   have ht' : PA E En S t := ⟨⟨D, Γ, p, hr, hD, hL⟩, hk⟩
   refine ⟨⟨D, Γ, p, hr, hD, fun g hg => ?_⟩, hk⟩
