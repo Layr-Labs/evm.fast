@@ -1,5 +1,8 @@
 import InitECandidate.Solver.Compiler.FrontEnd
 import InitECandidate.Solver.Compiler.CrepToLoop
+import InitECandidate.Solver.RvBound.CrepToLoop
+import InitECandidate.Solver.RvBound.LoopToWord
+import InitECandidate.Solver.RvBound.WordToWord
 import Flapjack.Pancake.Proofs.PanToTarget.AssemblyTop
 
 /-!
@@ -142,6 +145,8 @@ theorem panToWord_clock {C σ : Type}
     (arch : AsmArchitecture) (code : List (DeclHOL width)) (start : MlS)
     (globalsSize : Nat) (heapLen : BitVec width)
     (Sc : Nat) (hSc : 3 ≤ Sc) (hcrepB : ∀ e ∈ crepCodeOf code, csize e.2.2 ≤ Sc)
+    (ScS SlS SrS CrepSrS : Nat) (hSl : SlS + 2 ≤ ScS)
+    (hcrepSrB : ∀ e ∈ crepCodeOf code, InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS)
     (wconf : Compiler.Backend.WordToWord.Config) (ac : AsmConfigExact width)
     (col : List (Option (Spt Nat))) (wprog : List (Nat × Nat × WordLangProgHOL (BitVec width)))
     (hwtw : Compiler.Backend.WordToWord.compile wconf ac (panToWordCompileProgHOL arch code) =
@@ -171,7 +176,11 @@ theorem panToWord_clock {C σ : Type}
       ∀ k r s1 o, panRun s0 start k = (r, s1) → SrcOutcome r o → s1.clock = 0 →
         ∃ kw r' t1, kw ≤ (Sc + 2) * (k + 1) + 3 ∧
           wordRun { target with code := sptFromAList wprog } firstLoopName kw = (r', t1) ∧
-          WordOutcome r' o ∧ t1.ffi = s1.ffi := by
+          WordOutcome r' o ∧ t1.ffi = s1.ffi ∧
+          InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+            (.call none (some firstLoopName) [0] none)
+            { { target with code := sptFromAList wprog } with clock := kw } ≤
+            (ScS + CrepSrS) * (k + 1) := by
   classical
   intro ⟨hmem, hnolabels, hstart, hsize, hparams, hmdomain, hshdomain, hbe, hffi,
     hcurrheap, hheaplen, htop, hdist, halign, halloc, hcode, htcode, hglobals,
@@ -233,8 +242,19 @@ theorem panToWord_clock {C σ : Type}
     rw [hcrep]; exact hglobalnf
   have hmf : (crepToLoopMakeFuncsExactHOL crepCode).lookup start = some (firstLoopName, 0) :=
     flookupMakeFuncsMainHOL structCode start mainBody mainShape hmain
-  have hloopB := crepToLoop_run_bounded Sc hSc crepState loopState crepCode start firstLoopName arch
-    (by simpa [crepCode, panCode, structCode, crepCodeOf, hstart] using hcrepB)
+  have hcrepLoopRel : crepState.memaddrs = (fun address => loopState.mdomain address = true) ∧
+      crepState.be = loopState.be ∧
+      crepState.shMemaddrs = (fun address => loopState.shMdomain address = true) ∧
+      crepState.ffi = loopState.ffi ∧ crepState.baseAddr = loopState.baseAddr ∧
+      crepState.topAddr = loopState.topAddr ∧
+      crepToLoopMemRelHOLExact crepState.memory loopState.memory crepState.memaddrs ∧
+      crepToLoopGlobalsRelHOLExact crepState.globals loopState.globals ∧
+      (crepCode.map Prod.fst).Nodup ∧
+      crepState.code = alistToFmapCodeExact crepCode ∧
+      loopState.code = sptFromAList (compileProgHOLExact arch crepCode) ∧
+      crepState.locals = HolFiniteMapExact.empty ∧
+      (crepToLoopMakeFuncsExactHOL crepCode).lookup start = some (firstLoopName, 0) ∧
+      crepSemantics crepState start ≠ .fail :=
     ⟨(by simp [loopState, loopStateHOL]), rfl,
       (by simp [loopState, loopStateHOL]), rfl, rfl, rfl,
       (by intro address ha
@@ -247,6 +267,9 @@ theorem panToWord_clock {C σ : Type}
           simp [crepState, crepStateHOL, HolFiniteMapExact.empty] at he),
       panToCrepFirstCompileProgAllDistinctExact panCode (allDistinctCompileTopHOL start structCode hdiststruct),
       rfl, rfl, rfl, hmf, hcrepnf⟩
+  have hloopB := crepToLoop_run_bounded Sc hSc crepState loopState crepCode start firstLoopName arch
+    (by simpa [crepCode, panCode, structCode, crepCodeOf, hstart] using hcrepB)
+    hcrepLoopRel
   have hdm : loopState.mdomain = target.mdomain := by
     funext address
     have hd := congrFun hmdomain address
@@ -277,12 +300,12 @@ theorem panToWord_clock {C σ : Type}
         apply (List.all_eq_true.mp hparamsLoop) (name, params, body)
         apply sptAListLookup_mem name (compileProgHOLExact arch crepCode) (params, body)
         simpa only [loopState, loopStateHOL, sptLookup_sptFromAList] using hl
+  have hni0 := PanToWord.pan_to_word_compile_prog_no_install_code arch code _ rfl
+  have hna0 := PanToWord.pan_to_word_compile_prog_no_alloc_code arch code _ rfl
+  have hnm0 := PanToWord.pan_to_word_compile_prog_no_mt_code arch code _ rfl
   have hchainB := frontEnd_chainB loopState target firstLoopName wconf ac
     (panToWordCompileProgHOL arch code) wprog col hrelation rfl hdim hloc0 hwtw hgc
-    (PanToWord.pan_to_word_compile_prog_no_install_code _ code _ rfl)
-    (PanToWord.pan_to_word_compile_prog_no_alloc_code _ code _ rfl)
-    (PanToWord.pan_to_word_compile_prog_no_mt_code _ code _ rfl)
-    htcode hstack
+    hni0 hna0 hnm0 htcode hstack
   -- chain (a)
   obtain ⟨s0, hs0, -, hchainA⟩ := frontEnd_chainA source target code start globalsSize hfail hdist
     hcode hlocals hglobals heshapes hsize halloc halign hdim hmem heids
@@ -306,6 +329,10 @@ theorem panToWord_clock {C σ : Type}
          subst hcres
          rw [hlres]
          exact .inr ⟨_, rfl, hout⟩)
+  have hcnt : rc ≠ some .timeOut := by
+    rintro rfl
+    simp [resultToLoop] at hlres
+    rcases hshape with ⟨_, h, _⟩ | ⟨_, h, _⟩ <;> rw [hlres] at h <;> cases h
   have hlne : rl ≠ some .error := by
     rcases hshape with ⟨e, rfl, -⟩ | ⟨v, rfl, -⟩ <;> simp
   have hlnt : rl ≠ some .timeOut := by
@@ -314,7 +341,36 @@ theorem panToWord_clock {C σ : Type}
     intro v
     rcases hshape with ⟨e, rfl, -⟩ | ⟨w, rfl, -⟩ <;> simp
   obtain ⟨rw', tw, hwrun, hwres, hwffi, -⟩ := hchainB (k + 1 + k') rl tl hlrun hlne hlnt hlnx
-  refine ⟨k + 1 + k', rw', tw, ?_, hwrun, ?_, ?_⟩
+  -- End-to-end RISC-V budget preservation: Crep → Loop → Word → compiled Word
+  have hrvCrep : InitECandidate.Solver.RvBound.loopRvBudget ScS SlS SrS
+      (.call none (some firstLoopName) [] none) { loopState with clock := k + 1 + k' } ≤
+      (ScS + CrepSrS) * (k + 1) := by
+    have h1 := InitECandidate.Solver.RvBound.crepToLoop_entry_rvBudget ScS SlS SrS CrepSrS hSl
+      crepState loopState crepCode start firstLoopName arch
+      (by simpa [crepCode, panCode, structCode, crepCodeOf, hstart] using hcrepSrB)
+      hcrepLoopRel (k + 1) (k + 1 + k') rc tc rl tl hcrun hcne hcnt hlrun hlres
+    rw [hcclk, hmin, Nat.sub_zero] at h1
+    exact h1
+  have hrvL2W : InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+      (.call none (some firstLoopName) [0] none) { target with clock := k + 1 + k' } =
+      InitECandidate.Solver.RvBound.loopRvBudget ScS SlS SrS
+        (.call none (some firstLoopName) [] none) { loopState with clock := k + 1 + k' } :=
+    InitECandidate.Solver.RvBound.loopToWord_entry_rvBudget ScS SlS SrS loopState target
+      firstLoopName hrelation rfl hdim hloc0 (k + 1 + k') rl tl hlrun hlne
+  have hw0ne : (wordRun target firstLoopName (k + 1 + k')).1 ≠ some .error := by
+    obtain ⟨r0, t0, hr0, hrel0, _, _⟩ := loopToWord_runStep loopState target firstLoopName
+      hrelation rfl hdim hloc0 (k + 1 + k') rl tl hlrun hlne
+    rw [hr0]; exact loopWordRes_ne_error hrel0 hlnx
+  have hrvW2W : InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+      (.call none (some firstLoopName) [0] none)
+      { { target with code := sptFromAList wprog } with clock := k + 1 + k' } =
+      InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+        (.call none (some firstLoopName) [0] none) { target with clock := k + 1 + k' } :=
+    InitECandidate.Solver.RvBound.wordToWord_rvBudget ScS SlS SrS wconf ac
+      (panToWordCompileProgHOL arch code) col wprog target firstLoopName
+      { target with code := sptFromAList wprog } hwtw hgc (htcode ▸ hni0) (htcode ▸ hna0)
+      hnm0 hstack rfl rfl htcode (k + 1 + k') hw0ne
+  refine ⟨k + 1 + k', rw', tw, ?_, hwrun, ?_, ?_, ?_⟩
   · rw [hcclk, hmin, Nat.sub_zero] at hk'
     have : (Sc + 2) * (k + 1) = (Sc + 1) * (k + 1) + (k + 1) := by
       rw [show Sc + 2 = (Sc + 1) + 1 from rfl, Nat.add_mul, Nat.one_mul]
@@ -327,6 +383,7 @@ theorem panToWord_clock {C σ : Type}
       subst hwres
       simp [WordOutcome]
   · rw [hwffi, hlffi, hcffi]
+  · rw [hrvW2W, hrvL2W]; exact hrvCrep
 
 end
 
@@ -345,6 +402,8 @@ theorem panToWordStage_clock {C σ : Type}
     (panCode : List (DeclHOL width)) (start : MlS) (globalsSize : Nat)
     (heapLen : BitVec width)
     (Sc : Nat) (hSc : 3 ≤ Sc) (hcrepB : ∀ e ∈ crepCodeOf panCode, csize e.2.2 ≤ Sc)
+    (ScS SlS SrS CrepSrS : Nat) (hSl : SlS + 2 ≤ ScS)
+    (hcrepSrB : ∀ e ∈ crepCodeOf panCode, InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS)
     (wconf : WordToWord.Config)
     (col : List (Option (Spt Nat))) (wprog : List (Nat × Nat × WordLangProgHOL (BitVec width)))
     (hwtw : WordToWord.compile wconf ac (panToWordCompileProgHOL isa panCode) = (col, wprog))
@@ -378,10 +437,14 @@ theorem panToWordStage_clock {C σ : Type}
       ∀ kk r s1 o, panRun s0 start kk = (r, s1) → SrcOutcome r o → s1.clock = 0 →
         ∃ kw r' t1, kw ≤ (Sc + 2) * (kk + 1) + 3 ∧
           wordRun wst BvlToBvi.initGlobalsLocation kw = (r', t1) ∧
-          WordOutcome r' o ∧ t1.ffi = s1.ffi := by
+          WordOutcome r' o ∧ t1.ffi = s1.ffi ∧
+          InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+            (.call none (some BvlToBvi.initGlobalsLocation) [0] none)
+            { wst with clock := kw } ≤ (ScS + CrepSrS) * (kk + 1) := by
   intro wst
   let wst0 := { wst with code := sptFromAList (panToWordCompileProgHOL isa panCode) }
-  have h := panToWord_clock s wst0 isa panCode start globalsSize heapLen Sc hSc hcrepB wconf ac
+  have h := panToWord_clock s wst0 isa panCode start globalsSize heapLen Sc hSc hcrepB
+    ScS SlS SrS CrepSrS hSl hcrepSrB wconf ac
     col wprog hwtw hgc hstack
     ⟨hmem, hnolab, hstart, hsize, hparams, hmdomain, hshmdomain, hbe, hffi,
       by simpa [wst0, wst, WordToStack.Native.Initialization.makeInit, FDOMSUB_HOL] using hcurr,
@@ -413,6 +476,8 @@ theorem panToWordFromInit_clock {C σ : Type}
     (panCode : List (DeclHOL width)) (start : MlS) (globalsSize heapLen : Nat)
     (w3 w4 : BitVec width)
     (Sc : Nat) (hSc : 3 ≤ Sc) (hcrepB : ∀ e ∈ crepCodeOf panCode, csize e.2.2 ≤ Sc)
+    (ScS SlS SrS CrepSrS : Nat) (hSl : SlS + 2 ≤ ScS)
+    (hcrepSrB : ∀ e ∈ crepCodeOf panCode, InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS)
     (wconf : WordToWord.Config)
     (col : List (Option (Spt Nat))) (wprog : List (Nat × Nat × WordLangProgHOL (BitVec width)))
     (hwtw : WordToWord.compile wconf ac (panToWordCompileProgHOL isa panCode) = (col, wprog))
@@ -453,7 +518,10 @@ theorem panToWordFromInit_clock {C σ : Type}
       ∀ kk r s1 o, panRun s0 start kk = (r, s1) → SrcOutcome r o → s1.clock = 0 →
         ∃ kw r' t1, kw ≤ (Sc + 2) * (kk + 1) + 3 ∧
           wordRun wst BvlToBvi.initGlobalsLocation kw = (r', t1) ∧
-          WordOutcome r' o ∧ t1.ffi = s1.ffi := by
+          WordOutcome r' o ∧ t1.ffi = s1.ffi ∧
+          InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+            (.call none (some BvlToBvi.initGlobalsLocation) [0] none)
+            { wst with clock := kw } ≤ (ScS + CrepSrS) * (kk + 1) := by
   classical
   intro wst
   have good : goodDimindex width := hA.1
@@ -498,7 +566,7 @@ theorem panToWordFromInit_clock {C σ : Type}
   refine panToWordStage_clock ac k sst wcode worac s isa panCode start globalsSize
     (BitVec.ofNat width (StackRemove.Proofs.InitLimits.getStackHeapLimit maxHeap
       (s.baseAddr, w3, w4)).2 * StackRemove.bytesInWord width)
-    Sc hSc hcrepB wconf col wprog hwtw hwcode hgcW hstackW
+    Sc hSc hcrepB ScS SlS SrS CrepSrS hSl hcrepSrB wconf col wprog hwtw hwcode hgcW hstackW
     ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hstart hsize hparams ?_ hnodup htopAl halloc hcode hglobals hlocals
     heids heshapes good hfail
   · intro a ha
@@ -550,6 +618,8 @@ theorem panToWordStageLab_clock {S Q C σ : Type}
     (s : PanSemStateFiniteExact width σ) (isa : AsmArchitecture)
     (panCode : List (DeclHOL width)) (start : MlS) (globalsSize heapLen : Nat)
     (Sc : Nat) (hSc : 3 ≤ Sc) (hcrepB : ∀ e ∈ crepCodeOf panCode, csize e.2.2 ≤ Sc)
+    (ScS SlS SrS CrepSrS : Nat) (hSl : SlS + 2 ≤ ScS)
+    (hcrepSrB : ∀ e ∈ crepCodeOf panCode, InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS)
     (wconf : WordToWord.Config)
     (col : List (Option (Spt Nat))) (wprog : List (Nat × Nat × WordLangProgHOL (BitVec width)))
     (hwtw : WordToWord.compile wconf ac (panToWordCompileProgHOL isa panCode) = (col, wprog))
@@ -601,7 +671,10 @@ theorem panToWordStageLab_clock {S Q C σ : Type}
       ∀ kk r s1 o, panRun s0 start kk = (r, s1) → SrcOutcome r o → s1.clock = 0 →
         ∃ kw r' t1, kw ≤ (Sc + 2) * (kk + 1) + 3 ∧
           wordRun wst BvlToBvi.initGlobalsLocation kw = (r', t1) ∧
-          WordOutcome r' o ∧ t1.ffi = s1.ffi := by
+          WordOutcome r' o ∧ t1.ffi = s1.ffi ∧
+          InitECandidate.Solver.RvBound.wordRvBudget ScS SlS SrS
+            (.call none (some BvlToBvi.initGlobalsLocation) [0] none)
+            { wst with clock := kw } ≤ (ScS + CrepSrS) * (kk + 1) := by
   have good : goodDimindex width := hmc.1
   have hregs := hgi.1.2.2.2.1
   have hreg : ∀ r, asmRegOkExact r mc.target.config = true →
@@ -614,7 +687,8 @@ theorem panToWordStageLab_clock {S Q C σ : Type}
   have r4 := hreg _ hmc.2.2.2.2.2.1
   have hmword := hgi.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine panToWordFromInit_clock ac k wcode worac s isa panCode start globalsSize heapLen
-    (mc.target.getReg ms mc.ptr2Reg) (mc.target.getReg ms mc.len2Reg) Sc hSc hcrepB wconf col
+    (mc.target.getReg ms mc.ptr2Reg) (mc.target.getReg ms mc.len2Reg) Sc hSc hcrepB
+    ScS SlS SrS CrepSrS hSl hcrepSrB wconf col
     wprog hwtw hwcode hA hfmi
     ?_ ?_ ?_ (hbase ▸ hlt) ?_ ?_ ?_ hheapLt (hbase ▸ halign) ?_ ?_ ?_ ?_ ?_ hheapLen hglobLe
     (hbase ▸ hmemaddrs) htop hstart hsize hparams hnodup halloc hcode hglobals hlocals heids

@@ -96,6 +96,11 @@ theorem crep_code_eq :
     simpa only [Declarations.globalStart] using pass2_eq
   rw [pass0_eq, pass1_eq, step2, pass3_eq]
 
+/-- `crepSrSize stackSrS ≤ crepSrS` on every body of the baseline's crep program. -/
+theorem pass3_crepSrSize : ∀ e ∈ pass3,
+    InitECandidate.Solver.RvBound.crepSrSize stackSrS e.2.2 ≤ crepSrS :=
+  fun e h => crepOkB_sr_le (forall_of_all outputs_ok e h)
+
 /-- `pass3_csize` stated on the crep stage of the baseline source. -/
 theorem crep_code_csize :
     ∀ e ∈ compileProgDeclsHOLW (compileTopExactHOL
@@ -104,10 +109,21 @@ theorem crep_code_csize :
   rw [crep_code_eq]
   exact pass3_csize
 
+/-- `pass3_crepSrSize` stated on the crep stage of the baseline source. -/
+theorem crep_code_crepSrSize :
+    ∀ e ∈ compileProgDeclsHOLW (compileTopExactHOL
+      (Pancake.PanStructs.CompileShapeExact.compileTopExact (panSimpDeclsHOL InitE.sourceDeclarations))
+      (Basis.Pure.MlString.ofString "main")),
+      InitECandidate.Solver.RvBound.crepSrSize stackSrS e.2.2 ≤ crepSrS := by
+  rw [crep_code_eq]
+  exact pass3_crepSrSize
+
 end InitECandidate.Solver.Concrete.Crep
 
 #print axioms InitECandidate.Solver.Concrete.Crep.outputs_split
 #print axioms InitECandidate.Solver.Concrete.Crep.outputs_ok
 #print axioms InitECandidate.Solver.Concrete.Crep.pass3_csize
+#print axioms InitECandidate.Solver.Concrete.Crep.pass3_crepSrSize
 #print axioms InitECandidate.Solver.Concrete.Crep.crep_code_eq
 #print axioms InitECandidate.Solver.Concrete.Crep.crep_code_csize
+#print axioms InitECandidate.Solver.Concrete.Crep.crep_code_crepSrSize

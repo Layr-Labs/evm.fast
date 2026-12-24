@@ -1,18 +1,20 @@
+-- Truemachinery: the baseline machine with a tighter source proof.
 import InitE
-import InitECandidate.Solver.PanDirect.GuestInstance
+import InitECandidate.Solver.MemSafe.Init.FinalK
 
 namespace InitE.Challenge
 open Flapjack
 
-/-- The direct-ROM submission compiled from `Guest.Software.guestAst` via `PanDirect`,
-claimed at a finite step bound (`bootSteps + 11211 * bMain`). -/
+/-- The baseline ROM (bootstrap, data initializer, literal image), claimed at a finite score. -/
 def submission : InitE.Submission :=
-  InitECandidate.Solver.PanDirect.guestSubmission
+  InitECandidate.Solver.Final.withScore InitE.baselineSubmission (.finite 2305854162973366801796570280512)
 
 /-- The certified step bound. -/
-def claimedScore : InitE.NatE := .finite 2877126040622453568713643058620
+def claimedScore : InitE.NatE := .finite 2305854162973366801796570280512
 
 theorem certificate : InitE.Certificate submission claimedScore :=
-  InitECandidate.Solver.PanDirect.guest_certificate
+  InitECandidate.Solver.MemSafe.Init.certificate_lit
 
 end InitE.Challenge
+
+#print axioms InitE.Challenge.certificate
