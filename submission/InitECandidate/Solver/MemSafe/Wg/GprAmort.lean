@@ -2018,26 +2018,93 @@ private theorem gprS9_hoare : HoareG σ guestCtx GprHpInv gprS9 (fun r t => r = 
         lookup_resVarEq_ne _ _ (by decide), lookup_resVarEq_ne _ _ (by decide)]
       exact hdc'
 
-/-- Amortized bound of `gprS8` (`2.13 × 10^24` vs `1.78 × 10^29` before: **`84,000×` drop!**). -/
-abbrev bGprLoopAmort : Nat :=
-  ((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1) + (heapEnd - heapBase)
+/-- Heap-size cap on the receipt count `nr` (from `tLSTh` array inside `[heapBase, scratchEnd]`). -/
+abbrev gprNrCap : Nat := 33020928
 
-theorem costP_gprS8_amort : Inv.CostP σ guestCtx GprHpInv gprS8 bGprLoopAmort := by
-  have hhp : HpCostP σ guestCtx GprHpInv gprS8
-      (((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1)) :=
-    hpCostP_while_ld_div (c := .cmp .less (lv (nm "i")) (lv (nm "nr")))
-      (x := nm "logs") (base := nm "rp") (i := nm "i") (k := 8) (rest := gprS10)
-      (by decide) (by decide) gprS9_hpCost
-      (fun s hs hi hg hcomp => by
+private theorem g9_keeps_nr : keepsB (nm "nr") gprS9 = true := by decide_cbv
+
+/-- Loop invariant for `gprS8` tracking `GprHpInv`, fixed `nr = wnr`, and `0 ≤ i ≤ wnr`. -/
+def GprHpInvCap (wnr : BitVec 64) (s : State σ) : Prop :=
+  GprHpInv s ∧
+  s.locals.lookup (nm "nr") = some (.val (.word wnr)) ∧
+  ∃ wi : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word wi)) ∧ wi.toNat ≤ wnr.toNat
+
+/-- Amortized bound of `gprS8` with `nr ≤ 33,020,928` (`~1.63 × 10^22` vs `2.13 × 10^24` before: **`130×` drop!**). -/
+abbrev bGprLoopAmort : Nat :=
+  (gprNrCap + 1) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1) + (heapEnd - heapBase)
+
+theorem costP_gprS8_amort_cap {wnr : BitVec 64} (hwnr : wnr.toNat ≤ gprNrCap) :
+    Inv.CostP σ guestCtx (GprHpInvCap wnr) gprS8 bGprLoopAmort := by
+  let μ : State σ → Nat := fun s =>
+    match s.locals.lookup (nm "i") with
+    | some (.val (.word wi)) => wnr.toNat - wi.toNat
+    | _ => 0
+  have hcond : ∀ (s : State σ) (wi : BitVec 64),
+      s.locals.lookup (nm "nr") = some (.val (.word wnr)) →
+      s.locals.lookup (nm "i") = some (.val (.word wi)) →
+      wi.toNat ≤ wnr.toNat →
+      CondTrue s (.cmp .less (lv (nm "i")) (lv (nm "nr"))) →
+      wi.toNat < wnr.toNat := by
+    intro s wi hnr hi hle ⟨r, hr, hr0⟩
+    have hev := ev_cmp (o := .less) (s := s) (a := lv (nm "i")) (b := lv (nm "nr"))
+      (by rw [ev_lv]; exact hi) (by rw [ev_lv]; exact hnr)
+    change ev s _ = _ at hr
+    rw [hev] at hr
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hr
+    subst hr
+    have hcmp : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less wi wnr = true := by
+      cases h : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less wi wnr
+      · simp [h] at hr0
+      · rfl
+    simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, Flapjack.Compiler.Encoders.Asm.holAsmSignedLess] at hcmp
+    unfold gprNrCap at hwnr
+    split_ifs at hcmp <;> simp only [decide_eq_true_eq] at hcmp <;> omega
+  have hhp : HpCostP σ guestCtx (GprHpInvCap wnr) gprS8
+      ((gprNrCap + 1) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1)) := by
+    unfold gprS8
+    refine hpCostP_mono (hpCostP_while (I := GprHpInvCap wnr) μ gprNrCap
+      (fun _ h => h) (fun _ => rfl)
+      (hpCostP_pre gprS9_hpCost (fun _ _ h => h.1.1))
+      ?_ ?_ ?_) (le_refl _)
+    · intro s hs ⟨⟨hinv, hnr, wi, hi, hle⟩, hc⟩ ht hcomp
+      have hlt := hcond s wi hnr hi hle hc
+      have hinv' : GprHpInv (evaluateHOLFiniteState s gprS9).2 := by
         rcases hcomp with h | h
-        · exact gprS9_hoare s hs hi hg h
-        · exact absurd h (noLoopCtrl_gprS9 s).2)
-      g9_steps g9_keeps
-  exact hpCostP_to_costP hhp fun s ⟨⟨p, hp, hord⟩, _⟩ => hpPot_le hp hord
+        · exact gprS9_hoare s hs hinv (good_of_tracked' ht) h
+        · exact absurd h (noLoopCtrl_gprS9 s).2
+      have hnr' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "nr") = some (.val (.word wnr)) := by
+        have hk := keepsB_sound (σ := σ) (nm "nr") gprS9 g9_keeps_nr s
+          (by rcases hcomp with h | h <;> simp [LoopExit, h])
+        rw [hk, hnr]
+      have hi' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "i") =
+          some (.val (.word (wi + 1))) := by
+        have hst := stepsB_sound (σ := σ) (nm "i") true gprS9 g9_steps s wi hi hcomp
+        simpa [stepFun] using hst
+      have hadd : (wi + 1).toNat = wi.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]
+        unfold gprNrCap at hwnr
+        omega
+      exact ⟨hinv', hnr', wi + 1, hi', by omega⟩
+    · intro s _ ⟨_, _, wi, hi, _⟩ _
+      simp only [μ, hi]; omega
+    · intro m s hs ⟨⟨_, hnr, wi, hi, hle⟩, hc, hm⟩ _ hcomp
+      have hlt := hcond s wi hnr hi hle hc
+      have hi' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "i") =
+          some (.val (.word (wi + 1))) := by
+        have hst := stepsB_sound (σ := σ) (nm "i") true gprS9 g9_steps s wi hi hcomp
+        simpa [stepFun] using hst
+      have hadd : (wi + 1).toNat = wi.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]
+        unfold gprNrCap at hwnr
+        omega
+      simp only [μ, hi] at hm
+      simp only [μ, hi']
+      omega
+  exact hpCostP_to_costP hhp fun s ⟨⟨⟨p, hp, hord⟩, _⟩, _⟩ => hpPot_le hp hord
 
 /-- The cost bound of `process_general_purpose_requests`, in the bound `Bcsr` of `process_checked_system_transaction`. -/
 def bGpr (Bcsr : Nat) : Nat := 1 + Eb.cAlloc + (bGprLoopAmort + (bApp + bGprTail Bcsr))
 
 end InitECandidate.Solver.MemSafe.Wg
 
-#print axioms InitECandidate.Solver.MemSafe.Wg.costP_gprS8_amort
+#print axioms InitECandidate.Solver.MemSafe.Wg.costP_gprS8_amort_cap

@@ -74,7 +74,7 @@ theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
           Tight.KeccakFast.keccak256_cost_fast)
 
 abbrev ecrecPFast : Nat := 482493951114
-abbrev p256PFast : Nat := 253197987549285
+abbrev p256PFast : Nat := 181466097737
 abbrev mulmodOpPFast : Nat := 137438957682
 abbrev addmodOpPFast : Nat := 137438956058
 abbrev recAuthPFast : Nat := 202914185231401010439

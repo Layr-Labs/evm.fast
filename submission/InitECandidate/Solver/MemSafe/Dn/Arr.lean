@@ -111,7 +111,7 @@ def RecS (Γ : Gam) (q : Ptrs) (M : Mem) (r : BitVec 64) : Prop :=
   Hooks.VInR Types.tVAL Γ (rd M (r + 48)) (rd M (r + 56)) ∧
     ArrS (rd M (r + 24)) (if rd M (r + 8) = 1 then 2 else 17) (rd M (r + 48)).toNat
       ((rd M (r + 48)).toNat + (rd M (r + 56)).toNat) Γ q M ∧
-    (rd M (r + 8) = 1 → Hooks.NIn Γ (rd M (r + 64)) (rd M (r + 72)))
+    (rd M (r + 8) = 1 → Hooks.NIn Γ (rd M (r + 64)) (rd M (r + 72)) ∧ rd M (r + 72) ≠ 0)
 
 
 theorem rngFree_ext {Γ Γ' : Gam} {q q' : Ptrs} (he : Ext Γ Γ') (hnf : NewFresh Γ Γ' q q')
@@ -163,7 +163,7 @@ theorem recS_ext_gam {Γ Γ' : Gam} {q q' : Ptrs} {M : Mem} {r : BitVec 64} (h :
     (he : Ext Γ Γ') (hnf : NewFresh Γ Γ' q q') (hmo : q.Mono q') (hord : q.Ordered)
     (hord' : q'.Ordered) : RecS Γ' q' M r :=
   ⟨Hooks.vInR_ext he h.1, ⟨rngFree_ext he hnf hmo hord hord' h.2.1.1, h.2.1.2.1, h.2.1.2.2⟩,
-    fun h8 => Hooks.nIn_ext he (h.2.2 h8)⟩
+    fun h8 => ⟨Hooks.nIn_ext he (h.2.2 h8).1, (h.2.2 h8).2⟩⟩
 
 /-- A record's slice array and slices are unchanged when the memory agrees on the record cells and on
 the free heap cells. -/

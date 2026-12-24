@@ -466,7 +466,7 @@ theorem sdAfter_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {t : State 
       (fits_ext hrun.2.2.2.1 hS) hbuf2 u hu rfl hg
   · exact (Inv.costP_of_cost (stc (by decide_cbv))).pre (fun _ _ _ => trivial)
 
-def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (19081230611901 + bSdAfter))))
+def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (6112381810564 + bSdAfter))))
 
 /-- **One loop iteration** under the frame invariant (mirrors `sd_iter`). -/
 theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State σ}

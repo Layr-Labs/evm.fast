@@ -125,20 +125,20 @@ def stateGA : TblState :=
 theorem stateGA_sound {σ : Type} : StateSound σ guestCtx stateGA :=
   ThirdNamedCostReplay.replayNamed_sound namesGA seedGA_sound
 
-abbrev pGetPreStateAcctOpt : Nat := 17954112547783
-abbrev pGetAcctOpt : Nat := 18178524589272
-abbrev pGetAcct : Nat := 18178524589278
-abbrev pExtCodeOf : Nat := 18529638166157
-abbrev pAcctExists : Nat := 18178524589273
-abbrev pAcctExistsEmpty : Nat := 18188188265705
-abbrev pIsAcctAlive : Nat := 18188188265705
-abbrev pAcctDeployable : Nat := 36015599278103
-abbrev pCalcDelegCost : Nat := 18583325257426
-abbrev pOpBalance : Nat := 18412600307218
-abbrev pOpSelfbalance : Nat := 18188188265715
-abbrev pOpExtcodehash : Nat := 18456623722032
-abbrev pOpExtcodesize : Nat := 18763713884098
-abbrev pOpExtcodecopy : Nat := 18792704913419
+abbrev pGetPreStateAcctOpt : Nat := 4985263746446
+abbrev pGetAcctOpt : Nat := 5209675787935
+abbrev pGetAcct : Nat := 5209675787941
+abbrev pExtCodeOf : Nat := 5560789364820
+abbrev pAcctExists : Nat := 5209675787936
+abbrev pAcctExistsEmpty : Nat := 5219339464368
+abbrev pIsAcctAlive : Nat := 5219339464368
+abbrev pAcctDeployable : Nat := 10077901675429
+abbrev pCalcDelegCost : Nat := 5614476456089
+abbrev pOpBalance : Nat := 5443751505881
+abbrev pOpSelfbalance : Nat := 5219339464378
+abbrev pOpExtcodehash : Nat := 5487774920695
+abbrev pOpExtcodesize : Nat := 5794865082761
+abbrev pOpExtcodecopy : Nat := 5823856112082
 
 private def outGA : List (MlS × Nat) :=
   [(nm "get_pre_state_account_optional", pGetPreStateAcctOpt),

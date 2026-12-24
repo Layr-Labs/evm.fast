@@ -1,11 +1,10 @@
--- Truemachinery: attach the numeric verifier bound to the accepted backend.
 import InitECandidate.Solver.MemSafe.Init.Cert
-import InitECandidate.Solver.MemSafe.Init.EntryReceipt
+import InitECandidate.Solver.MemSafe.Init.FoldV
 
 /-!
 # The final fold: the certificate with every hypothesis discharged
 
-`Init.certificate_of_verify_costP` applied to `EntryReceipt.atPrice` (`EntryReceipt.lean`). Building this file needs more than 16 GiB
+`Init.certificate_of_verify_costP` applied to `Init.verify_costP_closed` (`FoldV.lean`). Building this file needs more than 16 GiB
 (its imports combine `Final` and the whole block-driver chain).
 -/
 
@@ -17,13 +16,13 @@ namespace InitECandidate.Solver.MemSafe.Init
 open InitE
 
 /-- `main`'s source cost bound. -/
-abbrev bMain : Nat := 1 + bPre 256555764316337823155432861 + 0
+abbrev bMain : Nat := 1 + bPre bVsnp + 0
 
 /-- **The certificate**, every hypothesis discharged. -/
 theorem certificate_closed :
     Certificate (Final.withScore baselineSubmission (.finite (Final.totalBoundSrc bMain)))
       (.finite (Final.totalBoundSrc bMain)) :=
-  certificate_of_verify_costP InitECandidate.Solver.EntryReceipt.atPrice
+  certificate_of_verify_costP verify_costP_closed
 
 end InitECandidate.Solver.MemSafe.Init
 

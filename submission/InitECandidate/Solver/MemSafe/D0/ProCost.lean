@@ -102,7 +102,7 @@ theorem pi_gw : FunSpec σ guestCtx (nm "precompile_index")
   funSpec_gw (by rw [guestCtx_code]; exact closed_of_entries (chk := gwFreeB nmEv) piFns_valid (by decide_cbv))
     (by decide_cbv)
 
-def bRestG : Nat := 253197987549308
+def bRestG : Nat := 4582090455188
 
 theorem proPre_costG : Inv.CostP σ guestCtx (fun u => PG u) proPre
     (max (1 + InitECandidate.Solver.Improvements.FastPrimitives.precompileIndexPFast +

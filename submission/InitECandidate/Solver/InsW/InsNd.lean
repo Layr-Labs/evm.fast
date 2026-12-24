@@ -881,7 +881,183 @@ theorem ins_decD (hC : X.code.lookup = guestCode) (hNS : NullSafe X)
   rw [hnode_eq]
   omega
 
-/-! ## Conditional cost of `_mpt_insert_node` under `InsPreNd` -/
+/-! ## Conditional cost of `_mpt_insert_node` under `InsPreNd` (with nonempty extension prefix `ExtPos`) -/
+
+noncomputable def insMuPos (s : PanSemStateFiniteExact 64 σ) : Nat := by
+  classical
+  exact if wl s go_ = 0 then 0
+    else if NZ s then 2 + (wl s (nm "klen") - wl s (nm "level")).toNat
+    else 1
+
+theorem insMuPos_le {M₀ : Mem} {Nd : BitVec 64 → Prop} {be : Bool} {K0 KL0 : BitVec 64}
+    {s : PanSemStateFiniteExact 64 σ} (hI : InvD M₀ Nd be K0 KL0 s) :
+    insMuPos s ≤ 66 := by
+  classical
+  unfold insMuPos
+  by_cases hgo : wl s go_ = 0
+  · rw [if_pos hgo]; omega
+  · rw [if_neg hgo]
+    by_cases hnz : NZ s
+    · rw [if_pos hnz]
+      have hA := hI.1.2 hgo
+      omega
+    · rw [if_neg hnz]; omega
+
+theorem ins_decPos (hC : X.code.lookup = guestCode) (hNS : NullSafe X)
+    {M₀ : Mem} {Nd : BitVec 64 → Prop} {HP : Nat} {be : Bool} {K0 KL0 : BitVec 64}
+    (hHP : HP ≤ heapEnd) (hSh : NdShape M₀ Nd HP) (hDj : NdDisj M₀ Nd)
+    (hExtPos : ∀ a, Nd a → M₀ a = .word 2 → M₀ (a + 40) ≠ .word 0) (k : Nat) :
+    Hoare σ X
+      (fun s => InvD M₀ Nd be K0 KL0 s ∧ CondTrue s goCond ∧ insMuPos s = k)
+      insLoopBody
+      (fun r t => r = none ∨ r = some .continue → InvD M₀ Nd be K0 KL0 t ∧ insMuPos t < k) := by
+  classical
+  intro s hs ⟨⟨⟨hI, hA0⟩, hAct⟩, hc, hk⟩ ht hexit
+  have hgo := wl_go_ne hc
+  obtain ⟨hAg, hKey, hKlen, hbe, hNodeN, hKN⟩ := hAct hgo
+  have hstep := ins_step (σ := σ) (X := X) hC (vn := s.locals.lookup (nm "node"))
+    (vs := s.locals.lookup (nm "slot")) (vl := s.locals.lookup (nm "level"))
+    (vk := s.locals.lookup (nm "klen")) (M := s.memory) s hs ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩ ht
+  have hIs := hI.resolve_left (not_goZ_of_cond hc)
+  have hbe' : (evaluateHOLFiniteState s insLoopBody).2.be = be :=
+    (Spec.Inv.be_preserved s insLoopBody).trans hbe
+  have hKey' : (evaluateHOLFiniteState s insLoopBody).2.locals.lookup (nm "key") =
+      some (.val (.word K0)) := by
+    have := keepsB_sound (σ := σ) (nm "key") insLoopBody (by decide_cbv) s
+      (by rcases hexit with h | h <;> simp [LoopExit, h])
+    rw [this]; exact hKey
+  rcases hstep with ⟨hr0, hp⟩ | ⟨v, hv⟩
+  swap
+  · rcases hexit with h | h <;> rw [hv] at h <;> cases h
+  generalize ht' : (evaluateHOLFiniteState s insLoopBody).2 = t at hp hbe' hKey' ⊢
+  rcases hp with hz | hd
+  · -- terminal
+    have h0 : wl t go_ = 0 := by rw [wl_of hz]
+    refine ⟨⟨⟨Or.inl hz, fun h => absurd h0 h⟩, fun h => absurd h0 h⟩, ?_⟩
+    have hk1 : 1 ≤ k := by rw [← hk]; unfold insMuPos; rw [if_neg hgo]; split <;> omega
+    unfold insMuPos; rw [if_pos h0]; omega
+  obtain ⟨N, S, Lv, K, off, pl, e1, e2, e3, e4, hN, hgo1, hk', hl', hsl', hn', hm', hcase⟩ := hd
+  have hKe : K = KL0 := by
+    rw [hKlen] at e4
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at e4
+    exact e4.symm
+  subst hKe
+  have hMS : S ≠ 0 → s.memory S = .word N := fun hS => hIs S N e2 e1 hS hN
+  have hNhit : X.memaddrs N := hoare_node_hit (σ := σ) (X := X) hN s hs e1 ht
+  have hNd : Nd N := by
+    rw [wl_of e1] at hNodeN
+    rcases hNodeN with hlt | hndN
+    · exact absurd (hNS N hNhit) (by omega)
+    · exact hndN
+  have hwk0 : wl s (nm "klen") = K := wl_of e4
+  have hwl0 : wl s (nm "level") = Lv := wl_of e3
+  rw [hwl0] at hKN
+  have hIt : InsI t := by
+    refine Or.inr fun S' N' h1 h2 h3 h4 => ?_
+    rw [hsl'] at h1; rw [hn'] at h2
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at h1 h2
+    subst h1
+    rw [hm']
+    unfold memAfter
+    by_cases hS0 : S = 0
+    · rw [if_pos hS0]; exact h2
+    · rw [if_neg hS0]
+      unfold upd
+      by_cases hSa : N + off = S
+      · rw [if_pos hSa]
+        rcases zero3_cases s.memory N (N + off) with h | h
+        · rw [h, hSa, hMS hS0] at h2
+          rw [HolWordLab.word.injEq] at h2
+          rw [h2]
+        · rw [h] at h2
+          exact absurd (HolWordLab.word.inj h2).symm h4
+      · rw [if_neg hSa]; exact h2
+  have hA : (K - (Lv + pl)).toNat + pl.toNat = (K - Lv).toNat ∧
+      (Lv + pl).toNat = Lv.toNat + pl.toNat ∧ (Lv + pl).toNat ≤ K.toNat := by
+    have hle := hKN.1
+    rcases hcase with ⟨hLK, rfl, -⟩ | ⟨-, -, -, hpl⟩
+    · have hlt : Lv.toNat < K.toNat := by
+        have : Lv.toNat ≠ K.toNat := fun e => hLK (BitVec.eq_of_toNat_eq e)
+        omega
+      refine ⟨by bv_omega, by bv_omega, by bv_omega⟩
+    · refine ⟨by bv_omega, by bv_omega, by bv_omega⟩
+  have hAg' : AgreesCore M₀ Nd t.memory := by
+    rw [hm']; exact agreesCore_memAfter hHP hSh hDj hAg hNd hMS
+  have hKN' : KeyNib be t.memory K0 K (Lv + pl) := by
+    have hZ : HeapZ s.memory t.memory := by rw [hm']; exact heapZ_memAfter hMS
+    exact keyNib_mono (keyNib_heapZ hZ hKN) (by omega) hA.2.2
+  have hNextNd : NullOrNd Nd (wl t (nm "node")) := by
+    obtain ⟨hAg0, hAgExt, hAgBr⟩ := hAg N hNd
+    obtain ⟨-, -, htag3, hExtChild, hBrChild⟩ := hSh N hNd
+    rcases hcase with ⟨-, -, hne2⟩ | ⟨rfl, hM2, -, -⟩
+    · have hbr := ins_branch_info (σ := σ) (X := X) (M := s.memory) hC hN s hs
+        ⟨e1, hKey, e4, e3, rfl, hne2, hKN, hbe⟩ ht
+      rw [ht'] at hbr
+      obtain ⟨⟨idx, hidx16, hsl_br⟩, hne0, hne1⟩ := hbr hr0 hgo1
+      rw [hsl'] at hsl_br
+      simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hsl_br
+      have hM3 : M₀ N = .word 3 := by
+        cases hM : M₀ N with
+        | word w =>
+          have hrd : rd M₀ N = w := by unfold rd; rw [hM]
+          rw [hrd] at htag3
+          have hne0' : w ≠ 0 := fun e => hne0 (hAg0.trans (by rw [hM, e]))
+          have hne1' : w ≠ 1 := fun e => hne1 (hAg0.trans (by rw [hM, e]))
+          have hne2' : w ≠ 2 := fun e => hne2 (hAg0.trans (by rw [hM, e]))
+          have hw3 : w = 3 := by
+            apply BitVec.eq_of_toNat_eq
+            have h0 : w.toNat ≠ 0 := fun e => hne0' (BitVec.eq_of_toNat_eq e)
+            have h1 : w.toNat ≠ 1 := fun e => hne1' (BitVec.eq_of_toNat_eq e)
+            have h2 : w.toNat ≠ 2 := fun e => hne2' (BitVec.eq_of_toNat_eq e)
+            have h3t : (3 : BitVec 64).toNat = 3 := rfl
+            omega
+          rw [hw3]
+      have hzero_br : zero3 s.memory N (slot N idx) = s.memory (slot N idx) := by
+        obtain ⟨h1, h2, h3⟩ := add_ne_cache hHP hSh hDj hNd hNd
+          (d := 32 + 8 * idx)
+          (by have hrd : rd M₀ N = 3 := by { unfold rd; rw [hM3] }; rw [hrd, nsz_3]; omega)
+          (by omega) (by omega) (by omega)
+        exact zero3_of_ne h1 h2 h3
+      rw [hsl_br, hzero_br, hAgBr hM3 idx hidx16] at hn'
+      have hchild : NullOrNd Nd (rd M₀ (slot N idx)) := hBrChild (by unfold rd; rw [hM3]) idx hidx16
+      have hwlN : wl t (nm "node") = rd M₀ (slot N idx) := by unfold wl rd; rw [hn']
+      rw [hwlN]; exact hchild
+    · have hM2₀ : M₀ N = .word 2 := hAg0.symm.trans hM2
+      rw [zero3_48, (hAgExt hM2₀).2] at hn'
+      have hchild : NullOrNd Nd (rd M₀ (N + 48)) := hExtChild (by unfold rd; rw [hM2₀])
+      have hwlN : wl t (nm "node") = rd M₀ (N + 48) := by unfold wl rd; rw [hn']
+      rw [hwlN]; exact hchild
+  refine ⟨⟨⟨hIt, fun _ => ?_⟩, fun _ => ⟨hAg', hKey', hk', hbe', hNextNd, by rw [wl_of hl']; exact hKN'⟩⟩, ?_⟩
+  · rw [wl_of hk', wl_of hl']
+    have := hA0 hgo
+    rw [hwk0, hwl0] at this
+    omega
+  -- Measure strictly decreases because `pl.toNat > 0` ALWAYS!
+  have hNZs : NZ s := ⟨N, e1, hN⟩
+  have hks : k = 2 + (K - Lv).toNat := by
+    rw [← hk]; unfold insMuPos; rw [if_neg hgo, if_pos hNZs, hwk0, hwl0]
+  have hgo1' : wl t go_ ≠ 0 := by rw [wl_of hgo1]; decide
+  by_cases hNZt : NZ t
+  swap
+  · unfold insMuPos; rw [if_neg hgo1', if_neg hNZt]; omega
+  have hkt : insMuPos t = 2 + (K - (Lv + pl)).toNat := by
+    unfold insMuPos; rw [if_neg hgo1', if_pos hNZt, wl_of hk', wl_of hl']
+  rw [hkt, hks]
+  by_cases hpl0 : 0 < pl.toNat
+  · omega
+  · exfalso
+    have hplz : pl.toNat = 0 := by omega
+    obtain ⟨rfl, hM2, hM40, -⟩ : off = 48 ∧ s.memory N = .word 2 ∧ s.memory (N + 40) = .word pl ∧
+        pl.toNat ≤ (K - Lv).toNat := by
+      rcases hcase with ⟨_, rfl, _⟩ | h
+      · simp at hplz
+      · exact h
+    have hpl_eq : pl = 0 := BitVec.eq_of_toNat_eq (by simpa using hplz)
+    subst hpl_eq
+    obtain ⟨hAg0, hAgExt, -⟩ := hAg N hNd
+    have hM2₀ : M₀ N = .word 2 := hAg0.symm.trans hM2
+    have hM40₀ : M₀ (N + 40) = .word 0 := (hAgExt hM2₀).1.symm.trans hM40
+    exact hExtPos N hNd hM2₀ hM40₀
 
 def InsPreNd (vs : List (ValueHOL 64)) (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ (N K KL Lv : BitVec 64) (Nd : BitVec 64 → Prop) (HP : Nat),
@@ -894,19 +1070,16 @@ def InsPreNd (vs : List (ValueHOL 64)) (s : PanSemStateFiniteExact 64 σ) : Prop
     NdShape s.memory Nd HP ∧
     NdDisj s.memory Nd ∧
     NullOrNd Nd N ∧
-    KeyNib s.be s.memory K KL Lv
+    KeyNib s.be s.memory K KL Lv ∧
+    (∀ a, Nd a → s.memory a = .word 2 → s.memory (a + 40) ≠ .word 0)
 
-abbrev priceD : Nat := (insMbD + 1) * (36897 + 1)
+abbrev priceD : Nat := (66 + 1) * (36897 + 1)
 
 theorem insert_cost_nd : Inv.CalleeCostP σ guestCtx (nm "_mpt_insert_node") InsPreNd priceD := by
-  have heInv : CalleeEscFree σ guestCtx (nm "node_invalidate") :=
-    calleeEscFree_of_ef (Shards.finalState_sound_guest (σ := σ)).2.1 (by decide_cbv)
-  have heCpl : CalleeEscFree σ guestCtx (nm "common_prefix_length") :=
-    calleeEscFree_of_ef (Shards.finalState_sound_guest (σ := σ)).2.1 (by decide_cbv)
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, hlen, hbind⟩ := MemSafe.lookupCode_gen code_mpt_insert_node hl
-  intro s hs ⟨hloc, N, K, KL, Lv, Nd, HP, hN0, hK0, hKL0, hLv0, hA, hHP, hSh, hDj, hRoot, hKN⟩ hg
+  intro s hs ⟨hloc, N, K, KL, Lv, Nd, HP, hN0, hK0, hKL0, hLv0, hA, hHP, hSh, hDj, hRoot, hKN, hExtPos⟩ hg
   have h0 : 0 < vs.length := by rcases vs with _ | _ <;> simp_all
   have h1 : 1 < vs.length := by rcases vs with _ | ⟨_, _ | _⟩ <;> simp_all
   have h2 : 2 < vs.length := by rcases vs with _ | ⟨_, _ | ⟨_, _ | _⟩⟩ <;> simp_all
@@ -933,16 +1106,20 @@ theorem insert_cost_nd : Inv.CalleeCostP σ guestCtx (nm "_mpt_insert_node") Ins
     rw [← hLv0]; exact this
   set M₀ := s.memory
   set be := s.be
-  have H := hdecI_of_hoare (σ := σ) (X := guestCtx) (c := goCond) (body := insLoopBody)
-    (InvD M₀ Nd be K KL) (insMuD M₀ Nd) (fun t => ¬ InsDoomedD M₀ Nd guestCtx t)
-    (fun _ h => h) (fun _ => rfl) (fun _ h hd => h hd)
-    (ins_decD guestCtx_code MemSafe.nullSafe_guestCtx hHP hSh hDj)
-  have hloop : CostP σ guestCtx (InvD M₀ Nd be K KL) (.while goCond insLoopBody) priceD :=
-    costP_while_doomedP (InvD M₀ Nd be K KL) (insMuD M₀ Nd) insMbD (InsDoomedD M₀ Nd guestCtx)
-      (Inv.CostP.pre KeyL.insBody_cost (fun t _ h => KeyL.fl_of_insIW h.1.1 h.2))
-      (fun _ h => h) (fun _ _ hI _ _ => insMuD_le hI)
-      (fun t ht hI hc _ hnd hexit => H t ht hI hc hnd hexit)
-      (ins_doomD guestCtx_code heInv heCpl hHP hSh hDj)
+  have hloop : CostP σ guestCtx (InvD M₀ Nd be K KL) (.while goCond insLoopBody) priceD := by
+    have hinv : Inv.CostP σ guestCtx (InvD M₀ Nd be K KL) (.while goCond insLoopBody) priceD := by
+      refine Inv.costP_while (I := InvD M₀ Nd be K KL) insMuPos 66
+        (fun _ h => h) (fun _ => rfl)
+        (fun t ht h hgood => KeyL.insBody_cost t ht (KeyL.fl_of_insIW h.1.1 h.2) hgood) ?_ ?_ ?_
+      · intro t ht ⟨hI, hc⟩ htr hexit
+        exact (ins_decPos guestCtx_code MemSafe.nullSafe_guestCtx hHP hSh hDj hExtPos (insMuPos t)
+          t ht ⟨hI, hc, rfl⟩ htr hexit).1
+      · intro t _ hI _
+        exact insMuPos_le hI
+      · intro k t ht ⟨hI, hc, hk⟩ htr hexit
+        exact (ins_decPos guestCtx_code MemSafe.nullSafe_guestCtx hHP hSh hDj hExtPos k
+          t ht ⟨hI, hc, hk⟩ htr hexit).2
+    exact fun t ht hI hg => ⟨hinv t ht hI hg, inCtx_eval ht _⟩
   have main : CostP σ guestCtx (fun t => t.locals.lookup (nm "node") = some (.val (.word N)) ∧
       t.locals.lookup (nm "key") = some (.val (.word K)) ∧
       t.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
@@ -993,7 +1170,6 @@ theorem insert_cost_nd : Inv.CalleeCostP σ guestCtx (nm "_mpt_insert_node") Ins
       exact absurd e1.symm e3
   exact (main s hs ⟨hn, hkey, hklen, hlv, rfl, rfl⟩ hg).1
 
-#eval ("insMbD", insMbD)
 #eval ("priceD", priceD)
 #print axioms insert_cost_nd
 

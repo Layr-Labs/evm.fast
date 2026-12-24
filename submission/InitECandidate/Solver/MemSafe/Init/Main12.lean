@@ -1,4 +1,3 @@
--- Truemachinery: propagate the checked entry prices through the main cost proof.
 import InitECandidate.Solver.MemSafe.Init.Main11
 import InitECandidate.Solver.Walk.HFind23
 
@@ -72,9 +71,9 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_bls (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_rmd (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_b2 (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_hdr EntryPrices.headerCall ?_
+  refine step_init fs_hdr (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_evm cost_evm_init ?_
-  refine step_init fs_fork EntryPrices.forkCall ?_
+  refine step_init fs_fork (tbs _ (tbi _ (by simp))) ?_
   rw [pn13_nil, ← mainRest_eq]
   exact cost_rest hV
 

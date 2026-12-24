@@ -153,7 +153,8 @@ theorem iExtSplit_G {sg : Sig}
     obtain ⟨o, ho, hb, hty⟩ := hE.2.1
     exact ⟨argsOK_ext' (fits_of_ty (t := Types.tNBRANCH) (by simp [Node.nodeTys]) ⟨o, ho, hb, hty⟩),
       fun x => argCells_fitsany (by simp [Node.neSig]),
-      fun _ => ⟨W, PL, B, rfl, nIn_prefix hE.2.2 hPLle⟩⟩
+      fun _ => ⟨W, PL, B, rfl, nIn_prefix hE.2.2 hPLle,
+        fun h0 => by subst h0; simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hc⟩⟩
   · -- `r = br`
     refine gpj_of_gp (L := LKV (kvT K KL VP VL Nd Lv Res Sl 0 B 0 0 0))
       (E := fun Γ _ _ => EB Γ) ?_ (fun t ⟨hL, Γ, q, he, hh, hsc, hE⟩ => ?_)

@@ -10,6 +10,8 @@ import InitECandidate.Solver.Tight2.Band6Tight
 import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Tight.KeccakFast
+import InitECandidate.Solver.Tight2.MiscFast
 import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
 import InitECandidate.Solver.Walk.H23A
@@ -38,8 +40,8 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-/-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 10116038081450744231869
+/-- The bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted). -/
+def bPmc : Nat := 1074168549316716122045
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -53,13 +55,16 @@ def tbl (f : MlS) : Nat :=
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
       else if f = nm "get_account" then InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
+      else if f = nm "keccak256" then InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
+      else if f = nm "compute_contract_address" then InitECandidate.Solver.Tight2.ccaPriceFast
+      else if f = nm "udiv_small5" then InitECandidate.Solver.Tight2.udivSmall5PriceFast
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncTight else 0
 
 /-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 18876572489261
+def deletionBodyPrice : Nat := 5907723687924
 
 /-- The deletion table's typed count bounds the number of iterations. -/
 def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
@@ -73,7 +78,7 @@ private def deletionGuard : ExpHOL 64 → Bool
 /-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain with stride 52). -/
 def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (32778 + 1) + 0
 
-def alLoopPrice : Nat := (10485760 + 1) * (alBodyPrice + 1)
+def alLoopPrice : Nat := 5162220 * (32778 + 1) + 10485760
 
 /-- Identify the access-list key copy loop (`while i < nal { var acc2 = …; … }`). -/
 private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool

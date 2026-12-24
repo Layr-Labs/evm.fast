@@ -26,7 +26,14 @@ theorem nIn_of_node {Γ : Gam} {s : State σ} (hG : G guestC (guestHooksR (σ :=
   · obtain ⟨-, -, hw⟩ := recHooks_guestR.get Γ s o nibLeafD nibLeafD_mem (by rw [h]; rfl) (hW o ho)
     exact hw.2.2
   · obtain ⟨-, -, hw⟩ := recHooks_guestR.get Γ s o nibExtD nibExtD_mem (by rw [h]; rfl) (hW o ho)
-    exact hw.2.2
+    exact hw.1.2.2
+
+theorem ext_len_ne_zero {Γ : Gam} {s : State σ} (hG : G guestC (guestHooksR (σ := σ)) Γ s) {o : Obj}
+    (ho : o ∈ Γ) (hty : o.ty = tNEXT) :
+    rd s.memory (o.base + 40) ≠ 0 := by
+  obtain ⟨p, -, -, -, -, -, -, hW⟩ := hG
+  obtain ⟨-, -, hw⟩ := recHooks_guestR.get Γ s o nibExtD nibExtD_mem (by rw [hty]; rfl) (hW o ho)
+  exact hw.2
 
 theorem vIn_of_leaf {Γ : Gam} {s : State σ} (hG : G guestC (guestHooksR (σ := σ)) Γ s) {o : Obj}
     (ho : o ∈ Γ) (hty : o.ty = tNLEAF) :

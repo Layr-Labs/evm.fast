@@ -1,4 +1,3 @@
--- Truemachinery: propagate the checked entry prices through the main cost proof.
 import InitECandidate.Solver.MemSafe.Init.Main8
 
 /-!
@@ -29,12 +28,12 @@ def dropSeq : Nat → ProgHOL 64 → ProgHOL 64
 /-- The part of `main` after the 14 init calls. -/
 def mainRest : ProgHOL 64 := dropSeq 14 mainBody
 
-def bTail : Nat := 1 + EntryPrices.serializeTicks + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))
+def bTail : Nat := 1 + tbN "serialize_result" + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))
 def bVerify (Bv : Nat) : Nat := 1 + Bv + bTail
 def bHtrV (Bv : Nat) : Nat := (1 + InitECandidate.Solver.CallLd.NprFast.nprPriceFast + 0) + bVerify Bv
 def bRoot (Bv : Nat) : Nat := 1 + tbN "alloc" + bHtrV Bv
-def bDec (Bv : Nat) : Nat := (1 + EntryPrices.decodeTicks + bTail) + bRoot Bv
-def bMz (Bv : Nat) : Nat := (1 + EntryPrices.clearTicks + 0) + bDec Bv
+def bDec (Bv : Nat) : Nat := (1 + tbN "decode_host_input" + bTail) + bRoot Bv
+def bMz (Bv : Nat) : Nat := (1 + tbN "memzero" + 0) + bDec Bv
 def bRest (Bv : Nat) : Nat := 1 + tbN "alloc" + (1 + tbN "alloc" + bMz Bv)
 
 abbrev lvv (x : String) : ExpHOL 64 := .var .local (nm x)
@@ -75,7 +74,7 @@ theorem cost_rest {Bv : Nat}
   rw [mainRest_eq]
   refine cost_alloc_wi (hav := by rfl) ?_
   refine cost_alloc_wi (hav := by rfl) ?_
-  refine Inv.costP_seq (R := WIp) (Inv.costP_of_cost EntryPrices.clearCall) hoare_mz ?_
+  refine Inv.costP_seq (R := WIp) (Inv.costP_of_cost (cost_tb "memzero" tb_mz)) hoare_mz ?_
   refine cost_decs ?_
   refine cost_decode_step ?_
   refine cost_root_step ?_
