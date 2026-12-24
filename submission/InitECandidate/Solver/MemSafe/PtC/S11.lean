@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
+variable [BaseHp]
 
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj}
@@ -116,7 +117,7 @@ theorem ctb2 {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → P
   have hB := bloc_tlB K ref Z (O := O)
   unfold ptS155
   refine cw_seqC (P1 := PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word (BitVec.ofNat 64 nlw.toNat))))) ?_
-    (Eb.cw_pre hk fun s _ h => pag_mono h (env_mono_set hi _) (fun _ h => h))
+    (cw_pre hk fun s _ h => pag_mono h (env_mono_set hi _) (fun _ h => h))
   refine ⟨?_, ?_⟩
   · rw [cbdLogPush]; exact Inv.costP_of_cost c_ptS157
   · unfold ptS157
@@ -389,7 +390,7 @@ theorem ctb3b {nlw : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
       simp [hl0]
     · unfold ptS163
       refine cw_seqN (hassignT_g hB1 (w' := 0) (fun s hpa v hv => (evI_cw s 0) v hv)) ?_
-      refine Eb.cw_pre (hk l q) ?_
+      refine cw_pre (hk l q) ?_
       intro t _ ⟨⟨Γ1, p1, ht, hbl1, hqne⟩, hlk'⟩
       refine ⟨⟨Γ1, p1, tl_ref_congr (tl_restrict ht (fun a ha => Or.inl ha)) (fun a ha => by
         have hne : a ≠ l := fun he => hZl (he ▸ ha)
@@ -414,7 +415,7 @@ theorem ctb4 {q nlw : BitVec 64} {c : Nat} {QT : Option (PanSemResultExact 64) �
   have hB : BLoc Bq := fun s l clk ⟨Γ, p, hr, hbl, hq⟩ => ⟨Γ, p, tl_loc hr l clk, hbl, hq⟩
   unfold ptS164
   refine cw_seqN (P1 := PAg Bq (En.set (nm "i") (.val (.word (BitVec.ofNat 64 nlw.toNat))))) ?_
-    (Eb.cw_pre hk fun s _ ⟨⟨Γ, p, hr, hbl, _⟩, hlk⟩ => ⟨⟨Γ, p, hr, hbl⟩, hlk⟩)
+    (cw_pre hk fun s _ ⟨⟨Γ, p, hr, hbl, _⟩, hlk⟩ => ⟨⟨Γ, p, hr, hbl⟩, hlk⟩)
   unfold ptS166
   have hnl' : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "nl") = some (.val (.word nlw)) := fun x => by
     rw [env_set_ne _ _ (by decide)]; exact hnl
@@ -630,7 +631,7 @@ theorem ctb5 {RLv l : BitVec 64} (hP : TlPre K) (hQT : LocIns QT)
       (hlgb' ▸ hne_ty lg' hlg' (by rw [hlgt']; decide))
       (hrlb' ▸ hne_ty rl' hrl' (by rw [hrlt']; decide))
       (hbl_st.2 hBL0) (by rw [hxAh]; decide) l
-  · refine Eb.cw_pre hk ?_
+  · refine cw_pre hk ?_
     intro t _ ht
     exact pag_mono ht (env_mono_set hrl _) (fun s h => h)
 

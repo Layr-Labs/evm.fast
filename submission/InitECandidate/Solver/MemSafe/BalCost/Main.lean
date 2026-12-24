@@ -1,4 +1,4 @@
-import InitECandidate.Solver.Improvements.FourthEncoderPhase2Final
+import InitECandidate.Solver.Tight2.BalPhase2Tight
 import InitECandidate.Solver.MemSafe.BalCost.Phase2
 import InitECandidate.Solver.MemSafe.BalEnc.Bbl10
 import InitECandidate.Solver.MemSafe.CsrCost.Rules
@@ -80,7 +80,7 @@ theorem tail_cost {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} (hp0 : ptrsOf s0 = som
     (Ent : BbEnt Γ0 s0 p0) (hev : ∃ e, gword s0 nmEv = some e ∧ e.toNat < nullMax)
     (hcc : ∃ c, gword s0 nmCC = some c ∧ c.toNat < nullMax) {L : Gam → State σ → Prop} :
     Inv.CostP σ guestCtx (fun s => ∃ Γ, PI bbc Γ0 s0 p0 L Γ s)
-      phase2 FourthEncoderPhase2Final.phase2BoundTight := by
+      phase2 InitECandidate.Solver.Tight2.phase2BoundFast := by
   intro s hs ⟨Γ, hIV, hL⟩ hg
   have hIV' := hIV
   obtain ⟨hT, hb4⟩ := hIV
@@ -113,7 +113,7 @@ theorem tail_cost {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} (hp0 : ptrsOf s0 = som
   have hBA : Bal.BalNN a.s0 a.Γ0 := by
     obtain ⟨w, hw, o, ho, hob, hot⟩ := (bb_facts Ent hIV').ba
     exact ⟨o, mem_heapOf.2 ⟨ho, by rw [hot]; decide⟩, hot, by rw [hob]; exact hw⟩
-  exact FourthEncoderPhase2Final.phase2_cost hK ⟨rfl, rfl⟩ rfl hBA s hs
+  exact InitECandidate.Solver.Tight2.phase2_cost_tight hK ⟨rfl, rfl⟩ rfl hBA s hs
     (awInv_init a hGa hp1 hB) hg
 #print axioms tail_cost
 section rules
@@ -178,9 +178,10 @@ theorem bb_rest (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
     Inv.CostP σ guestCtx (PE bbc Γ0 s0 p0 (E3 SR AR) (fun Γ => FB1 SR Γ ∧ FB2 AR Γ))
       (.seq (.assign .local cCap (.load .one (.op .add [lv cAr, cw 24])))
         (.seq (.assign .local cI (cw 0)) (.seq loopAR phase2)))
-      (cAR + FourthEncoderPhase2Final.phase2BoundTight) := by
+      (cAR + InitECandidate.Solver.Tight2.phase2BoundFast) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
-  refine cost_seqRR (Ba := 0) (Bb := cAR + FourthEncoderPhase2Final.phase2BoundTight)
+  rw [← Nat.zero_add (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)]
+  refine cost_seqRR (Ba := 0) (Bb := cAR + InitECandidate.Solver.Tight2.phase2BoundFast)
     (L := fun Γ t => ∃ v, (∃ C : BitVec 64, v = .val (.word C) ∧ C.toNat ≤ 4127616) ∧
       LE ((E3 SR AR).set cCap v) (fun Γ => FB1 SR Γ ∧ FB2 AR Γ) Γ t)
     (hassignT hH (n := cCap) (fun v => ∃ C : BitVec 64, v = .val (.word C) ∧ C.toNat ≤ 4127616) ?_)
@@ -191,7 +192,8 @@ theorem bb_rest (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
       (hP.2.1 cAr (.val (.word AR)) (by simp (config := {decide := true}) [E3, E0, Env.set, cAr, cSr])) hv
   intro s hs ⟨Γ, hIV, vCap, ⟨CAPW, hEq, hCapLe⟩, hLL, hFF⟩ hg
   subst hEq
-  refine (cost_seqRR (Ba := 0) (Bb := cAR + FourthEncoderPhase2Final.phase2BoundTight)
+  rw [← Nat.zero_add (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)]
+  refine (cost_seqRR (Ba := 0) (Bb := cAR + InitECandidate.Solver.Tight2.phase2BoundFast)
     (L := fun Γ t => ∃ v', v' = .val (.word (BitVec.ofNat 64 0)) ∧
       LE (((E3 SR AR).set cCap (.val (.word CAPW))).set cI v') (fun Γ => FB1 SR Γ ∧ FB2 AR Γ) Γ t)
     (hassignT hH (n := cI) (fun v' => v' = .val (.word (BitVec.ofNat 64 0))) ?_) (cost_assign _ _ _) ?_)
@@ -230,7 +232,7 @@ theorem bb_after_loop1 (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
       (.dec cAr .one (.load .one (.op .add [gE "bs", cw 8]))
         (.seq (.assign .local cCap (.load .one (.op .add [lv cAr, cw 24])))
           (.seq (.assign .local cI (cw 0)) (.seq loopAR phase2))))
-      (cAR + FourthEncoderPhase2Final.phase2BoundTight) := by
+      (cAR + InitECandidate.Solver.Tight2.phase2BoundFast) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   have hQ := bblPost_locals (s0 := s0) (Γ0 := Γ0) (p0 := p0) hH
   refine cost_decF (G := fun v Γ => ∃ AR, v = .val (.word AR) ∧ FB2 AR Γ) ?_ hH ?_
@@ -253,7 +255,7 @@ theorem bb_seq1 (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
         (.dec cAr .one (.load .one (.op .add [gE "bs", cw 8]))
           (.seq (.assign .local cCap (.load .one (.op .add [lv cAr, cw 24])))
             (.seq (.assign .local cI (cw 0)) (.seq loopAR phase2)))))
-      (cSR + (cAR + FourthEncoderPhase2Final.phase2BoundTight)) := by
+      (cSR + (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)) := by
   refine cost_seqRR_P (cs := bbc) (Γ0 := Γ0) (s0 := s0) (p0 := p0) (L := fun Γ t => ∃ IW, LE (EB1 SR IW) (FB1 SR) Γ t) ?_ ?_ ?_
   · refine hoareG_pre (bb_loop1 Ent SR) (fun s _ ⟨Γ, hIV, hl⟩ => ⟨Γ, hIV, ?_⟩)
     refine le_mono ?_ (fun Γ h => h) hl
@@ -295,7 +297,7 @@ theorem bb_after_sr (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
             (.dec cAr .one (.load .one (.op .add [gE "bs", cw 8]))
               (.seq (.assign .local cCap (.load .one (.op .add [lv cAr, cw 24])))
                 (.seq (.assign .local cI (cw 0)) (.seq loopAR phase2)))))))
-      (cSR + (cAR + FourthEncoderPhase2Final.phase2BoundTight)) := by
+      (cSR + (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   have hQ := bblPost_locals (s0 := s0) (Γ0 := Γ0) (p0 := p0) hH
   refine cost_decF (G := fun v _ => ∃ C : BitVec 64, v = .val (.word C) ∧ C.toNat ≤ 4127616) ?_ hH ?_
@@ -318,7 +320,7 @@ theorem bb_after_sr (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
 theorem bblMain_cost (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
     (hev : ∃ e, gword s0 nmEv = some e ∧ e.toNat < nullMax)
     (hcc : ∃ c, gword s0 nmCC = some c ∧ c.toNat < nullMax) :
-    Inv.CostP σ guestCtx (PE bbc Γ0 s0 p0 E0 (fun _ => True)) bblBody (cSR + (cAR + FourthEncoderPhase2Final.phase2BoundTight)) := by
+    Inv.CostP σ guestCtx (PE bbc Γ0 s0 p0 E0 (fun _ => True)) bblBody (cSR + (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)) := by
   have hH := (Rec.foldOK_guestR (σ := σ)).hH
   have hQ := bblPost_locals (s0 := s0) (Γ0 := Γ0) (p0 := p0) hH
   unfold bblBody phase1
@@ -334,7 +336,7 @@ theorem bblMain_cost (hp0 : ptrsOf s0 = some p0) (Ent : BbEnt Γ0 s0 p0)
 #print axioms bblMain_cost
 end main
 def mainBound : Nat := cSR +
-  (cAR + FourthEncoderPhase2Final.phase2BoundTight)
+  (cAR + InitECandidate.Solver.Tight2.phase2BoundFast)
 
 def mainPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   vs = [] ∧ ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ BblPre s Γ

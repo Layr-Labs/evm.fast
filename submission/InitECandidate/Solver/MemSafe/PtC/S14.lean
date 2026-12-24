@@ -20,6 +20,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
+variable [H0 : BaseHp]
 
 private theorem cbd_call :
     cbd ptS113 = 1 + tbl (nm "process_message_call") + cbd ptS114 := by
@@ -37,6 +38,7 @@ private theorem pmc_cost :
 
 theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)}
     {w wt wa ak nv nkv wm aaw akw v32 v96 v120 mg : BitVec 64} {nbl : Nat}
+    (hH0 : H0.val ≤ E.p0.hp)
     (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
     (hcoinR : heapBase ≤ (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat ∧
       (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat + 20 ≤ heapEnd)
@@ -49,7 +51,7 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
       (fun r t => r = some (.returned (.val (.word 0))) ∧ PtEnd E t) := by
   have hQT := locIns_ptEnd E
   rw [cbd_call, ptS113]
-  refine Eb.cw_decCallK (k := ptS114) (Bk := cbd ptS114) (locIns_resIns hQT _)
+  refine cw_decCallK (k := ptS114) (Bk := cbd ptS114) (locIns_resIns hQT _)
     ((pmc_funSpec (hypPm_of_M hpm) hpcm).and (funSpec_pt_gw_all guestCtx_code pmc_fin)) (pmc_cost (σ := σ)) ?_ ?_
   · intro s hs hpa vs hvs callee
     obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pa_adopt_m K hoa hoak hb32 htg hp120 hd96 (K.h40 mg (by simp [MsL])) le_rfl hpa
@@ -96,7 +98,13 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
   set Kc := mkCtx E Γ' st q hq hord hL outw w (rd st.memory (outw + BitVec.ofNat 64 24)) with hKc
   have hB := hPre.B
   have hstart := tl_start Kc hB.hG hB.hJ hB.hev hB.hcc
-  refine Eb.cw_post (Eb.cw_pre (ctl_tail hPre hR hgs) ?_) (fun r t _ h => ⟨h.1, Kc, hLink, h.2⟩)
+  have hH0_Kc : H0.val ≤ Kc.q0.hp := by
+    obtain ⟨q0, hq0, hp0eq⟩ := hP.toB.hp
+    have hord0 := ordered_of_G hP.toB.hG hq0
+    have h1 := (hLink.keep q0 Kc.q0 hq0 Kc.hq0 hord0).1
+    have h2 : E.p0.hp = q0.hp := by rw [hp0eq]; rfl
+    omega
+  refine cw_post (cw_pre (ctl_tail hH0_Kc hPre hR hgs) ?_) (fun r t _ h => ⟨h.1, Kc, hLink, h.2⟩)
   intro t0 _ ht0
   subst ht0
   refine ⟨⟨Kc.E.Γ0, Kc.q0, tl_set (tl_loc hstart s.locals st.clock) (nm "out") _⟩, ?_⟩

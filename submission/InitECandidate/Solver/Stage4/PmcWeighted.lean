@@ -271,7 +271,7 @@ theorem pmc_condCost_weighted {M : Nat} (hM : M ≤ 30000002) :
   unfold pmcBW pcmBW CompactEntryCosts.bDEP bMZ bALLOC
   omega
 
-theorem pmcBW_regular_le : pmcBW (2 ^ 24 + 2) ≤ 37127960252665092614688 := by decide +kernel
+theorem pmcBW_regular_le : pmcBW (2 ^ 24 + 2) ≤ 10116038081450744231869 := by decide +kernel
 theorem pmcBW_system_le : pmcBW 30000002 ≤ 65100363590911878600352 := by decide +kernel
 
 #eval ("pmcBW (2^24 + 2)", pmcBW (2 ^ 24 + 2))

@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.IvvhCost.Main
+import InitECandidate.Solver.Tight2.IvvhTight
 import InitECandidate.Solver.MemSafe.Ra.AttPart2a
 set_option autoImplicit false
 set_option maxHeartbeats 0
@@ -15,7 +16,7 @@ variable {σ : Type} {E : EbE σ}
 
 theorem pre_at_call (hOk : Ok2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD En S) :
     ∀ s, InCtx s guestCtx → PA E En S s → ∀ vs, evs s [lv (nm "si")] = some vs →
-      ∀ callee, InitECandidate.Solver.MemSafe.IvvhCost.Pre vs (callEntryStateHOLFinite s callee) := by
+      ∀ callee, InitECandidate.Solver.Tight2.IvPreG vs (callEntryStateHOLFinite s callee) := by
   intro s hs hpa vs hvs callee
   have hpa0 := hpa
   obtain ⟨⟨Γ, p, hr, hL⟩, hlk⟩ := hpa
@@ -28,8 +29,8 @@ theorem pre_at_call (hOk : Ok2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C
   subst e
   have hpcv := hL (Fct.pcv (si0 + BitVec.ofNat 64 0) pl0) (hOk.sub _ (by simp [S2, S2b]))
   obtain ⟨o, ho, hb, ht, -⟩ := hL (Fct.obj pl0 tPL 136) (hOk.sub _ (by simp [S2, S2b]))
-  exact InitECandidate.Solver.MemSafe.IvvhCost.pre_of_ivPre (ebRun_G (ebRun_loc hr callee (s.clock - 1)))
-    (ivPre_of_facts (ebRun_G (ebRun_loc hr callee (s.clock - 1))) hpcv.1 ho hb ht)
+  exact ⟨Γ, ebRun_G (ebRun_loc hr callee (s.clock - 1)),
+    ivPre_of_facts (ebRun_G (ebRun_loc hr callee (s.clock - 1))) hpcv.1 ho hb ht⟩
 
 #print axioms pre_at_call
 end InitECandidate.Solver.MemSafe.IvvhCost.Caller

@@ -19,11 +19,74 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
+variable [H0 : BaseHp]
+
+private theorem eb_decT_g13 {B : State σ → Prop} {En : Env} {QT : Option (PanSemResultExact 64) → State σ → Prop}
+    (hB : BLoc B) {n : MlS} (hQT : ResIns n QT) {sh : ShapeHOL} {e : ExpHOL 64} {body : ProgHOL 64}
+    {w : BitVec 64} (he : ∀ s : State σ, PAg B En s → ∀ v, ev s e = some v → v = .val (.word w))
+    (hk : Eb.CW (PAg B (En.set n (.val (.word w)))) body (cbd body) QT) :
+    Eb.CW (PAg B En) (.dec n sh e body) (cbd (.dec n sh e body)) QT :=
+  ⟨Inv.costP_dec fun s hs hP v hv hsh => hk.1.pre fun t _ ht => by
+      subst ht
+      have := he s hP v hv
+      subst this
+      exact pag_set hB hP n _,
+   hdecT_g hB hQT he hk.2⟩
+
+private theorem amortFrom_seq_incorp {P P1 : State σ → Prop} {a b : ProgHOL 64} {Ba Bb : Nat}
+    (ha : InitECandidate.Solver.Tight2.AmortHp σ guestCtx P a Ba Ba)
+    (hha : HN P a P1)
+    (hpot : ∀ s, P s → InitECandidate.Solver.Tight2.hpPotPure s ≤ hpPotVal H0.val)
+    (hb : Inv.CostP σ guestCtx P1 b Bb)
+    (hhp : ∀ s1, Hoare σ guestCtx (fun s => s = s1 ∧ P1 s) b
+      (fun _ t => InitECandidate.Solver.HpAm.hpOf t = InitECandidate.Solver.HpAm.hpOf s1)) :
+    AmortFrom H0.val P (.seq a b) (Ba + Bb) := by
+  intro s hs hp hg
+  revert hg
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq a b)]
+  have hctx := inCtx_eval hs a
+  cases ho : evaluateHOLFiniteState s a with
+  | mk r1 s1 =>
+    simp only [ho] at hctx ⊢
+    cases r1 with
+    | none =>
+      dsimp only
+      intro hg2
+      have ha1 := (ha s hs hp (by rw [ho]; simp [Good])).1 (Or.inl (by rw [ho]))
+      rw [ho] at ha1; dsimp only at ha1
+      have hp0 := hpot s hp
+      have hP1 := (hha s hs hp (by rw [ho]; simp)).2
+      rw [ho] at hP1
+      have hb1 := hb s1 hctx hP1 hg2
+      refine ⟨fun hN => ?_, fun _ => by omega⟩
+      have htrk : Tracked (evaluateHOLFiniteState s1 b).1 := by
+        rcases hN with h | ⟨v, h⟩ <;> simp [h]
+      have hhp1 := hhp s1 s1 hctx ⟨rfl, hP1⟩ htrk
+      have hpeq : InitECandidate.Solver.Tight2.hpPotPure (evaluateHOLFiniteState s1 b).2 =
+          InitECandidate.Solver.Tight2.hpPotPure s1 := by
+        unfold InitECandidate.Solver.Tight2.hpPotPure; rw [hhp1]
+      rw [hpeq]; omega
+    | some r =>
+      dsimp only
+      intro hg1
+      cases r with
+      | «break» | «continue» | returned _ =>
+        have hnone := (hha s hs hp (by rw [ho]; trivial)).1
+        rw [ho] at hnone; cases hnone
+      | exception _ _ | finalFfi _ =>
+        have ha1 := (ha s hs hp (by rw [ho]; exact hg1)).2
+          (by rw [ho]; rintro (h | ⟨_, h⟩) <;> cases h)
+        rw [ho] at ha1; dsimp only at ha1
+        have hp0 := hpot s hp
+        refine ⟨fun hN => ?_, fun _ => by omega⟩
+        rcases hN with h | ⟨_, h⟩ <;> cases h
+      | timeOut => exact absurd rfl hg1.1
+      | error => exact absurd rfl hg1.2
 
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
 
-theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem ctl_end (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → BlkC K a)
     (hblk : ∀ a, BlkC K a → ¬ K.Wt a → Z a ∧ ref a = K.ref0 a)
     (hrc : ∀ (Γ : Gam) (p : Ptrs) (u : State σ), TlS K.A ref Z O u Γ p →
@@ -38,19 +101,18 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
   have hB := bloc_tlB K ref Z (O := O)
   have hQT := locIns_tail K
   unfold ptS170
-  refine cw_seqC (cw_incorp hP hgs (fun a ha => blkC_inl (hBC a ha))) ?_
-  unfold ptS172
+  have hinc := amhp_incorp (K := K) (ref := ref) (Z := Z) (O := O) (En := En) hP hgs (fun a ha => blkC_inl (hBC a ha))
   set mk := K.ref0 (K.out + BitVec.ofNat 64 80) with hmkdef
   set mm := K.ref0 (K.out + BitVec.ofNat 64 88) with hmmdef
-  refine cw_decT_g hB (locIns_resIns hQT _) (w := mk) ?_ ?_
-  · intro s hpa v hv
+  have hmk_ev : ∀ s : State σ, PAg (TLB K ref Z O) En s →
+      ∀ v, ev s (.load .one (.op .add [lv (nm "out"), cw 80])) = some v → v = .val (.word mk) := by
+    intro s hpa v hv
     obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
     have h1 := evI_ld (evI_add (evI_lv (hlk _ _ hout)) (evI_cw s 80))
     have h2 := h1 v hv
     rw [h2]
     show ValueHOL.val (HolWordLab.word (rd s.memory (K.out + BitVec.ofNat 64 80))) = _
     rw [hr.keep _ h80.1, h80.2]
-  unfold ptS173
   have hoL : ∀ x : ValueHOL 64, (En.set (nm "tx_frame_mark") x) (nm "out") = some (.val (.word K.out)) := fun x => by
     rw [env_set_ne _ _ (by decide)]; exact hout
   have releaseCost : CostLeaf ptS174 := by
@@ -83,11 +145,15 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
       Option.getD_some]
     cases InitECandidate.Solver.Walk.hFind23 (nm "scratch_release") <;>
       cases InitECandidate.Solver.Walk.hFind23 (nm "frame_mem_release") <;> rfl
-  refine cw_seqN (P1 := fun t => TailPost K t) (hc := releaseCost) ?_ ?_
-  · unfold ptS174
+  have h174_hp : ∀ s0 : State σ,
+      Hoare σ guestCtx (fun s => PAg (TLB K ref Z O) (En.set (nm "tx_frame_mark") (.val (.word mk))) s ∧
+        InitECandidate.Solver.HpAm.hpOf s = InitECandidate.Solver.HpAm.hpOf s0)
+        ptS174 (fun r t => r = none ∧ TailPost K t ∧
+          InitECandidate.Solver.HpAm.hpOf t = InitECandidate.Solver.HpAm.hpOf s0) := by
+    intro s0
+    unfold ptS174
     refine hn_ite ?_ ?_
-    · -- release
-      refine hoare_of_eq' fun s hs ⟨hpa, hc⟩ => ?_
+    · refine hoare_of_eq' fun s hs ⟨⟨hpa, hhp0⟩, hc⟩ => ?_
       obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
       have hmid := tailMid_of_tl hP hr hbl hblk (hrc Γ p s hr)
       have hmk0 : s.locals.lookup (nm "tx_frame_mark") = some (.val (.word mk)) := hlk _ _ (env_set_self _ _ _)
@@ -96,21 +162,49 @@ theorem ctl_end (hP : TlPre K) (hgs : Bal.HGS σ)
       have hm88 : rd s.memory (K.out + BitVec.ofNat 64 88) = mm := by rw [hr.keep _ h88.1, h88.2]
       have hmkne : mk ≠ 0 := cond_ne_gen (evI_lv hmk0) (evI_cw s 0) hc
       have hrel := hoare_rel (Γ := keepG Γ) (u0 := s) hmid.hG hmid.heap hout0 hmk0 hm80 hm88 (hmv hmkne)
-      exact hoare_post hrel fun r t _ _ h => ⟨h.1, tailPost_rel hmid h.2⟩
-    · refine hoare_skip fun s hs ⟨hpa, hc⟩ => ⟨rfl, ?_⟩
+      refine hoare_post hrel fun r t _ _ h => ⟨h.1, tailPost_rel hmid h.2, ?_⟩
+      obtain ⟨p0, p1, hp0, hp1, hpeq⟩ := h.2.2.2.1
+      rw [InitECandidate.Solver.HpAm.hpOf_of hp1, hpeq, ← InitECandidate.Solver.HpAm.hpOf_of hp0, hhp0]
+    · refine hoare_skip fun s hs ⟨⟨hpa, hhp0⟩, hc⟩ => ⟨rfl, ?_, hhp0⟩
       obtain ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ := hpa
       exact tailPost_of_mid (tailMid_of_tl hP hr hbl hblk (hrc Γ p s hr))
-  · refine cw_leafN (hoare_return fun s hs hp v hv => ?_)
-    have hv0 : v = .val (.word 0) := (evI_cw s 0) v hv
-    subst hv0
-    exact ⟨rfl, tailPost_loc hp s.locals s.clock⟩
+  have h172_cw : Eb.CW (PAg (TLB K ref Z O) En) ptS172 (cbd ptS172)
+      (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
+    unfold ptS172
+    refine eb_decT_g13 hB (locIns_resIns hQT _) (w := mk) hmk_ev ?_
+    unfold ptS173
+    refine Eb.cw_seq (cw_hnN (hc := releaseCost)
+      (hoare_of_eq' fun s0 _ hp =>
+        hoare_pre (hoare_post (h174_hp s0) fun _ _ _ _ h => ⟨h.1, h.2.1⟩)
+          (fun t _ ht => ⟨by subst ht; exact hp, by subst ht; rfl⟩))) ?_
+    · refine cw_leafN (hoare_return fun s hs hp v hv => ?_)
+      have hv0 : v = .val (.word 0) := (evI_cw s 0) v hv
+      subst hv0
+      exact ⟨rfl, tailPost_loc hp s.locals s.clock⟩
+  have h172_hp : ∀ s1 : State σ,
+      Hoare σ guestCtx (fun s => s = s1 ∧ PAg (TLB K ref Z O) En s) ptS172
+        (fun _ t => InitECandidate.Solver.HpAm.hpOf t = InitECandidate.Solver.HpAm.hpOf s1) := by
+    intro s1
+    unfold ptS172
+    refine hoare_pre (hdecT_g (B := fun s => TLB K ref Z O s ∧ InitECandidate.Solver.HpAm.hpOf s = InitECandidate.Solver.HpAm.hpOf s1)
+      (fun t l c ⟨h1, h2⟩ => ⟨hB t l c h1, h2⟩)
+      (fun _ t _ h => h) (w := mk) (fun s hpa v hv => hmk_ev s ⟨hpa.1.1, hpa.2⟩ v hv) ?_)
+      (fun s _ ⟨hs1, hpa⟩ => ⟨⟨hpa.1, by rw [hs1]⟩, hpa.2⟩)
+    unfold ptS173
+    refine hoare_seqP (hoare_pre (h174_hp s1) fun s _ ⟨⟨h1, h2⟩, h3⟩ => ⟨⟨h1, h3⟩, h2⟩) ?_
+    refine hoare_return fun s _ ⟨_, hhp⟩ _ _ => hhp
+  refine ⟨amortFrom_seq_incorp hinc.1 hinc.2 ?_ h172_cw.1 h172_hp, hoare_seqP hinc.2 h172_cw.2⟩
+  intro s ⟨⟨Γ, p, hr, _⟩, _⟩
+  unfold InitECandidate.Solver.Tight2.hpPotPure hpPotVal
+  rw [InitECandidate.Solver.HpAm.hpOf_of hr.hp]
+  exact Nat.mul_le_mul_left _ (Nat.sub_le_sub_left (le_trans hH0 hr.mono.1) _)
 
 end
 
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
 
-theorem ctl_g1 {RLv l : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem ctl_g1 {RLv l : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → BlkC K a)
     (hblk : ∀ a, BlkC K a → ¬ K.Wt a → Z a ∧ ref a = K.ref0 a)
     (hrc : ∀ (Γ : Gam) (p : Ptrs) (u : State σ), TlS K.A ref Z O u Γ p →
@@ -130,11 +224,11 @@ theorem ctl_g1 {RLv l : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
     CW' (PAg (TLB K ref Z O) En) ptS165 (cbd ptS165) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hQT := locIns_tail K
   refine ctb5 hP hQT hz72 hRL (fun a ha => blkC_inl (hBC a ha)) hrl hsl ?_
-  refine Eb.cw_pre (P := PAg (TLB K ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
+  refine cw_pre (P := PAg (TLB K ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
   have hne : ∀ y : MlS, y ≠ nm "i" → En.drop (nm "i") y = En y := fun y h => env_drop_ne _ h
   refine ctb6 hP hQT h24 (by rw [hne _ (by decide)]; exact hout) (by rw [hne _ (by decide)]; exact hdel)
     (by rw [hne _ (by decide)]; exact hdcap) (by rw [hne _ (by decide)]; exact hs) (env_drop_none _ _) ?_
-  exact ctl_end hP hgs hBC hblk hrc h80 h88 hmv (by rw [hne _ (by decide)]; exact hout)
+  exact ctl_end hH0 hP hgs hBC hblk hrc h80 h88 hmv (by rw [hne _ (by decide)]; exact hout)
     (by rw [hne _ (by decide)]; exact hmkv)
 
 end
@@ -143,7 +237,7 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
   {rp rl : BitVec 64} {buf n : Nat}
 
-theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
     (F : BackF K ref Z rp rl buf n)
     (hZsub : ∀ a, Z a → Z2 a)
     (hBC2 : ∀ a, Z2 a → ∃ o ∈ K.E.Γ0, (o.ty ∈ bkTys ∨ o.ty = Hooks.tLSTAf) ∧ ∃ k, o.HasSlot k ∧ a = o.cell k)
@@ -175,7 +269,7 @@ theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hP : TlPre K) (h
     obtain ⟨hz, hr⟩ := F.hblk (o.cell k) hbc hnw
     exact ⟨hZsub _ hz, hr⟩
   refine ctb2 hP ⟨hZsub _ F.h40.1, F.h40.2⟩ hLL hBC2 hZlog hZaf hEl hnl hnlb hlp_var hslot hi ?_
-  refine Eb.cw_pre (P := PAg (TLB K ref Z O) En) ?_
+  refine cw_pre (P := PAg (TLB K ref Z O) En) ?_
     (fun s _ ⟨⟨Γ, p, hr, hbl⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr hZsub, hbl⟩, hlk⟩)
   refine ctb3a hQT hnl hcap ?_
   set En1 := En.set (nm "stable_log_cap") (.val (.word (capOf nlw))) with hEn1
@@ -195,7 +289,7 @@ theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hP : TlPre K) (h
   have hnlE : ((En1.set (nm "stable_logs") (.val (.word l))).set (nm "stable_lp") (.val (.word q)))
       (nm "nl") = some (.val (.word nlw)) := by envne; exact hnl1
   refine ctb4 (nlw := nlw) (fun a ha => blkC_inl (F.hBC a ha)) harr capOf_ge hnlb hspE hnlE ?_
-  refine ctl_g1 (l := l) hP hgs F.hBC F.hblk ?_ F.h80 F.h88 F.hmv F.h24 F.h72 hRL ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine ctl_g1 (l := l) hH0 hP hgs F.hBC F.hblk ?_ F.h80 F.h88 F.hmv F.h24 F.h72 hRL ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · intro Γ p u h
     exact ⟨F.c1.1, F.c2.1, by
       rw [F.c1.2, F.c2.2]
@@ -214,7 +308,7 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {lw rp rl : BitVec 64}
   {buf n : Nat}
 
-theorem ctl_g3 (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
+theorem ctl_g3 (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
     (hrl : 1 ≤ rl.toNat) (hb1 : buf ≤ rp.toNat) (hb2 : rp.toNat + rl.toNat ≤ buf + n) (hb3 : buf + n < 2 ^ 64) :
     CW' (PAg (TL K.A ref Z (O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩])) (En3 K lw rp rl)) ptS148 (cbd ptS148) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hL' := lgOut_O (O' := O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩]) (fun o ho => List.mem_append_left _ ho) hL
@@ -300,7 +394,7 @@ theorem ctl_g3 (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
       exact keepZa _ ⟨⟨o, ho0, by rw [hot]; decide, by rw [hot]; decide, k, hk,
         by rw [hot]; rfl, rfl⟩,
         fun hw => not_wset_ty hP.B ho0 (by rw [hot]; decide) (by rw [hot]; decide) hk (K.wt_wset hw)⟩
-  refine Eb.cw_pre (ctl_g2 (Z := Z3) (Z2 := Z3f) (En := EnB) (lpw := lpw) hP hgs F hZsub hBC2 hZaf hEl
+  refine cw_pre (ctl_g2 (Z := Z3) (Z2 := Z3f) (En := EnB) (lpw := lpw) hH0 hP hgs F hZsub hBC2 hZaf hEl
     (List.mem_append_right _ (List.mem_singleton.mpr rfl)) ?_ hnb (env_set_self _ _ _) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
     (fun s _ ⟨⟨Γ, p, hr⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr (fun a ⟨h1, _⟩ => h1), hBL_of_tl hr⟩, hlk⟩)
   all_goals first
@@ -313,9 +407,9 @@ theorem ctl_g3 (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
 
 end
 
-theorem ctl_tail {K : TlCtx σ} (hP : TlPre K) (hR : HypRcpt σ) (hgs : Bal.HGS σ) :
+theorem ctl_tail {K : TlCtx σ} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hR : HypRcpt σ) (hgs : Bal.HGS σ) :
     CW' (PAg (TL K.A K.ref0 (Za K) ([] : List Obj)) (EnT0 K)) ptS114 (cbd ptS114) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) :=
   ctl_p1 hP (locIns_tail K) (ctl_p2 hP (ctl_p3 hP (locIns_tail K) (fun ref Z lw hL =>
-    ctl_p4 hP hR hL (locIns_tail K) (fun rp rl buf n h1 h2 h3 h4 => ctl_g3 hP hgs hL h1 h2 h3 h4))))
+    ctl_p4 hP hR hL (locIns_tail K) (fun rp rl buf n h1 h2 h3 h4 => ctl_g3 hH0 hP hgs hL h1 h2 h3 h4))))
 
 end InitECandidate.Solver.MemSafe.PtC

@@ -1,11 +1,33 @@
 import InitECandidate.Solver.LineBound.Padded
 import InitECandidate.Proofs.BackendStages.Artifact
+import InitECandidate.Solver.Compiler.LabToTarget
 
 /-!
-# `RvBound.LinesWeightOk` for the baseline's concrete target code
+# `LinesBounded 24` for the baseline's concrete target code
 
-Proves `RvBound.LinesWeightOk code2` for the `removeLabels` output `Final.padded0` of the
-baseline's `StackToLab.compile` lab program `Sections.program`.
+The baseline's compiler chain reaches lab → target with the lab program
+`Sections.program` (the `StackToLab.compile` output, `Sections.compile_eq`). Flapjack's
+`semanticsCompileLemmaPrime` (`Flapjack/Compiler/Backend/LabToTarget/SemanticsCompile.lean`)
+unfolds `LabToTarget.compile` to
+
+  `removeLabels c.initClock mc.target.config 0 .ln (findFfiNames (filterSkip code))
+     (filterSkip code) = some (code2, labs)`
+
+and feeds that `code2` to `makeInit_initOk` / `semanticsMakeInit`. For the baseline
+(`code = Sections.program`, `mc.target.config = riscvConfig`, `c.initClock = 5`) the baseline
+proves (privately, in `BackendStages/Artifact.lean`) that this `removeLabels` call returns
+`some (Final.padded0, Target.labelsFinal)`. Here:
+
+* `padded0_linesBounded : LinesBounded 24 Final.padded0` (`LineBound/Padded.lean`): one
+  kernel-checked Boolean evaluation per baseline `PaddedN` shard (`LineBound/Chunk*.lean`),
+  composed along the baseline's `Final.padded_k` chain;
+* `removeLabels_eq`: the baseline's `removeLabels` composition, re-derived from its public
+  stage facts, for every positive clock;
+* `linesBounded_of_removeLabels`: any `code2` produced by that `removeLabels` call (the
+  hypothesis shape of `makeInit_labHalt_target_bounded` / `semanticsCompileLemmaPrime`) is
+  `Final.padded0` and satisfies `LinesBounded 24 code2`;
+* `riscv_labHalt_target_bounded_24_baseline`: `riscv_labHalt_target_bounded_24` with the
+  `LinesBounded 24 code2` hypothesis discharged by that `removeLabels` equation.
 -/
 
 set_option autoImplicit false
@@ -17,6 +39,7 @@ namespace InitECandidate.Solver.LineBound
 open Flapjack Flapjack.Compiler.Backend Flapjack.Compiler.Encoders.RiscV.Target
 open Flapjack.Compiler.Backend.LabSem
 open InitECandidate.Proofs.BackendStages InitECandidate.Proofs.BackendStages.TargetChecks
+open InitECandidate.Solver.Compiler.LabToTarget
 
 /-- The stable label-removal pass of the baseline (as in `BackendStages/Artifact.lean`),
 at any clock. -/
@@ -47,14 +70,16 @@ theorem removeLabels_eq (clock : Nat) :
   rw [Encoded.compile_eq, Initial.origin_eq]
   exact removeLabelsLoop_eq clock
 
-/-- The `removeLabels` call on the baseline lab program `Sections.program` yields `Final.padded0`,
-satisfying `LinesWeightOk code2`. -/
+/-- The `removeLabels` call of Flapjack's `LabToTarget.compile` correctness proof
+(`semanticsCompileLemmaPrime`, `ffiNames = none`, `pos = 0`, `labels = .ln`) on the
+baseline lab program `Sections.program`: its target code is `Final.padded0`, hence has lines
+of at most 24 bytes. -/
 theorem linesBounded_of_removeLabels {clock : Nat} (hclock : 0 < clock)
     {code2 : LabProgHOL 64} {labs : Spt (Spt Nat)}
     (h : LabToTarget.removeLabels clock riscvConfig 0 .ln
       (LabToTarget.findFfiNames (LabFilter.filterSkip Sections.program))
       (LabFilter.filterSkip Sections.program) = some (code2, labs)) :
-    code2 = Final.padded0 ∧ labs = Target.labelsFinal ∧ LinesWeightOk code2 := by
+    code2 = Final.padded0 ∧ labs = Target.labelsFinal ∧ LinesBounded 24 code2 := by
   obtain ⟨k, rfl⟩ : ∃ k, clock = k + 1 := ⟨clock - 1, by omega⟩
   rw [Filtered.compile_eq, Metadata.ffi_eq, removeLabels_eq k] at h
   cases h
@@ -67,12 +92,47 @@ theorem linesBounded_of_removeLabels_baseline {code2 : LabProgHOL 64} {labs : Sp
       riscvConfig 0 .ln
       (LabToTarget.findFfiNames (LabFilter.filterSkip Sections.program))
       (LabFilter.filterSkip Sections.program) = some (code2, labs)) :
-    LinesWeightOk code2 :=
+    LinesBounded 24 code2 :=
   (linesBounded_of_removeLabels (clock := 5) (by decide) h).2.2
 
 end InitECandidate.Solver.LineBound
+
+namespace InitECandidate.Solver.LineBound.Corollary
+
+open Flapjack Flapjack.RiscV.L3 Flapjack.Compiler.Encoders.Asm
+open Flapjack.Compiler.Encoders.AsmProps Flapjack.Compiler.Encoders.RiscV.Target
+open Flapjack.Compiler.Backend.LabSem Flapjack.Compiler.Backend.Semantics.TargetProps
+open Flapjack.Compiler.Backend Flapjack.Compiler.Backend.LabToTarget
+open Flapjack.Compiler.Backend.LabProps
+open InitECandidate.Solver.Compiler.LabToTarget
+
+/-- `riscv_labHalt_target_bounded_24` for the baseline's target code: the line-length
+hypothesis is replaced by the baseline `removeLabels` equation producing `code2`. -/
+theorem riscv_labHalt_target_bounded_24_baseline {F : Type}
+    (mc : MachineConfig 64 riscv_state RiscVProjection) (target : mc.target = riscvTarget)
+    (p : BitVec 64) (ms : riscv_state)
+    (s : LabSem.State 64 Config F) (code2 : LabProgHOL 64) (labs : Spt (Spt Nat))
+    (t1 : AsmState 64)
+    (hrel : stateRel (mc, code2, labs, p) s t1 ms) (htie : oracleTie mc ms s)
+    (hni : noInstall s.code)
+    (hrem : LabToTarget.removeLabels RiscVConfig.pancakeRiscVBackendConfig.labConf.initClock
+      riscvConfig 0 .ln
+      (LabToTarget.findFfiNames
+        (LabFilter.filterSkip InitECandidate.Proofs.BackendStages.Sections.program))
+      (LabFilter.filterSkip InitECandidate.Proofs.BackendStages.Sections.program) =
+        some (code2, labs))
+    (clock : Nat) (outcome : HolOutcome) (s' : LabSem.State 64 Config F)
+    (hev : evaluate { s with clock := clock } = (.halt outcome, s')) :
+    ∃ (N : Nat) (ms' : riscv_state), N ≤ 7 * (clock - s'.clock) + 7 ∧
+      ∀ N', N ≤ N' → evaluateTargetHOL mc s.ffi N' ms = (.halt outcome, ms', s'.ffi) :=
+  riscv_labHalt_target_bounded_24 mc target p ms s code2 labs t1 hrel htie hni
+    (InitECandidate.Solver.LineBound.linesBounded_of_removeLabels_baseline hrem)
+    clock outcome s' hev
+
+end InitECandidate.Solver.LineBound.Corollary
 
 #print axioms InitECandidate.Solver.LineBound.padded0_linesBounded
 #print axioms InitECandidate.Solver.LineBound.removeLabels_eq
 #print axioms InitECandidate.Solver.LineBound.linesBounded_of_removeLabels
 #print axioms InitECandidate.Solver.LineBound.linesBounded_of_removeLabels_baseline
+#print axioms InitECandidate.Solver.LineBound.Corollary.riscv_labHalt_target_bounded_24_baseline

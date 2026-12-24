@@ -57,6 +57,47 @@ theorem oracleConfig_dataConf (oracles : List (Option (Spt Nat))) :
     (InitE.oracleCompilerConfig oracles).dataConf =
       RiscVConfig.pancakeRiscVBackendConfig.dataConf := rfl
 
+/-- **Stack (pre-`stack_rawcall`) → RISC-V, bounded, for the baseline.**
+`StackPasses.riscv_stackChain_target_bounded_24_w2s` at the baseline stack-to-lab parameters,
+`code = Native.stack`, the pan-to-target stack compile oracle `fun _ => (cfg, [], [])` and
+`S = stackS`: all program hypotheses (`hnoA`, `hok`, `hokO`, `hcode`, `horacle`) discharged. -/
+theorem riscv_stackChain_target_bounded_24_baseline {F : Type}
+    {bitmaps : List (BitVec 64)}
+    {t : Flapjack.Compiler.Backend.LabSem.State 64 LabToTarget.Config F}
+    {saveRegs : Nat → Bool} {dataSp : Nat} (cfg : LabToTarget.Config)
+    {s : StackSemStateFiniteExact 64 LabToTarget.Config F}
+    {opt : Option (StackSemStateFiniteExact 64 LabToTarget.Config F)}
+    (hfm : fullMakeInit RiscVConfig.pancakeRiscVBackendConfig.stackConf
+      RiscVConfig.pancakeRiscVBackendConfig.dataConf
+      (2 * DataToWord.maxHeapLimit 64 RiscVConfig.pancakeRiscVBackendConfig.dataConf - 1)
+      (riscvConfig.regCount - (riscvConfig.avoidRegs.length + 3)) riscvConfig.addrOffset bitmaps
+      Native.stack t saveRegs dataSp
+      (fun _ => (cfg, ([] : List (Nat × HolProg 64)), ([] : List (BitVec 64)))) = (s, opt))
+    (hA : Assumptions RiscVConfig.pancakeRiscVBackendConfig.stackConf
+      RiscVConfig.pancakeRiscVBackendConfig.dataConf
+      (2 * DataToWord.maxHeapLimit 64 RiscVConfig.pancakeRiscVBackendConfig.dataConf - 1)
+      (riscvConfig.regCount - (riscvConfig.avoidRegs.length + 3)) riscvConfig.addrOffset bitmaps
+      Native.stack t saveRegs dataSp
+      (fun _ => (cfg, ([] : List (Nat × HolProg 64)), ([] : List (BitVec 64)))))
+    (mc : MachineConfig 64 riscv_state RiscVProjection) (target : mc.target = riscvTarget)
+    (p : BitVec 64) (ms : riscv_state)
+    (tcode : LabProgHOL 64) (labs : Spt (Spt Nat)) (ta : AsmState 64)
+    (hrelT : LabToTarget.stateRel (mc, tcode, labs, p) t ta ms)
+    (htie : LabToTarget.oracleTie mc ms t) (hni : LabProps.noInstall t.code)
+    (hL : InitECandidate.Solver.Compiler.LabToTarget.LinesBounded 24 tcode)
+    (k : Nat) (res : Option (StackSemResult 64))
+    (post : StackSemStateFiniteExact 64 LabToTarget.Config F)
+    (run : evaluate ((.call none (.inl BvlToBvi.initGlobalsLocation) none : HolProg 64),
+      { s with clock := k }) = (res, post))
+    (o : HolOutcome) (hres : stackEntryClass res = .CompleteResult o) :
+    ∃ (N : Nat) (ms' : riscv_state),
+      N ≤ 7 * ((stackS + 3) * (2 * (k - post.clock) + 1) + 2 * stackS) + 7 ∧
+      ∀ N', N ≤ N' → evaluateTargetHOL mc t.ffi N' ms = (.halt o, ms', post.ffi) :=
+  StackPasses.riscv_stackChain_target_bounded_24_w2s stackS hfm hA Stack.stack_noA
+    Stack.stack_okP (Stack.constOracle_okP cfg _) Flat.code2_psize
+    (Flat.constOracle_psize cfg _ _ _ _) mc target p ms tcode labs ta hrelT htie hni hL k res
+    post run o hres
+
 end InitECandidate.Solver.Concrete.StackCorollary
 
 namespace InitECandidate.Solver.Concrete.WordCorollary
@@ -133,5 +174,6 @@ end InitECandidate.Solver.Concrete.CrepCorollary
 #print axioms InitECandidate.Solver.Concrete.Flat.code2_psize
 #print axioms InitECandidate.Solver.Concrete.Word.programs_wsize
 #print axioms InitECandidate.Solver.Concrete.Crep.pass3_csize
+#print axioms InitECandidate.Solver.Concrete.StackCorollary.riscv_stackChain_target_bounded_24_baseline
 #print axioms InitECandidate.Solver.Concrete.WordCorollary.entrySimulationB_makeInit_baseline
 #print axioms InitECandidate.Solver.Concrete.CrepCorollary.crepToLoop_perClock_bounded_baseline

@@ -60,7 +60,7 @@ theorem p2_front (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : �
   refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
   unfold raS29
   have hsi2 : _ := hOk2.en (nm "si") _ (by simp (config := { decide := true }) [En2, Env.set] : En2 si0 pl0 H (nm "si") = some (.val (.word si0)))
-  refine cw_decCallRk (PreC := InitECandidate.Solver.MemSafe.IvvhCost.Pre) hK hE0 hOk2.safe (hQ _) cr_ivvh (gwk_a (by decide)) (fun _ _ => False)
+  refine cw_decCallRk (PreC := InitECandidate.Solver.Tight2.IvPreG) hK hE0 hOk2.safe (hQ _) cr_ivvh (gwk_a (by decide)) (fun _ _ => False)
     cc_ivvh_cond (InitECandidate.Solver.MemSafe.IvvhCost.Caller.pre_at_call hOk2) ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h,
       (tidy_gmiss hOk2.tidy z2_a).1, (tidy_gmiss hOk2.tidy z2_a).2⟩ ?_ ?_
   · intro s hpak vs hvs callee Γ p hr hL hC

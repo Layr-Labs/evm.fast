@@ -237,11 +237,8 @@ theorem removed_ok : Removed.stack.all (flatOkB stackS) = true := by
   unfold Removed.stack
   exact all_append_of Stubs.ok bodies0_ok
 
-/-- RISC-V size, loop-body, and raise-stub bounds on every entry of `Removed.stack`. -/
-theorem removed_psize : ∀ np ∈ Removed.stack,
-    InitECandidate.Solver.RvBound.rvSize np.2 ≤ stackS ∧
-      InitECandidate.Solver.RvBound.maxLoopRv np.2 ≤ stackSlS ∧
-      (np.1 = raiseStubLocation → InitECandidate.Solver.RvBound.rvSize np.2 ≤ stackSrS) :=
+/-- `psize ≤ stackS` on every entry of the baseline's `stack_remove` output. -/
+theorem removed_psize : ∀ np ∈ Removed.stack, Flatten.psize np.2 ≤ stackS :=
   fun np h => flatOkB_le (forall_of_all removed_ok np h)
 
 /-- Flapjack's `full_make_init` `code2` for the baseline configuration and the baseline's
@@ -256,28 +253,24 @@ theorem code2_eq :
   rw [Raw.compile_eq, Alloc.compile_eq]
   exact Removed.compile_eq
 
-/-- Hypothesis `hcode` of the RV-weighted stack chain for the baseline. -/
+/-- Hypothesis `hcode` of `riscv_fullMakeInit_target_bounded_24` /
+`riscv_stackChain_target_bounded_24_w2s` for the baseline, with `S = stackS`. -/
 theorem code2_psize :
     ∀ np ∈ FullMakeInitSemantics.code2 RiscVConfig.pancakeRiscVBackendConfig.stackConf
       RiscVConfig.pancakeRiscVBackendConfig.dataConf
       (2 * DataToWord.maxHeapLimit 64 RiscVConfig.pancakeRiscVBackendConfig.dataConf - 1)
       (riscvConfig.regCount - (riscvConfig.avoidRegs.length + 3)) riscvConfig.addrOffset
-      Native.stack,
-      InitECandidate.Solver.RvBound.rvSize np.2 ≤ stackS ∧
-        InitECandidate.Solver.RvBound.maxLoopRv np.2 ≤ stackSlS ∧
-        (np.1 = raiseStubLocation → InitECandidate.Solver.RvBound.rvSize np.2 ≤ stackSrS) := by
+      Native.stack, Flatten.psize np.2 ≤ stackS := by
   rw [code2_eq]
   exact removed_psize
 
 /-- Hypothesis `horacle`: for the stack-level compile oracle `fun _ => (cfg, [], [])` of
 Flapjack's pan-to-target proof, `coracle3` installs no programs. -/
 theorem constOracle_psize {C : Type} (cfg : C) (stackConf : StackToLab.Config) (sp : Nat)
-    (offset : BitVec 64 × BitVec 64) (Sc Sl Sr : Nat) :
+    (offset : BitVec 64 × BitVec 64) (S : Nat) :
     ∀ n, ∀ np ∈ (FullMakeInitSemantics.coracle3 stackConf sp offset
       (fun _ => (cfg, ([] : List (Nat × HolProg 64)), ([] : List (BitVec 64)))) n).2.1,
-      InitECandidate.Solver.RvBound.rvSize np.2 ≤ Sc ∧
-        InitECandidate.Solver.RvBound.maxLoopRv np.2 ≤ Sl ∧
-        (np.1 = raiseStubLocation → InitECandidate.Solver.RvBound.rvSize np.2 ≤ Sr) := by
+      Flatten.psize np.2 ≤ S := by
   intro n np h
   simp [FullMakeInitSemantics.coracle3, FullMakeInitSemantics.coracle2,
     FullMakeInitSemantics.coracle1, StackNames.compileHOL] at h

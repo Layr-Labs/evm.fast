@@ -108,7 +108,7 @@ theorem ub_condCost :
 def bUB : Nat :=
   145122702692275828618959
 
-theorem bAW_eq : bAW = bUB := by decide +kernel
+theorem bAW_le : bAW ≤ bUB := by decide +kernel
 
 /-- **`update_builder_from_tx`'s conditional cost, literal bound.**
 `CondCost … (nm "update_builder_from_tx") biSig UbPre bUB` (the shape of F3's `Ptx.HypUbCost σ bUB`). -/

@@ -31,7 +31,7 @@ open InitE InitECandidate.Proofs
 open InitECandidate.Solver.Compiler.CrepToLoop (csize)
 open InitECandidate.Solver.Compiler.WordToStack (wsize)
 open InitECandidate.Solver.Compiler.StackPasses (noA okP)
-open InitECandidate.Solver.RvBound (rvSize maxLoopRv LinesWeightOk)
+open InitECandidate.Solver.Compiler.Flatten (psize)
 
 set_option autoImplicit false
 
@@ -66,7 +66,7 @@ theorem baseline_programs_eq {col : List (Option (Spt Nat))}
   simp only [Prod.mk.injEq] at h2
   exact ⟨rfl, h2.2.2.2.symm⟩
 
-/-- `LinesWeightOk` for the baseline's target code. -/
+/-- `LinesBounded 24` for the baseline's target code. -/
 theorem baseline_lines : ∀ code2 labs,
     LabToTarget.removeLabels baselineCompilerConfig.labConf.initClock riscvConfig 0 .ln
       (labFfis baselineCompilerConfig.labConf
@@ -77,7 +77,7 @@ theorem baseline_lines : ∀ code2 labs,
         (StackToLab.compile baselineCompilerConfig.stackConf baselineCompilerConfig.dataConf
           (chainMaxHeap baselineCompilerConfig) (chainSp riscvConfig) riscvConfig.addrOffset
           BackendStages.Native.stack)) = some (code2, labs) →
-    LinesWeightOk code2 := by
+    InitECandidate.Solver.Compiler.LabToTarget.LinesBounded 24 code2 := by
   intro code2 labs h
   change LabToTarget.removeLabels RiscVConfig.pancakeRiscVBackendConfig.labConf.initClock
       riscvConfig 0 .ln
@@ -97,18 +97,13 @@ theorem baseline_lines : ∀ code2 labs,
   exact InitECandidate.Solver.LineBound.linesBounded_of_removeLabels_baseline h
 
 /-- **The remaining program side conditions, on the baseline's certified programs**:
-`csize` of the Crep program, `wsize` of `BackendStages.Native.programs0`, `noA` / `okP` of
-`BackendStages.Native.stack`, and RV-weighted `rvSize` / `maxLoopRv` / raise-stub bounds on its
-`stack_remove` image. -/
-structure BaselineProgramBounds (Sc Sw ScS SlS SrS CrepSrS : Nat) : Prop where
+`csize` of the Crep program, `wsize` of `BackendStages.Native.programs0` (the `word_to_word`
+output), `noA` / `okP` of `BackendStages.Native.stack` (the `word_to_stack` output) and `psize`
+of its `stack_remove` image. -/
+structure BaselineProgramBounds (Sc Sw Ss : Nat) : Prop where
   sc_ge : 3 ≤ Sc
   sw_ge : 1 ≤ Sw
-  scs_ge : 1 ≤ ScS
-  sls_le : SlS + 2 ≤ ScS
-  srs_le : SrS ≤ ScS
   crep : ∀ e ∈ crepCodeOf sourceDeclarations, csize e.2.2 ≤ Sc
-  crepSr : ∀ e ∈ crepCodeOf sourceDeclarations,
-    InitECandidate.Solver.RvBound.crepSrSize SrS e.2.2 ≤ CrepSrS
   word : ∀ e ∈ BackendStages.Native.programs0, wsize e.2.2 ≤ Sw
   noA : ∀ np ∈ BackendStages.Native.stack, noA np.2 = true
   okP : ∀ np ∈ BackendStages.Native.stack, np.1 ≠ storeConstsStubLocation →
@@ -118,14 +113,11 @@ structure BaselineProgramBounds (Sc Sw ScS SlS SrS CrepSrS : Nat) : Prop where
       RiscVConfig.pancakeRiscVBackendConfig.dataConf
       (2 * DataToWord.maxHeapLimit 64 RiscVConfig.pancakeRiscVBackendConfig.dataConf - 1)
       (riscvConfig.regCount - (riscvConfig.avoidRegs.length + 3)) riscvConfig.addrOffset
-      BackendStages.Native.stack,
-      rvSize np.2 ≤ ScS ∧ maxLoopRv np.2 ≤ SlS ∧
-        (np.1 = raiseStubLocation → rvSize np.2 ≤ SrS)
+      BackendStages.Native.stack, psize np.2 ≤ Ss
 
-theorem programBounds_baseline {Sc Sw ScS SlS SrS CrepSrS : Nat}
-    (h : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS) :
-    ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw ScS SlS SrS CrepSrS := by
-  refine ⟨h.sc_ge, h.sw_ge, h.scs_ge, h.sls_le, h.srs_le, h.crep, h.crepSr, ?_, ?_⟩
+theorem programBounds_baseline {Sc Sw Ss : Nat} (h : BaselineProgramBounds Sc Sw Ss) :
+    ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw Ss := by
+  refine ⟨h.sc_ge, h.sw_ge, h.crep, ?_, ?_⟩
   · intro col wprog hw
     rw [baseline_wordToWord_eq] at hw
     simp only [Prod.mk.injEq] at hw

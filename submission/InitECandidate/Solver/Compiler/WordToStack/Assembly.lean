@@ -201,15 +201,11 @@ theorem compCorrect_bounded {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock ≤ S * (source.clock - sourcePost.clock) + wsize program ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr program source) := by
+      extraClock ≤ S * (source.clock - sourcePost.clock) + wsize program := by
   intro program source k f frame sourcePost target result bs bsPost n nPost compiled lens h hs hc
-  obtain ⟨e, t, r, run, rel, bound, rvB⟩ := simBAll ac S program source k f frame sourcePost target
+  obtain ⟨e, t, r, run, rel, bound⟩ := simBAll ac S program source k f frame sourcePost target
     result bs bsPost n nPost compiled lens h hs hc
   have hw := wsizeRes_le_wsize program result
-  exact ⟨e, t, r, run, rel, Nat.le_trans (bound_sub bound) (Nat.add_le_add_left hw _), rvB⟩
+  exact ⟨e, t, r, run, rel, Nat.le_trans (bound_sub bound) (Nat.add_le_add_left hw _)⟩
 
 end InitECandidate.Solver.Compiler.WordToStack

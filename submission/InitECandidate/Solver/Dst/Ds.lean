@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Stor4.Get
 import InitECandidate.Solver.MemSafe.CsrCost.Span
 import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Htab.FastG
+import InitECandidate.Solver.Tight2.HtabAmort
 import InitECandidate.Solver.MemSafe.HtabEntries.Item
 import InitECandidate.Solver.MemSafe.ShardsJL.AllR
 
@@ -397,35 +398,33 @@ theorem chk_cost : Cost σ guestCtx dsChk 0 :=
 
 def CC : Nat := 4127616
 
-/-- Fast cost of one `destroy_storage` loop iteration under `G`: `31,459,054` ticks (`6,348×` drop!). -/
-abbrev bBodyFast : Nat := 1 + 0 + (max (1 + bSkMakeFast + (1 + bSetFast + 0)) 0 + 0)
+/-- Amortized cost of one `destroy_storage` loop iteration under `G`: `1,773` ticks (`17,743×` drop!). -/
+abbrev bBodyFast : Nat := 1 + 0 + (max (1 + bSkMakeFast + (1 + Tight2.bSetAmort + 0)) 0 + 0)
 
-def bInner : Nat := CC * (bBodyFast + 1) + bTail
+def bInner : Nat := CC * (bBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase) + bTail
 
-private theorem dsLoopBody_cost_G :
-    Inv.CostP σ guestCtx (fun t => ∃ Γ, G guestC (HRd σ) Γ t) dsLoopBody bBodyFast := by
-  have hItem : CalleeCost σ guestCtx (nm "htab_item") 0 :=
-    CompactCostReplay.accepted (f := nm "htab_item") (B := 0) (by decide_cbv)
+private theorem dsLoopBody_amort_G :
+    Tight2.Amort1 (fun (t : State σ) => ∃ Γ, G guestC (HRd σ) Γ t) dsLoopBody bBodyFast := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   unfold dsLoopBody bBodyFast
-  refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hItem)
+  refine Tight2.amort1_decCall (Pre := fun _ _ => True) (Tight2.htab_item_amort1 (σ := σ))
     (fun _ _ _ _ _ _ => trivial) (HtabEntries.funSpec_item_j guestCtx_code) ?_
   intro s _ ⟨Γ, hG⟩ _ _ cal v st ⟨hm, hg, hma, hbe, _⟩ _ _
   have hGu : G guestC (HRd σ) Γ (setVarHOLFinite (nm "s") v { st with locals := s.locals }) :=
     G_congr_lk hH hm hg hma hbe hG
-  refine Inv.CostP.pre (P := fun t => ∃ Γ, G guestC (HRd σ) Γ t) ?_
+  refine Tight2.Amort1.pre (P := fun t => ∃ Γ, G guestC (HRd σ) Γ t) ?_
     (by rintro _ _ rfl; exact ⟨Γ, hGu⟩)
-  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (cost_assign _ _ _))
-  refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
-  refine Band.costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (sk_make_cost_fast (σ := σ)))
+  refine Tight2.amort1_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Tight2.amort1_of_cost_gwFree (cost_assign _ _ _) (by decide_cbv))
+  refine Tight2.amort1_ite ?_ (Tight2.amort1_of_cost_gwFree cost_skip (by decide_cbv))
+  refine Tight2.amort1_decCall (Pre := fun _ _ => True)
+    (Tight2.sk_make_amort1 (σ := σ))
     (fun _ _ _ _ _ _ => trivial) sk_make_funSpec_G ?_
   intro s1 _ ⟨⟨Γ1, hG1⟩, _⟩ _ _ cal1 v1 st1 hsk _ hsh1
   obtain ⟨kw, rfl⟩ := val_of_shapeEq_one' hsh1
   have hG1e : G guestC (HRd σ) Γ1 (callEntryStateHOLFinite s1 cal1) := G_congr hH rfl rfl rfl rfl hG1
   obtain ⟨Γ2, hG2, -, -, -⟩ := hsk kw rfl Γ1 hG1e
-  refine Inv.costP_callD (htab_set_cost_fast (σ := σ)) ?_
+  refine Tight2.amort1_callD (Tight2.htab_set_amort (σ := σ)) ?_
   rintro _ hu rfl vs' hvs' cal'
   set u := setVarHOLFinite (nm "k") (.val (.word kw)) { st1 with locals := s1.locals }
   obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs'
@@ -499,14 +498,17 @@ private theorem dsLoopBody_pres_G :
   · refine hoare_assignK fun t _ ⟨Γ', hG'⟩ _ _ _ => ⟨Γ', G_congr hH rfl rfl rfl rfl hG'⟩
 
 private theorem while_costP_G :
-    Inv.CostP σ guestCtx (fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsWhile (CC * (bBodyFast + 1)) := by
+    Inv.CostP σ guestCtx (fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) dsWhile
+      (CC * (bBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase)) := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   have hC : CC < 2 ^ 63 := by unfold CC; norm_num
   unfold dsWhile
-  refine AcceptedExactWhileCost.costP_while_exact
-    (I := fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) mu CC
-    (fun s ⟨h1, Γ, hG⟩ => ⟨h1, Γ, G_congr hH rfl rfl rfl rfl hG⟩) (fun _ => rfl)
-    (dsLoopBody_cost_G.pre fun _ _ ⟨⟨_, hG⟩, _⟩ => hG) ?_ ?_ ?_ ?_
+  refine Tight2.amort1_to_costP
+    (Tight2.amort1_while_exact
+      (I := fun t => LI CC t ∧ ∃ Γ, G guestC (HRd σ) Γ t) mu CC
+      (fun s ⟨h1, Γ, hG⟩ => ⟨h1, Γ, G_congr hH rfl rfl rfl rfl hG⟩) (fun _ => rfl)
+      (dsLoopBody_amort_G.pre fun _ _ ⟨⟨_, hG⟩, _⟩ => hG) ?_ ?_ ?_ ?_)
+    (fun _ h => Tight2.hpPot1_of_G h.2.choose_spec)
   · intro s hs ⟨⟨hI, hG⟩, hc⟩ _ hr
     exact ⟨(body_step hC s hI hc hr).1,
       dsLoopBody_pres_G s hs hG (by rcases hr with h | h <;> simp [Tracked, h])⟩

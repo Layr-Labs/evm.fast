@@ -29,7 +29,7 @@ theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
   have hcf : HypCfL σ := hypCfL_closed
   have hpcm := pcm_funSpec hpm hcf
   intro vs body callee rs hl s hs hpre0 hgood
-  obtain ⟨hloc, Γ, p, hG, hp, -, hJ, hE, p', hp', hC, tx, idx, bo, be, txs, rcs, hvs, hD, hcoin, hbufG, hbeG⟩ := hpre0
+  obtain ⟨hloc, ⟨Γ, p, hG, hp, -, hJ, hE, p', hp', hC, tx, idx, bo, be, txs, rcs, hvs, hD, hcoin, hbufG, hbeG⟩, _⟩ := hpre0
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, rfl, hsA, hsB, hA, hB⟩ := lookupCode_two code_pt (by decide) hl
   simp only [List.cons.injEq, and_true] at hvs
@@ -45,6 +45,7 @@ theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
   have hPX := ptPreX_of hG hpre
   have hlt : s.locals.lookup (nm "tx") = some (.val (.word tx)) := by rw [hloc]; exact hA
   have hli : s.locals.lookup (nm "index") = some (.val (.word idx)) := by rw [hloc]; exact hB
+  let _ : BaseHp := ⟨p.hp⟩
   have hcw : CW' (fun t => t = s) ptBody (cbd ptBody)
       (fun r t => r = some (.returned (.val (.word 0))) ∧ PtEnd (entryE Γ s p tx idx bo be txs rcs) t) := by
     unfold ptBody
@@ -52,8 +53,14 @@ theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
       (pt_enter hPX.toPtPre ⟨hlt, hli⟩) ?_
     exact cchain1 hPX.toPtPre hypEncTx_closed (locIns_ptEnd _) (cx0_enter _)
       (fun En' S' rp rl buf n CV w a b c pr mg rs C3 =>
-        cchain2 hPX hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 C3)
-  exact hcw.1 s hs rfl hgood
+        cchain2 (le_rfl) hPX hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 C3)
+  have hres := hcw.1 s hs rfl hgood
+  have hpot : hpPotVal BaseHp.val = InitECandidate.Solver.Tight2.hpPotPure s := by
+    change hpPotVal p.hp = _
+    unfold hpPotVal InitECandidate.Solver.Tight2.hpPotPure
+    rw [InitECandidate.Solver.HpAm.hpOf_of hp]
+  rw [hpot] at hres
+  exact hres
 
 end InitECandidate.Solver.MemSafe.PtC
 

@@ -37,12 +37,12 @@ variable {σ : Type}
 
 /-! ## 1. Per-gas cost rate `R_step` and one-shot abort budget `Bab_step` -/
 
-/-- Cost rate per unit of `Φ`: `boundR + 1 = 2,115,470,035,527,066` covers all 85 non-storage
+/-- Cost rate per unit of `Φ`: `bCreateG + 1 = 438,699,106,315,699` covers all 85 non-storage
 handlers at `Δ ≥ 1`, and `100 * R_step ≥ 1 + ossBFast` covers `op_sload` and `op_sstore` at `Δ ≥ 100`. -/
-def R_step : Nat := 2115470035527066
+def R_step : Nat := 438699106315699
 
 /-- One-shot abort / non-`EvmErr` exit budget for `op_dispatch` (`DispG.bOpG + 3`). -/
-def Bab_step : Nat := 125350189130305007
+def Bab_step : Nat := 40993003426097339
 
 private theorem bCreateG_le : MemSafe.DearG.bCreateG ≤ R_step - 1 := by decide_cbv
 private theorem bCreate2G_le : MemSafe.DearG.bCreate2G ≤ R_step - 1 := by decide_cbv

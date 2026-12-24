@@ -26,11 +26,14 @@ abbrev bVsnp : Nat :=
     (bExecBlock Puc.bPucLit PtC.bPtLit Wg.bWd (Wg.bGpr (Wg.bCsr Puc.bPucLit)) Plug.bCsrL Plug.bBmiL) + (0 + 0) + 0) + 6) +
     (0 + 0) + 0
 
+theorem verPre_eq : (VerPre (σ := Guest.HostMemory)) = Att.CcPreNJ Att.RaPre0 := rfl
+
 theorem verify_costP_closed :
     CondCost Guest.HostMemory guestCtx guestC (HR Guest.HostMemory) (nm "verify_stateless_new_payload") Band.sgSi VerPre
-      bVsnp :=
-  Plug.condCost_verify_jr Puc.hypPucCost_lit Puc.hypPuc_closed
+      (1 + ((1 + Att.bRunAttempt Sp.bSi (Sp.bPh Plug.bBmiL)
+        (bExecBlock Puc.bPucLit PtC.bPtLit Wg.bWd (Wg.bGpr (Wg.bCsr Puc.bPucLit)) Plug.bCsrL Plug.bBmiL) + (0 + 0) + 0) + 6) +
+        (0 + 0) + 0) := by
+  rw [verPre_eq]
+  exact Plug.condCost_verify_jr Puc.hypPucCost_lit Puc.hypPuc_closed
 
 end InitECandidate.Solver.MemSafe.Init
-
-#print axioms InitECandidate.Solver.MemSafe.Init.verify_costP_closed

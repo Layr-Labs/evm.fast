@@ -19,6 +19,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
 variable {σ : Type}
+variable [H0 : BaseHp]
 
 theorem cchain1 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     (hP : PtPre E) (hEnc : HypEncTx σ) (hQT : LocIns QT) (C : Cx0 E En S)
@@ -32,7 +33,7 @@ theorem cchain1 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
 
 theorem cchain2 {E : PtE σ} {En : Env} {S : FS}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w a b c : BitVec 64} {pr : List (BitVec 64)}
-    {mg rs : BitVec 64} (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
+    {mg rs : BitVec 64} (hH0 : H0.val ≤ E.p0.hp) (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
     (hcoinR : heapBase ≤ (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat ∧
       (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat + 20 ≤ heapEnd)
     (hpm : HypPmM σ (2 ^ 24 + 2)) (hpcm : HypPcm σ (2 ^ 24 + 2)) (hR : HypRcpt σ) (hgs : Bal.HGS σ)
@@ -58,7 +59,7 @@ theorem cchain2 {E : PtE σ} {En : Env} {S : FS}
   refine cpt_c8a hQT K7 ?_
   refine cpt_c8b hP hQT K7 K7.hm144 K7.hm152 fun v1 v2 hc K8 => ?_
   refine cpt_c8c hQT K8 fun En9 S9 th K9 hth hobjth => ?_
-  refine Eb.cw_pre (P := PA E En9 (SAd S9 wt wa _ (nv.toNat + 1))) ?_ (fun t _ ht => pa_adopt_te hP.toPtPre K9 hc ht)
+  refine cw_pre (P := PA E En9 (SAd S9 wt wa _ (nv.toNat + 1))) ?_ (fun t _ ht => pa_adopt_te hP.toPtPre K9 hc ht)
   refine cpt_c9 hP hQT (adk_of_tek K9) (rdin_of_tek K9) fun En10 S10 wm mg' hmgE hmgS K10 => ?_
   refine cpt_c10 hP hQT K10 fun En11 S11 aaw akw K11 haa hak hoa hoak => ?_
   have hL : ∀ p ∈ [(40, mg'), (24, rd E.s0.memory (E.tx + BitVec.ofNat 64 152)), (16, w), (8, wt)], p.1 ≤ 40 ∧ p.1 ≠ 32 ∧ p.1 % 8 = 0 := by
@@ -67,6 +68,6 @@ theorem cchain2 {E : PtE σ} {En : Env} {S : FS}
     rcases hp with rfl | rfl | rfl | rfl <;> norm_num
   refine cpt_c11 hP.toPtPre hQT K11 hL haa hak hoa hoak fun En12 S12 v32 v96 v120 K12 haa2 hak2 hoa2 hoak2 hb32 hp120 hd96 htg => ?_
   refine cpt_c12 hP.toPtPre K12 hL haa2 hak2 hoa2 hoak2 hb32 hd96 fun S13 K13 hmono => ?_
-  exact cpt_call hP hOH hcoinR hpm hpcm hR hgs K13 (hmono _ hoa2) (hmono _ hoak2) (hmono _ hb32) (hmono _ htg) (hmono _ hp120) (hmono _ hd96)
+  exact cpt_call hH0 hP hOH hcoinR hpm hpcm hR hgs K13 (hmono _ hoa2) (hmono _ hoak2) (hmono _ hb32) (hmono _ htg) (hmono _ hp120) (hmono _ hd96)
 
 end InitECandidate.Solver.MemSafe.PtC

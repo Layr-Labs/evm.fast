@@ -17,7 +17,6 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Hooks InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx
-open InitECandidate.Solver.MemSafe.PtC (CW' cw_decCall_gen cw_dec_gen shEq_wv sz_comb sz_one hszW hszW' cw_pre_ex)
 
 variable {σ : Type}
 
@@ -299,7 +298,7 @@ theorem cw_dec_eco {E : PtE σ} {En : Env} {S : FS} {T : BitVec 64} {k : ProgHOL
     (fun _ => sz_comb 2 (by norm_num) _) ?_ (by decide_cbv) ?_
   · intro k' Q' hQ' hk'
     refine hdec_eco hQ' hE0 hT hb hGl fun c n => hoare_pre (hk' (wv [c, n]) ?_) ?_
-    · exact PtC.shEq_wv _ _ rfl
+    · exact shEq_wv _ _ rfl
     · exact fun t _ ht => pa_mono ht (fun x v h => h) (fun f hf => by
         rcases hf with hf | ⟨c', n', hw, rfl⟩
         · exact Or.inl hf

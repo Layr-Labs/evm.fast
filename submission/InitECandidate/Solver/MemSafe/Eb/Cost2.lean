@@ -1,5 +1,6 @@
 import InitECandidate.Solver.MemSafe.Eb.Cost1
 import InitECandidate.Solver.MemSafe.Eb.PartX
+import InitECandidate.Solver.Tight2.HpAmort
 
 /-!
 # `execute_block`: the cost walk, part 2 (the cost hypotheses of the callees and the call rules)
@@ -52,7 +53,10 @@ def CondCostC (σ : Type) (f : MlS) (n : Nat) (Pre : List (ValueHOL 64) → Stat
 
 /-- **The cost hypotheses.** Each is a conditional cost at exactly the precondition `execute_block` establishes at the call. -/
 def HypPucCost (σ : Type) (B : Nat) : Prop := CondCostC σ (nm "process_unchecked_system_transaction") 3 PucPre B
-def HypPtCost (σ : Type) (M B : Nat) : Prop := CondCostC σ (nm "process_transaction") 2 (PtPre M) B
+def HypPtCost (σ : Type) (M B : Nat) : Prop :=
+  InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx (nm "process_transaction")
+    (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧
+      ArgsOK guestC Γ p (CcSig 2).params vs ∧ CcPre (PtPre M) vs s Γ) B B
 def HypWdCost (σ : Type) (B : Nat) : Prop := CondCostC σ (nm "process_withdrawals") 1 WdPre B
 def HypGprCost (σ : Type) (B : Nat) : Prop := CondCostC σ (nm "process_general_purpose_requests") 0 GprPreC B
 def HypCsrCost (σ : Type) (B : Nat) : Prop := CondCostC σ (nm "compute_state_root") 1 CsrPre B
