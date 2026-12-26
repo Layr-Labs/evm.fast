@@ -4,6 +4,7 @@ import InitECandidate.Solver.Tight.Find
 import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Bnm.Rule
+import InitECandidate.Solver.Bnm.HitDiv
 import InitECandidate.Solver.Walk.FindLeaf
 
 /-!
@@ -60,7 +61,7 @@ abbrev ndbBodyB : Nat :=
   ((1 + InitECandidate.Solver.Walk.hsP3 + 0) + 0)
 
 /-- `nodedb_build`'s price with the memory-domain loop bound (`7.945 × 10^{21}`, down `13.8 billion×`!). -/
-abbrev ndbPrice : Nat := 65 + (1 + 12 + ((2 ^ 35 + 9) * (ndbBodyB + 1) + 0))
+abbrev ndbPrice : Nat := 65 + (1 + 12 + (((2 ^ 35 + 8) / 16 + 2) * (ndbBodyB + 1) + 0))
 
 theorem ndb_cost : CalleeCost σ guestCtx (nm "nodedb_build") ndbPrice := by
   intro vs actual callee rs lookup
@@ -78,8 +79,8 @@ theorem ndb_cost : CalleeCost σ guestCtx (nm "nodedb_build") ndbPrice := by
   have hcap : Cost σ guestCtx ndbCapLoop 65 := InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
   have hnew : CalleeCost σ guestCtx (nm "htab_new") 12 :=
     calleeCost_of_tbl (InitECandidate.Solver.SourceCost.Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)
-  have hloop : Cost σ guestCtx ndbLoop ((2 ^ 35 + 9) * (ndbBodyB + 1)) :=
-    InitECandidate.Solver.Bnm.cost_while_hit (by decide) (by decide) hb ndb_hits (by decide_cbv) (by decide_cbv)
+  have hloop : Cost σ guestCtx ndbLoop (((2 ^ 35 + 8) / 16 + 2) * (ndbBodyB + 1)) :=
+    InitECandidate.Solver.Bnm.cost_while_hitX_div guestCtx_bounded (by decide) (by decide) hb ndb_hits (by decide_cbv) (by decide_cbv)
   unfold ndbBody ndbK2 ndbK3
   exact cost_dec (cost_seq hcap (cost_decCall hnew (cost_dec (cost_seq hloop (cost_return _)))))
 

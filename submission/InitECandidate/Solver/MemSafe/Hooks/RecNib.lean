@@ -215,6 +215,30 @@ def nibD (t k sz : Nat) (hty : RecTyOK t) (hk : (guestC.ty t).slot k = .prot)
   shrink := nib_shrink
   refHeap := nib_refHeap
 
+/-- Nonempty node-path invariant (for extension nodes: `prefix_len ≠ 0`). -/
+def NibPosW (k sz : Nat) (Γ : Gam) (m : Mem) (o : Obj) : Prop :=
+  NibW k sz Γ m o ∧ rd m (o.cell (k + 1)) ≠ 0
+
+/-- **A nonempty node-path record entry** (used for `tNEXT`). -/
+def nibPosD (t k sz : Nat) (hty : RecTyOK t) (hk : (guestC.ty t).slot k = .prot)
+    (hk1 : (guestC.ty t).slot (k + 1) = .prot) (hsz : 8 * (k + 1) + 8 ≤ sz) : RecD where
+  ty := t
+  wf := NibPosW k sz
+  fp := nibFp k
+  ref := nibRef k
+  hty := hty
+  cells := fun Γ m o a hG ho ht hw hf => nib_cells hty hk hk1 hsz Γ m o a hG ho ht hw.1 hf
+  frame := fun Γ m m' o ht hw hfp => by
+    have e1 : rd m' (o.cell (k + 1)) = rd m (o.cell (k + 1)) := rd_congr (hfp _ (Or.inr rfl))
+    have h0 := nib_frame Γ m m' o ht hw.1 hfp
+    exact ⟨⟨h0.1, by rw [e1]; exact hw.2⟩, h0.2⟩
+  mono := fun Γ Γ' m p o o' hL hx ho ho' hb ht' ht hw => by
+    have hc : o'.cell (k + 1) = o.cell (k + 1) := by unfold Obj.cell; rw [hb]
+    exact ⟨nib_mono Γ Γ' m p o o' hL hx ho ho' hb ht' ht hw.1, by rw [hc]; exact hw.2⟩
+  shrink := fun Γ Γs m o hsub ho ht hw hc =>
+    ⟨nib_shrink Γ Γs m o hsub ho ht hw.1 hc, hw.2⟩
+  refHeap := fun Γ m o b p hL ho ht hw hr => nib_refHeap Γ m o b p hL ho ht hw.1 hr
+
 end InitECandidate.Solver.MemSafe.Hooks
 
 #print axioms InitECandidate.Solver.MemSafe.Hooks.nibD

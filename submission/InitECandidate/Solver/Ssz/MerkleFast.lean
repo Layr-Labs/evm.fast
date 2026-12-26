@@ -5,6 +5,7 @@ import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.MemSafe.Aw.Sha
 import InitECandidate.Solver.MemSafe.Ssz.Clog
 import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # Tight unconditional bounds for `ceil_log2`, `sha256_pair` hit, and `merkleize`
@@ -317,7 +318,7 @@ private abbrev mkInnerStride : Nat := (2 ^ 35 + 8 + (64 - 1)) / 64 + 1
 abbrev mkInnerP : Nat := mkInnerStride * (shaCallP + 1)
 abbrev mkRedP : Nat := (64 + 1) * (mkInnerP + 1)
 abbrev mkPadP : Nat := (64 + 1) * (shaCallP + 1)
-private abbrev copyTightP : Nat := 137438953508
+private abbrev copyTightP : Nat := 9663676429
 private abbrev copy32P : Nat := tinyCopy 32
 
 private theorem mkInner_hit :
@@ -511,11 +512,11 @@ private theorem mkRest_cost {Dn T : BitVec 64} (hDn : Dn.toNat ≤ 64) (hT : T.t
       by rw [lk_set_ne _ _ (by decide)]; exact hp2.2⟩)
   have hmc : Cost σ guestCtx (.call (some (none, none)) (nm "memcpy")
       [lv (nm "buf"), lv (nm "p"), .panop .mul [lv (nm "n"), cw 32]]) (1 + copyTightP + 0) :=
-    cost_call (Bh := 0) (tight_tbl (f := nm "memcpy") (B := copyTightP) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
+    cost_call (Bh := 0) (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h)
   have hmz : Cost σ guestCtx (.call (some (none, none)) (nm "memzero")
       [.op .add [lv (nm "buf"), .panop .mul [lv (nm "n"), cw 32]],
        .panop .mul [.op .sub [lv (nm "size"), lv (nm "n")], cw 32]]) (1 + copyTightP + 0) :=
-    cost_call (Bh := 0) (tight_tbl (f := nm "memzero") (B := copyTightP) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
+    cost_call (Bh := 0) (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)) (by intro _ _ _ _ h; cases h)
   have keepP : ∀ p : ProgHOL 64, keepsB (nm "dn") p = true → keepsB (nm "target") p = true →
       Hoare σ guestCtx P0 p (fun r t => r = none → P0 t) := by
     intro p h1 h2 t _ hpt _ hr

@@ -1,14 +1,15 @@
 import InitECandidate.Solver.MemSafe.PtC.Eq16
 
 /-!
-# PtC: stages 1 to 3
+# PtC: literal `cbd` evaluation shard 17
 -/
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
-set_option maxHeartbeats 3000000
+set_option maxHeartbeats 0
 set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
+set_option linter.unusedSimpArgs false
 
 namespace InitECandidate.Solver.MemSafe.PtC
 open Flapjack Flapjack.PanSemStateFiniteExact
@@ -18,51 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_21 : cbd ptS21 = 18282975565663674007154 := by
-  have leftCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS21, cbd, leftCost, cbk_22, Nat.zero_add]) <;> decide +kernel
+theorem cbk_21 : cbd ptS21 = 31635723864746136070 := by
+  rw [ptS21, cbd, cbk_22]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_20 : cbd ptS20 = 18282975583842198596433 := by
-  have callPrice : tbl (nm "get_account") = 18178524589278 := by decide +kernel
-  (conv_lhs => rw [ptS20, cbd, callPrice, cbk_21]) <;> decide +kernel
+theorem cbk_20 : cbd ptS20 = 31635729074421924012 := by
+  rw [ptS20, cbd, tblVal_get_account, cbk_21] <;> omega
 
-theorem cbk_19 : cbd ptS19 = 18282975583842198596434 := by
-  have callPrice : tbl (nm "calculate_total_blob_gas") = 0 := by decide +kernel
-  (conv_lhs => rw [ptS19, cbd, callPrice, cbk_20]) <;> decide +kernel
+theorem cbk_19 : cbd ptS19 = 31635729074421924013 := by
+  rw [ptS19, cbd, tblVal_calculate_total_blob_gas, cbk_20] <;> omega
 
-theorem cbk_18 : cbd ptS18 = 18282975583842198596434 := by
-  have leftCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS18, cbd, leftCost, cbk_19, Nat.zero_add]) <;> decide +kernel
+theorem cbk_18 : cbd ptS18 = 31635729074421924013 := by
+  rw [ptS18, cbd, cbk_19]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_17 : cbd ptS17 = 18301424470144739183612 := by
-  have callPrice : tbl (nm "check_transaction") = 18448886302540587177 := by decide +kernel
-  (conv_lhs => rw [ptS17, cbd, callPrice, cbk_18]) <;> decide +kernel
+theorem cbk_17 : cbd ptS17 = 31637858334404158243 := by
+  rw [ptS17, cbd, tblVal_check_transaction, cbk_18] <;> omega
 
-theorem cbk_16 : cbd ptS16 = 18301424470144739183612 := by
-  (conv_lhs => rw [ptS16, cbd, cbk_17]) <;> decide +kernel
+theorem cbk_16 : cbd ptS16 = 31637858334404158243 := by
+  rw [ptS16, cbd, cbk_17]
 
-theorem cbk_15 : cbd ptS15 = 18301424470144739183612 := by
-  have leftCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS15, cbd, leftCost, cbk_16, Nat.zero_add]) <;> decide +kernel
+theorem cbk_15 : cbd ptS15 = 31637858334404158243 := by
+  rw [ptS15, cbd, cbk_16]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_14 : cbd ptS14 = 18338317958301821963281 := by
-  have callPrice : tbl (nm "validate_transaction") = 36893488157082779668 := by decide +kernel
-  (conv_lhs => rw [ptS14, cbd, callPrice, cbk_15]) <;> decide +kernel
+theorem cbk_14 : cbd ptS14 = 31637858379859228822 := by
+  rw [ptS14, cbd, tblVal_validate_transaction, cbk_15] <;> omega
 
-theorem cbk_13 : cbd ptS13 = 833793117505291067874 := by
-  unfold ptS13
-  try simp only [callD, cbd]
-  decide +kernel
+theorem cbk_13 : cbd ptS13 = 385602695682330 := by
+  rw [ptS13]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise, tblVal_recover_sender_with_chain_id] <;> omega
 
-theorem cbk_12 : cbd ptS12 = 18338317958301821963281 := by
-  have leftCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS12, cbd, leftCost, cbk_14, Nat.zero_add]) <;> decide +kernel
+theorem cbk_12 : cbd ptS12 = 31637858379859228822 := by
+  rw [ptS12, cbd, cbk_14]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_11 : cbd ptS11 = 19172111075807113031155 := by
-  (conv_lhs => rw [ptS11, cbd, cbk_13, cbk_12]) <;> decide +kernel
+theorem cbk_11 : cbd ptS11 = 31638243982554911152 := by
+  rw [ptS11, cbd, cbk_13, cbk_12] <;> omega
 
 theorem cbk_10 : cbd ptS10 = 0 := by
-  have noCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS10, cbd, cbk_225, noCost]) <;> decide +kernel
+  rw [ptS10, cbd, cbk_225]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC

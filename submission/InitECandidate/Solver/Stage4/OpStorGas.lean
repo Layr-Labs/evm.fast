@@ -39,10 +39,10 @@ variable {σ : Type}
 
 /-- Cost rate per unit of `Φ`: `bCreateG + 1 = 438,699,106,315,699` covers all 85 non-storage
 handlers at `Δ ≥ 1`, and `100 * R_step ≥ 1 + ossBFast` covers `op_sload` and `op_sstore` at `Δ ≥ 100`. -/
-def R_step : Nat := 438699106315699
+def R_step : Nat := 409800345772960
 
 /-- One-shot abort / non-`EvmErr` exit budget for `op_dispatch` (`DispG.bOpG + 3`). -/
-def Bab_step : Nat := 40993003426097339
+def Bab_step : Nat := 40980034577296002
 
 private theorem bCreateG_le : MemSafe.DearG.bCreateG ≤ R_step - 1 := by decide_cbv
 private theorem bCreate2G_le : MemSafe.DearG.bCreate2G ≤ R_step - 1 := by decide_cbv
@@ -322,7 +322,7 @@ private theorem cheapOrDrop_dec {x : MlS} {sh : ShapeHOL} {e : ExpHOL 64} {k : P
 
 /-! ## 4. `op_sload` gas-drop disjunction (`B_pre = 10^12` or `Phi t + 100 ≤ Phi s0`) -/
 
-def B_pre : Nat := 1000000000000
+def B_pre : Nat := 300000000000
 
 private theorem pop_cost : CalleeCost σ guestCtx (nm "stack_pop") 0 :=
   Wire.calleeCost_guest (f := nm "stack_pop") (B := 0) rfl

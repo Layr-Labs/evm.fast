@@ -121,6 +121,70 @@ theorem costP_dc_chk {a : Act σ} (ha : ActOK a X) {E : CEnv} (hE : E.C = a.C)
   rintro t - rfl
   exact hig1
 
+/-- A checked `decCall` of a callee with a cost conditional on `G` and the callee's capabilities. -/
+theorem costP_dc_cond {a : Act σ} (ha : ActOK a X) {E : CEnv} (hE : E.C = a.C)
+    (hT : CTabSound σ X a.Cb a.H E.tab) (hsg : E.sg = a.sg) (hcE : E.caps = a.caps)
+    {x : MlS} {sh : ShapeHOL} {f f' : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {A : AEnv}
+    {sg : Sig} {cs : List Cap}
+    (hfe : findEnt E A f (args.map (aev E.C A chkFuel)) = some (f', sg, cs)) {Bf Bk : Nat}
+    (hf : CondCost σ X a.Cb a.H f sg (fun _ s Γ => ReqOK cs s Γ) Bf)
+    (hk : ∀ Γ Θ, Inv.CostP σ X (IG a (bindRes A (args.map (aev E.C A chkFuel)) sg sh x) Γ Θ) k Bk)
+    (Γ : Gam) (Θ : List (BitVec 64 × Nat)) :
+    Inv.CostP σ X (IG a A Γ Θ) (.decCall x sh f args k) (1 + Bf + Bk) := by
+  have hfs := (findEnt_spec hfe).1
+  obtain ⟨cs', hmem, -, -, -, hcs'⟩ := findSig_spec hfs
+  have hfS := summ_funSpec (hT f sg cs' hmem)
+  refine Band.costP_decCall hf ?_ hfS ?_
+  · intro s hs hig vs hvs callee
+    obtain ⟨p, hG, hp, hargs, hreq⟩ := pre_at_call ha hE hcE hig hs hfe hvs callee
+    exact ⟨Γ, p, hG, hp, hargs, hreq⟩
+  · intro s hs hig vs hvs callee v st hR hst hsh
+    obtain ⟨p, hh, ht, hl⟩ := hig
+    obtain ⟨Γ', q', hext, hh', ht', hm, hret⟩ :=
+      call_core ha hE hsg hh ht hl hs hfs hvs hcs' hcE hR (by simp [Good]) (by simp [Abortive])
+    obtain ⟨hlen, hvok⟩ := evs_aev hh.1 hl (ns_of ha hs) _ vs hvs
+    have hav := avs_vok (C := a.C) hlen hvok
+    rw [← hE] at hav
+    have hh2 := heap_congr (s := st) (t := { st with locals := s.locals }) ha.hH rfl rfl rfl rfl hh'
+    obtain ⟨Θ1, -, hig1⟩ := bindRes_sound ha.hH hh2 ht' (locals_ext hext hl)
+      (heap_ord hh) hh.2.2.1 hm (hret v rfl) hav hsh x
+    refine (hk Γ' Θ1).pre ?_
+    rintro t - rfl
+    exact hig1
+
+/-- A checked `decCall` of a callee whose cost is conditional on `G` alone (no extra caps/args needed). -/
+theorem costP_dc_G {a : Act σ} (ha : ActOK a X) {E : CEnv} (hE : E.C = a.C)
+    (hT : CTabSound σ X a.Cb a.H E.tab) (hsg : E.sg = a.sg) (hcE : E.caps = a.caps)
+    {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {A : AEnv}
+    {sg : Sig} (hfs : findSig E A f (args.map (aev E.C A chkFuel)) = some sg) {Bf Bk : Nat}
+    (hf : Inv.CalleeCostP σ X f (fun _ s => ∃ Γ p, G a.Cb a.H Γ s ∧ ptrsOf s = some p) Bf)
+    (hk : ∀ Γ Θ, Inv.CostP σ X (IG a (bindRes A (args.map (aev E.C A chkFuel)) sg sh x) Γ Θ) k Bk)
+    (Γ : Gam) (Θ : List (BitVec 64 × Nat)) :
+    Inv.CostP σ X (IG a A Γ Θ) (.decCall x sh f args k) (1 + Bf + Bk) := by
+  obtain ⟨cs, hmem, -, -, -, hcs⟩ := findSig_spec hfs
+  have hfS := summ_funSpec (hT f sg cs hmem)
+  refine Band.costP_decCall hf ?_ hfS ?_
+  · intro s _ hig _ _ callee
+    obtain ⟨p, hh, -, -⟩ := hig
+    have hGe : G a.Cb a.H Γ (callEntryStateHOLFinite s callee) := by
+      have := G_congr (s := s) (t := callEntryStateHOLFinite s callee) ha.hH rfl rfl rfl rfl hh.1
+      rw [ha.hupg] at this
+      exact G_of_upg ha.hcaps this
+    exact ⟨Γ, p, hGe, hh.2.1⟩
+  · intro s hs hig vs hvs callee v st hR hst hsh
+    obtain ⟨p, hh, ht, hl⟩ := hig
+    obtain ⟨Γ', q', hext, hh', ht', hm, hret⟩ :=
+      call_core ha hE hsg hh ht hl hs hfs hvs hcs hcE hR (by simp [Good]) (by simp [Abortive])
+    obtain ⟨hlen, hvok⟩ := evs_aev hh.1 hl (ns_of ha hs) _ vs hvs
+    have hav := avs_vok (C := a.C) hlen hvok
+    rw [← hE] at hav
+    have hh2 := heap_congr (s := st) (t := { st with locals := s.locals }) ha.hH rfl rfl rfl rfl hh'
+    obtain ⟨Θ1, -, hig1⟩ := bindRes_sound ha.hH hh2 ht' (locals_ext hext hl)
+      (heap_ord hh) hh.2.2.1 hm (hret v rfl) hav hsh x
+    refine (hk Γ' Θ1).pre ?_
+    rintro t - rfl
+    exact hig1
+
 /-- A checked call statement of a callee with a cost conditional on `G` and the callee's capabilities. -/
 theorem costP_call_chk {a : Act σ} (ha : ActOK a X) {E : CEnv} (hE : E.C = a.C) (hcE : E.caps = a.caps)
     {f f' : MlS} {args : List (ExpHOL 64)} {A : AEnv} {sg : Sig} {cs : List Cap}

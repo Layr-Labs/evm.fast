@@ -1,14 +1,15 @@
 import InitECandidate.Solver.MemSafe.PtC.Eq12
 
 /-!
-# PtC: stages 1 to 3
+# PtC: literal `cbd` evaluation shard 13
 -/
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
-set_option maxHeartbeats 3000000
+set_option maxHeartbeats 0
 set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
+set_option linter.unusedSimpArgs false
 
 namespace InitECandidate.Solver.MemSafe.PtC
 open Flapjack Flapjack.PanSemStateFiniteExact
@@ -18,50 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_69 : cbd ptS69 = 18037413581462036135791 := by
-  (conv_lhs => rw [ptS69, cbd, cbk_71, cbk_70, Nat.zero_add]) <;> decide +kernel
+theorem cbk_69 : cbd ptS69 = 31633608060894288312 := by
+  rw [ptS69, cbd, cbk_71, cbk_70] <;> omega
 
 theorem cbk_68 : cbd ptS68 = 0 := by
-  have noCost : cbd .skip = 0 := by decide_cbv
-  (conv_lhs => rw [ptS68, cbd, cbk_207, noCost]) <;> decide +kernel
+  rw [ptS68, cbd, cbk_207]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_67 : cbd ptS67 = 18037413581462036135792 := by
-  have callPrice : tbl (nm "tx_is_setcode") = 0 := by decide +kernel
-  (conv_lhs => rw [ptS67, cbd, callPrice, cbk_69]) <;> decide +kernel
+theorem cbk_67 : cbd ptS67 = 31633608060894288313 := by
+  rw [ptS67, cbd, tblVal_tx_is_setcode, cbk_69] <;> omega
 
-theorem cbk_66 : cbd ptS66 = 18037413581462036135792 := by
-  (conv_lhs => rw [ptS66, cbd, cbk_68, cbk_67, Nat.zero_add]) <;> decide +kernel
+theorem cbk_66 : cbd ptS66 = 31633608060894288313 := by
+  rw [ptS66, cbd, cbk_68, cbk_67] <;> omega
 
-theorem cbk_65 : cbd ptS65 = 18037413581462036135793 := by
-  have callPrice : tbl (nm "tx_is_blob") = 0 := by decide +kernel
-  (conv_lhs => rw [ptS65, cbd, callPrice, cbk_66]) <;> decide +kernel
+theorem cbk_65 : cbd ptS65 = 31633608060894288314 := by
+  rw [ptS65, cbd, tblVal_tx_is_blob, cbk_66] <;> omega
 
-theorem cbk_64 : cbd ptS64 = 18037413581462036135793 := by
-  have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 120)]) (lv (nm "nkeys"))) = 0 := by decide_cbv
-  (conv_lhs => rw [ptS64, cbd, leftCost, cbk_65, Nat.zero_add]) <;> decide +kernel
+theorem cbk_64 : cbd ptS64 = 31633608060894288314 := by
+  rw [ptS64, cbd, cbk_65]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_63 : cbd ptS63 = 18037413581462036135793 := by
-  have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 112)]) (lv (nm "al_keys"))) = 0 := by decide_cbv
-  (conv_lhs => rw [ptS63, cbd, leftCost, cbk_64, Nat.zero_add]) <;> decide +kernel
+theorem cbk_63 : cbd ptS63 = 31633608060894288314 := by
+  rw [ptS63, cbd, cbk_64]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_62 : cbd ptS62 = 18037413581462036135793 := by
-  have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 104)]) (.op .add [(lv (nm "nal")), (cw 1)])) = 0 := by decide_cbv
-  (conv_lhs => rw [ptS62, cbd, leftCost, cbk_63, Nat.zero_add]) <;> decide +kernel
+theorem cbk_62 : cbd ptS62 = 31633608060894288314 := by
+  rw [ptS62, cbd, cbk_63]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_61 : cbd ptS61 = 227113087115316925380 := by
-  unfold ptS61
-  try simp only [callD, cbd, cbk_208]
-  try decide_cbv
+theorem cbk_61 : cbd ptS61 = 169222895140 := by
+  rw [cbdAlLoop]; unfold alLoopPrice; norm_num
 
-theorem cbk_60 : cbd ptS60 = 18037413581462036135793 := by
-  have leftCost : cbd (.store (.op .add [(lv (nm "te")), (cw 96)]) (lv (nm "al_addrs"))) = 0 := by decide_cbv
-  (conv_lhs => rw [ptS60, cbd, leftCost, cbk_62, Nat.zero_add]) <;> decide +kernel
+theorem cbk_60 : cbd ptS60 = 31633608060894288314 := by
+  rw [ptS60, cbd, cbk_62]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_59 : cbd ptS59 = 18264526668577353061173 := by
-  (conv_lhs => rw [ptS59, cbd, cbk_61, cbk_60]) <;> decide +kernel
+theorem cbk_59 : cbd ptS59 = 31633608230117183454 := by
+  rw [ptS59, cbd, cbk_61, cbk_60] <;> omega
 
-theorem cbk_58 : cbd ptS58 = 18264526668577353061173 := by
-  have leftCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
-  (conv_lhs => rw [ptS58, cbd, leftCost, cbk_59, Nat.zero_add]) <;> decide +kernel
+theorem cbk_58 : cbd ptS58 = 31633608230117183454 := by
+  rw [ptS58, cbd, cbk_59]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC

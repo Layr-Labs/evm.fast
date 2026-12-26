@@ -25,7 +25,7 @@ variable {σ : Type}
 
 /-- One log of the inner loop, after its strided load (`Edd.lean`: `extract_deposit_data` with the
 memory-domain price of `is_zero_bytes` and `CopyS` prices for `memcpy`/`memeq`). -/
-abbrev bG16 : Nat := 9663791465
+abbrev bG16 : Nat := 9663709670
 
 theorem cost_g16 : Cost σ guestCtx gprS16 bG16 := cost_g16E
 

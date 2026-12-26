@@ -1,7 +1,7 @@
 import InitECandidate.Solver.Dst.MeDefs
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Stor3.Sd
-import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-!
 # `move_ether` under `G`
@@ -33,8 +33,9 @@ def meEnv : CEnv := ⟨upg guestC meCaps, ShardsJL.tab26, meSg, meCaps⟩
 
 def eA0 : AEnv := initEnv pME meSg.params 0 ⟨[], []⟩
 def eAv0 : List AV := [lv (nm "sender")].map (aev meEnv.C eA0 chkFuel)
-def sgEGA : Sig := (findSig meEnv eA0 (nm "get_account") eAv0).getD meSg
-theorem fs_ega : findSig meEnv eA0 (nm "get_account") eAv0 = some sgEGA := some_getD (by decide_cbv)
+def sgEGA : Sig := M6.GetAcctG.gaSig
+theorem fe_ega : findEnt meEnv eA0 (nm "get_account") eAv0 =
+    some (nm "get_account", M6.GetAcctG.gaSig, M6.GetAcctG.gaCaps) := by decide_cbv
 def eA1 : AEnv := bindRes eA0 eAv0 sgEGA .one (nm "s")
 
 def eAv1 : List AV := [ld8 "s", lv (nm "amount")].map (aev meEnv.C eA1 chkFuel)
@@ -62,8 +63,9 @@ def eA7 : AEnv := ((chk meEnv eA6 meM1).bind AOut.nrm).getD ⟨[], []⟩
 theorem eA7_eq : (chk meEnv eA6 meM1).bind AOut.nrm = some eA7 := by decide_cbv
 
 def eAv7 : List AV := [lv (nm "recipient")].map (aev meEnv.C eA7 chkFuel)
-def sgEGR : Sig := (findSig meEnv eA7 (nm "get_account") eAv7).getD meSg
-theorem fs_egr : findSig meEnv eA7 (nm "get_account") eAv7 = some sgEGR := some_getD (by decide_cbv)
+def sgEGR : Sig := M6.GetAcctG.gaSig
+theorem fe_egr : findEnt meEnv eA7 (nm "get_account") eAv7 =
+    some (nm "get_account", M6.GetAcctG.gaSig, M6.GetAcctG.gaCaps) := by decide_cbv
 def eA8 : AEnv := bindRes eA7 eAv7 sgEGR .one (nm "r")
 
 def eA9 : AEnv := ((chk meEnv eA8 meCp2).bind AOut.nrm).getD ⟨[], []⟩
@@ -77,7 +79,7 @@ theorem fe_m2 : findEnt meEnv eA11 (nm "modify_state_commit")
     ([lv (nm "recipient"), lv (nm "r")].map (aev meEnv.C eA11 chkFuel)) =
     some (nm "modify_state_commit", mscSig, mscCaps) := by decide_cbv
 
-def bGA : Nat := Band3.GetAcctFast.pGetAcct
+def bGA : Nat := M6.GetAcctG.bGaG
 
 def bME : Nat :=
   1 + bGA + (1 + 0 + (0 + (9663676434 + (1 + 0 + (0 + ((1 + bMSC + 0) +
@@ -95,8 +97,8 @@ theorem me_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hmsc : CondCost σ guestCtx a.Cb a.H (nm "modify_state_commit") mscSig
       (fun _ s Γ => ReqOK mscCaps s Γ) bMSC := by rw [hCb, hHa]; exact msc_cost
   unfold meBody bME
-  refine costP_dc_chk ha hE hT hsg' hcE fs_ega
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_ega
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold meLt
   refine costP_dc_chk ha hE hT hsg' hcE fs_elt
@@ -121,8 +123,8 @@ theorem me_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := meM1) eA7_eq
     (fun Γ Θ => costP_call_chk ha hE hcE fe_m1 hmsc Γ Θ) ?_ Γ Θ
   intro Γ Θ
-  refine costP_dc_chk ha hE hT hsg' hcE fs_egr
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_egr
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold meR
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := meCp2) eA9_eq

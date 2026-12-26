@@ -1,4 +1,3 @@
--- Truemachinery: propagate the checked entry prices through the main cost proof.
 import InitECandidate.Solver.MemSafe.Init.Main11
 import InitECandidate.Solver.Walk.HFind23
 
@@ -49,12 +48,12 @@ theorem tbi (f : String) (h : f ∈ ["mem_init", "sha256_init", "keccak_init", "
   have := List.all_eq_true.mp tb_inits f h
   simpa using this
 
-theorem cost_mpt_init : Cost σ guestCtx (ic "mpt_init") (1 + 6308786473758422467395 + 0) :=
-  cost_call (Walk.hFind23_cost (f := nm "mpt_init") (B := 6308786473758422467395) (by decide_cbv))
+theorem cost_mpt_init : Cost σ guestCtx (ic "mpt_init") (1 + InitECandidate.Solver.Tight2.KeccakInitFast.mptInitPrice + 0) :=
+  cost_call InitECandidate.Solver.Tight2.KeccakInitFast.mpt_init_cost
     (by intro _ _ _ _ h; cases h)
 
-theorem cost_evm_init : Cost σ guestCtx (ic "evm_init") (1 + 3172839980972248138190 + 0) :=
-  cost_call (Walk.hFind23_cost (f := nm "evm_init") (B := 3172839980972248138190) (by decide_cbv))
+theorem cost_evm_init : Cost σ guestCtx (ic "evm_init") (1 + InitECandidate.Solver.Tight2.KeccakInitFast.evmInitPrice + 0) :=
+  cost_call InitECandidate.Solver.Tight2.KeccakInitFast.evm_init_cost
     (by intro _ _ _ _ h; cases h)
 
 theorem cost_main_body {Bv : Nat}
@@ -72,9 +71,9 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_bls (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_rmd (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_b2 (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_hdr EntryPrices.headerCall ?_
+  refine step_init fs_hdr (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_evm cost_evm_init ?_
-  refine step_init fs_fork EntryPrices.forkCall ?_
+  refine step_init fs_fork (tbs _ (tbi _ (by simp))) ?_
   rw [pn13_nil, ← mainRest_eq]
   exact cost_rest hV
 

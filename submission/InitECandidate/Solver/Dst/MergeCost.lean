@@ -329,7 +329,7 @@ theorem c_rest (E : MgEnt Γ0 s0 p0 BB TB) :
 
 def bMerge : Nat := 5 * (1 + bUnFast + 0) + bLoop
 
-theorem bMerge_eq : bMerge = 536900935920731784581 := by decide
+theorem bMerge_eq : bMerge = 956919159235249541 := by decide
 
 theorem c_body (E : MgEnt Γ0 s0 p0 BB TB)
     (hG : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp : ptrsOf s0 = some p0) :

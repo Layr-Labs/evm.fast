@@ -200,14 +200,22 @@ theorem sxB_G {sg : Sig} (hsg : sg.grows = true) {vs : List (ValueHOL 64)}
       Option.some.inj (h2.symm.trans (ev_sub2 (ev_lw (hL _ hsal)) (ev_cw s 1)))
     subst e1 e2
     refine ⟨argsOK_ext' (hEn Γ hE).2.1, fun x => argCells_fitsany (by simp [Node.neSig]),
-      fun _ => ⟨SEG + (PL + BitVec.ofNat 64 1), SAL - BitVec.ofNat 64 1, CH, rfl, ?_⟩⟩
-    have hP1 : (PL + BitVec.ofNat 64 1).toNat ≤ SL.toNat := by
-      have e : (PL + BitVec.ofNat 64 1).toNat = PL.toNat + 1 := by
-        rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]
-        have := SL.isLt; omega
-      omega
-    rw [hSAL, sub_sub_one hlt]
-    exact nIn_sub (hEn Γ hE).2.2 hP1
+      fun _ => ⟨SEG + (PL + BitVec.ofNat 64 1), SAL - BitVec.ofNat 64 1, CH, rfl, ?_, ?_⟩⟩
+    · have hP1 : (PL + BitVec.ofNat 64 1).toNat ≤ SL.toNat := by
+        have e : (PL + BitVec.ofNat 64 1).toNat = PL.toNat + 1 := by
+          rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]
+          have := SL.isLt; omega
+        omega
+      rw [hSAL, sub_sub_one hlt]
+      exact nIn_sub (hEn Γ hE).2.2 hP1
+    · intro h0
+      have h1' : 1 < SAL.toNat := by
+        have := hc
+        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, decide_eq_true_eq] at this
+        exact BitVec.lt_def.mp this
+      have htn := congrArg BitVec.toNat h0
+      rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; simp; omega)] at htn
+      simp at htn; omega
   intro v
   by_cases hw : ∃ W : BitVec 64, v = .val (.word W)
   swap

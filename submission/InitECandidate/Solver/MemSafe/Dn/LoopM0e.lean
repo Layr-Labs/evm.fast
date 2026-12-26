@@ -69,7 +69,7 @@ theorem wdExt_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs
     obtain ⟨-, -, -, -, -, hRS, -⟩ := frG_unfold hE.1 hT
     exact ⟨(neArgs (C := Types.guestC) (q := q) hE.2.2.1).1,
       (neArgs (C := Types.guestC) (q := q) hE.2.2.1).2,
-      fun _ => ⟨_, _, R, rfl, hRS.2.2 hE.2.2.2⟩⟩
+      fun _ => ⟨_, _, R, rfl, (hRS.2.2 hE.2.2.2).1, (hRS.2.2 hE.2.2.2).2⟩⟩
   intro v
   by_cases hw : ∃ EX : BitVec 64, v = .val (.word EX)
   swap

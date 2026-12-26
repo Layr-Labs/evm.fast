@@ -42,7 +42,7 @@ theorem state_sound {σ : Type} : StateSound σ guestCtx state :=
       mm_callee)
 
 abbrev ecrecP : Nat := 14056418985815950548528
-abbrev p256P : Nat := 5294215803133239167156
+abbrev p256P : Nat := 5294215550116717715608
 abbrev mulmodOpP : Nat := 2600990914942802594978
 abbrev recAuthP : Nat := 17358386175147399241653
 

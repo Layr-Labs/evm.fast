@@ -44,9 +44,9 @@ def LfPre (vs : List (ValueHOL 64)) (_s : State σ) (Γ : Gam) : Prop :=
   ∃ N L V VL : BitVec 64, vs = [.val (.word N), .val (.word L), .val (.word V), .val (.word VL)] ∧
     Hooks.NIn Γ N L ∧ Hooks.VInR Types.tVAL Γ V VL
 
-/-- `node_new_ext`'s precondition: its path slice is in its objects. -/
+/-- `node_new_ext`'s precondition: its path slice is in its objects and nonempty. -/
 def ExPre (vs : List (ValueHOL 64)) (_s : State σ) (Γ : Gam) : Prop :=
-  ∃ N L C : BitVec 64, vs = [.val (.word N), .val (.word L), .val (.word C)] ∧ Hooks.NIn Γ N L
+  ∃ N L C : BitVec 64, vs = [.val (.word N), .val (.word L), .val (.word C)] ∧ Hooks.NIn Γ N L ∧ L ≠ 0
 
 theorem node_new_leaf_guestR :
     SumSpecA σ guestCtx Types.guestC (Hooks.guestHooksR (σ := σ)) (nm "node_new_leaf") nlSig
@@ -75,7 +75,7 @@ theorem node_new_ext_guestR :
     SumSpecA σ guestCtx Types.guestC (Hooks.guestHooksR (σ := σ)) (nm "node_new_ext") neSig
       (fun vs s Γ => ExPre vs s Γ) (fun _ _ _ _ => False) (fun _ _ _ _ _ _ => True) := by
   refine sumSpecA_node_new_extP Rec.foldOK_guestR Hooks.guestHooksR_mono ?_
-  rintro vs s0 Γ0 ⟨N, L, C, rfl, hN⟩ NIB NLEN CH hvs Γ' u Ar q hL hx hm hb hsl
+  rintro vs s0 Γ0 ⟨N, L, C, rfl, hN, hLne⟩ NIB NLEN CH hvs Γ' u Ar q hL hx hm hb hsl
   simp only [List.cons.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, and_true] at hvs
   obtain ⟨rfl, rfl, rfl⟩ := hvs
   have hG := Hooks.gamOK_of_layout hL
@@ -83,7 +83,7 @@ theorem node_new_ext_guestR :
   have e5 : rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 5) = L := (hsl 5 (by decide)).2.2.2 rfl
   refine Hooks.recHooks_guestR.make Γ' u _ Hooks.recTy_tNEXT fun e he het => ⟨hm, hG, ?_⟩
   rw [Hooks.recTab_ext he het]
-  refine ⟨le_refl _, hb, ?_⟩
+  refine ⟨⟨le_refl _, hb, ?_⟩, by rw [e5]; exact hLne⟩
   show Hooks.NIn Γ' (rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 4))
     (rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 5))
   rw [e4, e5]; exact Hooks.nIn_ext hx hN

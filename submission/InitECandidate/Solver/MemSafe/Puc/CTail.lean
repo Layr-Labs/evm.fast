@@ -23,7 +23,7 @@ variable {σ : Type}
 theorem lookupP_inc : Shards.finalState.1.lookup (nm "incorporate_tx_into_block") = none := by decide_cbv
 theorem lookupP_pmc : Shards.finalState.1.lookup (nm "process_message_call") = none := by decide_cbv
 
-theorem tblP_inc : tblP (nm "incorporate_tx_into_block") = Wg.bInc := by
+theorem tblP_inc : tblP (nm "incorporate_tx_into_block") = InitECandidate.Solver.Tight2.bIncTight := by
   unfold tblP; rw [lookupP_inc]
   simp only []
   rw [if_neg (by decide)]
@@ -41,15 +41,13 @@ theorem cw_iteP {P : State σ → Prop} {c : ExpHOL 64} {a b : ProgHOL 64}
     CW' P (.ite c a b) (cbdP (.ite c a b)) Q :=
   ⟨Inv.costP_ite ha.1 hb.1, hoare_ite ha.2 hb.2⟩
 
-/-- `incorporate_tx_into_block();` with its conditional cost. -/
-theorem cw_incorp' {A : TlA σ} {out : BitVec 64} {En : Env} (P : TPre A out) (hgs : Bal.HGS σ) :
-    CW' (PAg (TL A (refA A) (Zt A out) ([] : List Obj)) En) (callD (nm "incorporate_tx_into_block") [])
-      (cbdP (callD (nm "incorporate_tx_into_block") []))
-      (fun r t => r = none ∧ PAg (TL A (refA A) (Zt A out) ([] : List Obj)) En t) := by
-  refine ⟨?_, hn_incorp' P hgs⟩
-  show Inv.CostP σ guestCtx _ _ (1 + tblP (nm "incorporate_tx_into_block") + 0)
-  rw [tblP_inc]
-  refine Inv.costP_callD (Wg.incCost (σ := σ)) ?_
+/-- `incorporate_tx_into_block();` with its pure-heap amortized conditional cost (`Tight2.bIncTight`). -/
+theorem amhp_incorp' {A : TlA σ} {out : BitVec 64} {En : Env} (P : TPre A out) :
+    InitECandidate.Solver.Tight2.AmortHp σ guestCtx
+      (PAg (TL A (refA A) (Zt A out) ([] : List Obj)) En)
+      (callD (nm "incorporate_tx_into_block") [])
+      (1 + InitECandidate.Solver.Tight2.bIncTight) (1 + InitECandidate.Solver.Tight2.bIncTight) := by
+  refine InitECandidate.Solver.Tight2.amhp_callD (InitECandidate.Solver.Tight2.incorp_amhp_symm (σ := σ)) ?_
   intro s hs hpa vs hvs callee
   obtain ⟨⟨Γ, p, hr⟩, hlk⟩ := hpa
   have hvs' : vs = [] := by rw [evs_nil] at hvs; exact (Option.some.inj hvs).symm

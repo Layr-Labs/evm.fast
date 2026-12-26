@@ -36,8 +36,8 @@ open InitECandidate.Solver.HpAm (hpOf hpOf_of)
 
 variable {σ : Type}
 
-/-- Pure-heap ticks charged per byte of bump-allocated heap (`≈ 1.958 × 10^15`). -/
-@[irreducible] def hpU_pure : Nat := InitECandidate.Solver.Band5.isB / 32 + 1
+/-- Pure-heap ticks charged per byte of bump-allocated heap (`2 × 10^12`; `hpPotMaxPure ≈ 5.03 × 10^20`). -/
+@[irreducible] def hpU_pure : Nat := 2000000000000
 
 /-- Pure-heap potential: `hpU_pure` ticks for every byte of unallocated heap. -/
 def hpPotPure (s : State σ) : Nat := hpU_pure * (MemSafe.heapEnd - hpOf s)

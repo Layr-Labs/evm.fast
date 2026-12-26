@@ -1,6 +1,6 @@
 import InitECandidate.Solver.Dst.Msc
 import InitECandidate.Solver.MemSafe.Frames.SCGuestJL
-import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-!
 # `increment_nonce` under `G`
@@ -48,10 +48,10 @@ def iA0 : AEnv := initEnv p1 inSig.params 0 ⟨[], []⟩
 
 def iAvs0 : List AV := [lv (nm "addr")].map (aev inEnv.C iA0 chkFuel)
 
-def sgIGA : Sig := (findSig inEnv iA0 (nm "get_account") iAvs0).getD inSig
+def sgIGA : Sig := M6.GetAcctG.gaSig
 
-theorem fs_iga : findSig inEnv iA0 (nm "get_account") iAvs0 = some sgIGA :=
-  some_getD (by decide_cbv)
+theorem fe_iga : findEnt inEnv iA0 (nm "get_account") iAvs0 =
+    some (nm "get_account", M6.GetAcctG.gaSig, M6.GetAcctG.gaCaps) := by decide_cbv
 
 def iA1 : AEnv := bindRes iA0 iAvs0 sgIGA .one (nm "a")
 
@@ -67,7 +67,7 @@ theorem fe_imsc : findEnt inEnv iA3 (nm "modify_state_commit")
     ([lv (nm "addr"), lv (nm "a")].map (aev inEnv.C iA3 chkFuel)) =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
-def bIN : Nat := 1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
+def bIN : Nat := 1 + M6.GetAcctG.bGaG + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
 
 theorem in_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC Frames.incCaps) (hsg : a.sg = inSig) (hcp : a.caps = Frames.incCaps)
@@ -79,8 +79,8 @@ theorem in_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hcE : inEnv.caps = a.caps := hcp.symm
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold inBody bIN
-  refine costP_dc_chk ha hE hT hsg' hcE fs_iga
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_iga
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold inK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := inCp) iA2_eq

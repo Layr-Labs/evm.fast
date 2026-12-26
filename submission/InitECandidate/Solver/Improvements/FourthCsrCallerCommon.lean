@@ -22,7 +22,7 @@ variable {σ : Type}
 def capMax : Nat := BuilderHeapCountFast.cap32
 
 def cb : ProgHOL 64 → Nat
-  | .decCall _ _ f _ k => 1 + tb f + cb k
+  | .decCall _ _ f args k => 1 + debitDecCall f args + cb k
   | .call _ f args => 1 + debitCall f args + 0
   | .dec _ _ _ k => cb k
   | .seq a b => cb a + cb b

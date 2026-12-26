@@ -70,86 +70,386 @@ private def fpTail : ProgHOL 64 :=
                  .op .or [lv (nm "v6"), .shift .lsl (lv (nm "v7")) (cw 32)]])
       (.seq fpLoop1 (.seq fpLoop2 (.call none (nm "p256_fp_reduce") [lv (nm "r")]))))
 
-/-! ## Straight-line prefix stripping -/
+/-! ## Signed-interval abstract interpreter for straight-line Solinas reduction -/
 
-private def stripSL : ProgHOL 64 → ProgHOL 64
-  | .dec _ _ _ k => stripSL k
-  | .seq (.assign vk x e) k =>
-    match k with
-    | .dec y _ _ _ =>
-      if x == nm "c" && y == nm "r" then .seq (.assign vk x e) k else stripSL k
-    | _ => stripSL k
-  | p => p
+private abbrev i64Min : Int := -(2 ^ 63)
+private abbrev i64Max : Int := 2 ^ 63 - 1
+private abbrev cCap : Nat := 16
 
-private theorem cost_of_stripSL {B : Nat} :
-    ∀ p : ProgHOL 64, Cost σ guestCtx (stripSL p) B → Cost σ guestCtx p B
-  | .dec n sh e k, h => cost_dec (cost_of_stripSL k h)
-  | .seq (.assign vk x e) k, h => by
-    unfold stripSL at h
-    cases k with
-    | dec y sh2 e2 k2 =>
-      dsimp only at h
-      split at h
-      · exact h
-      · simpa using cost_seq (cost_assign vk x e) (cost_of_stripSL (.dec y sh2 e2 k2) h)
-    | _ =>
-      dsimp only at h
-      simpa using cost_seq (cost_assign vk x e) (cost_of_stripSL _ h)
-  | .skip, h => h
-  | .store _ _, h => h
-  | .storeByte _ _, h => h
-  | .store32 _ _, h => h
-  | .assign _ _ _, h => h
-  | .seq .skip _, h => h
-  | .seq (.store _ _) _, h => h
-  | .seq (.storeByte _ _) _, h => h
-  | .seq (.store32 _ _) _, h => h
-  | .seq (.seq _ _) _, h => h
-  | .seq (.dec _ _ _ _) _, h => h
-  | .seq (.ite _ _ _) _, h => h
-  | .seq (.while _ _) _, h => h
-  | .seq .break _, h => h
-  | .seq .continue _, h => h
-  | .seq (.call _ _ _) _, h => h
-  | .seq (.decCall _ _ _ _ _) _, h => h
-  | .seq (.extCall _ _ _ _ _) _, h => h
-  | .seq (.raise _ _) _, h => h
-  | .seq (.return _) _, h => h
-  | .seq .tick _, h => h
-  | .seq (.annot _ _) _, h => h
-  | .seq (.primitive _ _ _) _, h => h
-  | .seq (.shMemLoad _ _ _ _) _, h => h
-  | .seq (.shMemStore _ _ _) _, h => h
-  | .ite _ _ _, h => h
-  | .while _ _, h => h
-  | .break, h => h
-  | .continue, h => h
-  | .call _ _ _, h => h
-  | .decCall _ _ _ _ _, h => h
-  | .extCall _ _ _ _ _, h => h
-  | .raise _ _, h => h
-  | .return _, h => h
-  | .tick, h => h
-  | .annot _ _, h => h
-  | .primitive _ _ _, h => h
-  | .shMemLoad _ _ _ _, h => h
-  | .shMemStore _ _ _, h => h
+private def mkIntv (lo hi : Int) : Option (Int × Int) :=
+  if decide (i64Min ≤ lo ∧ hi ≤ i64Max) then some (lo, hi) else none
 
-/-! ## Signed 32-bit range of `w >>>_s 32` -/
+private def IEnv := List (MlS × Option (Int × Int))
 
-private theorem asr32_range (w : BitVec 64) :
-    (w.sshiftRight 32).toNat < 2 ^ 31 ∨ 2 ^ 64 - 2 ^ 31 ≤ (w.sshiftRight 32).toNat := by
-  have hi : (w.sshiftRight 32).toInt = w.toInt >>> 32 := BitVec.toInt_sshiftRight
-  have h1 : -(2 ^ 63 : Int) ≤ w.toInt := by
-    have := BitVec.le_toInt (x := w); omega
-  have h2 : w.toInt < (2 ^ 63 : Int) := by
-    have := BitVec.toInt_lt (x := w); omega
-  have h3 : -(2 ^ 31 : Int) ≤ (w.sshiftRight 32).toInt ∧ (w.sshiftRight 32).toInt < (2 ^ 31 : Int) := by
-    rw [hi, Int.shiftRight_eq_div_pow]
-    omega
-  have h4 := BitVec.toInt_eq_toNat_cond (w.sshiftRight 32)
-  have hlt := (w.sshiftRight 32).isLt
-  split at h4 <;> omega
+private def ienvGet (E : IEnv) (x : MlS) : Option (Int × Int) :=
+  match E with
+  | [] => none
+  | (y, iv) :: rest => if x == y then iv else ienvGet rest x
+
+private def ienvSet (E : IEnv) (x : MlS) (iv : Option (Int × Int)) : IEnv :=
+  (x, iv) :: E
+
+private def InIntv (iv : Option (Int × Int)) (v : ValueHOL 64) : Prop :=
+  match iv with
+  | none => True
+  | some (lo, hi) => ∃ w : BitVec 64, v = .val (.word w) ∧ lo ≤ w.toInt ∧ w.toInt ≤ hi
+
+private def IEnvSat (E : IEnv) (s : PanSemStateFiniteExact 64 σ) : Prop :=
+  ∀ x lo hi, ienvGet E x = some (lo, hi) →
+    ∃ w : BitVec 64, s.locals.lookup x = some (.val (.word w)) ∧ lo ≤ w.toInt ∧ w.toInt ≤ hi
+
+mutual
+  private def evalIntv (E : IEnv) : ExpHOL 64 → Option (Int × Int)
+    | .const w => some (w.toInt, w.toInt)
+    | .var .local x => ienvGet E x
+    | .op .and [_, .const m] =>
+      if m == BitVec.ofNat 64 4294967295 then some (0, 4294967295) else none
+    | .op .add es => evalAddIntv E es
+    | .op .sub [e1, e2] =>
+      match evalIntv E e1, evalIntv E e2 with
+      | some (lo1, hi1), some (lo2, hi2) => mkIntv (lo1 - hi2) (hi1 - lo2)
+      | _, _ => none
+    | .shift .lsr _ (.const sh) =>
+      if sh == BitVec.ofNat 64 32 then some (0, 4294967295) else none
+    | .shift .asr e (.const sh) =>
+      if sh == BitVec.ofNat 64 32 then
+        match evalIntv E e with
+        | some (lo, hi) => some (Int.ediv lo (2 ^ 32), Int.ediv hi (2 ^ 32))
+        | none => none
+      else none
+    | _ => none
+
+  private def evalAddIntv (E : IEnv) : List (ExpHOL 64) → Option (Int × Int)
+    | [] => some (0, 0)
+    | e :: rest =>
+      match evalIntv E e, evalAddIntv E rest with
+      | some (lo1, hi1), some (lo2, hi2) => mkIntv (lo1 + lo2) (hi1 + hi2)
+      | _, _ => none
+end
+
+private theorem bv_toInt_add_no_overflow {a b : BitVec 64}
+    (h1 : i64Min ≤ a.toInt + b.toInt) (h2 : a.toInt + b.toInt ≤ i64Max) :
+    (a + b).toInt = a.toInt + b.toInt := by
+  dsimp only [i64Min, i64Max] at h1 h2
+  have ha := BitVec.toInt_eq_toNat_cond a
+  have hb := BitVec.toInt_eq_toNat_cond b
+  have hab := BitVec.toInt_eq_toNat_cond (a + b)
+  have hltA := a.isLt; have hltB := b.isLt
+  have hadd : (a + b).toNat = (a.toNat + b.toNat) % 2 ^ 64 := BitVec.toNat_add a b
+  split at ha <;> split at hb <;> split at hab <;> omega
+
+private theorem bv_toInt_sub_no_overflow {a b : BitVec 64}
+    (h1 : i64Min ≤ a.toInt - b.toInt) (h2 : a.toInt - b.toInt ≤ i64Max) :
+    (a - b).toInt = a.toInt - b.toInt := by
+  dsimp only [i64Min, i64Max] at h1 h2
+  have ha := BitVec.toInt_eq_toNat_cond a
+  have hb := BitVec.toInt_eq_toNat_cond b
+  have hab := BitVec.toInt_eq_toNat_cond (a - b)
+  have hltA := a.isLt; have hltB := b.isLt
+  have hsub : (a - b).toNat = (2 ^ 64 - b.toNat + a.toNat) % 2 ^ 64 := BitVec.toNat_sub a b
+  split at ha <;> split at hb <;> split at hab <;> omega
+
+private theorem bv_and_mask32_toInt (x : BitVec 64) :
+    0 ≤ (x &&& BitVec.ofNat 64 4294967295).toInt ∧
+    (x &&& BitVec.ofNat 64 4294967295).toInt ≤ 4294967295 := by
+  have hle : (x &&& BitVec.ofNat 64 4294967295).toNat ≤ 4294967295 := by
+    have h1 : (x &&& BitVec.ofNat 64 4294967295).toNat = x.toNat &&& 4294967295 := by
+      simp [BitVec.toNat_and]
+    rw [h1]
+    exact Nat.and_le_right
+  have hi := BitVec.toInt_eq_toNat_cond (x &&& BitVec.ofNat 64 4294967295)
+  split at hi <;> omega
+
+private theorem bv_lsr32_toInt (x : BitVec 64) :
+    0 ≤ (x >>> 32).toInt ∧ (x >>> 32).toInt ≤ 4294967295 := by
+  have hnat : (x >>> 32).toNat = x.toNat / 2 ^ 32 := by
+    simp [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  have hlt := x.isLt
+  have hle : (x >>> 32).toNat ≤ 4294967295 := by omega
+  have hi := BitVec.toInt_eq_toNat_cond (x >>> 32)
+  split at hi <;> omega
+
+private theorem ev_evalIntv_sound {s : PanSemStateFiniteExact 64 σ} {E : IEnv}
+    (hE : IEnvSat E s) :
+    (∀ (e : ExpHOL 64) (v : ValueHOL 64), ev s e = some v → InIntv (evalIntv E e) v) ∧
+    (∀ (es : List (ExpHOL 64)) (ws : List (BitVec 64)),
+      evs s es = some (ws.map (fun w => ValueHOL.val (.word w))) →
+      InIntv (evalAddIntv E es) (.val (.word (ws.foldr (· + ·) 0)))) := by
+  have hmutual : ∀ (n : Nat),
+      (∀ (e : ExpHOL 64), sizeOf e ≤ n → ∀ v, ev s e = some v → InIntv (evalIntv E e) v) ∧
+      (∀ (es : List (ExpHOL 64)), sizeOf es ≤ n → ∀ (ws : List (BitVec 64)),
+        evs s es = some (ws.map (fun w => ValueHOL.val (.word w))) →
+        InIntv (evalAddIntv E es) (.val (.word (ws.foldr (· + ·) 0)))) := by
+    intro n
+    induction n using Nat.strongRecOn with
+    | ind n ih =>
+      constructor
+      · intro e hsz v hv
+        cases e with
+        | const w =>
+          change some (.val (.word w)) = some v at hv; cases hv
+          exact ⟨w, rfl, le_rfl, le_rfl⟩
+        | var vk x =>
+          cases vk with
+          | «local» =>
+            dsimp only [evalIntv, InIntv]
+            cases hget : ienvGet E x with
+            | none => trivial
+            | some lh =>
+              obtain ⟨w, hlk, h1, h2⟩ := hE x lh.1 lh.2 hget
+              have hev : ev s (.var .local x) = some (.val (.word w)) := hlk
+              rw [hev] at hv; cases hv
+              exact ⟨w, rfl, h1, h2⟩
+          | global => trivial
+        | op o es =>
+          cases o with
+          | «and» =>
+            cases es with
+            | nil => exact True.intro
+            | cons e1 r1 =>
+              cases r1 with
+              | nil => exact True.intro
+              | cons e2 r2 =>
+                cases r2 with
+                | cons _ _ => simp only [evalIntv]; exact True.intro
+                | nil =>
+                  cases e2 with
+                  | const m =>
+                    dsimp only [evalIntv]
+                    by_cases hm : m == BitVec.ofNat 64 4294967295
+                    · rw [if_pos hm]
+                      have hmeq : m = BitVec.ofNat 64 4294967295 := eq_of_beq hm
+                      subst hmeq
+                      simp only [ev, evalHOLExact] at hv
+                      split at hv
+                      · rename_i vs hvs
+                        have hvs' : evs s [e1, .const (BitVec.ofNat 64 4294967295)] = some vs := hvs
+                        obtain ⟨v1, r1, rfl, _, hr1⟩ := evs_cons_inv hvs'
+                        obtain ⟨v2, r2, rfl, hv2, hr2⟩ := evs_cons_inv hr1
+                        rw [evs_nil] at hr2; cases hr2
+                        change some (ValueHOL.val (HolWordLab.word _)) = some v2 at hv2; cases hv2
+                        cases v1 with
+                        | val wl1 =>
+                          cases wl1 with
+                          | word w1 =>
+                            simp only [valueIsWord, valueWord, List.all_cons, List.all_nil, Bool.and_true, ↓reduceIte,
+                              List.map_cons, List.map_nil] at hv
+                            have hand : wordOpHOL .and [w1, BitVec.ofNat 64 4294967295] =
+                                some (w1 &&& BitVec.ofNat 64 4294967295) := by
+                              simp only [wordOpHOL, wordOp, List.foldr]
+                              congr 1
+                            rw [hand] at hv
+                            simp only [Option.map_some, Option.some.injEq] at hv
+                            subst hv
+                            exact ⟨_, rfl, bv_and_mask32_toInt w1⟩
+                        | rStruct _ => simp [valueIsWord] at hv
+                        | nStruct _ => simp [valueIsWord] at hv
+                      · cases hv
+                    · rw [if_neg hm]; trivial
+                  | _ => trivial
+          | add =>
+            dsimp only [evalIntv]
+            simp only [ev, evalHOLExact] at hv
+            split at hv
+            · rename_i vs hvs
+              split at hv
+              · rename_i hall
+                have hwords : ∃ ws : List (BitVec 64), vs = ws.map (fun w => ValueHOL.val (.word w)) := by
+                  clear hv hvs
+                  induction vs with
+                  | nil => exact ⟨[], rfl⟩
+                  | cons u us ihu =>
+                    simp only [List.all_cons, Bool.and_eq_true] at hall
+                    obtain ⟨ws, rfl⟩ := ihu hall.2
+                    cases u with
+                    | val wl =>
+                      cases wl with
+                      | word w => exact ⟨w :: ws, rfl⟩
+                    | rStruct _ => simp [valueIsWord] at hall
+                    | nStruct _ => simp [valueIsWord] at hall
+                obtain ⟨ws, rfl⟩ := hwords
+                have hmap : List.map valueWord (List.map (fun w => ValueHOL.val (.word w)) ws) = ws := by
+                  clear hv hvs hall
+                  induction ws with
+                  | nil => rfl
+                  | cons w ws ihw =>
+                    simp only [List.map_cons]
+                    exact congrArg (w :: ·) ihw
+                rw [hmap] at hv
+                have hadd : wordOpHOL .add ws = some (ws.foldr (· + ·) 0) := rfl
+                rw [hadd] at hv
+                simp only [Option.map_some, Option.some.injEq] at hv
+                subst hv
+                have hlt : sizeOf es < sizeOf (ExpHOL.op .add es) := by simp
+                exact (ih (sizeOf es) (by omega)).2 es le_rfl ws hvs
+              · cases hv
+            · cases hv
+          | sub =>
+            cases es with
+            | nil => exact True.intro
+            | cons e1 r1 =>
+              cases r1 with
+              | nil => exact True.intro
+              | cons e2 r2 =>
+                cases r2 with
+                | cons _ _ => simp only [evalIntv]; exact True.intro
+                | nil =>
+                  dsimp only [evalIntv]
+                  cases h1 : evalIntv E e1 with
+                  | none => trivial
+                  | some lh1 =>
+                    cases h2 : evalIntv E e2 with
+                    | none => trivial
+                    | some lh2 =>
+                      dsimp only [mkIntv]
+                      by_cases hok : i64Min ≤ lh1.1 - lh2.2 ∧ lh1.2 - lh2.1 ≤ i64Max
+                      · simp only [decide_eq_true_eq.mpr hok, ↓reduceIte]
+                        simp only [ev, evalHOLExact] at hv
+                        split at hv
+                        · rename_i vs hvs
+                          have hvs' : evs s [e1, e2] = some vs := hvs
+                          obtain ⟨v1, r1, rfl, hv1, hr1⟩ := evs_cons_inv hvs'
+                          obtain ⟨v2, r2, rfl, hv2, hr2⟩ := evs_cons_inv hr1
+                          rw [evs_nil] at hr2; cases hr2
+                          have hsz1 : sizeOf e1 < sizeOf (ExpHOL.op .sub [e1, e2]) := by simp; omega
+                          have hsz2 : sizeOf e2 < sizeOf (ExpHOL.op .sub [e1, e2]) := by simp; omega
+                          have hi1 := (ih (sizeOf e1) (by omega)).1 e1 le_rfl v1 hv1
+                          have hi2 := (ih (sizeOf e2) (by omega)).1 e2 le_rfl v2 hv2
+                          rw [h1] at hi1; rw [h2] at hi2
+                          obtain ⟨w1, rfl, ha1, hb1⟩ := hi1
+                          obtain ⟨w2, rfl, ha2, hb2⟩ := hi2
+                          simp only [valueIsWord, valueWord, List.all_cons, List.all_nil, Bool.and_true, ↓reduceIte,
+                            List.map_cons, List.map_nil] at hv
+                          have hsub : wordOpHOL .sub [w1, w2] = some (w1 - w2) := rfl
+                          rw [hsub] at hv
+                          simp only [Option.map_some, Option.some.injEq] at hv
+                          subst hv
+                          have hti := bv_toInt_sub_no_overflow (a := w1) (b := w2) (by omega) (by omega)
+                          exact ⟨w1 - w2, rfl, by omega, by omega⟩
+                        · cases hv
+                      · simp only [decide_eq_false hok, Bool.false_eq_true, ↓reduceIte]; trivial
+          | _ => trivial
+        | shift sh e1 e2 =>
+          cases sh with
+          | lsr =>
+            cases e2 with
+            | const c =>
+              dsimp only [evalIntv]
+              by_cases hc : c == BitVec.ofNat 64 32
+              · rw [if_pos hc]
+                have hceq : c = BitVec.ofNat 64 32 := eq_of_beq hc
+                subst hceq
+                obtain ⟨x, y, hx, hy, z, hsh, rfl⟩ := InitECandidate.Solver.Spec.Inv.ev_shift_inv hv
+                change some (ValueHOL.val (HolWordLab.word (BitVec.ofNat 64 32))) = some (ValueHOL.val (HolWordLab.word y)) at hy; cases hy
+                have hz : z = x >>> 32 := by
+                  unfold wordShiftHOL at hsh
+                  simp only [BitVec.toNat_ofNat, Nat.reduceMod, ne_eq, OfNat.ofNat_ne_zero,
+                    not_false_eq_true, Nat.not_le_of_lt (by decide : 32 < 64), and_false, ↓reduceIte,
+                    Option.some.injEq] at hsh
+                  exact hsh.symm
+                subst hz
+                exact ⟨_, rfl, bv_lsr32_toInt x⟩
+              · rw [if_neg hc]; trivial
+            | _ => trivial
+          | asr =>
+            cases e2 with
+            | const c =>
+              dsimp only [evalIntv]
+              by_cases hc : c == BitVec.ofNat 64 32
+              · rw [if_pos hc]
+                have hceq : c = BitVec.ofNat 64 32 := eq_of_beq hc
+                subst hceq
+                cases h1 : evalIntv E e1 with
+                | none => trivial
+                | some lh1 =>
+                  obtain ⟨x, y, hx, hy, z, hsh, rfl⟩ := InitECandidate.Solver.Spec.Inv.ev_shift_inv hv
+                  change some (ValueHOL.val (HolWordLab.word (BitVec.ofNat 64 32))) = some (ValueHOL.val (HolWordLab.word y)) at hy; cases hy
+                  have hz : z = x.sshiftRight 32 := by
+                    unfold wordShiftHOL at hsh
+                    simp only [BitVec.toNat_ofNat, Nat.reduceMod, ne_eq, OfNat.ofNat_ne_zero,
+                      not_false_eq_true, Nat.not_le_of_lt (by decide : 32 < 64), and_false, ↓reduceIte,
+                      Option.some.injEq] at hsh
+                    exact hsh.symm
+                  subst hz
+                  have hsz1 : sizeOf e1 < sizeOf (ExpHOL.shift .asr e1 (.const (BitVec.ofNat 64 32))) := by
+                    simp; omega
+                  have hi1 := (ih (sizeOf e1) (by omega)).1 e1 le_rfl (.val (.word x)) hx
+                  rw [h1] at hi1
+                  obtain ⟨w1, hw1, ha1, hb1⟩ := hi1
+                  simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hw1
+                  subst hw1
+                  have hti : (x.sshiftRight 32).toInt = Int.ediv x.toInt (2 ^ 32) := by
+                    rw [BitVec.toInt_sshiftRight, Int.shiftRight_eq_div_pow]; rfl
+                  exact ⟨_, rfl, by rw [hti]; exact Int.ediv_le_ediv (by decide) ha1,
+                    by rw [hti]; exact Int.ediv_le_ediv (by decide) hb1⟩
+              · rw [if_neg hc]; trivial
+            | _ => trivial
+          | _ => trivial
+        | _ => trivial
+      · intro es hsz ws hvs
+        cases es with
+        | nil =>
+          rw [evs_nil] at hvs; cases ws with
+          | nil => exact ⟨0, rfl, by decide, by decide⟩
+          | cons _ _ => simp at hvs
+        | cons e rest =>
+          cases ws with
+          | nil =>
+            obtain ⟨_, _, hcons, _, _⟩ := evs_cons_inv hvs
+            cases hcons
+          | cons w ws' =>
+            obtain ⟨v1, r1, hcons, hv1, hr1⟩ := evs_cons_inv hvs
+            simp only [List.map_cons, List.cons.injEq] at hcons
+            obtain ⟨rfl, rfl⟩ := hcons
+            dsimp only [evalAddIntv]
+            cases h1 : evalIntv E e with
+            | none => trivial
+            | some lh1 =>
+              cases h2 : evalAddIntv E rest with
+              | none => trivial
+              | some lh2 =>
+                dsimp only [mkIntv]
+                by_cases hok : i64Min ≤ lh1.1 + lh2.1 ∧ lh1.2 + lh2.2 ≤ i64Max
+                · simp only [decide_eq_true_eq.mpr hok, ↓reduceIte]
+                  have hsz1 : sizeOf e < sizeOf (e :: rest) := by simp; omega
+                  have hsz2 : sizeOf rest < sizeOf (e :: rest) := by simp
+                  have hi1 := (ih (sizeOf e) (by omega)).1 e le_rfl (.val (.word w)) hv1
+                  have hi2 := (ih (sizeOf rest) (by omega)).2 rest le_rfl ws' hr1
+                  rw [h1] at hi1; rw [h2] at hi2
+                  obtain ⟨w1, hw1, ha1, hb1⟩ := hi1
+                  obtain ⟨w2, hw2, ha2, hb2⟩ := hi2
+                  simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hw1 hw2
+                  subst hw1; subst hw2
+                  have hti := bv_toInt_add_no_overflow (a := w) (b := ws'.foldr (· + ·) 0) (by omega) (by omega)
+                  exact ⟨w + ws'.foldr (· + ·) 0, rfl, by omega, by omega⟩
+                · simp only [decide_eq_false hok, Bool.false_eq_true, ↓reduceIte]; trivial
+  exact ⟨fun e v hv => (hmutual (sizeOf e)).1 e le_rfl v hv,
+         fun es ws hvs => (hmutual (sizeOf es)).2 es le_rfl ws hvs⟩
+
+private theorem ienvSat_set {s : PanSemStateFiniteExact 64 σ} {E : IEnv} {x : MlS} {v : ValueHOL 64}
+    {iv : Option (Int × Int)} (hE : IEnvSat E s) (hiv : InIntv iv v) :
+    IEnvSat (ienvSet E x iv) (setVarHOLFinite x v s) := by
+  intro y lo hi hy
+  simp only [ienvSet, ienvGet] at hy
+  by_cases hxy : y == x
+  · rw [if_pos hxy] at hy
+    have hyeq : y = x := eq_of_beq hxy
+    subst hyeq; rw [hy] at hiv
+    obtain ⟨w, rfl, h1, h2⟩ := hiv
+    exact ⟨w, lk_set_self _ _ _, h1, h2⟩
+  · rw [if_neg hxy] at hy
+    have hne : x ≠ y := fun h => hxy (by rw [h]; exact beq_self_eq_true y)
+    obtain ⟨w, hlk, h1, h2⟩ := hE y lo hi hy
+    exact ⟨w, (lk_set_ne _ _ hne).trans hlk, h1, h2⟩
+
+private theorem toNat_of_toInt_cap {c : BitVec 64}
+    (h1 : -(cCap : Int) ≤ c.toInt) (h2 : c.toInt ≤ (cCap : Int)) :
+    c.toNat ≤ cCap ∨ 2 ^ 64 - cCap ≤ c.toNat := by
+  have hi := BitVec.toInt_eq_toNat_cond c
+  have hlt := c.isLt
+  split at hi <;> omega
+
+/-! ## Signed comparison helpers -/
 
 private theorem slt_zero_iff (c : BitVec 64) :
     wordCmpHOL .less c (BitVec.ofNat 64 0) = true ↔ 2 ^ 63 ≤ c.toNat := by
@@ -173,7 +473,7 @@ private def C1 (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ (c : BitVec 64) (rs : List (BitVec 64)), rs.length = 4 ∧
     s.locals.lookup (nm "c") = some (.val (.word c)) ∧
     s.locals.lookup (nm "r") = some (wv rs) ∧
-    (c.toNat < 2 ^ 31 ∨ 2 ^ 64 - 2 ^ 31 ≤ c.toNat)
+    (c.toNat ≤ cCap ∨ 2 ^ 64 - cCap ≤ c.toNat)
 
 private def valToWn4 : ValueHOL 64 → Nat
   | .rStruct [.val (.word a0), .val (.word a1), .val (.word a2), .val (.word a3)] =>
@@ -219,7 +519,7 @@ private theorem loop1Body_step (k : Nat) :
       HolWordLab.word.injEq] at hcw0
     exact hcwne hcw0.symm
   have hcneg : 2 ^ 63 ≤ c.toNat := (slt_zero_iff c).mp hslt
-  have hclo : 2 ^ 64 - 2 ^ 31 ≤ c.toNat := by omega
+  have hclo : 2 ^ 64 - cCap ≤ c.toNat := by omega
   have hm1s : m1 s = 2 * (2 ^ 64 - c.toNat) + (if wn rs + p256P < 2 ^ 256 then 1 else 0) := by
     simp only [m1, hc, hr, valToWn4_wv hrs, hcneg, ↓reduceIte]
   refine hoare_seq (R := fun r t => r = none ∧
@@ -311,7 +611,7 @@ private theorem loop1Body_cost : Cost σ guestCtx fpLoop1Body 1 := by
   unfold fpLoop1Body
   exact Cost.mono (cost_decCall cU256AddCarry (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))) (by omega)
 
-private abbrev loop1M : Nat := 2 ^ 32 + 1
+private abbrev loop1M : Nat := 2 * cCap + 1
 
 private theorem loop1_cost : Inv.CostP σ guestCtx C1 fpLoop1 ((loop1M + 1) * (1 + 1)) := by
   refine Inv.costP_while m1 loop1M (fun _ h => h) (fun _ => rfl)
@@ -344,7 +644,7 @@ private def C2 (s : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ (c : BitVec 64) (rs : List (BitVec 64)), rs.length = 4 ∧
     s.locals.lookup (nm "c") = some (.val (.word c)) ∧
     s.locals.lookup (nm "r") = some (wv rs) ∧
-    c.toNat < 2 ^ 31
+    c.toNat ≤ cCap
 
 private def m2 (s : PanSemStateFiniteExact 64 σ) : Nat :=
   match s.locals.lookup (nm "c"), s.locals.lookup (nm "r") with
@@ -480,7 +780,7 @@ private theorem loop2Body_cost : Cost σ guestCtx fpLoop2Body 2 := by
   exact Cost.mono (cost_decCall cU256Lt (cost_seq (cost_call (Bh := 0) cU256Sub (by intro _ _ _ _ h; cases h))
     (cost_assign _ _ _))) (by omega)
 
-private abbrev loop2M : Nat := 2 ^ 32 - 1
+private abbrev loop2M : Nat := 2 * cCap + 1
 
 private theorem loop2_cost : Inv.CostP σ guestCtx C2 fpLoop2 ((loop2M + 1) * (2 + 1)) := by
   refine Inv.costP_while m2 loop2M (fun _ h => h) (fun _ => rfl)
@@ -499,29 +799,23 @@ private theorem loop2_cost : Inv.CostP σ guestCtx C2 fpLoop2 ((loop2M + 1) * (2
 
 abbrev fpMulPrice : Nat := 0 + (((loop1M + 1) * (1 + 1)) + (((loop2M + 1) * (2 + 1)) + (1 + 2)))
 
-private theorem fpTail_cost_any (eR : ExpHOL 64) :
-    Cost σ guestCtx
-      (.seq (.assign .local (nm "c") (.shift .asr (lv (nm "col")) (cw 32)))
+private theorem fpTail_cost_any {E : IEnv} (eC eR : ExpHOL 64) {lo hi : Int}
+    (hC : evalIntv E eC = some (lo, hi))
+    (hlo : -(cCap : Int) ≤ lo) (hhi : hi ≤ (cCap : Int)) :
+    Inv.CostP σ guestCtx (IEnvSat E)
+      (.seq (.assign .local (nm "c") eC)
         (.dec (nm "r") (.comb [.one, .one, .one, .one]) eR
           (.seq fpLoop1 (.seq fpLoop2 (.call none (nm "p256_fp_reduce") [lv (nm "r")])))))
       fpMulPrice := by
-  apply Inv.cost_of_costP_true
   refine Inv.costP_seq (R := fun s => ∃ c : BitVec 64,
       s.locals.lookup (nm "c") = some (.val (.word c)) ∧
-      (c.toNat < 2 ^ 31 ∨ 2 ^ 64 - 2 ^ 31 ≤ c.toNat))
+      (c.toNat ≤ cCap ∨ 2 ^ 64 - cCap ≤ c.toNat))
     (Inv.costP_of_cost (cost_assign _ _ _))
-    (hoare_assign fun s _ _ v hv _ _ => ?_) ?_
-  · obtain ⟨x, y, hx, hy, z, hsh, rfl⟩ :=
-      InitECandidate.Solver.Spec.Inv.ev_shift_inv hv
-    rw [ev_cw] at hy; cases hy
-    have hz : z = x.sshiftRight 32 := by
-      unfold wordShiftHOL at hsh
-      simp only [BitVec.toNat_ofNat, Nat.reduceMod, ne_eq, OfNat.ofNat_ne_zero,
-        not_false_eq_true, Nat.not_le_of_lt (by decide : 32 < 64), and_false, ↓reduceIte,
-        Option.some.injEq] at hsh
-      exact hsh.symm
-    subst hz
-    exact ⟨x.sshiftRight 32, lk_set_self _ _ _, asr32_range x⟩
+    (hoare_assign fun s _ hE v hv _ _ => ?_) ?_
+  · have hiv := (ev_evalIntv_sound hE).1 eC v hv
+    rw [hC] at hiv
+    obtain ⟨w, rfl, h1, h2⟩ := hiv
+    exact ⟨w, lk_set_self _ _ _, toNat_of_toInt_cap (by omega) (by omega)⟩
   · refine Inv.costP_dec fun s _ ⟨c, hc, hcr⟩ v hv hsh => ?_
     obtain ⟨rs, hrs, rfl⟩ := eq_wv_of_shapeEq (k := 4) hsh
     refine Inv.CostP.pre (P := C1) ?_ (fun t _ ht => by
@@ -772,33 +1066,76 @@ private theorem isTailBody_eq {p : ProgHOL 64} (h : isTailBody p = true) :
     | _ => cases h
   | _ => cases h
 
-private def isFpTail : ProgHOL 64 → Bool
-  | .seq (.assign .local c1 es) (.dec r1 sh _ k) =>
-      c1 == nm "c" && isAsr32 es && r1 == nm "r" &&
-      shapeEqHOL sh (.comb [.one, .one, .one, .one]) && isTailBody k
+private def checkSL (E : IEnv) : ProgHOL 64 → Bool
+  | .dec x _ e k => checkSL (ienvSet E x (evalIntv E e)) k
+  | .seq (.assign .local x e) k =>
+    match k with
+    | .dec y sh _ tail =>
+      if x == nm "c" && y == nm "r" then
+        shapeEqHOL sh (.comb [.one, .one, .one, .one]) && isTailBody tail &&
+        match evalIntv E e with
+        | some (lo, hi) => decide (-(cCap : Int) ≤ lo ∧ hi ≤ (cCap : Int))
+        | none => false
+      else checkSL (ienvSet E x (evalIntv E e)) k
+    | _ => checkSL (ienvSet E x (evalIntv E e)) k
   | _ => false
 
-private theorem cost_of_isFpTail {p : ProgHOL 64} (h : isFpTail p = true) :
-    Cost σ guestCtx p fpMulPrice := by
-  cases p with
-  | seq s1 s2 =>
-    cases s1 with
-    | assign vk1 c1 es =>
-      cases vk1 <;> try (simp [isFpTail] at h; done)
-      cases s2 with
-      | dec r1 sh eR k =>
-        simp only [isFpTail, Bool.and_eq_true, beq_iff_eq] at h
-        have hsh : sh = .comb [.one, .one, .one, .one] := (shapeEqHOL_eq_true _ _).mp h.1.2
-        rw [h.1.1.1.1, isAsr32_eq h.1.1.1.2, h.1.1.2, hsh, isTailBody_eq h.2]
-        exact fpTail_cost_any eR
-      | _ => cases h
-    | _ => cases h
-  | _ => cases h
+private theorem costP_of_checkSL :
+    ∀ (p : ProgHOL 64) (E : IEnv), checkSL E p = true →
+      Inv.CostP σ guestCtx (IEnvSat E) p fpMulPrice
+  | .dec x sh e k, E, h => by
+    simp only [checkSL] at h
+    refine Inv.costP_dec fun s _ hE v hv _ => ?_
+    exact (costP_of_checkSL k (ienvSet E x (evalIntv E e)) h).pre (fun t _ ht => by
+      subst ht; exact ienvSat_set hE ((ev_evalIntv_sound hE).1 e v hv))
+  | .seq (.assign .local x e) k, E, h => by
+    cases k with
+    | dec y sh eR tail =>
+      unfold checkSL at h
+      dsimp only at h
+      by_cases hxy : (x == nm "c" && y == nm "r") = true
+      · rw [if_pos hxy] at h
+        simp only [Bool.and_eq_true, beq_iff_eq] at hxy h
+        obtain ⟨rfl, rfl⟩ := hxy
+        have hsh : sh = .comb [.one, .one, .one, .one] := (shapeEqHOL_eq_true _ _).mp h.1.1
+        rw [hsh, isTailBody_eq h.1.2]
+        cases hiv : evalIntv E e with
+        | none => rw [hiv] at h; cases h.2
+        | some lh =>
+          rw [hiv] at h
+          have hbd := of_decide_eq_true h.2
+          exact fpTail_cost_any e eR hiv hbd.1 hbd.2
+      · rw [if_neg hxy] at h
+        refine (Inv.costP_seq (R := IEnvSat (ienvSet E x (evalIntv E e)))
+          (Inv.costP_of_cost (cost_assign _ _ _))
+          (hoare_assign fun s _ hE v hv _ _ => ienvSat_set hE ((ev_evalIntv_sound hE).1 e v hv))
+          (costP_of_checkSL (.dec y sh eR tail) (ienvSet E x (evalIntv E e)) h)).mono (by omega)
+    | _ =>
+      unfold checkSL at h
+      dsimp only at h
+      refine (Inv.costP_seq (R := IEnvSat (ienvSet E x (evalIntv E e)))
+        (Inv.costP_of_cost (cost_assign _ _ _))
+        (hoare_assign fun s _ hE v hv _ _ => ienvSat_set hE ((ev_evalIntv_sound hE).1 e v hv))
+        (costP_of_checkSL _ (ienvSet E x (evalIntv E e)) h)).mono (by omega)
+  | .skip, _, h | .store _ _, _, h | .storeByte _ _, _, h | .store32 _ _, _, h
+  | .assign _ _ _, _, h | .seq .skip _, _, h | .seq (.assign .global _ _) _, _, h
+  | .seq (.store _ _) _, _, h | .seq (.storeByte _ _) _, _, h | .seq (.store32 _ _) _, _, h
+  | .seq (.seq _ _) _, _, h | .seq (.dec _ _ _ _) _, _, h | .seq (.ite _ _ _) _, _, h
+  | .seq (.while _ _) _, _, h | .seq .break _, _, h | .seq .continue _, _, h
+  | .seq (.call _ _ _) _, _, h | .seq (.decCall _ _ _ _ _) _, _, h
+  | .seq (.extCall _ _ _ _ _) _, _, h | .seq (.raise _ _) _, _, h | .seq (.return _) _, _, h
+  | .seq .tick _, _, h | .seq (.annot _ _) _, _, h | .seq (.primitive _ _ _) _, _, h
+  | .seq (.shMemLoad _ _ _ _) _, _, h | .seq (.shMemStore _ _ _) _, _, h
+  | .ite _ _ _, _, h | .while _ _, _, h | .break, _, h | .continue, _, h
+  | .call _ _ _, _, h | .decCall _ _ _ _ _, _, h | .extCall _ _ _ _ _, _, h
+  | .raise _ _, _, h | .return _, _, h | .tick, _, h | .annot _ _, _, h
+  | .primitive _ _ _, _, h | .shMemLoad _ _ _ _, _, h | .shMemStore _ _ _, _, h => by
+    simp [checkSL] at h
 
-private theorem fp_mul_tail : isFpTail (stripSL (fnEntry Guest.Software.guestFn_p256_fp_mul).2.2.1) = true := by
+private theorem fp_mul_sl : checkSL [] (fnEntry Guest.Software.guestFn_p256_fp_mul).2.2.1 = true := by
   decide_cbv
 
-private theorem fp_sqr_tail : isFpTail (stripSL (fnEntry Guest.Software.guestFn_p256_fp_sqr).2.2.1) = true := by
+private theorem fp_sqr_sl : checkSL [] (fnEntry Guest.Software.guestFn_p256_fp_sqr).2.2.1 = true := by
   decide_cbv
 
 theorem fp_mul_cost : CalleeCost σ guestCtx (nm "p256_fp_mul") fpMulPrice := by
@@ -813,7 +1150,7 @@ theorem fp_mul_cost : CalleeCost σ guestCtx (nm "p256_fp_mul") fpMulPrice := by
   have hbody : body = (fnEntry Guest.Software.guestFn_p256_fp_mul).2.2.1 :=
     (congrArg (fun row => row.2.1) (Option.some.inj hc)).symm
   rw [hbody]
-  exact cost_of_stripSL _ (cost_of_isFpTail fp_mul_tail)
+  exact Inv.cost_of_costP_true ((costP_of_checkSL _ [] fp_mul_sl).pre fun _ _ _ x _ _ hx => by simp [ienvGet] at hx)
 
 theorem fp_sqr_cost : CalleeCost σ guestCtx (nm "p256_fp_sqr") fpMulPrice := by
   intro vs body callee rs hl
@@ -827,7 +1164,7 @@ theorem fp_sqr_cost : CalleeCost σ guestCtx (nm "p256_fp_sqr") fpMulPrice := by
   have hbody : body = (fnEntry Guest.Software.guestFn_p256_fp_sqr).2.2.1 :=
     (congrArg (fun row => row.2.1) (Option.some.inj hc)).symm
   rw [hbody]
-  exact cost_of_stripSL _ (cost_of_isFpTail fp_sqr_tail)
+  exact Inv.cost_of_costP_true ((costP_of_checkSL _ [] fp_sqr_sl).pre fun _ _ _ x _ _ hx => by simp [ienvGet] at hx)
 
 #eval ("fpMulPrice", fpMulPrice)
 #print axioms fp_mul_cost

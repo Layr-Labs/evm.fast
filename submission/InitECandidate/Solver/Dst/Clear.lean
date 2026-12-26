@@ -1,5 +1,5 @@
 import InitECandidate.Solver.Dst.Msc
-import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-!
 # `clear_account_preserving_balance` under `G`
@@ -37,12 +37,14 @@ def cS1 : ProgHOL 64 := cD "destroy_storage" [lv (nm "addr")]
 def cA1 : AEnv := ((chk clEnv cA0 cS1).bind AOut.nrm).getD ⟨[], []⟩
 theorem cA1_eq : (chk clEnv cA0 cS1).bind AOut.nrm = some cA1 := by decide_cbv
 
-theorem fe_ds : (findEnt clEnv cA0 (nm "destroy_storage") ([lv (nm "addr")].map (aev clEnv.C cA0 chkFuel))).isSome = true := by
+theorem fe_ds : findEnt clEnv cA0 (nm "destroy_storage") ([lv (nm "addr")].map (aev clEnv.C cA0 chkFuel)) =
+    some (nm "destroy_storage", dsSigTab, dsCapsTab) := by
   decide_cbv
 
 def cAvs1 : List AV := [lv (nm "addr")].map (aev clEnv.C cA1 chkFuel)
-def sgGA : Sig := (findSig clEnv cA1 (nm "get_account") cAvs1).getD clSig
-theorem fs_ga : findSig clEnv cA1 (nm "get_account") cAvs1 = some sgGA := some_getD (by decide_cbv)
+def sgGA : Sig := M6.GetAcctG.gaSig
+theorem fe_ga : findEnt clEnv cA1 (nm "get_account") cAvs1 =
+    some (nm "get_account", M6.GetAcctG.gaSig, M6.GetAcctG.gaCaps) := by decide_cbv
 def cA2 : AEnv := bindRes cA1 cAvs1 sgGA .one (nm "a")
 
 def cS3 : ProgHOL 64 := .call (some (some (.local, nm "a"), none)) (nm "acct_copy") [lv (nm "a")]
@@ -62,7 +64,7 @@ theorem fe_msc : findEnt clEnv cA5 (nm "modify_state_commit") cAvs5 =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bCL : Nat :=
-  (1 + bDS + 0) + (1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + (0 + ((1 + bMSC + 0) + 0)))))
+  (1 + bDSJ + 0) + (1 + M6.GetAcctG.bGaG + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + (0 + ((1 + bMSC + 0) + 0)))))
 
 theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC clCaps) (hsg : a.sg = clSig) (hcp : a.caps = clCaps)
@@ -75,16 +77,17 @@ theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold clBody bCL
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := cS1) cA1_eq
-    (fun Γ Θ => costP_call_chk' ha hE hcE fe_ds (fun f' sg cs _ => by rw [hCb, hHa]; exact ds_cost sg _) Γ Θ)
+    (fun Γ Θ => costP_call_chk ha hE hcE fe_ds (by
+      rw [hCb, hHa]; exact ds_cost_J dsSigTab _ (fun _ _ _ h => reqOK_jCaps_of_jr (by decide) h)) Γ Θ)
     ?_ Γ Θ
   intro Γ Θ
   unfold clGet
-  refine costP_dc_chk ha hE hT hsg' hcE fs_ga
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_ga
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold clCopy
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (A := cA2) (p := cS3) cA3_eq
-    (fun _ _ => Inv.costP_of_cost (price_cost (by decide_cbv))) ?_ Γ Θ
+    (fun _ _ => Inv.costP_of_cost (cost_call (Bh := 0) Tight2.QuickCuts.acct_copy_cost_fast (fun _ _ _ _ h => by cases h))) ?_ Γ Θ
   intro Γ Θ
   unfold clSt1
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := cS4) cA4_eq

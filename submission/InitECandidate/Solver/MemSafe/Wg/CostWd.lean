@@ -1,5 +1,5 @@
 import InitECandidate.Solver.Dst.Ce
-import InitECandidate.Solver.Improvements.MergeIncorporate
+import InitECandidate.Solver.Tight2.Band6Tight
 import InitECandidate.Solver.MemSafe.Wg.Cost1
 
 /-!
@@ -28,18 +28,58 @@ def bWdBody : Nat := 1 + 7 + ((1 + InitECandidate.Solver.Dst.bCE + 0) + (0 + 0))
 /-- The cost of the withdrawal loop (`wdS5`, at most `5719505` iterations). -/
 def bWdLoop : Nat := (5719505 + 1) * (bWdBody + 1)
 
-/-- The conditional bound of `incorporate_tx_into_block` with the typed merge count. -/
-def bInc : Nat :=
-  1 + Band6.bUB + 0 +
-    ((1 + 536900935920731784581 + 0) + 0)
+/-- Syntactic check that a program always exits abnormally or returns (never returns `none`). -/
+def endsRetB : ProgHOL 64 → Bool
+  | .return _ => true
+  | .seq _ b => endsRetB b
+  | .dec _ _ _ k => endsRetB k
+  | .decCall _ _ _ _ k => endsRetB k
+  | _ => false
 
-private theorem incPrice_eq : MergeIncorporate.price = bInc := by
-  unfold MergeIncorporate.price bInc
-  rw [InitECandidate.Solver.Dst.MergeCost.bMerge_eq]
+theorem endsRetB_hoare : ∀ (p : ProgHOL 64), endsRetB p = true →
+    Hoare σ guestCtx (fun _ => True) p (fun r _ => r ≠ none)
+  | .return _, _ => Band6.WgsAmort.ne_none_return
+  | .seq _ b, h => Band6.WgsAmort.ne_none_seq (endsRetB_hoare b h)
+  | .dec _ _ _ k, h => Spec.hoare_dec (fun _ _ _ _ _ _ => hoare_pre (endsRetB_hoare k h) (fun _ _ _ => trivial))
+  | .decCall _ _ _ _ k, h => Band6.WgsAmort.ne_none_decCall (endsRetB_hoare k h)
+  | .skip, h | .assign _ _ _, h | .store _ _, h | .storeByte _ _, h
+  | .store32 _ _, h | .ite _ _ _, h | .while _ _, h | .break, h
+  | .continue, h | .call _ _ _, h | .shMemLoad _ _ _ _, h
+  | .shMemStore _ _ _, h | .raise _ _, h | .tick, h
+  | .annot _ _, h | .extCall _ _ _ _ _, h => by
+    simp [endsRetB] at h
+
+theorem endsRetB_ne_none_good (p : ProgHOL 64) (h : endsRetB p = true) {s : State σ}
+    (hs : InCtx s guestCtx) (_hg : Good (evaluateHOLFiniteState s p).1) :
+    (evaluateHOLFiniteState s p).1 ≠ none := by
+  cases hr : (evaluateHOLFiniteState s p).1 with
+  | some _ => simp
+  | none => exact absurd hr (endsRetB_hoare p h s hs trivial (by rw [hr]; trivial))
+
+/-- The conditional bound of `incorporate_tx_into_block` via `Tight2.incorp_amhp_eq`. -/
+def bInc : Nat :=
+  InitECandidate.Solver.Tight2.hpPotMaxPure + InitECandidate.Solver.Tight2.bIncTight
 
 theorem incCost : CondCost σ guestCtx guestC (HR σ) (nm "incorporate_tx_into_block") Bal.biSig Bal.UbPre bInc := by
-  rw [← incPrice_eq]
-  exact MergeIncorporate.cost
+  intro vs body callee rs hl
+  have hcode : body = Bal.icBody := by
+    rw [guestCtx_code] at hl
+    obtain ⟨rfl, -, -⟩ := Struct.lookupCode_zero Bal.code_incorporate_tx_into_block hl
+    rfl
+  have hAm := InitECandidate.Solver.Tight2.incorp_amhp_symm (σ := σ) vs body callee rs hl
+  have h1 := InitECandidate.Solver.Tight2.amhp_to_costP_tight hAm
+    (fun s hP => by
+      obtain ⟨_, ⟨Γ, p, hG, hp, _, _⟩, _⟩ := hP
+      rw [InitECandidate.Solver.HpAm.hpOf_of hp]
+      obtain ⟨q, hq, hord, -⟩ := id hG
+      rw [hp] at hq; cases hq; exact hord.1)
+  intro s hs ⟨hloc, hpre⟩ hg
+  have hne : (evaluateHOLFiniteState s body).1 ≠ none := by
+    subst hcode; exact endsRetB_ne_none_good _ (by decide) hs hg
+  have hle : InitECandidate.Solver.Tight2.hpPotMaxPure +
+      max InitECandidate.Solver.Tight2.bIncTight InitECandidate.Solver.Tight2.bIncTight ≤ bInc := by
+    unfold bInc; exact Nat.add_le_add_left (Nat.max_le.mpr ⟨le_rfl, le_rfl⟩) _
+  exact le_trans (h1 s hs ⟨hloc, hpre, hne⟩ hg) (Nat.add_le_add_left hle _)
 
 section cwd
 variable {E : EbE σ} {En : Env} {Z : List MlS}

@@ -112,7 +112,9 @@ theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
   have hGl2 : ∀ g ty, (addF (addF (addF S [Fct.obj aaw tHTh20 0]) [Fct.obj pav tB360 360])
       [Fct.prop (pav.toNat + 360 ≤ heapEnd)]) (Fct.gobj g ty) → cW.contains g = false :=
     hgl_addF (hgl_addF (hgl_addF (fun g ty h => (K.A.C0.gl g ty h).1) (by simp)) (by simp)) (by simp)
-  refine cw_seqC ⟨costP_warmPre, pt_loopA (aaw := aaw) (pav := pav) (En := En.set (nm "aa") (.val (.word aaw)))
+  refine cw_seqC ⟨costP_warmPre (env_set_self _ _ _) (Or.inl (Or.inl (Or.inr (by simp)))) (Or.inl (Or.inr (by simp))) (Or.inr (by simp))
+    (fun En' s hpa => pa_glob_pav hlook s hpa) hGl2,
+    pt_loopA (aaw := aaw) (pav := pav) (En := En.set (nm "aa") (.val (.word aaw)))
     (env_set_self _ _ _) (Or.inl (Or.inl (Or.inr (by simp)))) (Or.inl (Or.inr (by simp))) (Or.inr (by simp))
     (fun En' s hpa => pa_glob_pav hlook s hpa) hGl2⟩ ?_
   unfold ptS94
@@ -123,7 +125,8 @@ theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     rw [env_set_ne _ _ (by decide)]; exact K.A.hwa
   have e_nal : (En.set (nm "aa") (.val (.word aaw))) (nm "nal") = some (.val (.word nv)) := by
     rw [env_set_ne _ _ (by decide)]; exact K.A.hnal
-  refine cw_seqC ⟨costP_warmAddr e_nal (nalOK_le_cap hP.toPtPre K.A.hnv),
+  refine cw_seqC ⟨costP_warmAddr (env_set_self _ _ _) e_wa e_nal (nalOK_le_cap hP.toPtPre K.A.hnv)
+    (Or.inl (Or.inl (Or.inr (by simp)))) (Or.inl (Or.inl (Or.inl K.A.harrf))) hGl2,
     pt_loopB (aaw := aaw) (wa := wa) (nv := nv) (nbl := nbl) (env_set_self _ _ _) e_wa e_nal
     (by omega) (Or.inl (Or.inl (Or.inr (by simp)))) (Or.inl (Or.inl (Or.inl K.A.harrf))) hGl2⟩ ?_
   unfold ptS97
@@ -142,7 +145,9 @@ theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       (.val (.word (BitVec.ofNat 64 (nv.toNat + 1))))).set (nm "ak") (.val (.word akw)))) (nm "nkeys")
       = some (.val (.word nkv)) := by
     rw [env_set_ne _ _ (by decide), env_set_ne _ _ (by decide), env_set_ne _ _ (by decide)]; exact K.A.hnk
-  refine cw_seqC ⟨costP_warmKey e_nk (Or.inl (Or.inl (Or.inl (Or.inl K.A.hppk)))),
+  refine cw_seqC ⟨costP_warmKey (env_set_self _ _ _) e_al e_nk
+    (Or.inr (by simp)) (Or.inl (Or.inl (Or.inl (Or.inl K.A.hobj)))) (Or.inl (Or.inl (Or.inl (Or.inl K.A.hppk))))
+    (hgl_addF hGl2 (by simp)),
     pt_loopC (akw := akw) (ak := ak) (nkv := nkv) (env_set_self _ _ _) e_al e_nk (by omega)
     (Or.inr (by simp)) (Or.inl (Or.inl (Or.inl (Or.inl K.A.hobj)))) (Or.inl (Or.inl (Or.inl (Or.inl K.A.hppk))))
     (hgl_addF hGl2 (by simp))⟩ ?_

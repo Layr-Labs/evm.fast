@@ -126,6 +126,8 @@ theorem ctl_end (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
     have regularFrame3 : nm "frame_mem_release" ≠ nm "encode_transaction" := by decide
     have regularScratch4 : nm "scratch_release" ≠ nm "check_transaction" := by decide
     have regularFrame4 : nm "frame_mem_release" ≠ nm "check_transaction" := by decide
+    have regularScratch4b : nm "scratch_release" ≠ nm "validate_transaction" := by decide
+    have regularFrame4b : nm "frame_mem_release" ≠ nm "validate_transaction" := by decide
     have regularScratch5 : nm "scratch_release" ≠ nm "calculate_blob_gas_price" := by decide
     have regularFrame5 : nm "frame_mem_release" ≠ nm "calculate_blob_gas_price" := by decide
     have regularScratch6 : nm "scratch_release" ≠ nm "increment_nonce" := by decide
@@ -140,6 +142,7 @@ theorem ctl_end (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
     simp only [ptS174, ptS175, callD, InitECandidate.Solver.Walk.costFinH23, InitECandidate.Solver.Walk.tblH23,
       Wg.costFin, costA, cbd, tbl, scratch, frame,
       if_neg regularScratch, if_neg regularFrame, if_neg regularScratch2, if_neg regularFrame2, if_neg regularScratch3, if_neg regularFrame3, if_neg regularScratch4, if_neg regularFrame4,
+      if_neg regularScratch4b, if_neg regularFrame4b,
       if_neg regularScratch5, if_neg regularFrame5, if_neg regularScratch6, if_neg regularFrame6, if_neg regularScratch7, if_neg regularFrame7, if_neg regularScratch8, if_neg regularFrame8,
       if_neg regularScratch9, if_neg regularFrame9, Option.map_some,
       Option.getD_some]
@@ -204,7 +207,9 @@ end
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
 
-theorem ctl_g1 {RLv l : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem ctl_g1 {RLv l : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K)
+    (hDelCnt : K.ref0 (K.out + BitVec.ofNat 64 24) ≠ 0 →
+      Inv.CNT K.E.s0.memory (K.ref0 (K.out + BitVec.ofNat 64 24)) ≤ delCap) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → BlkC K a)
     (hblk : ∀ a, BlkC K a → ¬ K.Wt a → Z a ∧ ref a = K.ref0 a)
     (hrc : ∀ (Γ : Gam) (p : Ptrs) (u : State σ), TlS K.A ref Z O u Γ p →
@@ -226,7 +231,7 @@ theorem ctl_g1 {RLv l : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hg
   refine ctb5 hP hQT hz72 hRL (fun a ha => blkC_inl (hBC a ha)) hrl hsl ?_
   refine cw_pre (P := PAg (TLB K ref Z O) (En.drop (nm "i"))) ?_ (fun s _ h => pag_drop h _)
   have hne : ∀ y : MlS, y ≠ nm "i" → En.drop (nm "i") y = En y := fun y h => env_drop_ne _ h
-  refine ctb6 hP hQT h24 (by rw [hne _ (by decide)]; exact hout) (by rw [hne _ (by decide)]; exact hdel)
+  refine ctb6 hP hDelCnt hQT h24 (by rw [hne _ (by decide)]; exact hout) (by rw [hne _ (by decide)]; exact hdel)
     (by rw [hne _ (by decide)]; exact hdcap) (by rw [hne _ (by decide)]; exact hs) (env_drop_none _ _) ?_
   exact ctl_end hH0 hP hgs hBC hblk hrc h80 h88 hmv (by rw [hne _ (by decide)]; exact hout)
     (by rw [hne _ (by decide)]; exact hmkv)
@@ -237,7 +242,9 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
   {rp rl : BitVec 64} {buf n : Nat}
 
-theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K)
+    (hDelCnt : K.ref0 (K.out + BitVec.ofNat 64 24) ≠ 0 →
+      Inv.CNT K.E.s0.memory (K.ref0 (K.out + BitVec.ofNat 64 24)) ≤ delCap) (hgs : Bal.HGS σ)
     (F : BackF K ref Z rp rl buf n)
     (hZsub : ∀ a, Z a → Z2 a)
     (hBC2 : ∀ a, Z2 a → ∃ o ∈ K.E.Γ0, (o.ty ∈ bkTys ∨ o.ty = Hooks.tLSTAf) ∧ ∃ k, o.HasSlot k ∧ a = o.cell k)
@@ -289,7 +296,7 @@ theorem ctl_g2 {Z2 : BitVec 64 → Prop} {nlw lpw : BitVec 64} (hH0 : H0.val ≤
   have hnlE : ((En1.set (nm "stable_logs") (.val (.word l))).set (nm "stable_lp") (.val (.word q)))
       (nm "nl") = some (.val (.word nlw)) := by envne; exact hnl1
   refine ctb4 (nlw := nlw) (fun a ha => blkC_inl (F.hBC a ha)) harr capOf_ge hnlb hspE hnlE ?_
-  refine ctl_g1 (l := l) hH0 hP hgs F.hBC F.hblk ?_ F.h80 F.h88 F.hmv F.h24 F.h72 hRL ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine ctl_g1 (l := l) hH0 hP hDelCnt hgs F.hBC F.hblk ?_ F.h80 F.h88 F.hmv F.h24 F.h72 hRL ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · intro Γ p u h
     exact ⟨F.c1.1, F.c2.1, by
       rw [F.c1.2, F.c2.2]
@@ -308,7 +315,9 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {lw rp rl : BitVec 64}
   {buf n : Nat}
 
-theorem ctl_g3 (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
+theorem ctl_g3 (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K)
+    (hDelCnt : K.ref0 (K.out + BitVec.ofNat 64 24) ≠ 0 →
+      Inv.CNT K.E.s0.memory (K.ref0 (K.out + BitVec.ofNat 64 24)) ≤ delCap) (hgs : Bal.HGS σ) (hL : LgOut K ref Z O lw)
     (hrl : 1 ≤ rl.toNat) (hb1 : buf ≤ rp.toNat) (hb2 : rp.toNat + rl.toNat ≤ buf + n) (hb3 : buf + n < 2 ^ 64) :
     CW' (PAg (TL K.A ref Z (O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩])) (En3 K lw rp rl)) ptS148 (cbd ptS148) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) := by
   have hL' := lgOut_O (O' := O ++ [⟨BitVec.ofNat 64 buf, tVAL, n⟩]) (fun o ho => List.mem_append_left _ ho) hL
@@ -394,7 +403,7 @@ theorem ctl_g3 (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ) (hL 
       exact keepZa _ ⟨⟨o, ho0, by rw [hot]; decide, by rw [hot]; decide, k, hk,
         by rw [hot]; rfl, rfl⟩,
         fun hw => not_wset_ty hP.B ho0 (by rw [hot]; decide) (by rw [hot]; decide) hk (K.wt_wset hw)⟩
-  refine cw_pre (ctl_g2 (Z := Z3) (Z2 := Z3f) (En := EnB) (lpw := lpw) hH0 hP hgs F hZsub hBC2 hZaf hEl
+  refine cw_pre (ctl_g2 (Z := Z3) (Z2 := Z3f) (En := EnB) (lpw := lpw) hH0 hP hDelCnt hgs F hZsub hBC2 hZaf hEl
     (List.mem_append_right _ (List.mem_singleton.mpr rfl)) ?_ hnb (env_set_self _ _ _) ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_)
     (fun s _ ⟨⟨Γ, p, hr⟩, hlk⟩ => ⟨⟨Γ, p, tl_restrict hr (fun a ⟨h1, _⟩ => h1), hBL_of_tl hr⟩, hlk⟩)
   all_goals first
@@ -407,9 +416,11 @@ theorem ctl_g3 (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hgs : Bal.HGS σ) (hL 
 
 end
 
-theorem ctl_tail {K : TlCtx σ} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K) (hR : HypRcpt σ) (hgs : Bal.HGS σ) :
+theorem ctl_tail {K : TlCtx σ} (hH0 : H0.val ≤ K.q0.hp) (hP : TlPre K)
+    (hDelCnt : K.ref0 (K.out + BitVec.ofNat 64 24) ≠ 0 →
+      Inv.CNT K.E.s0.memory (K.ref0 (K.out + BitVec.ofNat 64 24)) ≤ delCap) (hR : HypRcpt σ) (hgs : Bal.HGS σ) :
     CW' (PAg (TL K.A K.ref0 (Za K) ([] : List Obj)) (EnT0 K)) ptS114 (cbd ptS114) (fun r t => r = some (.returned (.val (.word 0))) ∧ TailPost K t) :=
   ctl_p1 hP (locIns_tail K) (ctl_p2 hP (ctl_p3 hP (locIns_tail K) (fun ref Z lw hL =>
-    ctl_p4 hP hR hL (locIns_tail K) (fun rp rl buf n h1 h2 h3 h4 => ctl_g3 hH0 hP hgs hL h1 h2 h3 h4))))
+    ctl_p4 hP hR hL (locIns_tail K) (fun rp rl buf n h1 h2 h3 h4 => ctl_g3 hH0 hP hDelCnt hgs hL h1 h2 h3 h4))))
 
 end InitECandidate.Solver.MemSafe.PtC

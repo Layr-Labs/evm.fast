@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.PtC.S10
+import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 
 /-!
 # PtC: stages 1 to 3
@@ -118,13 +119,73 @@ theorem ctb2 {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → P
   unfold ptS155
   refine cw_seqC (P1 := PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word (BitVec.ofNat 64 nlw.toNat))))) ?_
     (cw_pre hk fun s _ h => pag_mono h (env_mono_set hi _) (fun _ h => h))
+  have hnl' : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "nl") = some (.val (.word nlw)) := fun x => by
+    rw [env_set_ne _ _ (by decide)]; exact hnl
+  have h25 : (2 : Nat) ^ 25 < 2 ^ 63 := by norm_num
+  have h58 : (2 : Nat) ^ 25 < 2 ^ 58 := by norm_num
   refine ⟨?_, ?_⟩
-  · rw [cbdLogPush]; exact Inv.costP_of_cost c_ptS157
+  · rw [cbdLogPush]
+    unfold ptS157 logPushLoopPriceG
+    let P (x : BitVec 64) := PAg (TLB K ref Z O) (En.set (nm "i") (.val (.word x)))
+    let I (s : State σ) := ∃ x : BitVec 64, x.toNat ≤ nlw.toNat ∧ P x s
+    let μ (s : State σ) := match s.locals.lookup (nm "i") with
+      | some (.val (.word x)) => nlw.toNat - x.toNat
+      | _ => 0
+    have hguard : ∀ (x : BitVec 64) (s : State σ), x.toNat ≤ nlw.toNat → P x s →
+        CondTrue s (.cmp .less (lv (nm "i")) (lv (nm "nl"))) → x.toNat < nlw.toNat := fun x s hx hp hc =>
+      cond_lt_gen (evI_lv (hp.2 _ _ (env_set_self _ _ _))) (evI_lv (hp.2 _ _ (hnl' x))) (by omega) (by omega) hc
+    have hbody_cost : ∀ (x : BitVec 64), Inv.CostP σ guestCtx (P x) ptS184 (1 + InitECandidate.Solver.Tight2.bLpFast + 0) := by
+      intro x
+      unfold ptS184 ptS185
+      refine Band.costP_decCall (InitECandidate.Solver.Tight2.lst_push_cost_G (σ := σ)) ?_
+        (funSpec_true _) (fun _ _ _ _ _ _ _ _ _ _ _ => Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_assign _ _ _)))
+      intro s _ hpa vs hvs callee
+      obtain ⟨⟨Γ, p, hr, -⟩, _⟩ := hpa
+      obtain ⟨x1, x2, rfl, hx1, hx2⟩ := evs2 hvs
+      have h40s : rd s.memory (K.E.bo + BitVec.ofNat 64 40) = LLv := by
+        rw [hr.keep _ hz.1, hz.2]
+      have hx1' : x1 = .val (.word LLv) := by
+        have h := evI_ld (evI_add (evI_gv (tl_glob_bo hr hP.B.hbo)) (evI_cw s 40))
+        have h2 := h x1 hx1
+        rw [h2]; show ValueHOL.val (HolWordLab.word (rd s.memory (K.E.bo + BitVec.ofNat 64 40))) = _
+        rw [h40s]
+      have hx2' : x2 = .val (.word (BitVec.ofNat 64 8)) := (evI_cw s 8) x2 hx2
+      subst hx1' hx2'
+      obtain ⟨o0, ho0, hob0, hot0⟩ := hLL
+      obtain ⟨L, hL, hLb, hLt, -⟩ := hr.ext o0 ho0
+      have hLbase : L.base = LLv := hLb.trans hob0
+      have hLty : L.ty = tLSTh := hLt.trans hot0
+      refine ⟨Γ, L, (G_locFree Hooks.guestHooksR_lawful s _ _).mpr hr.hG, hL, by rw [hLty]; decide, ?_⟩
+      rw [hLbase, hLty]; rfl
+    refine Inv.CostP.pre (P := I)
+      (AcceptedExactWhileCost.costP_while_exact (I := I) μ (2 ^ 25)
+        (fun s ⟨x, hx, hp⟩ => ⟨x, hx, pag_decClock hB hp⟩)
+        (fun _ => rfl)
+        (fun s hs ⟨⟨x, _, hp⟩, _⟩ hg => hbody_cost x s hs hp hg)
+        ?_ ?_ ?_ ?_)
+      (fun s _ hp => ⟨0, Nat.zero_le _, hp⟩)
+    · intro s hs ⟨⟨x, hx, hp⟩, hc⟩ ht _
+      have hlt := hguard x s hx hp hc
+      obtain ⟨_, hp'⟩ := hn_body1 hP hz hLL hBC hZlog hZaf hEl hnlb hslot hlp x hlt s hs hp ht
+      exact ⟨x + BitVec.ofNat 64 1, by rw [bv_succ (by omega)]; omega, hp'⟩
+    · intro s _ ⟨x, _, hp⟩ _
+      have hi : s.locals.lookup (nm "i") = some (.val (.word x)) := hp.2 _ _ (env_set_self _ _ _)
+      simp [μ, hi]; omega
+    · intro s _ ⟨x, hx, hp⟩ hc
+      have hlt := hguard x s hx hp hc
+      have hi : s.locals.lookup (nm "i") = some (.val (.word x)) := hp.2 _ _ (env_set_self _ _ _)
+      simp [μ, hi]; omega
+    · intro k s hs ⟨⟨x, hx, hp⟩, hc, hk⟩ ht _
+      have hlt := hguard x s hx hp hc
+      obtain ⟨_, hp'⟩ := hn_body1 hP hz hLL hBC hZlog hZaf hEl hnlb hslot hlp x hlt s hs hp ht
+      have hi : s.locals.lookup (nm "i") = some (.val (.word x)) := hp.2 _ _ (env_set_self _ _ _)
+      have hi' : (evaluateHOLFiniteState s ptS184).2.locals.lookup (nm "i") = some (.val (.word (x + BitVec.ofNat 64 1))) :=
+        hp'.2 _ _ (env_set_self _ _ _)
+      have hsucc : (x + BitVec.ofNat 64 1).toNat = x.toNat + 1 := bv_succ (by omega)
+      have hk' : nlw.toNat - x.toNat = k := by simpa [μ, hi] using hk
+      have hμ' : μ (evaluateHOLFiniteState s ptS184).2 = nlw.toNat - (x.toNat + 1) := by simp only [μ, hi', hsucc]
+      rw [hμ']; omega
   · unfold ptS157
-    have hnl' : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "nl") = some (.val (.word nlw)) := fun x => by
-      rw [env_set_ne _ _ (by decide)]; exact hnl
-    have h25 : (2 : Nat) ^ 25 < 2 ^ 63 := by norm_num
-    have h58 : (2 : Nat) ^ 25 < 2 ^ 58 := by norm_num
     refine hn_cloopG (B := TLB K ref Z O) (En := En) (i := nm "i") (N := nlw.toNat) hB ?_ ?_ (by omega) ?_
     · intro x s hx hpa hc
       exact cond_lt_gen (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hnl' x))) (by omega) (by omega) hc
@@ -414,20 +475,60 @@ theorem ctb4 {q nlw : BitVec 64} {c : Nat} {QT : Option (PanSemResultExact 64) �
     (BoLogsOK K.E.Γ0 K.E.s0.memory K.q0.hp K.E.bo → q ≠ rd u.memory (rd u.memory (K.E.bo + BitVec.ofNat 64 40)))
   have hB : BLoc Bq := fun s l clk ⟨Γ, p, hr, hbl, hq⟩ => ⟨Γ, p, tl_loc hr l clk, hbl, hq⟩
   unfold ptS164
-  refine cw_seqN (P1 := PAg Bq (En.set (nm "i") (.val (.word (BitVec.ofNat 64 nlw.toNat))))) ?_
-    (cw_pre hk fun s _ ⟨⟨Γ, p, hr, hbl, _⟩, hlk⟩ => ⟨⟨Γ, p, hr, hbl⟩, hlk⟩)
-  unfold ptS166
   have hnl' : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "nl") = some (.val (.word nlw)) := fun x => by
     rw [env_set_ne _ _ (by decide)]; exact hnl
   have h25 : (2 : Nat) ^ 25 < 2 ^ 63 := by norm_num
   have h58 : (2 : Nat) ^ 25 < 2 ^ 58 := by norm_num
-  refine hn_cloopG (B := Bq) (N := nlw.toNat) hB ?_ ?_ (by omega) ?_
-  · intro x s hx hpa hc
-    exact cond_lt_gen (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hnl' x))) (by omega) (by omega) hc
-  · intro x s hx hpa hc
-    exact cond_lt_gen_false (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hnl' x))) (by omega) (by omega) hc
-  · intro x hx
-    exact hn_body2 hBC harr hcl hnlb hsp hnl (Or.inr trivial) x hx
+  refine cw_seqC (P1 := PAg Bq (En.set (nm "i") (.val (.word (BitVec.ofNat 64 nlw.toNat))))) ⟨?_, ?_⟩
+    (cw_pre hk fun s _ ⟨⟨Γ, p, hr, hbl, _⟩, hlk⟩ => ⟨⟨Γ, p, hr, hbl⟩, hlk⟩)
+  · rw [cbdLogCopyLoop]; unfold ptS166 logCopyLoopPrice
+    let I : State σ → Prop := fun s =>
+      s.locals.lookup (nm "nl") = some (.val (.word nlw)) ∧
+      ∃ x : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word x)) ∧ x.toNat ≤ nlw.toNat
+    let μ : State σ → Nat := fun s =>
+      match s.locals.lookup (nm "i") with
+      | some (.val (.word x)) => nlw.toNat - x.toNat
+      | _ => 0
+    have hbody0 : Cost σ guestCtx ptS182 0 := by
+      unfold ptS182 ptS183
+      exact cost_seq (cost_store _ _) (cost_assign _ _ _)
+    have hkeep : Keeps σ (nm "nl") ptS182 := keepsB_sound (nm "nl") ptS182 (by decide_cbv)
+    have hstep : Steps σ (nm "i") (· + 1) ptS182 := by
+      have h := stepsB_sound (σ := σ) (nm "i") true ptS182 (by decide_cbv)
+      simpa [stepFun] using h
+    refine Inv.CostP.mono
+      (Inv.CostP.pre
+        (AcceptedExactWhileCost.costP_while_exact (I := I) μ (2 ^ 25)
+          (fun _ h => h) (fun _ => rfl) (Inv.costP_of_cost hbody0) ?_ ?_ ?_ ?_)
+        (fun s _ hpa => ⟨hpa.2 _ _ (hnl' 0), 0, hpa.2 _ _ (env_set_self _ _ _), Nat.zero_le _⟩))
+      (by omega)
+    · intro s _ ⟨⟨hnl1, x, hx, hxle⟩, hc⟩ _ hexit
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnl1) (by omega) (by omega) hc
+      have hnl2 := hkeep s (by rcases hexit with h | h <;> simp [LoopExit, h])
+      have hx1 := hstep s x hx hexit
+      refine ⟨hnl2.trans hnl1, x + 1, hx1, ?_⟩
+      rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
+    · intro s _ ⟨_, x, hx, _⟩ _
+      simp only [μ, hx]; omega
+    · intro s _ ⟨hnl1, x, hx, hxle⟩ hc
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnl1) (by omega) (by omega) hc
+      simp only [μ, hx]; omega
+    · intro k s _ ⟨⟨hnl1, x, hx, hxle⟩, hc, hk⟩ _ hexit
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnl1) (by omega) (by omega) hc
+      have hx1 := hstep s x hx hexit
+      have hk' : nlw.toNat - x.toNat = k := by simpa [μ, hx] using hk
+      have hsucc : (x + 1).toNat = x.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]
+      have hμ' : μ (evaluateHOLFiniteState s ptS182).2 = nlw.toNat - (x.toNat + 1) := by simp only [μ, hx1, hsucc]
+      rw [hμ']; omega
+  · unfold ptS166
+    refine hn_cloopG (B := Bq) (N := nlw.toNat) hB ?_ ?_ (by omega) ?_
+    · intro x s hx hpa hc
+      exact cond_lt_gen (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hnl' x))) (by omega) (by omega) hc
+    · intro x s hx hpa hc
+      exact cond_lt_gen_false (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (hnl' x))) (by omega) (by omega) hc
+    · intro x hx
+      exact hn_body2 hBC harr hcl hnlb hsp hnl (Or.inr trivial) x hx
 
 end
 

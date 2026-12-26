@@ -26,11 +26,14 @@ variable {E : EbE σ}
 theorem cw_gpr_walk {Bcsr : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
     (hCsr : CallR (σ := σ) (nm "process_checked_system_transaction") CsrPreW (fun _ _ _ _ => False) CsrQW)
     (hCsrC : HypCsrCostW σ Bcsr)
-    {En0 : Env} {bo0 rq0 a1 a2 a3 a4 bs ba bk bi bs2 sk kx0 : BitVec 64}
+    {En0 : Env} {bo0 rq0 rl a1 a2 a3 a4 bs ba bk bi bs2 sk kx0 : BitVec 64}
     (hk0 : kx0.toNat ≤ 0) (hgw : gword E.s0 (nm "bo") = some bo0) (hrq : rd E.s0.memory (bo0 + BitVec.ofNat 64 56) = rq0)
+    (hrl : rd E.s0.memory (bo0 + BitVec.ofNat 64 72) = rl)
+    (hcap : (rd E.s0.memory (rl + BitVec.ofNat 64 8)).toNat ≤ gprNrCap)
     (hn : ∀ x : MlS, x ∈ [nm "rls", nm "nr", nm "rp", nm "dep", nm "dep_n", nm "dep_cap", nm "i", nm "logs", nm "nl",
       nm "lp", nm "j", nm "log", nm "isdep", nm "sig", nm "nd", nm "o1", nm "o2", nm "o3", nm "o4"] → En0 x = none) :
-    CW (PA E En0 (SkX (GS E.Γ0 E.s0 bo0 rq0 a1 a2 a3 a4 bs ba bk bi bs2 sk) bo0 kx0)) gprBody (bGpr Bcsr)
+    CW (fun s => PA E En0 (SkX (GS E.Γ0 E.s0 bo0 rq0 a1 a2 a3 a4 bs ba bk bi bs2 sk) bo0 kx0) s ∧
+      s.memory = E.s0.memory) gprBody (bGpr Bcsr)
       (RetR E (GprD E.s0) (GprRm bo0)) := by
   have hLI := retR_locIns E (GprD E.s0) (GprRm bo0)
   set G0 := GS E.Γ0 E.s0 bo0 rq0 a1 a2 a3 a4 bs ba bk bi bs2 sk with hG0
@@ -54,58 +57,110 @@ theorem cw_gpr_walk {Bcsr : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, Keep
   have n_o3 := hn (nm "o3") (by simp)
   have n_o4 := hn (nm "o4") (by simp)
   have hT0 : Tidy zGpr (SkX G0 bo0 kx0) := sk_tidy gs_tidy bo0 kx0
+  set wnr : BitVec 64 := rd E.s0.memory (rl + BitVec.ofNat 64 8)
+  have hS1 : CW (fun s => PA E (En0.set (nm "rls") (.val (.word rl))) (SkX G0 bo0 kx0) s ∧ s.memory = E.s0.memory)
+      gprS1 (bGpr Bcsr) (RetR E (GprD E.s0) (GprRm bo0)) := by
+    have hS2 : CW (PA E ((En0.set (nm "rls") (.val (.word rl))).set (nm "nr") (.val (.word wnr))) (SkX G0 bo0 kx0))
+        gprS2 (bGpr Bcsr) (RetR E (GprD E.s0) (GprRm bo0)) := by
+      unfold gprS2
+      refine cw_dec_ld (locIns_resIns hLI _) (fun wrp => ?_)
+      unfold gprS3
+      refine cw_allocFresh (Z := zGpr) (locIns_resIns hLI _) (n := BitVec.ofNat 64 8) (fun s hs => evI_cw s 8) hT0 zGpr_tab ?_
+      intro wdep
+      unfold gprS4
+      refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
+      unfold gprS5
+      refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
+      unfold gprS6
+      refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
+      unfold gprS7
+      set Eout : Env := ((En0.set (nm "rls") (.val (.word rl))).set (nm "nr") (.val (.word wnr))).set (nm "rp")
+        (.val (.word wrp)) with hEout
+      have e_j : Eout (nm "j") = none := by simp (config := { decide := true }) [hEout, Env.set, n_j]
+      have e_log : Eout (nm "log") = none := by simp (config := { decide := true }) [hEout, Env.set, n_log]
+      have e_isdep : Eout (nm "isdep") = none := by simp (config := { decide := true }) [hEout, Env.set, n_isdep]
+      have e_sig : Eout (nm "sig") = none := by simp (config := { decide := true }) [hEout, Env.set, n_sig]
+      have e_nd : Eout (nm "nd") = none := by simp (config := { decide := true }) [hEout, Env.set, n_nd]
+      have e_logs : Eout (nm "logs") = none := by simp (config := { decide := true }) [hEout, Env.set, n_logs]
+      have e_nl : Eout (nm "nl") = none := by simp (config := { decide := true }) [hEout, Env.set, n_nl]
+      have e_lp : Eout (nm "lp") = none := by simp (config := { decide := true }) [hEout, Env.set, n_lp]
+      have e_nr : Eout (nm "nr") = some (.val (.word wnr)) := by simp (config := { decide := true }) [hEout, Env.set]
+      have e_dep : Eout (nm "dep") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dep]
+      have e_dn : Eout (nm "dep_n") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dn]
+      have e_dc : Eout (nm "dep_cap") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dc]
+      have e_o1 : Eout (nm "o1") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o1]
+      have e_o2 : Eout (nm "o2") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o2]
+      have e_o3 : Eout (nm "o3") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o3]
+      have e_o4 : Eout (nm "o4") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o4]
+      refine cw_seq (R := fun t => ∃ iv, DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) ?_ ?_
+      · refine ⟨(costP_gprS8_amort_cap hcap).pre ?_, hoare_pre (gp_outer_loop e_j e_log e_isdep e_sig e_nd e_logs e_nl e_lp e_nr hT0) ?_⟩
+        · intro t _ ht
+          obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := ht
+          refine ⟨⟨⟨p, ebRun_ptrs hr, ebRun_ord hr⟩, BitVec.ofNat 64 0, BitVec.ofNat 64 0, ?_, ?_, by simp, by decide⟩, ?_,
+            BitVec.ofNat 64 0, ?_, Nat.zero_le _⟩
+          · exact hlk (nm "dep_n") _ (by simp (config := { decide := true }) [Env.set])
+          · exact hlk (nm "dep_cap") _ (by simp (config := { decide := true }) [Env.set])
+          · exact hlk (nm "nr") _ (by simp (config := { decide := true }) [Env.set, e_nr])
+          · exact hlk (nm "i") _ (by simp (config := { decide := true }) [Env.set])
+        · intro t _ ht
+          refine ⟨wdep, BitVec.ofNat 64 0, BitVec.ofNat 64 0, 8, ⟨by simp, by simp, by norm_num⟩, ?_⟩
+          exact pa_enExt ht (enExt_depset (Ecur := Eout) (y := nm "i") (by decide) (by decide) (by decide) _ wdep _ _)
+      · refine cw_exists (P := fun iv t => DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) fun iv => ?_
+        unfold gprS28
+        have h1 : (EnC Eout (nm "i") iv) (nm "dep") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dep]
+        have h2 : (EnC Eout (nm "i") iv) (nm "dep_n") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dn]
+        have h3 : (EnC Eout (nm "i") iv) (nm "dep_cap") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dc]
+        refine cw_seq (R := TQ E (EnC Eout (nm "i") iv) G0 bo0 1) (cw_leaf cost_app (gp_t1 hk0 hgw hrq h1 h2 h3))
+          (cw_gp_tail hK hE0 hCsr hCsrC hgw hrq ?_ ?_ ?_ ?_)
+        all_goals simp (config := { decide := true }) [EnC, Env.set, e_o1, e_o2, e_o3, e_o4]
+    have hev_nr : ∀ s, PA E (En0.set (nm "rls") (.val (.word rl))) (SkX G0 bo0 kx0) s →
+        s.memory = E.s0.memory →
+        ∀ v, ev s (.load .one (.op .add [lv (nm "rls"), cw 8])) = some v → v = .val (.word wnr) := by
+      intro s hpa hmem v hv
+      letI : DecidablePred (toExact s).memaddrs := fun a => Classical.propDecidable (s.memaddrs a)
+      have hrls : s.locals.lookup (nm "rls") = some (.val (.word rl)) := hpa.2 _ _ (env_set_self _ _ _)
+      have hadd := ev_add2 (by rw [ev_lv]; exact hrls) (ev_cw s 8)
+      change evalHOLExact (toExact s) (.load .one (.op .add [lv (nm "rls"), cw 8])) = some v at hv
+      rw [evalHOLExact] at hv
+      change evalHOLExact (toExact s) (.op .add [lv (nm "rls"), cw 8]) = some (.val (.word (rl + BitVec.ofNat 64 8))) at hadd
+      rw [hadd] at hv; dsimp only at hv
+      split_ifs at hv
+      · unfold memLoadHOLExact at hv
+        split_ifs at hv
+        cases hv; simp only [wnr, rd, hmem]
+    unfold gprS1
+    refine ⟨Inv.costP_dec fun s _ ⟨hpa, hmem⟩ v hv _ => ?_,
+      hoare_dec fun s _ ⟨hpa, hmem⟩ v hv _ => ?_⟩
+    · rw [hev_nr s hpa hmem v hv]
+      exact hS2.1.pre fun t _ ht => by subst ht; exact pa_set hpa (nm "nr") _
+    · rw [hev_nr s hpa hmem v hv]
+      exact hoare_conseq hS2.2 (fun t _ ht => by subst ht; exact pa_set hpa (nm "nr") _)
+        (fun r t _ _ hq => locIns_resIns hLI _ r t _ hq)
+  have hev_rl : ∀ s, PA E En0 (SkX G0 bo0 kx0) s → s.memory = E.s0.memory →
+      ∀ v, ev s (.load .one (.op .add [gv (nm "bo"), cw 72])) = some v → v = .val (.word rl) := by
+    intro s hpa hmem v hv
+    letI : DecidablePred (toExact s).memaddrs := fun a => Classical.propDecidable (s.memaddrs a)
+    have hbo : ev s (gv (nm "bo")) = some (.val (.word bo0)) := by
+      obtain ⟨⟨Γ, p, -, hL⟩, -⟩ := hpa
+      have hg : gword s (nm "bo") = some bo0 := (hL _ (Or.inl (Or.inr (Or.inl rfl)))).1
+      exact gword_some hg
+    have hadd := ev_add2 hbo (ev_cw s 72)
+    change evalHOLExact (toExact s) (.load .one (.op .add [gv (nm "bo"), cw 72])) = some v at hv
+    rw [evalHOLExact] at hv
+    change evalHOLExact (toExact s) (.op .add [gv (nm "bo"), cw 72]) = some (.val (.word (bo0 + BitVec.ofNat 64 72))) at hadd
+    rw [hadd] at hv; dsimp only at hv
+    split_ifs at hv
+    · unfold memLoadHOLExact at hv
+      split_ifs at hv
+      cases hv; rw [← hrl]; simp only [rd, hmem]
   unfold gprBody
-  refine cw_dec_ld (locIns_resIns hLI _) (fun wrls => ?_)
-  unfold gprS1
-  refine cw_dec_ld (locIns_resIns hLI _) (fun wnr => ?_)
-  unfold gprS2
-  refine cw_dec_ld (locIns_resIns hLI _) (fun wrp => ?_)
-  unfold gprS3
-  refine cw_allocFresh (Z := zGpr) (locIns_resIns hLI _) (n := BitVec.ofNat 64 8) (fun s hs => evI_cw s 8) hT0 zGpr_tab ?_
-  intro wdep
-  unfold gprS4
-  refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
-  unfold gprS5
-  refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
-  unfold gprS6
-  refine cw_decT (locIns_resIns hLI _) (w := BitVec.ofNat 64 0) (fun s hs v hv => evI_cw s 0 v hv) ?_
-  unfold gprS7
-  set Eout : Env := ((En0.set (nm "rls") (.val (.word wrls))).set (nm "nr") (.val (.word wnr))).set (nm "rp")
-    (.val (.word wrp)) with hEout
-  have e_j : Eout (nm "j") = none := by simp (config := { decide := true }) [hEout, Env.set, n_j]
-  have e_log : Eout (nm "log") = none := by simp (config := { decide := true }) [hEout, Env.set, n_log]
-  have e_isdep : Eout (nm "isdep") = none := by simp (config := { decide := true }) [hEout, Env.set, n_isdep]
-  have e_sig : Eout (nm "sig") = none := by simp (config := { decide := true }) [hEout, Env.set, n_sig]
-  have e_nd : Eout (nm "nd") = none := by simp (config := { decide := true }) [hEout, Env.set, n_nd]
-  have e_logs : Eout (nm "logs") = none := by simp (config := { decide := true }) [hEout, Env.set, n_logs]
-  have e_nl : Eout (nm "nl") = none := by simp (config := { decide := true }) [hEout, Env.set, n_nl]
-  have e_lp : Eout (nm "lp") = none := by simp (config := { decide := true }) [hEout, Env.set, n_lp]
-  have e_nr : Eout (nm "nr") = some (.val (.word wnr)) := by simp (config := { decide := true }) [hEout, Env.set]
-  have e_dep : Eout (nm "dep") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dep]
-  have e_dn : Eout (nm "dep_n") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dn]
-  have e_dc : Eout (nm "dep_cap") = none := by simp (config := { decide := true }) [hEout, Env.set, n_dc]
-  have e_o1 : Eout (nm "o1") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o1]
-  have e_o2 : Eout (nm "o2") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o2]
-  have e_o3 : Eout (nm "o3") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o3]
-  have e_o4 : Eout (nm "o4") = none := by simp (config := { decide := true }) [hEout, Env.set, n_o4]
-  refine cw_seq (R := fun t => ∃ iv, DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) ?_ ?_
-  · refine ⟨costP_gprS8_amort.pre ?_, hoare_pre (gp_outer_loop e_j e_log e_isdep e_sig e_nd e_logs e_nl e_lp e_nr hT0) ?_⟩
-    · intro t _ ht
-      obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := ht
-      refine ⟨⟨p, ebRun_ptrs hr, ebRun_ord hr⟩, BitVec.ofNat 64 0, BitVec.ofNat 64 0, ?_, ?_, by simp, by decide⟩
-      · exact hlk (nm "dep_n") _ (by simp (config := { decide := true }) [Env.set])
-      · exact hlk (nm "dep_cap") _ (by simp (config := { decide := true }) [Env.set])
-    · intro t _ ht
-      refine ⟨wdep, BitVec.ofNat 64 0, BitVec.ofNat 64 0, 8, ⟨by simp, by simp, by norm_num⟩, ?_⟩
-      exact pa_enExt ht (enExt_depset (Ecur := Eout) (y := nm "i") (by decide) (by decide) (by decide) _ wdep _ _)
-  · refine cw_exists (P := fun iv t => DepI E (EnC Eout (nm "i") iv) (SkX G0 bo0 kx0) t) fun iv => ?_
-    unfold gprS28
-    have h1 : (EnC Eout (nm "i") iv) (nm "dep") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dep]
-    have h2 : (EnC Eout (nm "i") iv) (nm "dep_n") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dn]
-    have h3 : (EnC Eout (nm "i") iv) (nm "dep_cap") = none := by simp (config := { decide := true }) [EnC, Env.set, e_dc]
-    refine cw_seq (R := TQ E (EnC Eout (nm "i") iv) G0 bo0 1) (cw_leaf cost_app (gp_t1 hk0 hgw hrq h1 h2 h3))
-      (cw_gp_tail hK hE0 hCsr hCsrC hgw hrq ?_ ?_ ?_ ?_)
-    all_goals simp (config := { decide := true }) [EnC, Env.set, e_o1, e_o2, e_o3, e_o4]
+  refine ⟨Inv.costP_dec fun s _ ⟨hpa, hmem⟩ v hv _ => ?_,
+    hoare_dec fun s _ ⟨hpa, hmem⟩ v hv _ => ?_⟩
+  · rw [hev_rl s hpa hmem v hv]
+    exact hS1.1.pre fun t _ ht => by subst ht; exact ⟨pa_set hpa (nm "rls") _, hmem⟩
+  · rw [hev_rl s hpa hmem v hv]
+    exact hoare_conseq hS1.2 (fun t _ ht => by subst ht; exact ⟨pa_set hpa (nm "rls") _, hmem⟩)
+      (fun r t _ _ hq => locIns_resIns hLI _ r t _ hq)
 
 end cg4
 
@@ -164,9 +219,24 @@ theorem hypGprCost {Bpuc : Nat} (hPucC : HypPucCost σ Bpuc) (hSft : HypSft σ) 
       · exact ⟨hbs21, hbs22⟩
       · exact ⟨hsk1, hsk2⟩
     · exact ⟨rfl, M2, hM2, hM2t, k2, hk2, hp2, he2⟩
+  obtain ⟨orl, horl, horlb, horlt⟩ := hrlo
+  obtain ⟨-, -, -, -, -, -, hwf⟩ := id hG
+  obtain ⟨-, -, -, hNC, -, xrl, hxrl, -, -, hxrs⟩ :=
+    Hooks.lstHooks_guestR.get Γ s orl (by rw [horlt]; decide) (hwf.2 orl horl)
+  have hlN : Hooks.lN s.memory orl = rd s.memory (rl + BitVec.ofNat 64 8) := by
+    unfold Hooks.lN Obj.cell; rw [horlb]
+  have hE8 : Hooks.lstE orl.ty = 8 := by rw [horlt]; decide
+  have hxb := Struct.obj_bounds hord hL0 hxrl
+  have hcap : (rd E.s0.memory (rl + BitVec.ofNat 64 8)).toNat ≤ gprNrCap := by
+    change (rd s.memory (rl + BitVec.ofNat 64 8)).toNat ≤ gprNrCap
+    rw [← hlN]; rw [hE8] at hxrs
+    have hlo := hxb.1; have hhi := hxb.2.1
+    unfold Obj.hi Obj.lo heapBase scratchEnd gprNrCap at *
+    omega
+  have hrl' : rd E.s0.memory (bo0 + BitVec.ofNat 64 72) = rl := hrl
   have hw := cw_gpr_walk (E := E) (En0 := fun _ => none) (a1 := a1) (a2 := a2) (a3 := a3) (a4 := a4) (bs := bs) (ba := ba)
-    (bk := bk) (bi := bi) (bs2 := bs2) (sk := sk) hK hE0 hCsr hCsrC hkx hgw hrq' (fun x _ => rfl)
-  exact hw.1 s hs hpa hgood
+    (bk := bk) (bi := bi) (bs2 := bs2) (sk := sk) hK hE0 hCsr hCsrC hkx hgw hrq' hrl' hcap (fun x _ => rfl)
+  exact hw.1 s hs ⟨hpa, rfl⟩ hgood
 
 end InitECandidate.Solver.MemSafe.Wg
 

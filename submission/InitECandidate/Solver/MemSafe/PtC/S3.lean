@@ -26,18 +26,23 @@ theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (
     (regular2 : f ≠ nm "recover_sender_with_chain_id" := by decide)
     (regular3 : f ≠ nm "encode_transaction" := by decide)
     (regular4 : f ≠ nm "check_transaction" := by decide)
+    (regular4b : f ≠ nm "validate_transaction" := by decide)
     (regular5 : f ≠ nm "calculate_blob_gas_price" := by decide)
     (regular6 : f ≠ nm "increment_nonce" := by decide)
     (regular7 : f ≠ nm "set_account_balance" := by decide)
     (regular8 : f ≠ nm "create_ether" := by decide)
     (regular9 : f ≠ nm "get_account" := by decide)
+    (regular10 : f ≠ nm "keccak256" := by decide)
+    (regular11 : f ≠ nm "compute_contract_address" := by decide)
+    (regular12 : f ≠ nm "udiv_small5" := by decide)
     (present : (Shards.finalState.1.lookup f).isSome = true := by decide +kernel) :
     CostLeaf (.call (some (dst, none)) f args) := by
   obtain ⟨bound, lookup⟩ := Option.isSome_iff_exists.mp present
   refine Or.inr ?_
   simp only [InitECandidate.Solver.Walk.costFinH23, costA, cbd, tbl, InitECandidate.Solver.Walk.tblH23, lookup,
-    if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular5,
-    if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9, Option.map_some]
+    if_neg regular, if_neg regular2, if_neg regular3, if_neg regular4, if_neg regular4b, if_neg regular5,
+    if_neg regular6, if_neg regular7, if_neg regular8, if_neg regular9,
+    if_neg regular10, if_neg regular11, if_neg regular12, Option.map_some]
   cases InitECandidate.Solver.Walk.hFind23 f <;> rfl
 
 theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
@@ -118,13 +123,14 @@ theorem cpt_c3B {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
     have regularBlob3 : nm "calculate_blob_gas_price" ≠ nm "encode_transaction" := by decide
     have regularFee3 : nm "fee_mul" ≠ nm "encode_transaction" := by decide
     have regularBlob4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
+    have regularBlob4b : nm "calculate_blob_gas_price" ≠ nm "validate_transaction" := by decide
     have regularFee4 : nm "fee_mul" ≠ nm "check_transaction" := by decide
     have regularFee5 : nm "fee_mul" ≠ nm "calculate_blob_gas_price" := by decide
     have e : cbd ptS25 = max (1 + InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast + (1 + tbl (nm "fee_mul") + 0)) 0 := by
       have h224 : cbd ptS224 = 0 := by decide_cbv
       have hb : tbl (nm "calculate_blob_gas_price") = InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast := by
         simp only [tbl, blobLookup, if_neg regularBlob, if_neg regularBlob2, if_neg regularBlob3,
-          if_neg regularBlob4, if_true]
+          if_neg regularBlob4, if_neg regularBlob4b, if_true]
       have hsk : cbd .skip = 0 := by decide_cbv
       simp only [ptS25, ptS222, ptS223, cbd, hb, h224] at hsk ⊢
       rw [show (Wg.costFin ProgHOL.skip).getD 0 = 0 from hsk]

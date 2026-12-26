@@ -1,6 +1,6 @@
 import InitECandidate.Solver.Dst.Msc
 import InitECandidate.Solver.MemSafe.Frames.SCGuestJL
-import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-!
 # `create_ether` under `G`
@@ -60,8 +60,9 @@ def ceEnv : CEnv := ⟨upg guestC ceCaps, ShardsJL.tab26, ceSig, ceCaps⟩
 def ceA0 : AEnv := initEnv pCE ceSig.params 0 ⟨[], []⟩
 
 def ceAvs0 : List AV := [lv (nm "addr")].map (aev ceEnv.C ceA0 chkFuel)
-def sgCGA : Sig := (findSig ceEnv ceA0 (nm "get_account") ceAvs0).getD ceSig
-theorem fs_cga : findSig ceEnv ceA0 (nm "get_account") ceAvs0 = some sgCGA := some_getD (by decide_cbv)
+def sgCGA : Sig := M6.GetAcctG.gaSig
+theorem fe_cga : findEnt ceEnv ceA0 (nm "get_account") ceAvs0 =
+    some (nm "get_account", M6.GetAcctG.gaSig, M6.GetAcctG.gaCaps) := by decide_cbv
 def ceA1 : AEnv := bindRes ceA0 ceAvs0 sgCGA .one (nm "a")
 
 def ceA2 : AEnv := ((chk ceEnv ceA1 ceCp).bind AOut.nrm).getD ⟨[], []⟩
@@ -80,7 +81,7 @@ theorem fe_cmsc : findEnt ceEnv ceA4 (nm "modify_state_commit")
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bCE : Nat :=
-  1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (1 + 0 + (0 + ((1 + bMSC + 0) + 0))))
+  1 + M6.GetAcctG.bGaG + (9663676434 + (1 + 0 + (0 + ((1 + bMSC + 0) + 0))))
 
 theorem ce_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC ceCaps) (hsg : a.sg = ceSig) (hcp : a.caps = ceCaps)
@@ -92,8 +93,8 @@ theorem ce_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hcE : ceEnv.caps = a.caps := hcp.symm
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold ceBody bCE
-  refine costP_dc_chk ha hE hT hsg' hcE fs_cga
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_cga
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold ceK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := ceCp) ceA2_eq

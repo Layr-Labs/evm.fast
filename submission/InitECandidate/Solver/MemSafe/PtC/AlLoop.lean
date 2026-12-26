@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Bnm.HitDiv
 import InitECandidate.Solver.SortAddr.Hit
+import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 import InitECandidate.Solver.MemSafe.PtC.K2
 import InitECandidate.Solver.MemSafe.Ptx.PtL15
 import InitECandidate.Solver.KeyL.Ins
@@ -91,12 +92,133 @@ theorem nalOK_le_cap {E : PtE σ} (hP : PtPre E) {nv : BitVec 64} (h : NalOK E n
       unfold Region.Live heapBase at hl
       omega
 
+private theorem nsS_mono (m : Mem) (base : BitVec 64) : ∀ {a b : Nat}, a ≤ b → nsS m base a ≤ nsS m base b := by
+  intro a b hab
+  induction b with
+  | zero =>
+    have ha : a = 0 := by omega
+    subst ha; exact le_rfl
+  | succ b ih =>
+    by_cases h : a = b + 1
+    · subst h; exact le_rfl
+    · have := ih (by omega)
+      rw [nsS_succ]; omega
+
+private theorem nkv_le_cap {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w rp rl : BitVec 64}
+    {buf n : Nat} {CV : List (BitVec 64)}
+    (K : L2C E En0 S ak nv nkv w rp rl buf n CV) {s : State σ} {En' : Env}
+    (hpa : PA E En' S s) :
+    nkv.toNat ≤ 5162220 := by
+  obtain ⟨D, Γ, p, _, _, hHold⟩ := hpa.1
+  have ⟨_, hbase, hend⟩ := hHold _ K.hpp
+  unfold akN heapEnd at hend
+  unfold heapBase at hbase
+  omega
+
+private theorem inner_loop_costP_exact (ns : BitVec 64) (hns : ns.toNat ≤ 5162220) :
+    Inv.CostP σ guestCtx
+      (fun s => s.locals.lookup (nm "ns") = some (.val (.word ns)) ∧
+        s.locals.lookup (nm "j") = some (.val (.word 0)))
+      ptS212 (ns.toNat * (32778 + 1)) := by
+  let I : State σ → Prop := fun s =>
+    s.locals.lookup (nm "ns") = some (.val (.word ns)) ∧
+    ∃ j : BitVec 64, s.locals.lookup (nm "j") = some (.val (.word j)) ∧ j.toNat ≤ ns.toNat
+  let μ : State σ → Nat := fun s =>
+    match s.locals.lookup (nm "j") with
+    | some (.val (.word j)) => ns.toNat - j.toNat
+    | _ => 0
+  have hkeep : Keeps σ (nm "ns") ptS213 := keepsB_sound (nm "ns") ptS213 (by decide_cbv)
+  have hstep : Steps σ (nm "j") (· + 1) ptS213 := by
+    have h := stepsB_sound (σ := σ) (nm "j") true ptS213 (by decide_cbv)
+    simpa [stepFun] using h
+  refine Inv.CostP.pre
+    (AcceptedExactWhileCost.costP_while_exact (I := I) μ ns.toNat
+      (fun _ h => h) (fun _ => rfl) (Inv.costP_of_cost c213) ?_ ?_ ?_ ?_)
+    (fun s _ ⟨h1, h2⟩ => ⟨h1, 0, h2, Nat.zero_le _⟩)
+  · intro s _ ⟨⟨hns', j, hj, hjle⟩, hc⟩ _ hexit
+    have hlt := cond_lt_gen (evI_lv hj) (evI_lv hns') (by omega) (by omega) hc
+    have hns1 := hkeep s (by rcases hexit with h | h <;> simp [LoopExit, h])
+    have hj1 := hstep s j hj hexit
+    refine ⟨hns1.trans hns', j + 1, hj1, ?_⟩
+    rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
+  · intro s _ ⟨_, j, hj, _⟩ _
+    simp only [μ, hj]; omega
+  · intro s _ ⟨hns', j, hj, hjle⟩ hc
+    have hlt := cond_lt_gen (evI_lv hj) (evI_lv hns') (by omega) (by omega) hc
+    simp only [μ, hj]; omega
+  · intro k s _ ⟨⟨hns', j, hj, hjle⟩, hc, hk⟩ _ hexit
+    have hlt := cond_lt_gen (evI_lv hj) (evI_lv hns') (by omega) (by omega) hc
+    have hj1 := hstep s j hj hexit
+    simp only [μ, hj] at hk
+    simp only [μ, hj1]
+    rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
+
+private theorem outer_body_costP_exact {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w rp rl : BitVec 64}
+    {buf n : Nat} {CV : List (BitVec 64)} (hP : PtPreX E) (K : L2C E En0 S ak nv nkv w rp rl buf n CV)
+    (hnkv_le : nkv.toNat ≤ 5162220)
+    (iv kv : BitVec 64) (hlt : iv.toNat < nv.toNat) (hkv : kv.toNat = nsS E.s0.memory (lst0 E) iv.toNat) :
+    Inv.CostP σ guestCtx (PA E (LE2 En0 iv kv) S) ptS208
+      ((rd E.s0.memory (lst0 E + BitVec.ofNat 64 (24 * iv.toNat + 16))).toNat * (32778 + 1)) := by
+  have hcnt : nv.toNat ≤ (cnt0 E).toNat := by rcases K.hnv with rfl | rfl <;> simp
+  have hcntb := (tx_bounds0 hP.toPtPre).1
+  have hivb : iv.toNat < 2 ^ 58 := by omega
+  have hjc : iv.toNat < (cnt0 E).toNat := by omega
+  set ns := rd E.s0.memory (lst0 E + BitVec.ofNat 64 (24 * iv.toNat + 16))
+  have hns_le : ns.toNat ≤ 5162220 := by
+    have h1 : nsS E.s0.memory (lst0 E) (iv.toNat + 1) ≤ nsS E.s0.memory (lst0 E) nv.toNat :=
+      nsS_mono E.s0.memory (lst0 E) (by omega)
+    rw [nsS_succ, ← K.hnkv] at h1
+    have : ns.toNat = Hooks.accNs E.s0.memory (lst0 E) iv.toNat := rfl
+    omega
+  have e_tx : LE2 En0 iv kv (nm "tx") = some (.val (.word E.tx)) := by
+    unfold LE2; simp (config := {decide := true}) [Env.set]; exact K.C0.tx
+  have e_i : LE2 En0 iv kv (nm "i") = some (.val (.word iv)) := by
+    unfold LE2; simp (config := {decide := true}) [Env.set]
+  unfold ptS208
+  refine Inv.costP_dec fun s _ hpa v1 hv1 _ => ?_
+  have hv1' : v1 = .val (.word (lst0 E + iv * BitVec.ofNat 64 24)) := by
+    obtain ⟨D, Γ, p, hr, hD, hL⟩ := hpa.1
+    have h1 := evI_add (evI_ld (evI_add (evI_lv (hpa.2 _ _ e_tx)) (evI_cw s 208)))
+      (evI_mul (evI_lv (hpa.2 _ _ e_i)) (evI_cw s 24)) v1 hv1
+    rw [h1, rd_tx hP.toPtPre hr hD (by norm_num) (by norm_num)]; rfl
+  subst hv1'
+  unfold ptS209
+  refine Inv.costP_dec fun s1 _ hs1 v2 hv2 _ => ?_
+  subst hs1
+  have hpa1 : PA E ((LE2 En0 iv kv).set (nm "acc2") (.val (.word (lst0 E + iv * BitVec.ofNat 64 24)))) S
+      (setVarHOLFinite (nm "acc2") (.val (.word (lst0 E + iv * BitVec.ofNat 64 24))) s) :=
+    pa_set hpa _ _
+  have e_a2 : ((LE2 En0 iv kv).set (nm "acc2") (.val (.word (lst0 E + iv * BitVec.ofNat 64 24)))) (nm "acc2")
+      = some (.val (.word (lst0 E + iv * BitVec.ofNat 64 24))) := env_set_self _ _ _
+  have hv2' : v2 = .val (.word ns) := by
+    obtain ⟨D, Γ, p, hr, hD, hL⟩ := hpa1.1
+    have h1 := evI_ld (evI_add (evI_lv (hpa1.2 _ _ e_a2)) (evI_cw _ 16)) v2 hv2
+    rw [h1, bv_acc_off hivb 16, rd_acc hP.toPtPre hr hD hjc (by norm_num) (by norm_num)]
+  subst hv2'
+  unfold ptS210
+  refine Inv.costP_dec fun s2 _ hs2 v3 hv3 _ => ?_
+  subst hs2
+  rw [ev_cw] at hv3; cases hv3
+  unfold ptS211
+  have hInner : Inv.CostP σ guestCtx
+      (fun t => t = setVarHOLFinite (nm "j") (ValueHOL.val (HolWordLab.word 0#64))
+        (setVarHOLFinite (nm "ns") (ValueHOL.val (HolWordLab.word ns))
+          (setVarHOLFinite (nm "acc2") (ValueHOL.val (HolWordLab.word (lst0 E + iv * BitVec.ofNat 64 24))) s)))
+      ptS212 (ns.toNat * (32778 + 1)) :=
+    (inner_loop_costP_exact ns hns_le).pre fun t _ ht => by
+      subst ht
+      exact ⟨by rw [lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _, lk_set_self _ _ _⟩
+  exact (Inv.costP_seq (R := fun _ => True) hInner (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_assign _ _ _))).mono (by omega)
+
 theorem alLoop_costP {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w : BitVec 64} {rp rl : BitVec 64} {buf n : Nat}
     {CV : List (BitVec 64)} (hP : PtPreX E) (K : L2C E En0 S ak nv nkv w rp rl buf n CV) :
     Inv.CostP σ guestCtx (PA E (LE2 En0 0 0) S) ptS61 (cbd ptS61) := by
   rw [cbdAlLoop]
   unfold ptS61 alLoopPrice
   have hnv_le : nv.toNat ≤ 10485760 := nalOK_le_cap hP.toPtPre K.hnv
+  intro s0_init hctx0 hpa0 hg0
+  have hnkv_le : nkv.toNat ≤ 5162220 := nkv_le_cap K hpa0
   have e_nal : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "nal") = some (.val (.word nv)) := by
     intro iv kv; unfold LE2; simp (config := {decide := true}) [Env.set]; exact K.hnal
   have e_i : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "i") = some (.val (.word iv)) := by
@@ -104,30 +226,146 @@ theorem alLoop_costP {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w : BitVec 64}
   have hs : Steps σ (nm "i") (· + 1) ptS208 := by
     have h := stepsB_sound (σ := σ) (nm "i") true ptS208 (by decide_cbv)
     simpa [stepFun] using h
-  let mu : State σ → Nat := fun s => 10485760 -
-    match s.locals.lookup (nm "i") with
-    | some (.val (.word w)) => w.toNat
-    | _ => 0
-  refine Inv.CostP.pre (Inv.costP_while (I := I2 E En0 S nv) mu 10485760
-    (fun s h => i2_clk s h) (fun _ => rfl) (Inv.costP_of_cost c208) ?_ ?_ ?_) ?_
-  · intro s hs' ⟨⟨iv, kv, hle, hkv, hpa⟩, hc⟩ hgood _
-    have hlt := cond_lt_true (hpa.2 _ _ (e_i iv kv)) (hpa.2 _ _ (e_nal iv kv)) (by omega) (by omega) hc
-    exact (l2_outer_step hP K iv kv hlt hkv s hs' hpa hgood).2
-  · intro _ _ _ _
-    exact Nat.sub_le _ _
-  · intro k s hs' ⟨⟨iv, kv, hle, hkv, hpa⟩, hc, hmu⟩ _ htr
-    have hlt := cond_lt_true (hpa.2 _ _ (e_i iv kv)) (hpa.2 _ _ (e_nal iv kv)) (by omega) (by omega) hc
-    have hi0 : s.locals.lookup (nm "i") = some (.val (.word iv)) := hpa.2 _ _ (e_i iv kv)
-    have hi1 : (evaluateHOLFiniteState s ptS208).2.locals.lookup (nm "i") = some (.val (.word (iv + 1))) :=
-      hs s iv hi0 htr
-    have hip1 : (iv + 1).toNat = iv.toNat + 1 := by rw [BitVec.toNat_add]; simp; omega
-    have hmu' : 10485760 - iv.toNat = k := by simpa only [mu, hi0] using hmu
-    show 10485760 - (match (evaluateHOLFiniteState s ptS208).2.locals.lookup (nm "i") with
-      | some (.val (.word w)) => w.toNat
-      | _ => 0) < k
-    rw [hi1]; dsimp only; rw [hip1]; omega
-  · intro s _ hpa
-    exact ⟨0, 0, by simp, by simp [nsS], hpa⟩
+  have main : ∀ (d : Nat) (iv kv : BitVec 64) (s : State σ), InCtx s guestCtx →
+      iv.toNat ≤ nv.toNat → nv.toNat - iv.toNat = d →
+      kv.toNat = nsS E.s0.memory (lst0 E) iv.toNat →
+      PA E (LE2 En0 iv kv) S s →
+      Good (evaluateHOLFiniteState s (.while (.cmp .less (lv (nm "i")) (lv (nm "nal"))) ptS208)).1 →
+      s.clock ≤ (evaluateHOLFiniteState s (.while (.cmp .less (lv (nm "i")) (lv (nm "nal"))) ptS208)).2.clock +
+        (nkv.toNat - kv.toNat) * (32778 + 1) + d := by
+    intro d
+    induction d with
+    | zero =>
+      intro iv kv s _ hle hd _ hpa _
+      rw [evaluateHOLFiniteState_eq_evaluate_def s (.while _ _)]
+      dsimp only
+      have hcmp : ev s (.cmp .less (lv (nm "i")) (lv (nm "nal"))) = some (.val (.word 0)) := by
+        have hi := hpa.2 _ _ (e_i iv kv)
+        have hnal := hpa.2 _ _ (e_nal iv kv)
+        rw [ev_cmp (o := .less) (ev_lw hi) (ev_lw hnal)]
+        have hfalse : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less iv nv = false := by
+          rw [InitECandidate.Solver.SortAddr.slt_small (by omega) (by omega)]
+          simp only [decide_eq_false_iff_not]; omega
+        rw [hfalse]; rfl
+      rw [show @evalHOLFinite 64 σ _ s (fun a => Classical.propDecidable (s.memaddrs a))
+        (.cmp .less (lv (nm "i")) (lv (nm "nal"))) = some (ValueHOL.val (HolWordLab.word 0)) from hcmp]
+      dsimp only
+      rw [if_neg (by decide)]
+      dsimp only
+      omega
+    | succ d ih =>
+      intro iv kv s hctx hle hd hkv hpa hg
+      have hlt : iv.toNat < nv.toNat := by omega
+      have hkv_le : kv.toNat ≤ nkv.toNat := by
+        rw [hkv, K.hnkv]; exact nsS_mono E.s0.memory (lst0 E) (by omega)
+      set ns := rd E.s0.memory (lst0 E + BitVec.ofNat 64 (24 * iv.toNat + 16))
+      have hkv_ns_le : kv.toNat + ns.toNat ≤ nkv.toNat := by
+        have h1 : nsS E.s0.memory (lst0 E) (iv.toNat + 1) ≤ nsS E.s0.memory (lst0 E) nv.toNat :=
+          nsS_mono E.s0.memory (lst0 E) (by omega)
+        rw [nsS_succ, ← K.hnkv, ← hkv] at h1
+        exact h1
+      revert hg
+      rw [evaluateHOLFiniteState_eq_evaluate_def s (.while _ _)]
+      dsimp only
+      have hcmp : ev s (.cmp .less (lv (nm "i")) (lv (nm "nal"))) = some (.val (.word 1)) := by
+        have hi := hpa.2 _ _ (e_i iv kv)
+        have hnal := hpa.2 _ _ (e_nal iv kv)
+        rw [ev_cmp (o := .less) (ev_lw hi) (ev_lw hnal)]
+        have htrue : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less iv nv = true := by
+          rw [InitECandidate.Solver.SortAddr.slt_small (by omega) (by omega)]
+          simp only [decide_eq_true_eq]; omega
+        rw [htrue]; rfl
+      rw [show @evalHOLFinite 64 σ _ s (fun a => Classical.propDecidable (s.memaddrs a))
+        (.cmp .less (lv (nm "i")) (lv (nm "nal"))) = some (ValueHOL.val (HolWordLab.word 1)) from hcmp]
+      dsimp only
+      rw [if_pos (by decide)]
+      by_cases hclk0 : s.clock = 0
+      · rw [if_pos hclk0]; intro hg; exact absurd rfl hg.1
+      · rw [if_neg hclk0]
+        set s0 := decClockHOLFinite s
+        have hs0_ctx : InCtx s0 guestCtx := hctx
+        have hs0_pa : PA E (LE2 En0 iv kv) S s0 := pa_decClock hpa
+        have hs0_clk : s0.clock = s.clock - 1 := rfl
+        have hctx1 := inCtx_eval hs0_ctx ptS208
+        cases hres : evaluateHOLFiniteState s0 ptS208 with
+        | mk r1 t1 =>
+          rw [hres] at hctx1; dsimp only at hctx1 ⊢
+          cases r1 with
+          | none =>
+            dsimp only
+            intro hg
+            have hgb : Good (evaluateHOLFiniteState s0 ptS208).1 := by rw [hres]; simp [Good]
+            have hbc := outer_body_costP_exact hP K hnkv_le iv kv hlt hkv s0 hs0_ctx hs0_pa hgb
+            rw [hres] at hbc; dsimp only at hbc
+            change s0.clock ≤ t1.clock + ns.toNat * (32778 + 1) at hbc
+            have hout := l2_outer_step hP K iv kv hlt hkv s0 hs0_ctx hs0_pa (by rw [hres]; trivial)
+            rw [hres] at hout; dsimp only at hout
+            obtain ⟨_, iv', kv', hle', hkv', hpa'⟩ := hout
+            have hi0 : s0.locals.lookup (nm "i") = some (.val (.word iv)) := hs0_pa.2 _ _ (e_i iv kv)
+            have hi1 : t1.locals.lookup (nm "i") = some (.val (.word (iv + 1))) := by
+              have := hs s0 iv hi0 (Or.inl (by rw [hres]))
+              rw [hres] at this; exact this
+            have hi1' : t1.locals.lookup (nm "i") = some (.val (.word iv')) := hpa'.2 _ _ (e_i iv' kv')
+            rw [hi1] at hi1'
+            simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hi1'
+            subst hi1'
+            have hip1 : (iv + 1).toNat = iv.toNat + 1 := by
+              rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]
+            have hkv'_eq : kv'.toNat = kv.toNat + ns.toNat := by
+              rw [hkv', hip1, nsS_succ, ← hkv]; rfl
+            have hih := ih (iv + 1) kv' t1 hctx1 hle' (by omega) hkv' hpa' hg
+            have hmul : ns.toNat * (32778 + 1) + (nkv.toNat - kv'.toNat) * (32778 + 1) =
+                (nkv.toNat - kv.toNat) * (32778 + 1) := by
+              rw [← Nat.add_mul, hkv'_eq]; congr 1; omega
+            omega
+          | some rv =>
+            cases rv with
+            | «break» =>
+              dsimp only; intro _
+              have hgb : Good (evaluateHOLFiniteState s0 ptS208).1 := by rw [hres]; simp [Good]
+              have hbc := outer_body_costP_exact hP K hnkv_le iv kv hlt hkv s0 hs0_ctx hs0_pa hgb
+              rw [hres] at hbc; dsimp only at hbc
+              change s0.clock ≤ t1.clock + ns.toNat * (32778 + 1) at hbc
+              have hle_mul : ns.toNat * (32778 + 1) ≤ (nkv.toNat - kv.toNat) * (32778 + 1) :=
+                Nat.mul_le_mul_right _ (by omega)
+              omega
+            | «continue» =>
+              dsimp only; intro hg
+              have hout := l2_outer_step hP K iv kv hlt hkv s0 hs0_ctx hs0_pa (by rw [hres]; trivial)
+              rw [hres] at hout; cases hout.1
+            | timeOut => dsimp only; intro hg; exact absurd rfl hg.1
+            | error => dsimp only; intro hg; exact absurd rfl hg.2
+            | returned _ =>
+              dsimp only; intro hg
+              have hgb : Good (evaluateHOLFiniteState s0 ptS208).1 := by rw [hres]; exact hg
+              have hbc := outer_body_costP_exact hP K hnkv_le iv kv hlt hkv s0 hs0_ctx hs0_pa hgb
+              rw [hres] at hbc; dsimp only at hbc
+              change s0.clock ≤ t1.clock + ns.toNat * (32778 + 1) at hbc
+              have hle_mul : ns.toNat * (32778 + 1) ≤ (nkv.toNat - kv.toNat) * (32778 + 1) :=
+                Nat.mul_le_mul_right _ (by omega)
+              omega
+            | exception _ _ =>
+              dsimp only; intro hg
+              have hgb : Good (evaluateHOLFiniteState s0 ptS208).1 := by rw [hres]; exact hg
+              have hbc := outer_body_costP_exact hP K hnkv_le iv kv hlt hkv s0 hs0_ctx hs0_pa hgb
+              rw [hres] at hbc; dsimp only at hbc
+              change s0.clock ≤ t1.clock + ns.toNat * (32778 + 1) at hbc
+              have hle_mul : ns.toNat * (32778 + 1) ≤ (nkv.toNat - kv.toNat) * (32778 + 1) :=
+                Nat.mul_le_mul_right _ (by omega)
+              omega
+            | finalFfi _ =>
+              dsimp only; intro hg
+              have hgb : Good (evaluateHOLFiniteState s0 ptS208).1 := by rw [hres]; exact hg
+              have hbc := outer_body_costP_exact hP K hnkv_le iv kv hlt hkv s0 hs0_ctx hs0_pa hgb
+              rw [hres] at hbc; dsimp only at hbc
+              change s0.clock ≤ t1.clock + ns.toNat * (32778 + 1) at hbc
+              have hle_mul : ns.toNat * (32778 + 1) ≤ (nkv.toNat - kv.toNat) * (32778 + 1) :=
+                Nat.mul_le_mul_right _ (by omega)
+              omega
+  have h := main nv.toNat 0 0 s0_init hctx0 (Nat.zero_le _) (by simp) (by simp [nsS]) hpa0 hg0
+  have hmul : (nkv.toNat - (0#64 : BitVec 64).toNat) * (32778 + 1) ≤ 5162220 * (32778 + 1) :=
+    Nat.mul_le_mul_right _ (by simp; omega)
+  omega
 
 #print axioms alLoop_costP
 

@@ -192,20 +192,27 @@ theorem dsCn_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs}
         (fun Γ q M h => ⟨h.1.2, h.2 va vb vc vd rfl⟩))
         (fun s _ ⟨hL, Γ, q, he, hh, hsc, hE⟩ =>
           ⟨⟨hL.2.2.1, hL.2.2.2.1, hL.2.2.2.2.2, hL.2.1⟩, Γ, q, he, hh, hsc, hE⟩)
-  refine gp_seq (L := LCn P N Ar c0 c1 c2) (E := fun Γ q M => EA P N Ar 2 Γ q M ∧ Hooks.NIn Γ c0 c1)
-    (hoareG_ite (hoareG_pre (gp_fail ha 7) (fun s _ h => h.1)) (gp_skip (fun s h => h.1))) ?_
+  refine gp_seq (L := LCn P N Ar c0 c1 c2) (E := fun Γ q M => EA P N Ar 2 Γ q M ∧ Hooks.NIn Γ c0 c1 ∧ c1 ≠ 0)
+    (hoareG_ite (hoareG_pre (gp_fail ha 7) (fun s _ h => h.1))
+      (gp_skip (fun s ⟨⟨hL, Γ, q, he, hh, hsc, hE⟩, hcf⟩ => by
+        have hc1 : c1 ≠ 0 := by
+          obtain ⟨x, y, hx, hy, hxy⟩ := Spec.cmp_false hcf
+          rw [Spec.Mpt.Dec.ev_rfield_w (i := 1) hL.2.2.2 rfl] at hx; cases hx
+          rw [ev_cw] at hy; cases hy
+          exact Spec.equal_false hxy
+        exact ⟨hL, Γ, q, he, hh, hsc, hE.1, hE.2, hc1⟩))) ?_
   -- the extension record
   refine gp_decCall ha (sumA_of_csumm scrAlloc_R) (MemSafe.allocSpec_scratch_alloc hX)
     (by simp) (by simp)
     (L1 := fun v m => (∃ R : BitVec 64, v = .val (.word R)) ∧ m.lookup (nm "rec") = some v ∧
       LCn P N Ar c0 c1 c2 m)
-    (E1 := fun v Γ q M => (EA P N Ar 2 Γ q M ∧ Hooks.NIn Γ c0 c1) ∧ ∀ R : BitVec 64,
+    (E1 := fun v Γ q M => (EA P N Ar 2 Γ q M ∧ Hooks.NIn Γ c0 c1 ∧ c1 ≠ 0) ∧ ∀ R : BitVec 64,
       v = .val (.word R) → FrE (aDS vs s0 Γ0 p0) R Γ q ∧ heapEnd ≤ R.toNat)
     (L2 := fun _ => False)
     (fun s Γ q _ _ _ _ vs1 hvs => ⟨(anyArgsG (by simp) rfl hvs).1,
       fun x hx => argCells_any (by simp) hx, fun _ => trivial⟩)
     (fun s st vs1 callee r Γ Γ' q q' _ hL hvs _ hEs hLc _ co => ⟨scrOld_nf0_co rfl co rfl,
-      fun v hv _ => ⟨⟨ea_co rfl rfl co hEs.1, Hooks.nIn_ext co.ext hEs.2⟩, fun R hR => by
+      fun v hv _ => ⟨⟨ea_co rfl rfl co hEs.1, Hooks.nIn_ext co.ext hEs.2.1, hEs.2.2⟩, fun R hR => by
         subst hv hR
         rw [evs_cons (ev_cw _ 88) evs_nil] at hvs
         cases hvs
@@ -221,7 +228,7 @@ theorem dsCn_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs}
   exact hoareG_pre (dsExtRec_G (R := R) (P := P) (N := N) (Ar := Ar) (c0 := c0) (c1 := c1) (c2 := c2)
     ha rfl) (fun s _ ⟨hL, Γ, q, he, hh, hsc, hE⟩ =>
       ⟨⟨hL.2.1, hL.2.2.2.2.1, hL.2.2.1, hL.2.2.2.1, hL.2.2.2.2.2⟩, Γ, q, he, hh, hsc,
-        ⟨(hE.2 R rfl).1, (hE.2 R rfl).2, hE.1.2⟩, hE.1.1⟩)
+        ⟨(hE.2 R rfl).1, (hE.2 R rfl).2, hE.1.2.1, hE.1.2.2⟩, hE.1.1⟩)
 
 /-- Locals at `pi`: `p`, `n`, `arr` exact, `pi = V`. -/
 def LPi (P N Ar : BitVec 64) (V : ValueHOL 64) (m : LocalsH) : Prop :=

@@ -155,9 +155,9 @@ theorem recSep {Γ : Gam} {s : State σ} (hG : GamOK Γ) {o o2 : Obj} (ho : o �
     · exact own_sep hG ho ho2 hne (j := 4) (by unfold Obj.HasSlot; omega) (by omega) ha
     · exact own_sep hG ho ho2 hne (j := 4 + 1) (by unfold Obj.HasSlot; omega) (by omega) ha
   · -- nib ext
-    change NibW 4 56 Γ s.memory o2 at hwe
+    change NibPosW 4 56 Γ s.memory o2 at hwe
     change nibFp 4 Γ s.memory o2 a at hfe
-    obtain ⟨hs, hl, -⟩ := hwe
+    obtain ⟨⟨hs, hl, -⟩, -⟩ := hwe
     rcases hfe with ha | ha
     · exact own_sep hG ho ho2 hne (j := 4) (by unfold Obj.HasSlot; omega) (by omega) ha
     · exact own_sep hG ho ho2 hne (j := 4 + 1) (by unfold Obj.HasSlot; omega) (by omega) ha

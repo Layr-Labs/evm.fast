@@ -1,5 +1,6 @@
 import InitECandidate.Solver.Band2.HpAmort
 import InitECandidate.Solver.MemSafe.Wg.CostGpr3
+import InitECandidate.Solver.Copy.MemeqTiny
 
 /-!
 # Wg: Heap-potential amortized cost of `gprS8` (deposit-buffer loop in `process_general_purpose_requests`)
@@ -1061,12 +1062,12 @@ private theorem edd_hpCallee : HpCalleeP σ guestCtx (nm "extract_deposit_data")
   omega
 
 private theorem memeq_small_hpCallee :
-    HpCalleeP σ guestCtx (nm "memeq") (InitECandidate.Solver.KeyF.PreB 2 4096) 16388 := by
+    HpCalleeP σ guestCtx (nm "memeq") (InitECandidate.Solver.Copy.Tiny.CopyPreM 32) 19 := by
   intro vs body callee rs hl s hs hloc hpre r hr hg
-  have hclk := InitECandidate.Solver.KeyL.memeq_small vs body callee rs hl s hs ⟨hloc, hpre⟩ (by rw [hr]; exact hg)
+  have hclk := InitECandidate.Solver.Copy.Tiny.memeq_tiny (M := 32) (by decide) vs body callee rs hl s hs ⟨hloc, hpre⟩ (by rw [hr]; exact hg)
   have hgl := memeq_globKeep vs body callee rs hl s hs (by rw [hr]; exact hg)
   have hpot : hpPot (evaluateHOLFiniteState s body).2 = hpPot s := hpPot_globals hgl
-  have heqP : InitECandidate.Solver.KeyL.eqP = 16388 := by decide_cbv
+  have heqP : InitECandidate.Solver.Copy.Tiny.tinyCopy 32 = 19 := by decide
   omega
 
 /-! ## 3. Amortized `gprS24`, `gprS16`, `gprS14`, `gprS8` -/
@@ -1425,7 +1426,7 @@ private theorem gprS21_hoare : HoareG σ guestCtx GprHpInv gprS21 (fun r t => r 
 private theorem memeq_spec_gl : FunSpec σ guestCtx (nm "memeq") (fun _ s r st => Good (some r) → st.globals = s.globals) :=
   fun vs body callee rs hl s hs _ r hr hg => memeq_globKeep vs body callee rs hl s hs (by rw [hr]; exact hg)
 
-private theorem gprS20_hpCost : HpCostP σ guestCtx GprHpInv gprS20 (1 + 16388 + (19 + (1 + eddPrice))) := by
+private theorem gprS20_hpCost : HpCostP σ guestCtx GprHpInv gprS20 (1 + 19 + (19 + (1 + eddPrice))) := by
   unfold gprS20
   refine hpCostP_decCall memeq_small_hpCallee ?_ memeq_spec_gl ?_
   · intro s _ _ vs hvs _
@@ -1488,21 +1489,21 @@ private theorem gprS20_hoare : HoareG σ guestCtx GprHpInv gprS20 (fun r t => r 
             | «break» => intro hg; exact absurd rfl hg.2
             | «continue» => intro hg; exact absurd rfl hg.2
 
-private theorem gprS19_hpCost : HpCostP σ guestCtx GprHpInv gprS19 (1 + 16388 + (19 + (1 + eddPrice))) :=
+private theorem gprS19_hpCost : HpCostP σ guestCtx GprHpInv gprS19 (1 + 19 + (19 + (1 + eddPrice))) :=
   hpCostP_mono (hpCostP_ite (hpCostP_pre gprS20_hpCost (fun _ _ h => h.1)) hpCostP_skip) (by omega)
 
 private theorem gprS19_hoare : HoareG σ guestCtx GprHpInv gprS19 (fun r t => r = none → GprHpInv t) := by
   unfold gprS19
   exact hoareG_ite (hoareG_pre gprS20_hoare (fun _ _ h => h.1)) (hoareG_skip fun _ _ h _ => h.1)
 
-private theorem gprS18_hpCost : HpCostP σ guestCtx GprHpInv gprS18 (1 + 16388 + (19 + (1 + eddPrice))) :=
+private theorem gprS18_hpCost : HpCostP σ guestCtx GprHpInv gprS18 (1 + 19 + (19 + (1 + eddPrice))) :=
   hpCostP_mono (hpCostP_ite (hpCostP_pre gprS19_hpCost (fun _ _ h => h.1)) hpCostP_skip) (by omega)
 
 private theorem gprS18_hoare : HoareG σ guestCtx GprHpInv gprS18 (fun r t => r = none → GprHpInv t) := by
   unfold gprS18
   exact hoareG_ite (hoareG_pre gprS19_hoare (fun _ _ h => h.1)) (hoareG_skip fun _ _ h _ => h.1)
 
-private theorem gprS17_hpCost : HpCostP σ guestCtx GprHpInv gprS17 (1 + 16388 + (19 + (1 + eddPrice))) := by
+private theorem gprS17_hpCost : HpCostP σ guestCtx GprHpInv gprS17 (1 + 19 + (19 + (1 + eddPrice))) := by
   unfold gprS17
   exact hpCostP_mono (hpCostP_seq (R := fun _ => True) gprS18_hpCost (fun _ _ _ _ _ => trivial) hpCostP_assign_local) (by omega)
 
@@ -1515,12 +1516,12 @@ private theorem gprS17_hoare : HoareG σ guestCtx GprHpInv gprS17 (fun r t => r 
       by simp only [setVarHOLFinite]; rw [lookup_update_ne _ _ (by decide)]; exact hdn,
       by simp only [setVarHOLFinite]; rw [lookup_update_ne _ _ (by decide)]; exact hdc, h1, h2⟩
 
-/-- Amortized inner-loop body cost (`115,052` ticks vs `9,663,791,465` before!). -/
-abbrev bG16Amort : Nat := 115052
+/-- Amortized inner-loop body cost (`518` ticks vs `115,052` before!). -/
+abbrev bG16Amort : Nat := 1 + 19 + (1 + 19 + (19 + (1 + eddPrice)))
 
 theorem gprS16_hpCost : HpCostP σ guestCtx GprHpInv gprS16 bG16Amort := by
   unfold gprS16
-  refine hpCostP_mono (B1 := 1 + 16388 + (1 + 16388 + (19 + (1 + eddPrice)))) (hpCostP_decCall memeq_small_hpCallee ?_ memeq_spec_gl ?_) (by decide)
+  refine hpCostP_mono (B1 := 1 + 19 + (1 + 19 + (19 + (1 + eddPrice)))) (hpCostP_decCall memeq_small_hpCallee ?_ memeq_spec_gl ?_) (by decide)
   · intro s _ _ vs hvs _
     obtain ⟨v1, vs1, rfl, -, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2, vs2, rfl, -, hr2⟩ := evs_cons_inv hr1
@@ -2018,26 +2019,93 @@ private theorem gprS9_hoare : HoareG σ guestCtx GprHpInv gprS9 (fun r t => r = 
         lookup_resVarEq_ne _ _ (by decide), lookup_resVarEq_ne _ _ (by decide)]
       exact hdc'
 
-/-- Amortized bound of `gprS8` (`2.13 × 10^24` vs `1.78 × 10^29` before: **`84,000×` drop!**). -/
-abbrev bGprLoopAmort : Nat :=
-  ((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1) + (heapEnd - heapBase)
+/-- Heap-size cap on the receipt count `nr` (from `tLSTh` array inside `[heapBase, scratchEnd]`). -/
+abbrev gprNrCap : Nat := 33020928
 
-theorem costP_gprS8_amort : Inv.CostP σ guestCtx GprHpInv gprS8 bGprLoopAmort := by
-  have hhp : HpCostP σ guestCtx GprHpInv gprS8
-      (((2 ^ 35 + 8) / 8 + 2) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1)) :=
-    hpCostP_while_ld_div (c := .cmp .less (lv (nm "i")) (lv (nm "nr")))
-      (x := nm "logs") (base := nm "rp") (i := nm "i") (k := 8) (rest := gprS10)
-      (by decide) (by decide) gprS9_hpCost
-      (fun s hs hi hg hcomp => by
+private theorem g9_keeps_nr : keepsB (nm "nr") gprS9 = true := by decide_cbv
+
+/-- Loop invariant for `gprS8` tracking `GprHpInv`, fixed `nr = wnr`, and `0 ≤ i ≤ wnr`. -/
+def GprHpInvCap (wnr : BitVec 64) (s : State σ) : Prop :=
+  GprHpInv s ∧
+  s.locals.lookup (nm "nr") = some (.val (.word wnr)) ∧
+  ∃ wi : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word wi)) ∧ wi.toNat ≤ wnr.toNat
+
+/-- Amortized bound of `gprS8` with `nr ≤ 33,020,928` (`~1.63 × 10^22` vs `2.13 × 10^24` before: **`130×` drop!**). -/
+abbrev bGprLoopAmort : Nat :=
+  (gprNrCap + 1) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1) + (heapEnd - heapBase)
+
+theorem costP_gprS8_amort_cap {wnr : BitVec 64} (hwnr : wnr.toNat ≤ gprNrCap) :
+    Inv.CostP σ guestCtx (GprHpInvCap wnr) gprS8 bGprLoopAmort := by
+  let μ : State σ → Nat := fun s =>
+    match s.locals.lookup (nm "i") with
+    | some (.val (.word wi)) => wnr.toNat - wi.toNat
+    | _ => 0
+  have hcond : ∀ (s : State σ) (wi : BitVec 64),
+      s.locals.lookup (nm "nr") = some (.val (.word wnr)) →
+      s.locals.lookup (nm "i") = some (.val (.word wi)) →
+      wi.toNat ≤ wnr.toNat →
+      CondTrue s (.cmp .less (lv (nm "i")) (lv (nm "nr"))) →
+      wi.toNat < wnr.toNat := by
+    intro s wi hnr hi hle ⟨r, hr, hr0⟩
+    have hev := ev_cmp (o := .less) (s := s) (a := lv (nm "i")) (b := lv (nm "nr"))
+      (by rw [ev_lv]; exact hi) (by rw [ev_lv]; exact hnr)
+    change ev s _ = _ at hr
+    rw [hev] at hr
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hr
+    subst hr
+    have hcmp : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less wi wnr = true := by
+      cases h : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .less wi wnr
+      · simp [h] at hr0
+      · rfl
+    simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, Flapjack.Compiler.Encoders.Asm.holAsmSignedLess] at hcmp
+    unfold gprNrCap at hwnr
+    split_ifs at hcmp <;> simp only [decide_eq_true_eq] at hcmp <;> omega
+  have hhp : HpCostP σ guestCtx (GprHpInvCap wnr) gprS8
+      ((gprNrCap + 1) * ((((2 ^ 35 + 8) / 8 + 2) * (bG16Amort + 1) + 0) + 1)) := by
+    unfold gprS8
+    refine hpCostP_mono (hpCostP_while (I := GprHpInvCap wnr) μ gprNrCap
+      (fun _ h => h) (fun _ => rfl)
+      (hpCostP_pre gprS9_hpCost (fun _ _ h => h.1.1))
+      ?_ ?_ ?_) (le_refl _)
+    · intro s hs ⟨⟨hinv, hnr, wi, hi, hle⟩, hc⟩ ht hcomp
+      have hlt := hcond s wi hnr hi hle hc
+      have hinv' : GprHpInv (evaluateHOLFiniteState s gprS9).2 := by
         rcases hcomp with h | h
-        · exact gprS9_hoare s hs hi hg h
-        · exact absurd h (noLoopCtrl_gprS9 s).2)
-      g9_steps g9_keeps
-  exact hpCostP_to_costP hhp fun s ⟨⟨p, hp, hord⟩, _⟩ => hpPot_le hp hord
+        · exact gprS9_hoare s hs hinv (good_of_tracked' ht) h
+        · exact absurd h (noLoopCtrl_gprS9 s).2
+      have hnr' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "nr") = some (.val (.word wnr)) := by
+        have hk := keepsB_sound (σ := σ) (nm "nr") gprS9 g9_keeps_nr s
+          (by rcases hcomp with h | h <;> simp [LoopExit, h])
+        rw [hk, hnr]
+      have hi' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "i") =
+          some (.val (.word (wi + 1))) := by
+        have hst := stepsB_sound (σ := σ) (nm "i") true gprS9 g9_steps s wi hi hcomp
+        simpa [stepFun] using hst
+      have hadd : (wi + 1).toNat = wi.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]
+        unfold gprNrCap at hwnr
+        omega
+      exact ⟨hinv', hnr', wi + 1, hi', by omega⟩
+    · intro s _ ⟨_, _, wi, hi, _⟩ _
+      simp only [μ, hi]; omega
+    · intro m s hs ⟨⟨_, hnr, wi, hi, hle⟩, hc, hm⟩ _ hcomp
+      have hlt := hcond s wi hnr hi hle hc
+      have hi' : (evaluateHOLFiniteState s gprS9).2.locals.lookup (nm "i") =
+          some (.val (.word (wi + 1))) := by
+        have hst := stepsB_sound (σ := σ) (nm "i") true gprS9 g9_steps s wi hi hcomp
+        simpa [stepFun] using hst
+      have hadd : (wi + 1).toNat = wi.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl]
+        unfold gprNrCap at hwnr
+        omega
+      simp only [μ, hi] at hm
+      simp only [μ, hi']
+      omega
+  exact hpCostP_to_costP hhp fun s ⟨⟨⟨p, hp, hord⟩, _⟩, _⟩ => hpPot_le hp hord
 
 /-- The cost bound of `process_general_purpose_requests`, in the bound `Bcsr` of `process_checked_system_transaction`. -/
 def bGpr (Bcsr : Nat) : Nat := 1 + Eb.cAlloc + (bGprLoopAmort + (bApp + bGprTail Bcsr))
 
 end InitECandidate.Solver.MemSafe.Wg
 
-#print axioms InitECandidate.Solver.MemSafe.Wg.costP_gprS8_amort
+#print axioms InitECandidate.Solver.MemSafe.Wg.costP_gprS8_amort_cap

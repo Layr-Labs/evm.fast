@@ -40,7 +40,7 @@ theorem recTy_tNEXT : RecTyOK tNEXT := by decide
 theorem recTy_tNBRANCH : RecTyOK tNBRANCH := by decide
 
 def nibLeafD : RecD := nibD tNLEAF 4 64 recTy_tNLEAF (by decide) (by decide) (by decide)
-def nibExtD : RecD := nibD tNEXT 4 56 recTy_tNEXT (by decide) (by decide) (by decide)
+def nibExtD : RecD := nibPosD tNEXT 4 56 recTy_tNEXT (by decide) (by decide) (by decide)
 def valLeafD : RecD := valD tNLEAF 6 64 tVAL recTy_tNLEAF (by decide) (by decide) (by decide) (by decide)
 def valBrD : RecD := valD tNBRANCH 20 176 tVAL recTy_tNBRANCH (by decide) (by decide) (by decide) (by decide)
 

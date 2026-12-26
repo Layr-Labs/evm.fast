@@ -13,7 +13,7 @@ open InitECandidate.Solver.MemSafe.Hooks InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Trie InitECandidate.Solver.Band7
 namespace InitECandidate.Solver.MemSafe.CsrCost
 variable {σ : Type}
-def bNR : Nat := 1 + tb (nm "htab_new") + bI
+def bNR : Nat := 1 + tb (nm "htab_new") + InitECandidate.Solver.M6.CsrAmort.bI_m6
 def bCache : Nat := 1 + tb (nm "htab_copy") + bNR
 set_option maxHeartbeats 0 in
 theorem stage_nodedb {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC)
@@ -32,7 +32,7 @@ theorem stage_nodedb {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.gue
     {Rv : Gam → Ptrs → Mem → ValueHOL 64 → Prop}
     (hRv : ∀ Γ q mm, Rv Γ q mm (.val (.word (BitVec.ofNat 64 0)))) :
     CH σ (GI a (Trie.LV B) (fun Γ _ _ => TB C NR SW AW Γ)) csr_nodedb_1
-      (GP a (fun _ => False) (fun _ _ _ => True) Rv) bI := by
+      (GP a (fun _ => False) (fun _ _ _ => True) Rv) InitECandidate.Solver.M6.CsrAmort.bI_m6 := by
   unfold csr_nodedb_1
   refine gc_decG ha.hH (L1 := fun v m => ∃ ND : BitVec 64, v = .val (.word ND) ∧
       Trie.LV ((nm "nodedb", v) :: B) m)
@@ -80,7 +80,7 @@ theorem stage_aw {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC)
     {Rv : Gam → Ptrs → Mem → ValueHOL 64 → Prop}
     (hRv : ∀ Γ q mm, Rv Γ q mm (.val (.word (BitVec.ofNat 64 0)))) :
     CH σ (GI a (Trie.LV B) (fun Γ _ _ => Fits Γ (.ptr Types.tHTb20) C ∧ Fits Γ (.ptr Types.tHTh20) NR ∧
-        Fits Γ (.ptr Types.tHTbt20) SW)) csr_aw_1 (GP a (fun _ => False) (fun _ _ _ => True) Rv) bI := by
+        Fits Γ (.ptr Types.tHTbt20) SW)) csr_aw_1 (GP a (fun _ => False) (fun _ _ _ => True) Rv) InitECandidate.Solver.M6.CsrAmort.bI_m6 := by
   unfold csr_aw_1
   refine gc_decG ha.hH (L1 := fun v m => ∃ AW : BitVec 64, v = .val (.word AW) ∧ Trie.LV ((nm "aw", v) :: B) m)
     (E1 := fun v Γ q mm => ∀ AW : BitVec 64, v = .val (.word AW) → TB C NR SW AW Γ)
@@ -127,7 +127,7 @@ theorem stage_sw {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC)
     {Rv : Gam → Ptrs → Mem → ValueHOL 64 → Prop}
     (hRv : ∀ Γ q mm, Rv Γ q mm (.val (.word (BitVec.ofNat 64 0)))) :
     CH σ (GI a (Trie.LV B) (fun Γ _ _ => Fits Γ (.ptr Types.tHTb20) C ∧ Fits Γ (.ptr Types.tHTh20) NR))
-      csr_sw_1 (GP a (fun _ => False) (fun _ _ _ => True) Rv) bI := by
+      csr_sw_1 (GP a (fun _ => False) (fun _ _ _ => True) Rv) InitECandidate.Solver.M6.CsrAmort.bI_m6 := by
   unfold csr_sw_1
   refine gc_decG ha.hH (L1 := fun v m => ∃ SW : BitVec 64, v = .val (.word SW) ∧ Trie.LV ((nm "sw", v) :: B) m)
     (E1 := fun v Γ q mm => ∀ SW : BitVec 64, v = .val (.word SW) →
