@@ -2,6 +2,8 @@ import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Improvements.FourthCapturedSignedLoop
 import InitECandidate.Solver.Spec.Mpt.Fill.Cost
 import InitECandidate.Solver.CallLd.Walk
+import InitECandidate.Solver.M6.VhFast
+import InitECandidate.Solver.Tight.KeccakFast
 
 /-!
 # `validate_headers`: both loops bounded by the guarded count
@@ -69,10 +71,14 @@ theorem toInv {P : PanSemStateFiniteExact 64 σ → Prop} {p : ProgHOL 64} {B : 
 theorem hcA : CalleeCost σ guestCtx (nm "alloc") 2 :=
   calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)
 
-abbrev B1 : Nat := 3283521182652084440172
+abbrev B1 : Nat := 1 + M6.VhFast.bDecodeHeaderFast + (0 + ((1 + Tight.KeccakFast.bKeccakFast + 0) + 0))
 abbrev B2 : Nat := 9663676430
 
-theorem hb1 : Cost σ guestCtx body1 B1 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
+theorem hb1 : Cost σ guestCtx body1 B1 := by
+  unfold body1 B1
+  exact cost_decCall M6.VhFast.decode_header_cost_fast
+    (cost_seq (cost_store _ _) (cost_seq (cost_call Tight.KeccakFast.keccak256_cost_fast (fun _ _ _ _ h => by cases h))
+      (cost_assign _ _ _)))
 theorem hb2 : Cost σ guestCtx body2 B2 := InitECandidate.Solver.Walk.cost_guest_costAH23 (by decide_cbv)
 
 theorem keep1 : ∀ s : PanSemStateFiniteExact 64 σ, LoopExit (evaluateHOLFiniteState s body1).1 →

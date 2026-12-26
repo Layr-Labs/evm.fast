@@ -246,7 +246,7 @@ theorem colOne_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptr
         have e3 : v3 = .val (.word CH) := Option.some.inj (h3.symm.trans (ev_lw (hL _ hchN)))
         subst e1 e2 e3
         exact ⟨argsOK_ext' hE.1.1.1.2, fun x => argCells_fitsany (by simp [Node.neSig]),
-          fun _ => ⟨H, BitVec.ofNat 64 1, CH, rfl, hE.2⟩⟩
+          fun _ => ⟨H, BitVec.ofNat 64 1, CH, rfl, hE.2, by decide⟩⟩
       · intro s st vs1 callee r Γ Γ' q q' _ hL hvs he hE hLc hQ co
         refine ⟨scrOld_sp_co haC co hLc, fun v hv => ?_⟩
         obtain ⟨o, ho, rfl, hot⟩ := hQ v hv
@@ -443,8 +443,25 @@ theorem colOne_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptr
       rcases ndT_leafext hE.1.1.1.1.2 hE.1.1.1.2 hE.1.1.2.1 with ⟨h1', -⟩ | ⟨-, h⟩
       · exact absurd h1' hE.1.2
       · exact h
+    have hne0 : BitVec.ofNat 64 1 + rd s.memory (CH + BitVec.ofNat 64 40) ≠ 0 := by
+      obtain ⟨o, ho, hob, hot⟩ := hext
+      have hnin := Hooks.nIn_of_node hh.1 ho (Or.inr hot)
+      rw [hob] at hnin
+      have hlt : (rd s.memory (CH + 40)).toNat ≤ heapEnd := by
+        rcases hnin with h0 | ⟨hb, _⟩
+        · rw [h0]; exact Nat.zero_le _
+        · omega
+      have hE' : heapEnd < 2 ^ 32 := by decide
+      intro h0
+      have htn := congrArg BitVec.toNat h0
+      have h1n : (BitVec.ofNat 64 1).toNat = 1 := rfl
+      have h0n : (0 : BitVec 64).toNat = 0 := rfl
+      have h40 : BitVec.ofNat 64 40 = 40 := rfl
+      rw [h40, BitVec.toNat_add, h1n, h0n] at htn
+      rw [Nat.mod_eq_of_lt (by omega)] at htn
+      omega
     exact ⟨argsOK_ext' (ext_facts hh.1 hext).2, fun x => argCells_fitsany (by simp [Node.neSig]),
-      fun _ => ⟨CAT, _, _, rfl, hE.2⟩⟩
+      fun _ => ⟨CAT, _, _, rfl, hE.2, hne0⟩⟩
   · intro s st vs1 callee r Γ Γ' q q' _ hL hvs he hE hLc hQ co
     refine ⟨scrOld_sp_co haC co hLc, fun v hv => ?_⟩
     obtain ⟨o, ho, rfl, hot⟩ := hQ v hv

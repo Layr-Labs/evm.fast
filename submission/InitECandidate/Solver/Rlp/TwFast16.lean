@@ -2,6 +2,7 @@ import InitECandidate.Solver.Rlp.TwFast
 import InitECandidate.Solver.Rlp.HdrFast
 import InitECandidate.Solver.Rlp.LcFast
 import InitECandidate.Solver.Rlp.DecFastG
+import InitECandidate.Solver.Rlp.Slices
 import InitECandidate.Solver.MemSafe.Helpers.GuestCtx
 
 /-!
@@ -757,12 +758,103 @@ theorem rdf_callee_ord : CalleeCost σ guestCtx (nm "rlp_decode_fully") bRdfOrd 
   unfold rdfBody bRdfOrd
   exact cost_decCall ri_callee_ord (cost_seq (cost_failIf' _ _) (cost_return _))
 
+/-! ## 4. Stride-16 `rlp_list_to_slices` over `ordinaryDomain` (`740.7B` vs `13.71T`, `18.5×` drop!) -/
+
+private theorem cost_while_hit_ord_div {c : ExpHOL 64} {base i : MlS} {k : Nat} {body : ProgHOL 64} {B : Nat}
+    (hk1 : 1 ≤ k) (hk2 : k ≤ 4096)
+    (hb : Cost σ guestCtx body B)
+    (hhit : InitECandidate.Solver.Bnm.HitsAt (σ := σ) base i k body)
+    (hsteps : stepsB i true body = true)
+    (hkeeps : keepsB base body = true) :
+    Cost σ guestCtx (.while c body) ((ordBytes / k + 2) * (B + 1)) := by
+  let lo : BitVec 64 := BitVec.ofNat 64 InitE.sourceBase
+  have hDom : DomIn guestCtx.memaddrs lo (8 * ordWords) := by
+    intro a ha
+    obtain ⟨idx, hi, rfl⟩ := (ord_mem_iff a).mp ha
+    rw [BitVec.add_comm, BitVec.add_sub_cancel, BitVec.toNat_ofNat]
+    have hhi : ordWords = 3888119741 := by decide
+    rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+  have hLw : 8 * ordWords + alignSlack 64 = ordBytes := by unfold ordBytes alignSlack; rfl
+  have hLs : 8 * ordWords + alignSlack 64 ≤ 2 ^ 64 := by unfold ordWords alignSlack; decide
+  have hOrdLt : ordBytes + 4096 < 2 ^ 64 := by unfold ordBytes ordWords; decide
+  have hkN : (BitVec.ofNat 64 k).toNat = k := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  let addr := InitECandidate.Solver.AddrDec.strideAddr (σ := σ) base i k
+  let μ : PanSemStateFiniteExact 64 σ → Nat := fun s =>
+    match addr s with
+    | some w => if (w - lo).toNat < ordBytes then (ordBytes - 1 - (w - lo).toNat) / k + 1 else 0
+    | none => 0
+  refine Inv.cost_of_costP_true (Inv.costP_while (I := fun _ => True) μ (ordBytes / k + 1)
+    (fun _ _ => trivial) (fun _ => rfl) (Inv.costP_of_cost hb) (fun _ _ _ _ _ => trivial) ?_ ?_)
+  · intro s _ _ _
+    cases ha : addr s with
+    | none => simp only [μ, ha]; exact Nat.zero_le _
+    | some w =>
+      simp only [μ, ha]
+      split_ifs
+      · exact Nat.add_le_add_right (Nat.div_le_div_right (b := ordBytes) (by omega)) 1
+      · exact Nat.zero_le _
+  · intro m s hs ⟨_, _, hm⟩ _ hc
+    obtain ⟨R, I, hR, hI, hmem⟩ := hhit s hs hc
+    have hw0 : addr s = some (R + I * BitVec.ofNat 64 k) := by
+      unfold addr InitECandidate.Solver.AddrDec.strideAddr wordLocal
+      rw [hR, hI]
+    have hoff : (R + I * BitVec.ofNat 64 k - lo).toNat < ordBytes := by
+      rw [← hLw]; exact hit_offset hDom hLs hmem
+    have hI' := stepsB_sound (σ := σ) i true _ hsteps s I hI hc
+    have hR' := keepsB_sound (σ := σ) base _ hkeeps s
+      (by rcases hc with h | h <;> simp [LoopExit, h])
+    have hw1 : addr (evaluateHOLFiniteState s body).2 =
+        some ((R + I * BitVec.ofNat 64 k) + BitVec.ofNat 64 k) := by
+      unfold addr InitECandidate.Solver.AddrDec.strideAddr wordLocal
+      rw [hR', hR, hI']; simp only [stepFun, if_true]
+      congr 1; rw [BitVec.add_mul, BitVec.add_assoc]; congr 2; simp
+    rw [← hm]; simp only [μ, hw0, hw1, if_pos hoff]
+    set w := R + I * BitVec.ofNat 64 k
+    have e : w + BitVec.ofNat 64 k - lo = (w - lo) + BitVec.ofNat 64 k := by bv_omega
+    have htoNat : (w + BitVec.ofNat 64 k - lo).toNat = (w - lo).toNat + k := by
+      rw [e, BitVec.toNat_add, hkN, Nat.mod_eq_of_lt (by omega)]
+    split
+    · rename_i hlt
+      rw [htoNat] at hlt ⊢
+      have hge : k ≤ ordBytes - 1 - (w - lo).toNat := by omega
+      have hsub : ordBytes - 1 - ((w - lo).toNat + k) = (ordBytes - 1 - (w - lo).toNat) - k := by omega
+      rw [hsub]
+      have h1 : ((ordBytes - 1 - (w - lo).toNat) - k + k) / k =
+          ((ordBytes - 1 - (w - lo).toNat) - k) / k + 1 := Nat.add_div_right _ (by omega)
+      rw [Nat.sub_add_cancel hge] at h1
+      omega
+    · exact Nat.succ_pos _
+
+abbrev bLsLBOrd : Nat := 1 + Rlp.HdrFast.ituPFast + ((0 + 0) + ((0 + 0) + (0 + 0)))
+abbrev bLsOrd : Nat := 1 + bLcOrd + (1 + 2 + ((ordBytes / 16 + 2) * (bLsLBOrd + 1) + 0))
+
+private theorem lsLB_cost_ord : Cost σ guestCtx Rlp.lsLB bLsLBOrd := by
+  rw [Rlp.e_lb, Rlp.e_k]
+  unfold InitECandidate.Solver.Bnm.stBody
+  exact cost_decCall Rlp.HdrFast.itu_callee_fast (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+    (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))))
+
+theorem ls_callee_ord : CalleeCost σ guestCtx (nm "rlp_list_to_slices") bLsOrd := by
+  intro vs actual callee rs lookup
+  obtain ⟨ps, h⟩ := InitECandidate.Solver.SourceCost.lookupCode_some lookup
+  rw [guestCtx_code, Rlp.code_ls] at h
+  have : actual = Rlp.lsBody := (congrArg (fun entry => entry.2.1) (Option.some.inj h)).symm
+  rw [this, Rlp.e_ls]
+  refine cost_decCall lc_callee_ord
+    (cost_decCall (calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (f := nm "alloc") (B := 2) (by rfl))
+      (cost_dec (cost_dec (cost_seq ?_ (cost_return _)))))
+  exact cost_while_hit_ord_div (by decide) (by decide) lsLB_cost_ord Rlp.lb_hits (by decide_cbv) (by decide_cbv)
+
 #eval ("ordWords", ordWords)
 #eval ("ordZCap", ordZCap)
 #eval ("tlPFast16", tlPFast16)
 #eval ("bRdfOrd", bRdfOrd)
+#eval ("bLsOrd", bLsOrd)
 
 end InitECandidate.Solver.Rlp.TwFast16
 
 #print axioms InitECandidate.Solver.Rlp.TwFast16.tl_callee_fast16
 #print axioms InitECandidate.Solver.Rlp.TwFast16.rdf_callee_ord
+#print axioms InitECandidate.Solver.Rlp.TwFast16.ls_callee_ord

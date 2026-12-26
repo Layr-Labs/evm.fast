@@ -254,7 +254,7 @@ theorem node_new_extT_guestR :
       (fun vs _ _ r _ Γ' => ∀ v, r = .returned v → TyRx Types.tNEXT vs Γ' v) :=
   sumSpecA_node_new_extT Rec.foldOK_guestR Hooks.guestHooksR_mono
     (by
-      rintro vs s0 Γ0 ⟨N, L, C, rfl, hN⟩ NIB NLEN CH hvs Γ' u Ar q hL hx hm hb hsl
+      rintro vs s0 Γ0 ⟨N, L, C, rfl, hN, hLne⟩ NIB NLEN CH hvs Γ' u Ar q hL hx hm hb hsl
       simp only [List.cons.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, and_true] at hvs
       obtain ⟨rfl, rfl, rfl⟩ := hvs
       have hG := Hooks.gamOK_of_layout hL
@@ -262,7 +262,7 @@ theorem node_new_extT_guestR :
       have e5 : rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 5) = L := (hsl 5 (by decide)).2.2.2 rfl
       refine Hooks.recHooks_guestR.make Γ' u _ Hooks.recTy_tNEXT fun e he het => ⟨hm, hG, ?_⟩
       rw [Hooks.recTab_ext he het]
-      refine ⟨le_refl _, hb, ?_⟩
+      refine ⟨⟨le_refl _, hb, ?_⟩, by rw [e5]; exact hLne⟩
       show Hooks.NIn Γ' (rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 4))
         (rd u.memory ((⟨Ar, Types.tNEXT, 56⟩ : Obj).cell 5))
       rw [e4, e5]; exact Hooks.nIn_ext hx hN)

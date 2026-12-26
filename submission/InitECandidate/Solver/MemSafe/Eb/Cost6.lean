@@ -2,7 +2,8 @@ import InitECandidate.Solver.Vbal.Fast
 import InitECandidate.Solver.AddrDec.LogsFast
 import InitECandidate.Solver.Improvements.SeventhReceipt
 import InitECandidate.Solver.Tight.Find
-import InitECandidate.Solver.PayloadDecoder.TransactionCost
+import InitECandidate.Solver.Tight.KeccakFast
+import InitECandidate.Solver.Tight2.IvvhTight
 import InitECandidate.Solver.MemSafe.Eb.Cost5
 import InitECandidate.Solver.MemSafe.BalCost.Main
 import InitECandidate.Solver.MemSafe.CrhSmall
@@ -26,7 +27,7 @@ variable {σ : Type}
 def cAlloc : Nat := 2
 def cMemzero : Nat := 137438953508
 def cMemeq : Nat := 137438953508
-def cKeccak : Nat := 3154393236879211233689
+def cKeccak : Nat := InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
 def cMax : Nat := 0
 def cLstNew : Nat := 6
 def cTrack : Nat := 0
@@ -36,7 +37,7 @@ def cCrh : Nat := InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB
 def cBbl : Nat := InitECandidate.Solver.MemSafe.BalCost.Main.mainBound
 def cBalInit : Nat := 42
 def cSft : Nat := 107
-def cDecTx : Nat := PayloadDecoder.transactionPrice
+def cDecTx : Nat := InitECandidate.Solver.Tight2.bTxTight
 
 theorem cc_cAlloc : CalleeCost σ guestCtx (nm "alloc") cAlloc := Wire.calleeCost_guest (by rfl)
 theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero :=
@@ -44,7 +45,7 @@ theorem cc_cMemzero : CalleeCost σ guestCtx (nm "memzero") cMemzero :=
 theorem cc_cMemeq : CalleeCost σ guestCtx (nm "memeq") cMemeq :=
   InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
 theorem cc_cKeccak : CalleeCost σ guestCtx (nm "keccak256") cKeccak :=
-  InitECandidate.Solver.Tight.tFind_cost (by decide_cbv)
+  InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast
 theorem cc_cMax : CalleeCost σ guestCtx (nm "max") cMax := Wire.calleeCost_guest (by rfl)
 theorem cc_cLstNew : CalleeCost σ guestCtx (nm "lst_new") cLstNew := Wire.calleeCost_guest (by rfl)
 theorem cc_cTrack : CalleeCost σ guestCtx (nm "track_ancestor_access") cTrack := Wire.calleeCost_guest (by rfl)
@@ -56,7 +57,8 @@ theorem cc_cCrh : CalleeCost σ guestCtx (nm "compute_requests_hash") 1361129472
 theorem cc_cBbl : CalleeCost σ guestCtx (nm "build_block_access_list_rlp") 1804909045353169020656890361888606632600169938960154361865870097135842364348562771478388845869804237 := Wire.calleeCost_guest (by rfl)
 theorem cc_cBalInit : CalleeCost σ guestCtx (nm "bal_init") cBalInit := Wire.calleeCost_guest (by rfl)
 theorem cc_cSft : CalleeCost σ guestCtx (nm "state_fresh_tx") cSft := Wire.calleeCost_guest (by rfl)
-theorem cc_cDecTx : CalleeCost σ guestCtx (nm "decode_transaction") cDecTx := PayloadDecoder.transactionCost
+theorem cc_cDecTx : Inv.CalleeCostP σ guestCtx (nm "decode_transaction") InitECandidate.Solver.Tight2.SlPreG cDecTx :=
+  InitECandidate.Solver.Tight2.decode_transaction_cost_tight
 
 end InitECandidate.Solver.MemSafe.Eb
 

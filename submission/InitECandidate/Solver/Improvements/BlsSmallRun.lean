@@ -27,7 +27,7 @@ open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open AcceptedCostOverrideRules
 def small : TblState :=
   ([(nm "pre_bls_pairing", 8167749792553252),
-    (nm "pre_p256verify", 253197987549285),
+    (nm "pre_p256verify", 181466097737),
     (nm "pre_bls_map_fp2_to_g2", 164262798),
     (nm "pre_bls_map_fp_to_g1", 8436880),
     (nm "pre_bls_g2_msm", 12583359359057101),
@@ -64,7 +64,7 @@ theorem small_sound {σ : Type} : StateSound σ guestCtx small := by
     InitECandidate.Solver.KeyF.g2msmPre)
     InitECandidate.Solver.KeyF.IsoMap.mapG1Pre_fast)
     InitECandidate.Solver.KeyF.IsoMap.mapG2Pre_fast)
-    (InitECandidate.Solver.Divm.MulmodReplayFast.p256_cost_fast : CalleeCost σ guestCtx (nm "pre_p256verify") 253197987549285))
+    (InitECandidate.Solver.Divm.MulmodReplayFast.p256_cost_fast : CalleeCost σ guestCtx (nm "pre_p256verify") 181466097737))
     InitECandidate.Solver.KeyF.pxPre)
 
 

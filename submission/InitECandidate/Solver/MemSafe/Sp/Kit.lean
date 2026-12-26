@@ -6,6 +6,7 @@ import InitECandidate.Solver.Band.Rules
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.MemSafe.CrhSmall
 import InitECandidate.Solver.MemSafe.EerFast
+import InitECandidate.Solver.Tight.KeccakFast
 
 /-!
 # Sp: the `payload_header` cost walk, kit
@@ -112,13 +113,13 @@ set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
 
 def cMz : Nat := 9663676429
-def cKec : Nat := 3154393236879211233689
+def cKec : Nat := InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
 
 theorem cost_memzero {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "memzero") args) (1 + cMz + 0) :=
   cost_call (Walk.hFind23_cost (f := nm "memzero") (B := cMz) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
 
 theorem cost_keccak {args : List (ExpHOL 64)} : Cost σ guestCtx (callD (nm "keccak256") args) (1 + cKec + 0) :=
-  cost_call (Walk.hFind23_cost (f := nm "keccak256") (B := cKec) (by decide_cbv)) (by intro _ _ _ _ h; cases h)
+  cost_call InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast (by intro _ _ _ _ h; cases h)
 
 theorem chS {P : State σ → Prop} {a e : ExpHOL 64} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (h : HoareG σ guestCtx P (.store a e) Q) : CH P (.store a e) Q 0 := ch_leaf h (cost_store _ _)

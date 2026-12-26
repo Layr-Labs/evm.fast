@@ -1,14 +1,15 @@
 import InitECandidate.Solver.MemSafe.PtC.Eq0
 
 /-!
-# PtC: stages 1 to 3
+# PtC: literal `cbd` evaluation shard 1
 -/
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
-set_option maxHeartbeats 3000000
+set_option maxHeartbeats 0
 set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
+set_option linter.unusedSimpArgs false
 
 namespace InitECandidate.Solver.MemSafe.PtC
 open Flapjack Flapjack.PanSemStateFiniteExact
@@ -60,8 +61,8 @@ theorem cbk_206 : cbd ptS206 = 0 := by
 
 theorem cbk_205 : cbd ptS205 = 180388626655 := by
   unfold ptS205
-  try simp only [callD, cbd]
-  decide +kernel
+  try simp only [callD, cbd, tblVal_htab_set]
+  try decide_cbv
 
 theorem cbk_204 : cbd ptS204 = 180388626655 := by
   unfold ptS204
@@ -70,8 +71,8 @@ theorem cbk_204 : cbd ptS204 = 180388626655 := by
 
 theorem cbk_203 : cbd ptS203 = 180388626655 := by
   unfold ptS203
-  try simp only [callD, cbd]
-  decide +kernel
+  try simp only [callD, cbd, tblVal_htab_set]
+  try decide_cbv
 
 theorem cbk_202 : cbd ptS202 = 180388626655 := by
   unfold ptS202

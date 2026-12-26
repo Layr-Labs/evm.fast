@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.CsrCost.StageI
+import InitECandidate.Solver.M6.CsrAmort
 set_option autoImplicit false
 set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
@@ -29,7 +30,7 @@ theorem stage_cap {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC
     {Rv : Gam → Ptrs → Mem → ValueHOL 64 → Prop}
     (hRv : ∀ Γ q mm, Rv Γ q mm (.val (.word (BitVec.ofNat 64 0)))) :
     CH σ (GI a (Trie.LV B) (IB a (fun _ => True) C NR SW AW ND)) csr_cap_1
-      (GP a (fun _ => False) (fun _ _ _ => True) Rv) bI := by
+      (GP a (fun _ => False) (fun _ _ _ => True) Rv) InitECandidate.Solver.M6.CsrAmort.bI_m6 := by
   refine ⟨(cstage_cap ha haC hCb haH hgr hcI hcH hcC hnd hsw hcache haw hnr hout hfr hOutB hOutF hRv).1, ?_⟩
   unfold csr_cap_1
   refine Inv.costP_dec fun s hs hp v hv hsh => ?_
@@ -42,7 +43,7 @@ theorem stage_cap {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Types.guestC
   have hL1 : Trie.LV ((nm "cap", .val (.word CP)) :: B)
       (setVarHOLFinite (nm "cap") (.val (.word CP)) s).locals :=
     Trie.lv_cons (Trie.lv_set hL (fun p hp => hfr p hp _ (by simp)) _) (by simp [setVarHOLFinite, FUPDATE])
-  have htail := stage_i ha haC hCb haH hgr hcI hcH hcC
+  have htail := InitECandidate.Solver.M6.CsrAmort.stage_i_m6 ha haC hCb haH hgr hcI hcH hcC
     (List.mem_cons_of_mem _ hnd) (List.mem_cons_of_mem _ hsw)
     (List.mem_cons_of_mem _ hcache) (List.mem_cons_of_mem _ haw)
     (List.mem_cons_of_mem _ hnr) (List.mem_cons_of_mem _ hout)

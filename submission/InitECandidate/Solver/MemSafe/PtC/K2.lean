@@ -10,12 +10,19 @@ import InitECandidate.Solver.Tight2.Band6Tight
 import InitECandidate.Solver.Divm.BlobFast
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
+import InitECandidate.Solver.Tight.KeccakFast
+import InitECandidate.Solver.Tight2.MiscFast
 import InitECandidate.Solver.MemSafe.PtC.K1
 import InitECandidate.Solver.MemSafe.Entry2.Final
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.MemSafe.Wg.CostWd
 import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.Dst.Sab
+import InitECandidate.Solver.Dst.Del
+import InitECandidate.Solver.M6.PtCFast2
+import InitECandidate.Solver.Htab.FastG
+import InitECandidate.Solver.Tight2.Band6ListFast
+import InitECandidate.Solver.MemSafe.PtC.DelCount
 import InitECandidate.Solver.MemSafe.PtC.LogPushLoop
 
 /-!
@@ -38,8 +45,8 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-/-- The bound of `process_message_call` at `M = 2^24 + 2`. -/
-def bPmc : Nat := 10116038081450744231869
+/-- The bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted). -/
+def bPmc : Nat := 7897718439150046439
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -47,22 +54,26 @@ def tbl (f : MlS) : Nat :=
   | some B => if f = nm "encode_receipt" then InitECandidate.Solver.Tight2.rcptPriceFast
       else if f = nm "recover_sender_with_chain_id" then InitECandidate.Solver.Tight2.recoverSenderFastPrice
       else if f = nm "encode_transaction" then InitECandidate.Solver.Tight2.encodeTxFastPrice
-      else if f = nm "check_transaction" then InitECandidate.Solver.Divm.checkPrice6
+      else if f = nm "check_transaction" then InitECandidate.Solver.M6.PtCFast2.bCheckTxFast
+      else if f = nm "validate_transaction" then InitECandidate.Solver.M6.PtCFast2.bValTxFast
       else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
       else if f = nm "get_account" then InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
+      else if f = nm "keccak256" then InitECandidate.Solver.Tight.KeccakFast.bKeccakFast
+      else if f = nm "compute_contract_address" then InitECandidate.Solver.Tight2.ccaPriceFast
+      else if f = nm "udiv_small5" then InitECandidate.Solver.Tight2.udivSmall5PriceFast
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B
   | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncTight else 0
 
-/-- Unconditional analyzer price of the account-deletion loop body, certified in `DelLoop`. -/
-def deletionBodyPrice : Nat := 18876572489261
+/-- Conditional `G`-typed price of the account-deletion loop body, certified in `Dst/Del.lean`. -/
+def deletionBodyPrice : Nat := InitECandidate.Solver.Dst.bDelBody
 
-/-- The deletion table's typed count bounds the number of iterations. -/
-def deletionLoopPrice : Nat := 33020928 * (deletionBodyPrice + 1)
+/-- The deletion table's typed `tHTs20` count bounds the number of iterations (`≤ 2,063,807`). -/
+def deletionLoopPrice : Nat := delCap * (deletionBodyPrice + 1)
 
 /-- Identify the deletion loop guard in the transaction spine. The cost walk
     establishes its conditional price at the typed load of `dcap`. -/
@@ -73,18 +84,21 @@ private def deletionGuard : ExpHOL 64 → Bool
 /-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain with stride 52). -/
 def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (32778 + 1) + 0
 
-def alLoopPrice : Nat := (10485760 + 1) * (alBodyPrice + 1)
+def alLoopPrice : Nat := 5162220 * (32778 + 1) + 10485760
 
 /-- Identify the access-list key copy loop (`while i < nal { var acc2 = …; … }`). -/
 private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool
   | .cmp .less (.var .local i) (.var .local cap), .dec a _ _ _ => i == nm "i" && cap == nm "nal" && a == nm "acc2"
   | _, _ => false
 
-/-- Warm-up loop body price (`htab_set(...) ; i = i + 1`), certified in `WarmLoops`. -/
-def warmBodyPrice : Nat := 180388626655
+/-- Warm-up loop body price (`htab_set(...) ; i = i + 1`) under `G`, certified in `WarmLoops`. -/
+def warmBodyPrice : Nat := 1 + InitECandidate.Solver.Htab.bSetFast + 0
 def warmPreLoopPrice : Nat := 18 * (warmBodyPrice + 1)
 def warmAddrLoopPrice : Nat := 10485761 * (warmBodyPrice + 1)
 def warmKeyLoopPrice : Nat := 51622202 * (warmBodyPrice + 1)
+
+/-- Tight `G`-typed log-append loop price (`nl ≤ 2^25`, `lst_push` under `G`). -/
+def logPushLoopPriceG : Nat := 2 ^ 25 * ((1 + InitECandidate.Solver.Tight2.bLpFast + 0) + 1)
 
 private def warmPreGuard : ExpHOL 64 → Bool
   | .cmp .less (.var .local i) (.const w) => i == nm "i" && w == BitVec.ofNat 64 18
@@ -104,6 +118,22 @@ private def logPushGuard : ExpHOL 64 → ProgHOL 64 → Bool
       i == nm "i" && nl == nm "nl" && slot == nm "slot"
   | _, _ => false
 
+/-- Access-list address-copy / key-count loop (`ptS56`, 0-cost body, `nal ≤ 10,485,760`). -/
+def alCountLoopPrice : Nat := 10485760
+
+private def alCountGuard : ExpHOL 64 → ProgHOL 64 → Bool
+  | .cmp .less (.var .local i) (.var .local cap), .dec a _ _ _ =>
+      i == nm "i" && cap == nm "nal" && a == nm "acc"
+  | _, _ => false
+
+/-- Stable-logs copy loop (`ptS166`, 0-cost body, `nl ≤ 2^25`). -/
+def logCopyLoopPrice : Nat := 2 ^ 25
+
+private def logCopyGuard : ExpHOL 64 → ProgHOL 64 → Bool
+  | .cmp .less (.var .local i) (.var .local nl), .seq _ _ =>
+      i == nm "i" && nl == nm "nl"
+  | _, _ => false
+
 /-- The structural bound of a program of the spine (binders, sequences, branches, calls); leaves by the analyzer. -/
 def cbd : ProgHOL 64 → Nat
   | .seq a b => cbd a + cbd b
@@ -114,10 +144,12 @@ def cbd : ProgHOL 64 → Nat
   | .call (some (_, none)) f _ => 1 + tbl f + 0
   | .while c body => if deletionGuard c then deletionLoopPrice else
       if alLoopGuard c body then alLoopPrice else
+      if alCountGuard c body then alCountLoopPrice else
       if warmPreGuard c then warmPreLoopPrice else
       if warmAddrGuard c then warmAddrLoopPrice else
       if warmKeyGuard c then warmKeyLoopPrice else
-      if logPushGuard c body then logPushLoopPrice else
+      if logPushGuard c body then logPushLoopPriceG else
+      if logCopyGuard c body then logCopyLoopPrice else
       (InitECandidate.Solver.Walk.costFinH23 (.while c body)).getD 0
   | p => (Wg.costFin p).getD 0
 
@@ -125,12 +157,16 @@ theorem cbdDeletionLoop : cbd ptS178 = deletionLoopPrice := rfl
 
 theorem cbdAlLoop : cbd ptS61 = alLoopPrice := rfl
 
+theorem cbdAlCountLoop : cbd ptS56 = alCountLoopPrice := rfl
+
 theorem cbdWarmPre : cbd ptS95 = warmPreLoopPrice := rfl
 
 theorem cbdWarmAddr : cbd ptS98 = warmAddrLoopPrice := rfl
 
 theorem cbdWarmKey : cbd ptS103 = warmKeyLoopPrice := rfl
 
-theorem cbdLogPush : cbd ptS157 = logPushLoopPrice := rfl
+theorem cbdLogPush : cbd ptS157 = logPushLoopPriceG := rfl
+
+theorem cbdLogCopyLoop : cbd ptS166 = logCopyLoopPrice := rfl
 
 end InitECandidate.Solver.MemSafe.PtC

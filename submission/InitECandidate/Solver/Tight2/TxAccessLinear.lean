@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Bnm.Al3
 import InitECandidate.Solver.Bnm.Rwh
 import InitECandidate.Solver.Bnm.RlpSmall
+import InitECandidate.Solver.Bnm.RlpPutFast
 import InitECandidate.Solver.Bnm.TxPutFast
 import InitECandidate.Solver.Divm.MulmodReplayFast
 import InitECandidate.Solver.Improvements.ThirdNamedCostReplay
@@ -930,8 +931,103 @@ theorem auth_list_payload_len_cost :
       hIter aulpl_hits (by decide_cbv) (by decide_cbv))
     (cost_return _)))) (by unfold TxPutFast.W120 aulplIterP authPayloadLenP; decide)
 
+theorem code_tx_put_u256 : guestCode (nm "tx_put_u256") =
+    some ([(nm "dst", .one), (nm "v", InitECandidate.Solver.MemSafe.Rec.sh4)],
+      InitECandidate.Solver.MemSafe.Rec.putUBody, .one) := by
+  have h : fnEntry Guest.Software.guestFn_tx_put_u256 =
+      (nm "tx_put_u256", [(nm "dst", .one), (nm "v", InitECandidate.Solver.MemSafe.Rec.sh4)],
+        InitECandidate.Solver.MemSafe.Rec.putUBody, .one) := by
+    conv => lhs; cbv
+    conv => rhs; cbv
+  exact code_of_entry
+    (List.getElem_mem (l := Guest.Software.guestAst) (n := 318) (by decide)) ⟨_, rfl⟩ h
+
+theorem tx_put_u256_cost : CalleeCost σ guestCtx (nm "tx_put_u256") RlpPutFast.bRlpPutU256Fast := by
+  intro vs actual callee rs hl
+  obtain ⟨ps, hc⟩ := lookupCode_some hl
+  rw [guestCtx_code, code_tx_put_u256] at hc
+  have hact : actual = InitECandidate.Solver.MemSafe.Rec.putUBody :=
+    (congrArg (fun e => e.2.1) (Option.some.inj hc)).symm
+  subst hact
+  have hr : lookupCodeHOLFinite guestCtx.code.lookup (nm "rlp_put_u256") vs =
+      some (InitECandidate.Solver.MemSafe.Rec.putUBody, callee, rs) := by
+    rw [guestCtx_code] at hl ⊢
+    unfold PanSemStateFiniteExact.lookupCodeHOLFinite at hl ⊢
+    split at hl
+    · cases hl
+    · rename_i b cl r h1
+      have h2 : lookupCodeHOLExact guestCode (nm "rlp_put_u256") vs = some (b, cl, r) := by
+        unfold lookupCodeHOLExact at h1 ⊢
+        rw [code_tx_put_u256] at h1
+        rw [RlpPutFast.code_rlp_put_u256]
+        exact h1
+      split
+      · rename_i hnone; rw [h2] at hnone; cases hnone
+      · rename_i b' cl' r' h2'; rw [h2] at h2'; cases h2'; cases hl; rfl
+  exact RlpPutFast.rlp_put_u256_cost vs InitECandidate.Solver.MemSafe.Rec.putUBody callee rs hr
+
+abbrev authIterFastP : Nat :=
+  1 + authPayloadLenP +
+    ((1 + 21 + 0) + (0 + ((1 + RlpPutFast.bRlpPutU256Fast + 0) + (0 +
+      ((1 + RlpSmall.rebSmallPrice + 0) + (0 +
+        ((1 + 20 + 0) + (0 +
+          ((1 + 20 + 0) + (0 +
+            ((1 + RlpPutFast.bRlpPutU256Fast + 0) + (0 +
+              ((1 + RlpPutFast.bRlpPutU256Fast + 0) + (0 + 0))))))))))))))
+
+private def authBodyExplicit : ProgHOL 64 :=
+  .dec (nm "a") .one (.op .add [lv (nm "recs"), .panop .mul [lv (nm "i"), cw 120]])
+    (.decCall (nm "pl") .one (nm "auth_payload_len") [lv (nm "a")]
+      (.seq (.call (some (some (.local, nm "w"), none)) (nm "rlp_encode_list_header") [lv (nm "p"), lv (nm "pl")])
+        (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+          (.seq (.call (some (some (.local, nm "w"), none)) (nm "tx_put_u256")
+              [lv (nm "p"), .load (.comb [.one, .one, .one, .one]) (.op .add [lv (nm "a"), cw 0])])
+            (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+              (.seq (.call (some (some (.local, nm "w"), none)) (nm "rlp_encode_bytes")
+                  [lv (nm "p"), .load .one (.op .add [lv (nm "a"), cw 32]), cw 20])
+                (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+                  (.seq (.call (some (some (.local, nm "w"), none)) (nm "rlp_encode_word")
+                      [lv (nm "p"), .load .one (.op .add [lv (nm "a"), cw 40])])
+                    (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+                      (.seq (.call (some (some (.local, nm "w"), none)) (nm "rlp_encode_word")
+                          [lv (nm "p"), .load .one (.op .add [lv (nm "a"), cw 48])])
+                        (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+                          (.seq (.call (some (some (.local, nm "w"), none)) (nm "tx_put_u256")
+                              [lv (nm "p"), .load (.comb [.one, .one, .one, .one]) (.op .add [lv (nm "a"), cw 56])])
+                            (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+                              (.seq (.call (some (some (.local, nm "w"), none)) (nm "tx_put_u256")
+                                  [lv (nm "p"), .load (.comb [.one, .one, .one, .one]) (.op .add [lv (nm "a"), cw 88])])
+                                (.seq (.assign .local (nm "p") (.op .add [lv (nm "p"), lv (nm "w")]))
+                                  (.assign .local (nm "i") (.op .add [lv (nm "i"), cw 1])))))))))))))))))
+
+private theorem authLoopBody_eq : TxPutFast.authLoopBody = authBodyExplicit := by
+  conv => lhs; cbv
+  conv => rhs; cbv
+
+private theorem auth_body_cost_fast : Cost σ guestCtx TxPutFast.authLoopBody authIterFastP := by
+  rw [authLoopBody_eq]
+  unfold authBodyExplicit authIterFastP
+  have cNoH : ∀ (r : Option (VarKind × MlS)) (h : MlS × MlS × ProgHOL 64),
+      (some (some (.local, nm "w"), none) : Option (Option (VarKind × MlS) × Option (MlS × MlS × ProgHOL 64))) ≠
+      some (r, some h) := by intro _ _ h; cases h
+  exact cost_dec (cost_decCall auth_payload_len_cost
+    (cost_seq (cost_call (Bh := 0) RlpSmall.rlp_encode_list_header_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+      (cost_seq (cost_assign _ _ _)
+        (cost_seq (cost_call (Bh := 0) tx_put_u256_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+          (cost_seq (cost_assign _ _ _)
+            (cost_seq (Cost.mono (call_reb_small (by decide) _ (by intro _ _ h; cases h)) (by decide))
+              (cost_seq (cost_assign _ _ _)
+                (cost_seq (cost_call (Bh := 0) RlpPutFast.rlp_encode_word_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+                  (cost_seq (cost_assign _ _ _)
+                    (cost_seq (cost_call (Bh := 0) RlpPutFast.rlp_encode_word_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+                      (cost_seq (cost_assign _ _ _)
+                        (cost_seq (cost_call (Bh := 0) tx_put_u256_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+                          (cost_seq (cost_assign _ _ _)
+                            (cost_seq (cost_call (Bh := 0) tx_put_u256_cost (fun _ _ _ _ h => absurd h (cNoH _ _)))
+                              (cost_seq (cost_assign _ _ _) (cost_assign _ _ _))))))))))))))))
+
 abbrev authPriceFast : Nat :=
-  1 + aulplPriceFast + (1 + 21 + (TxPutFast.W120 * (485331305304 + 1) + 0))
+  1 + aulplPriceFast + (1 + 21 + (TxPutFast.W120 * (authIterFastP + 1) + 0))
 
 theorem tx_put_authorizations_cost_fast :
     CalleeCost σ guestCtx (nm "tx_put_authorizations") authPriceFast := by
@@ -959,7 +1055,7 @@ theorem tx_put_authorizations_cost_fast :
     (cost_decCall RlpSmall.rlp_encode_list_header_cost
       (cost_dec (cost_dec (cost_seq
         (cost_while_hit_div (base := nm "recs") (i := nm "i") (k := 120) (by decide) (by decide)
-          TxPutFast.auth_body_cost TxPutFast.auth_hits (by decide_cbv) (by decide_cbv))
+          auth_body_cost_fast TxPutFast.auth_hits (by decide_cbv) (by decide_cbv))
         (cost_return _)))))
 
 /-! ## 6. Replay `tx_encode_bound`, `encode_transaction`, `sender_address_from_public_key`, and `recover_sender_with_chain_id` -/
@@ -972,10 +1068,13 @@ def replayNames2 : List String :=
 
 def replayState : TblState :=
   ThirdNamedCostReplay.replayNamed replayNames2
-    (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
+    (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost
       InitECandidate.Solver.Walk.HChunk.hd23I (nm "secp256k1_recover") InitECandidate.Solver.Divm.MulmodReplayFast.recPFast)
       (nm "secp256k1_ecrecover") InitECandidate.Solver.Divm.MulmodReplayFast.ecrPFast)
       (nm "keccak256") InitECandidate.Solver.Tight.KeccakFast.bKeccakFast)
+      (nm "rlp_encode_word") 20)
+      (nm "rlp_encode_list_header") 21)
+      (nm "tx_put_u256") RlpPutFast.bRlpPutU256Fast)
       (nm "access_list_payload_len") alplPriceFast)
       (nm "auth_list_payload_len") aulplPriceFast)
       (nm "tx_put_access_list") apLinearPrice)
@@ -986,18 +1085,22 @@ theorem replayState_sound : StateSound σ guestCtx replayState :=
   ThirdNamedCostReplay.replayNamed_sound replayNames2
     (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
       (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
-        InitECandidate.Solver.Walk.HChunk.hd23I_sound
-        InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_recover_cost_fast)
-        InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_ecrecover_cost_fast)
-        InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast)
-        access_list_payload_len_cost)
-        auth_list_payload_len_cost)
-        tx_put_access_list_cost_linear)
-        InitECandidate.Solver.Bnm.TxPutFast.tx_put_blob_hashes_cost)
-        tx_put_authorizations_cost_fast)
+        (overrideCost_sound (overrideCost_sound (overrideCost_sound
+          InitECandidate.Solver.Walk.HChunk.hd23I_sound
+          InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_recover_cost_fast)
+          InitECandidate.Solver.Divm.MulmodReplayFast.secp256k1_ecrecover_cost_fast)
+          InitECandidate.Solver.Tight.KeccakFast.keccak256_cost_fast)
+          RlpPutFast.rlp_encode_word_cost)
+          RlpSmall.rlp_encode_list_header_cost)
+          tx_put_u256_cost)
+          access_list_payload_len_cost)
+          auth_list_payload_len_cost)
+          tx_put_access_list_cost_linear)
+          InitECandidate.Solver.Bnm.TxPutFast.tx_put_blob_hashes_cost)
+          tx_put_authorizations_cost_fast)
 
-abbrev encodeTxFastPrice : Nat := 138965519517558102797
-abbrev recoverSenderFastPrice : Nat := 833793117505291067873
+abbrev encodeTxFastPrice : Nat := 64200458871873
+abbrev recoverSenderFastPrice : Nat := 385602695682329
 
 private theorem replayState_enc_rec :
     replayState.1.lookup (nm "encode_transaction") = some encodeTxFastPrice ∧

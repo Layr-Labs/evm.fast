@@ -1,6 +1,7 @@
 import InitECandidate.Solver.Band2.DeleteNode
 import InitECandidate.Solver.Band2.HpAmort
 import InitECandidate.Solver.Copy.Memeq
+import InitECandidate.Solver.Copy.MemeqTiny
 
 /-!
 # Fast `_mpt_delete_node` bound under `klen ≤ 64` (`DeleteNodeFast`)
@@ -393,9 +394,10 @@ private theorem costP_while_goZero {I : State σ → Prop} {body : ProgHOL 64}
 
 /-! ## 4. Per-iteration costs for `delDescBody` under `DInv` with `KL ≤ 64` -/
 
-private def bMemeqFast : Nat := 9663676429
+private def bMemeqFast : Nat := Copy.Tiny.tinyCopy 64
+private def bCollapseFast : Nat := 1 + HpAmort.bCbHp + (heapEnd - heapBase)
 private def bDescCont : Nat := 72
-private def bDescExit : Nat := 1 + 0 + (1 + 0 + max (1 + bMemeqFast) (max 70 (max (1 + bCollapse) 3)))
+private def bDescExit : Nat := 1 + 0 + (1 + 0 + max (1 + bMemeqFast) (max 70 (max bCollapseFast 3)))
 
 private theorem nh0 : ∀ {r : Option (VarKind × MlS)}, ∀ r' hid hv (hp : ProgHOL 64),
     (some (r, none) : Option (Option (VarKind × MlS) × Option (MlS × MlS × ProgHOL 64))) =
@@ -456,19 +458,7 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
     s.clock ≤ (evaluateHOLFiniteState s delDescBody).2.clock + bDescExit := by
   have hf : CalleeCost σ guestCtx (nm "mpt_fail") 0 := MemSafe.Wire.calleeCost_guest rfl
   have hi : CalleeCost σ guestCtx (nm "node_invalidate") 0 := MemSafe.Wire.calleeCost_guest rfl
-  have hm : CalleeCost σ guestCtx (nm "memeq") bMemeqFast := InitECandidate.Solver.CopyS.memeq_costT
   have ha : CalleeCost σ guestCtx (nm "scratch_alloc") 2 := MemSafe.Wire.calleeCost_guest rfl
-  have hcb : CalleeCost σ guestCtx (nm "_collapse_branch") bCollapse :=
-    show CalleeCost σ guestCtx (nm "_collapse_branch") 19327352901 from
-      InitECandidate.Solver.Walk.collapseP_eq ▸ InitECandidate.Solver.Walk.collapse_cost
-  have hLeafC : Cost σ guestCtx delLeaf (1 + bMemeqFast) := by
-    unfold delLeaf
-    refine (cost_seq (cost_assign _ _ _) (cost_ite (cost_decCall hm (cost_ite (cost_assign _ _ _) cost_skip))
-      cost_skip)).mono (by omega)
-  have hBrEndC : Cost σ guestCtx delBrEnd (1 + bCollapse) := by
-    unfold delBrEnd
-    refine (cost_ite (cost_assign _ _ _) (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
-      (cost_call (Bh := 0) hcb nh0)))).mono (by omega)
   have hBrPushC : Cost σ guestCtx (.dec (nm "idx") .one (.loadByte (.op .add [lv (nm "key"), lv (nm "level")]))
       (.decCall (nm "fr2") .one (nm "scratch_alloc") [cw 40] delPushB)) 3 := by
     refine (cost_dec (cost_decCall ha cPushB0)).mono (by omega)
@@ -479,46 +469,108 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
     rw [ev_lv] at hx; rw [ev_cw] at hy; cases hy
     rw [show wl s go_ = x from wl_of hx]; exact notEqual_true hxy
   obtain ⟨⟨hdf, _, hda⟩, _⟩ := hI
+  obtain ⟨p0, hp0, hord0, -⟩ := hdf.1
   have hda' := hda hgoNe
   obtain ⟨-, -, Lv, hLv, hkn⟩ := hda'
   have hKLloc := hdf.2.2.2.2
   have hLvLe : Lv.toNat ≤ KL.toNat := hkn.1
+  have hLeafC : Inv.CostP σ guestCtx
+      (fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
+        u.locals.lookup (nm "level") = some (.val (.word Lv)))
+      delLeaf (1 + bMemeqFast) := by
+    unfold delLeaf bMemeqFast
+    refine Inv.CostP.mono (Inv.costP_seq
+      (R := fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
+        u.locals.lookup (nm "level") = some (.val (.word Lv)))
+      (Inv.costP_of_cost (cost_assign _ _ _))
+      (hoare_assign fun u _ ⟨hkl, hlv⟩ _ _ _ _ =>
+        ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl, by rw [lk_set_ne _ _ (by decide)]; exact hlv⟩)
+      (Inv.costP_ite
+        (Band.costP_decCall (Pre := Copy.Tiny.CopyPreM 64)
+          (Copy.Tiny.memeq_tiny (M := 64) (by decide))
+          (fun u _ ⟨⟨hkl, hlv⟩, _⟩ vs' hvs' _ => by
+            obtain ⟨_, r1, rfl, -, h1⟩ := evs_cons_inv hvs'
+            obtain ⟨_, r2, rfl, -, h2⟩ := evs_cons_inv h1
+            obtain ⟨v3, r3, rfl, h3, h4⟩ := evs_cons_inv h2
+            rw [evs_nil] at h4; cases h4
+            rw [ev_sub2 (ev_lw hkl) (ev_lw hlv)] at h3; cases h3
+            refine ⟨KL - Lv, rfl, ?_⟩
+            rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hLvLe)]; omega)
+          (funSpec_true _)
+          (fun _ _ _ _ _ _ _ _ _ _ _ => Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip)))
+        (Inv.costP_of_cost cost_skip))) (by omega)
+  have hBrEndC : Inv.CostP σ guestCtx
+      (fun u => ∃ p, ptrsOf u = some p ∧ p.Ordered)
+      delBrEnd bCollapseFast := by
+    unfold delBrEnd bCollapseFast
+    refine HpAmort.hpCostP_to_costP ?_ (fun u ⟨p, hp, hord⟩ => by
+      unfold HpAmort.hpPot; rw [hp]; dsimp only; have := hord.1; omega)
+    refine HpAmort.hpCostP_mono (HpAmort.hpCostP_ite
+      HpAmort.hpCostP_assign_local
+      (HpAmort.hpCostP_seq (R := fun t => ∃ p, ptrsOf t = some p ∧ p.Ordered)
+        HpAmort.hpCostP_store
+        (fun t _ ht _ => by
+          rw [evaluateHOLFiniteState_eq_evaluate_def]; dsimp only
+          repeat (first | (intro _; exact ht.1) | split))
+        (HpAmort.hpCostP_seq (R := fun t => ∃ p, ptrsOf t = some p ∧ p.Ordered)
+          HpAmort.hpCostP_store
+          (fun t _ ht _ => by
+            rw [evaluateHOLFiniteState_eq_evaluate_def]; dsimp only
+            repeat (first | (intro _; exact ht) | split))
+          (HpAmort.hpCostP_callRet HpAmort.cb_hpCallee fun _ _ h _ _ _ => h)))) (by omega)
   -- Evaluate `delDescBody` step by step to track `go` and cost!
   -- First, total bound `≤ bDescExit` via `CostP` on `delDescBody`
   have hExit : s.clock ≤ (evaluateHOLFiniteState s delDescBody).2.clock + bDescExit := by
     have hP : Inv.CostP σ guestCtx
         (fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
-          u.locals.lookup (nm "level") = some (.val (.word Lv)))
+          u.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
+          ∃ p, ptrsOf u = some p ∧ p.Ordered)
         delDescBody bDescExit := by
       unfold delDescBody delNode failHashed delKinds delBranch bDescExit
       refine Inv.CostP.mono (Inv.costP_seq
         (R := fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
-          u.locals.lookup (nm "level") = some (.val (.word Lv)))
+          u.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
+          ∃ p, ptrsOf u = some p ∧ p.Ordered)
         (Inv.costP_of_cost (cost_assign _ _ _))
-        (hoare_assign fun u _ ⟨hkl, hlv⟩ _ _ _ _ =>
-          ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl, by rw [lk_set_ne _ _ (by decide)]; exact hlv⟩)
+        (hoare_assign fun u _ ⟨hkl, hlv, hpt⟩ _ _ _ _ =>
+          ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl,
+           by rw [lk_set_ne _ _ (by decide)]; exact hlv, hpt⟩)
         (Inv.costP_ite (Inv.costP_of_cost (cost_assign _ _ _))
-          (Inv.costP_dec fun u _ ⟨⟨hkl, hlv⟩, _⟩ _ _ _ =>
+          (Inv.costP_dec fun u _ ⟨⟨hkl, hlv, hpt⟩, _⟩ _ _ _ =>
             Inv.costP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
-                w.locals.lookup (nm "level") = some (.val (.word Lv)))
+                w.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
+                ∃ p, ptrsOf w = some p ∧ p.Ordered)
               (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) hf nh0) cost_skip))
-              (hoare_ite (hoare_callD (funSpec_true _) fun w _ ⟨hw, _⟩ _ _ _ _ _ _ _ _ => hw)
+              (hoare_ite
+                (hoare_callD (Spec.Mpt.Leaves.funSpec_mpt_fail_keep guestCtx_code)
+                  fun _ _ _ _ _ _ _ _ h _ _ => False.elim (h.2.2 _ rfl))
                 (hoare_skip fun w _ ⟨hw, _⟩ _ => hw))
               (Inv.costP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
-                  w.locals.lookup (nm "level") = some (.val (.word Lv)))
+                  w.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
+                  ∃ p, ptrsOf w = some p ∧ p.Ordered)
                 (Inv.costP_of_cost (cost_call (Bh := 0) hi nh0))
-                (hoare_callD (funSpec_true _) fun w _ hw _ _ _ _ _ _ _ _ => hw)
-                (Inv.costP_ite (Inv.costP_of_cost hLeafC)
+                (hoare_callD (Spec.Mpt.funSpec_node_invalidate guestCtx_code)
+                  fun w _ ⟨hkl', hlv', p', hp', hord'⟩ _ _ _ v st hspec _ _ =>
+                    ⟨hkl', hlv', p', by
+                      obtain ⟨_, _, _, hgl⟩ := hspec v rfl
+                      show ptrsOf { st with locals := w.locals } = some p'
+                      unfold ptrsOf MemSafe.gword
+                      dsimp only
+                      rw [hgl]
+                      exact hp', hord'⟩)
+                (Inv.costP_ite (hLeafC.pre fun _ _ ⟨⟨hkl', hlv', _⟩, _⟩ => ⟨hkl', hlv'⟩)
                   (Inv.costP_ite
                     ((cExt64 (be0 := be0) (Nd := Nd) (S0 := S0) (K := K) hKL64).pre
-                      fun w _ ⟨⟨⟨hkl', hlv'⟩, _⟩, _⟩ => ⟨hkl', Lv, hlv', hLvLe⟩)
-                    (Inv.costP_ite (Inv.costP_of_cost hBrEndC) (Inv.costP_of_cost hBrPushC))))
+                      fun w _ ⟨⟨⟨hkl', hlv', _⟩, _⟩, _⟩ => ⟨hkl', Lv, hlv', hLvLe⟩)
+                    (Inv.costP_ite
+                      (hBrEndC.pre fun _ _ ⟨⟨⟨⟨_, _, hpt'⟩, _⟩, _⟩, _⟩ => hpt')
+                      (Inv.costP_of_cost hBrPushC))))
                 |>.pre (fun _ _ h => h))
               |>.pre (fun w _ hw => by
                 subst hw
                 exact ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl,
-                       by rw [lk_set_ne _ _ (by decide)]; exact hlv⟩)))) (by omega)
-    exact hP s hs ⟨hKLloc, hLv⟩ hg
+                       by rw [lk_set_ne _ _ (by decide)]; exact hlv, hpt⟩)))) (by omega)
+    exact hP s hs ⟨hKLloc, hLv, p0, hp0, hord0⟩ hg
   refine ⟨?_, hExit⟩
   -- For the `go ≠ 0` case: trace `delDescBody`; any branch with `go = 0` contradicts `hgo'`!
   intro ⟨hr, hgo'⟩

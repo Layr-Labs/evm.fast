@@ -23,6 +23,7 @@ open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Ptx
 theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVec 64}
     {Z : BitVec 64 → Prop} {O : List Obj} {En : Env} {d dw : BitVec 64}
     (hF : DelPreF K d) (hdw : dw.toNat = Inv.CNT K.E.s0.memory d)
+    (hcnt : Inv.CNT K.E.s0.memory d ≤ delCap)
     (hdel : En (nm "del") = some (.val (.word d)))
     (hdcap : En (nm "dcap") = some (.val (.word dw)))
     (hs : En (nm "s") = none) :
@@ -36,7 +37,7 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
     | some (.val (.word x)) => dw.toNat - x.toNat
     | _ => 0
   have hB := bloc_tlB K ref Z (O := O)
-  have hcnt : dw.toNat ≤ 33020928 := hdw ▸ cnt_small hF
+  have hcnt' : dw.toNat ≤ 2063807 := hdw ▸ hcnt
   have hdc (x : BitVec 64) :
       (En.set (nm "i") (.val (.word x))) (nm "dcap") = some (.val (.word dw)) := by
     rw [env_set_ne _ _ (by decide)]
@@ -58,7 +59,7 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
       HN (P x) ptS179 (P (x + BitVec.ofNat 64 1)) :=
     hn_delBody hF (hdw ▸ hx) hdel hs
   refine Inv.CostP.pre (P := I)
-    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 33020928
+    (AcceptedExactWhileCost.costP_while_exact (I := I) μ delCap
       (fun s ⟨x, hx, hp⟩ => ⟨x, hx, pag_decClock hB hp⟩)
       (fun _ => rfl)
       (Bb := deletionBodyPrice)
@@ -73,7 +74,7 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
     exact ⟨x + BitVec.ofNat 64 1, by rw [hnext x hlt]; omega, hp'⟩
   · intro s _ ⟨x, _, hp⟩ _
     rw [hmeasure x s hp]
-    exact (Nat.sub_le _ _).trans hcnt
+    exact (Nat.sub_le _ _).trans hcnt'
   · intro s _ ⟨x, hx, hp⟩ hc
     have hlt := hguard x s hx hp hc
     rw [hmeasure x s hp]

@@ -142,11 +142,11 @@ open InitECandidate.Solver.Htab
 
 variable {σ : Type}
 
-/-- Fast per-iteration cost of `htab_union_into` under `G`: `31,459,016` ticks (`5,734×` drop!). -/
-abbrev bUBodyFast : Nat := 1 + 0 + (max (1 + bSetFast + 0) 0 + 0)
+/-- Amortized per-iteration cost of `htab_union_into` under `G`: `1,736` ticks (`18,122×` drop from `31.46M`!). -/
+abbrev bUBodyFast : Nat := 1 + 0 + (max (1 + Tight2.bSetAmort + 0) 0 + 0)
 
-/-- Fast cost of `htab_union_into` under `G`: `129,850,741,913,472` (`5,734×` drop from `744.6P`!). -/
-def bUnFast : Nat := CC * (bUBodyFast + 1) + 0
+/-- Amortized cost of `htab_union_into` under `G`: `7,417,199,616` (`17,507×` drop from `129.85T`!). -/
+def bUnFast : Nat := CC * (bUBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase) + 0
 
 /-- Precondition for fast `htab_union_into(D, S)` under `G`: two distinct live tables of compatible types. -/
 def UnPreG (H : Hooks σ) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
@@ -158,14 +158,12 @@ def UnPreG (H : Hooks σ) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
     od0 ∈ Γ0 ∧ os0 ∈ Γ0 ∧ od0.ty = th ∧ os0.ty = ts ∧
     od0.base = D ∧ os0.base = S ∧ D ≠ S
 
-private theorem un_body_cost_G {H : Hooks σ} (hH : HooksLawful guestC H) (hT : HtabHooks H)
+private theorem un_body_amort_G {H : Hooks σ} (hH : HooksLawful guestC H) (hT : HtabHooks H)
     {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {th : Nat} (hth : th ∈ hdrTys)
     {od0 : Obj} (hod0 : od0 ∈ Γ0) (hodt : od0.ty = th) {D S : BitVec 64} (hodb : od0.base = D) :
-    Inv.CostP σ guestCtx (HtabEntries.UI H Γ0 s0 p0 th D S) unLoopBody bUBodyFast := by
-  have hItem : CalleeCost σ guestCtx (nm "htab_item") 0 :=
-    CompactCostReplay.accepted (f := nm "htab_item") (B := 0) (by decide_cbv)
+    Tight2.Amort1 (HtabEntries.UI H Γ0 s0 p0 th D S) unLoopBody bUBodyFast := by
   unfold unLoopBody bUBodyFast
-  refine Band.costP_decCall (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost hItem)
+  refine Tight2.amort1_decCall (Pre := fun _ _ => True) (Tight2.htab_item_amort1 (σ := σ))
     (fun _ _ _ _ _ _ => trivial) (HtabEntries.funSpec_item_j guestCtx_code) ?_
   intro s _ ⟨hlD, _, _, Γ, hTs⟩ _ _ cal v st ⟨hm, hg, hma, hbe, _⟩ _ hsh
   obtain ⟨ws, hws, rfl⟩ := eq_wv_of_shapeEq' (k := 3) hsh
@@ -175,10 +173,10 @@ private theorem un_body_cost_G {H : Hooks σ} (hH : HooksLawful guestC H) (hT : 
   set u1 := setVarHOLFinite (nm "s") (wv [va, vb, vc]) { st with locals := s.locals }
   have hT1 : Struct.Trk guestC H Γ0 s0 p0 (HtabEntries.unPW Γ0 s0 th) Γ u1 :=
     Struct.trk_congr hH hTs hm hgs hma hbe
-  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (cost_assign _ _ _))
-  refine Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip)
-  refine Inv.costP_callD (htab_set_cost_fast (σ := σ)) ?_
+  refine Tight2.amort1_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Tight2.amort1_of_cost_gwFree (cost_assign _ _ _) (by decide_cbv))
+  refine Tight2.amort1_ite ?_ (Tight2.amort1_of_cost_gwFree cost_skip (by decide_cbv))
+  refine Tight2.amort1_callD (Tight2.htab_set_amort (σ := σ)) ?_
   rintro _ _ ⟨rfl, _⟩ vs' hvs' cal'
   obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs'
   obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
@@ -203,15 +201,17 @@ private theorem un_while_costP_G {H : Hooks σ} (hF : FoldOK σ guestCtx guestC 
     (hodt : od0.ty = th) (host : os0.ty = ts)
     {D S : BitVec 64} (hodb : od0.base = D) (hosb : os0.base = S) (hDS : D ≠ S) :
     Inv.CostP σ guestCtx (fun t => LI CC t ∧ HtabEntries.UI H Γ0 s0 p0 th D S t)
-      unWhile (CC * (bUBodyFast + 1)) := by
+      unWhile (CC * (bUBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase)) := by
   have hH := hF.hH
   have hC : CC < 2 ^ 63 := by unfold CC; norm_num
   have hpres := HtabEntries.un_body2 (s0 := s0) hF hM hT hth hts hKLe hVe hord0 hL0 hod0 hos0 hodt host hodb hosb hDS
   unfold unWhile
-  refine AcceptedExactWhileCost.costP_while_exact
-    (I := fun t => LI CC t ∧ HtabEntries.UI H Γ0 s0 p0 th D S t) mu CC
-    (fun s ⟨h1, h2⟩ => ⟨h1, HtabEntries.ui_congr hH h2 rfl rfl rfl rfl rfl⟩) (fun _ => rfl)
-    ((un_body_cost_G hH hT hth hod0 hodt hodb).pre fun _ _ ⟨⟨_, hU⟩, _⟩ => hU) ?_ ?_ ?_ ?_
+  refine Tight2.amort1_to_costP
+    (Tight2.amort1_while_exact
+      (I := fun t => LI CC t ∧ HtabEntries.UI H Γ0 s0 p0 th D S t) mu CC
+      (fun s ⟨h1, h2⟩ => ⟨h1, HtabEntries.ui_congr hH h2 rfl rfl rfl rfl rfl⟩) (fun _ => rfl)
+      ((un_body_amort_G hH hT hth hod0 hodt hodb).pre fun _ _ ⟨⟨_, hU⟩, _⟩ => hU) ?_ ?_ ?_ ?_)
+    (fun _ ⟨_, _, _, _, _, hTs⟩ => Tight2.hpPot1_of_G (Struct.trk_G hTs))
   · intro s hs ⟨⟨hI, hU⟩, hc⟩ _ hr
     refine ⟨(un_body_step hC s hI hc hr).1, ?_⟩
     have htr : Tracked (evaluateHOLFiniteState s HtabEntries.unLoop).1 := by

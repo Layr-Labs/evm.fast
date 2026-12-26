@@ -1,3 +1,4 @@
+import InitECandidate.Solver.M6.PtCFast
 import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Bnm.El3
 import InitECandidate.Solver.Bnm.RlpSmall
@@ -332,7 +333,7 @@ abbrev erEndPrice : Nat := 44023414946
 abbrev rcptTailFast : Nat :=
   (1 + Bnm.RlpSmall.rebSmallPrice + 0) + (0 + ((1 + elPriceFast + 0) + (0 + erEndPrice)))
 abbrev rcptPriceFast : Nat :=
-  1 + 18446744073709551617 + (1 + 2 + (0 + (0 + (34359738446 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) +
+  1 + M6.PtCFast.bLebFast + (1 + 2 + (0 + (0 + (34359738446 + (0 + (1 + 2 + ((1 + bloomPrice3 + 0) +
     rcptTailFast)))))))
 
 private theorem erEnd_cost : Cost σ guestCtx Aw.erEnd erEndPrice :=
@@ -681,8 +682,8 @@ theorem rcpt_body_costP_fast {s : St σ} {Lg CG ks kp : BitVec 64} {p0 : Ptrs} (
     (hlg : s.locals.lookup Aw.logsN = some (.val (.word Lg)))
     (hcg : s.locals.lookup Aw.cgN = some (.val (.word CG))) :
     Inv.CostP σ guestCtx (fun t => t = s) Aw.erBody rcptPriceFast := by
-  have hcL : CalleeCost σ guestCtx (nm "logs_encoded_bound") 18446744073709551617 :=
-    calleeCost_of_tbl (Shards.finalState_sound_guest (σ := σ)).1 (by decide_cbv)
+  have hcL : CalleeCost σ guestCtx (nm "logs_encoded_bound") M6.PtCFast.bLebFast :=
+    M6.PtCFast.logs_encoded_bound_cost_fast
   have hMI0 : MI s p0 s := ⟨fun _ _ => rfl, fun _ _ => rfl, p0, hR.ptrs, hR.ord, Nat.le_refl _⟩
   have hS : Sk s.memory Lg (lgN s.memory Lg) ≤ 2 ^ 56 :=
     sk_small hR.bnd.2 (fun i hi => lgWb_le _ _ _ (hR.bnd.1 i hi).1 (hR.bnd.1 i hi).2) (Nat.le_refl _)

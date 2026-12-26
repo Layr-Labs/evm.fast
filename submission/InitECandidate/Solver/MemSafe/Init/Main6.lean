@@ -1,4 +1,3 @@
--- Truemachinery: propagate the checked entry prices through the main cost proof.
 import InitECandidate.Solver.MemSafe.Init.Main5
 
 /-!
@@ -30,9 +29,9 @@ theorem cost_decode_step {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a 
         .decCall n sh (nm "serialize_result") args
           (.seq (.storeByte a b) (.seq (.call (some (none, none)) (nm "output_write") args2)
             (.seq (.extCall (nm "halt") c1 c2 c3 c4) (.return e))))))) (nm "decode_host_input") []) K1)
-      ((1 + EntryPrices.decodeTicks + (1 + EntryPrices.serializeTicks + (0 + ((1 + tbN "output_write" + 0) + (0 + 0))))) + B1) := by
+      ((1 + tbN "decode_host_input" + (1 + tbN "serialize_result" + (0 + ((1 + tbN "output_write" + 0) + (0 + 0))))) + B1) := by
   refine Inv.costP_seq (R := PD) ?_ (Spec.hoare_post hoare_decode fun r t _ _ h => h) hK1
-  refine Inv.costP_call (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost EntryPrices.decodeCost)
+  refine Inv.costP_call (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost (calleeCost_tb "decode_host_input" tb_dec))
     (fun _ _ _ _ _ _ => trivial) ?_
   intro r hid hv hp h
   simp only [Option.some.injEq, Prod.mk.injEq] at h

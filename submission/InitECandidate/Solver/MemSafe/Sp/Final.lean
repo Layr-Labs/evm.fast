@@ -91,14 +91,14 @@ theorem hypPhCost {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) : HypPhCost σ (b
   exact hcost s hs ⟨hL0, Γ, p, ext_refl _, hh, rfl, hI⟩ hgood
 
 set_option maxHeartbeats 0 in
-theorem bPh_eq (Bbmi : Nat) : bPh Bbmi = 13024494464259957770500 + 2 * Bbmi := by
+theorem bPh_eq (Bbmi : Nat) : bPh Bbmi = 443815005901778643938 + 2 * Bbmi := by
   unfold bPh bPreE bMidE bWd2E bTailE bLoopPh cMz cKec cBrl cEer cCrh
-  rw [CrhSmall.crhSmallB_eq, EerFast.eerFastB_eq]
+  rw [CrhSmall.crhSmallB_eq, EerFast.eerFastB_eq, Tight.KeccakFast.bKeccakFast_val, Tight2.QuickCuts.bBrlFast_val]
   omega
 
 /-- **`HypPhCost`**, with the bound in closed form: a literal plus two calls of `build_mpt_indexed`. -/
 theorem hypPhCost_lit {Bbmi : Nat} (hBmiC : Eb.HypBmiCost σ Bbmi) :
-    HypPhCost σ (13024494464259957770500 + 2 * Bbmi) := by
+    HypPhCost σ (443815005901778643938 + 2 * Bbmi) := by
   rw [← bPh_eq]; exact hypPhCost hBmiC
 
 end InitECandidate.Solver.MemSafe.Sp

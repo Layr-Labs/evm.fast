@@ -122,10 +122,10 @@ theorem gp_stRecX {a : Act σ} (ha : ActOK a guestCtx) {L : LocalsH → Prop} {E
 theorem recS_ext {R P N Ar c0 c1 : BitVec 64} {Γ : Gam} {q : Ptrs} {M : Mem}
     (h8 : rd M (R + 8) = 1) (h24 : rd M (R + 24) = Ar) (h48 : rd M (R + 48) = P)
     (h56 : rd M (R + 56) = N) (h64 : rd M (R + 64) = c0) (h72 : rd M (R + 72) = c1)
-    (hA : EA P N Ar 2 Γ q M) (hN : Hooks.NIn Γ c0 c1) : RecS Γ q M R := by
+    (hA : EA P N Ar 2 Γ q M) (hN : Hooks.NIn Γ c0 c1) (hc1 : c1 ≠ 0) : RecS Γ q M R := by
   unfold RecS
   rw [h8, h24, h48, h56, h64, h72]
-  refine ⟨hA.1.2.2, ?_, fun _ => hN⟩
+  refine ⟨hA.1.2.2, ?_, fun _ => ⟨hN, hc1⟩⟩
   simpa using hA.2
 
 theorem recS_br {R P N Ar : BitVec 64} {Γ : Gam} {q : Ptrs} {M : Mem}
@@ -146,7 +146,7 @@ def LRec (R P N Ar c0 c1 c2 : BitVec 64) (m : LocalsH) : Prop :=
 
 /-- The memory-free facts of the extension record. -/
 def EbX (a : Act σ) (R : BitVec 64) (c0 c1 : BitVec 64) (Γ : Gam) (q : Ptrs) : Prop :=
-  FrE a R Γ q ∧ heapEnd ≤ R.toNat ∧ Hooks.NIn Γ c0 c1
+  FrE a R Γ q ∧ heapEnd ≤ R.toNat ∧ Hooks.NIn Γ c0 c1 ∧ c1 ≠ 0
 
 /-- **The extension record** (`dsExtRec`). -/
 theorem dsExtRec_G {a : Act σ} (ha : ActOK a guestCtx) (hret : a.sg.ret = []) {R P N Ar c0 c1 c2 : BitVec 64}
@@ -179,8 +179,8 @@ theorem dsExtRec_G {a : Act σ} (ha : ActOK a guestCtx) (hret : a.sg.ret = []) {
       (fun s hL => Spec.Mpt.Dec.ev_rfield_w (i := 1) hL.2.2.2.2 rfl) (fun M h88 hold => ⟨by rw [rd_keep h88 (by decide) (by decide) (by decide)]; exact hold.1, by rw [rd_keep h88 (by decide) (by decide) (by decide)]; exact hold.2.1, by rw [rd_keep h88 (by decide) (by decide) (by decide)]; exact hold.2.2.1, by rw [rd_keep h88 (by decide) (by decide) (by decide)]; exact hold.2.2.2.1, by rw [rd_keep h88 (by decide) (by decide) (by decide)]; exact hold.2.2.2.2, by rw [Struct.rd_upd_self]⟩)) ?_
   refine gp_ret ha.hH (fun s Γ q _ hL _ _ hE v hv => ⟨by rw [hret]; exact retOK_nil, ?_⟩)
   obtain ⟨vs', rfl⟩ := ev_rstruct_hd2 hv (ev_cw s 1) (by rw [ev_lv]; exact hL.1)
-  obtain ⟨⟨hF, hH, hN⟩, hA, h8, h24, h48, h56, h64, h72⟩ := hE
-  exact dsRx_ext hF hH h8 (recS_ext h8 h24 h48 h56 h64 h72 hA hN)
+  obtain ⟨⟨hF, hH, hN, hc1⟩, hA, h8, h24, h48, h56, h64, h72⟩ := hE
+  exact dsRx_ext hF hH h8 (recS_ext h8 h24 h48 h56 h64 h72 hA hN hc1)
 
 /-- The branch record's locals. -/
 def LBr (R BR P N Ar : BitVec 64) (m : LocalsH) : Prop :=

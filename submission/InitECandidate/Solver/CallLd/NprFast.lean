@@ -8,6 +8,7 @@ import InitECandidate.Solver.Ssz.MerkleFast
 import InitECandidate.Solver.Ssz.Mp2Fast
 import InitECandidate.Solver.Improvements.CompactCostReplay
 import InitECandidate.Solver.Copy.Stride
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # Fast `htr_new_payload_request` via `Ssz.MerkleFast` and `Ssz.Mp2Fast`
@@ -38,10 +39,10 @@ variable {σ : Type}
 
 /-! ## Compact direct `CompactCostReplay.callee_cost` chain for the 11 SSZ helpers -/
 
-private theorem mk_lit : CalleeCost σ guestCtx (nm "merkleize") 344671126211 :=
+private theorem mk_lit : CalleeCost σ guestCtx (nm "merkleize") 89120572053 :=
   InitECandidate.Solver.Ssz.MerkleFast.merkleize_cost_fast.mono' (by decide +kernel)
 
-private theorem mp2_lit : CalleeCost σ guestCtx (nm "merkleize_progressive") 22434761716847 :=
+private theorem mp2_lit : CalleeCost σ guestCtx (nm "merkleize_progressive") 5823975696577 :=
   InitECandidate.Solver.Ssz.Mp2Fast.mp2_cost_fast.mono' (by decide +kernel)
 
 private def accPairs : List (MlS × Nat) :=
@@ -57,9 +58,9 @@ private theorem acc_cost {f : MlS} {B : Nat} (h : (f, B) ∈ accPairs := by deci
     (beq_iff_eq.mp (List.all_eq_true.mp accPairs_all (f, B) h))
 
 private def stBase : TblState :=
-  ([(nm "merkleize_progressive", 22434761716847),
-    (nm "merkleize", 344671126211),
-    (nm "memcpy", 137438953508), (nm "memzero", 137438953508),
+  ([(nm "merkleize_progressive", 5823975696577),
+    (nm "merkleize", 89120572053),
+    (nm "memcpy", 9663676429), (nm "memzero", 9663676429),
     (nm "alloc", 2), (nm "heap_mark", 0), (nm "heap_release", 0),
     (nm "sha256_pair", 0), (nm "st_le64", 2)], [], [])
 
@@ -68,82 +69,82 @@ private theorem stBase_sound : StateSound σ guestCtx stBase := by
   exact overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
     (overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound
     (overrideCost_sound stateSound_empty acc_cost) acc_cost) acc_cost) acc_cost) acc_cost)
-      ((InitECandidate.Solver.CopyS.memzero_costS (σ := σ)).mono' (by decide +kernel)))
-      ((InitECandidate.Solver.CopyS.memcpy_costS (σ := σ)).mono' (by decide +kernel)))
+      (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)))
+      (InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)))
       mk_lit)
       mp2_lit
 
-private theorem c_mix : CalleeCost σ guestCtx (nm "mix_in_length") 137438953513 :=
+private theorem c_mix : CalleeCost σ guestCtx (nm "mix_in_length") 9663676434 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_mix_in_length) stBase_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 187) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private theorem c_pack : CalleeCost σ guestCtx (nm "pack_bytes") 274877907021 :=
+private theorem c_pack : CalleeCost σ guestCtx (nm "pack_bytes") 19327352863 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_pack_bytes) stBase_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 192) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private theorem c_u64 : CalleeCost σ guestCtx (nm "htr_u64_at") 274877907018 :=
+private theorem c_u64 : CalleeCost σ guestCtx (nm "htr_u64_at") 19327352860 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_u64_at) stBase_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 195) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
 private def st0 : TblState :=
-  overrideCost (overrideCost (overrideCost stBase (nm "mix_in_length") 137438953513)
-    (nm "pack_bytes") 274877907021)
-    (nm "htr_u64_at") 274877907018
+  overrideCost (overrideCost (overrideCost stBase (nm "mix_in_length") 9663676434)
+    (nm "pack_bytes") 19327352863)
+    (nm "htr_u64_at") 19327352860
 
 private theorem st0_sound : StateSound σ guestCtx st0 :=
   overrideCost_sound (overrideCost_sound (overrideCost_sound stBase_sound c_mix) c_pack) c_u64
 
-private theorem c_plist_chunks : CalleeCost σ guestCtx (nm "htr_plist_chunks") 22572200670362 :=
+private theorem c_plist_chunks : CalleeCost σ guestCtx (nm "htr_plist_chunks") 5833639373013 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_plist_chunks) st0_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 189) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private def st_pc : TblState := overrideCost st0 (nm "htr_plist_chunks") 22572200670362
+private def st_pc : TblState := overrideCost st0 (nm "htr_plist_chunks") 5833639373013
 private theorem st_pc_sound : StateSound σ guestCtx st_pc := overrideCost_sound st0_sound c_plist_chunks
 
-private theorem c_pbytes : CalleeCost σ guestCtx (nm "htr_pbytes") 22847078577387 :=
+private theorem c_pbytes : CalleeCost σ guestCtx (nm "htr_pbytes") 5852966725880 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_pbytes) st_pc_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 190) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private theorem c_pcontainer : CalleeCost σ guestCtx (nm "htr_pcontainer") 18446766645910221980 :=
+private theorem c_pcontainer : CalleeCost σ guestCtx (nm "htr_pcontainer") 18446749907348924631 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_pcontainer) st_pc_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 191) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private theorem c_bytes_vector : CalleeCost σ guestCtx (nm "htr_bytes_vector") 894426940254 :=
+private theorem c_bytes_vector : CalleeCost σ guestCtx (nm "htr_bytes_vector") 127775277780 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_bytes_vector) st0_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 193) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-private theorem c_bytes_list : CalleeCost σ guestCtx (nm "htr_bytes_list") 756987986750 :=
+private theorem c_bytes_list : CalleeCost σ guestCtx (nm "htr_bytes_list") 118111601355 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_bytes_list) st0_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 194) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
 private def st_bv : TblState :=
-  overrideCost (overrideCost (overrideCost (overrideCost st_pc (nm "htr_pbytes") 22847078577387)
-    (nm "htr_pcontainer") 18446766645910221980)
-    (nm "htr_bytes_vector") 894426940254)
-    (nm "htr_bytes_list") 756987986750
+  overrideCost (overrideCost (overrideCost (overrideCost st_pc (nm "htr_pbytes") 5852966725880)
+    (nm "htr_pcontainer") 18446749907348924631)
+    (nm "htr_bytes_vector") 127775277780)
+    (nm "htr_bytes_list") 118111601355
 
 private theorem st_bv_sound : StateSound σ guestCtx st_bv :=
   overrideCost_sound (overrideCost_sound (overrideCost_sound (overrideCost_sound st_pc_sound
     c_pbytes) c_pcontainer) c_bytes_vector) c_bytes_list
 
-private theorem c_withdrawal : CalleeCost σ guestCtx (nm "htr_withdrawal") 2063731787529 :=
+private theorem c_withdrawal : CalleeCost σ guestCtx (nm "htr_withdrawal") 274877908423 :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_withdrawal) st_bv_sound
     (declPair_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 208) (by decide +kernel)) ⟨_, rfl⟩)
     (by decide_cbv)
 
-def bDepF : Nat := 2820719774274
-def bWdrF : Nat := 2408402913746
-def bConsF : Nat := 3027951946982
-def bBdepF : Nat := 2545841867255
-def bBexF : Nat := 2133525006727
+def bDepF : Nat := 392989509773
+def bWdrF : Nat := 363998480482
+def bConsF : Nat := 472446405402
+def bBdepF : Nat := 373662156912
+def bBexF : Nat := 344671127621
 
 private theorem c_depF : CalleeCost σ guestCtx (nm "htr_deposit") bDepF :=
   CompactCostReplay.callee_cost (p := declPair Guest.Software.guestFn_htr_deposit) st_bv_sound
@@ -172,7 +173,7 @@ private theorem c_bexF : CalleeCost σ guestCtx (nm "htr_bexit") bBexF :=
 
 private def st1Lit : TblState :=
   overrideCost (overrideCost (overrideCost (overrideCost (overrideCost (overrideCost st_bv
-    (nm "htr_withdrawal") 2063731787529)
+    (nm "htr_withdrawal") 274877908423)
     (nm "htr_deposit") bDepF)
     (nm "htr_wdreq") bWdrF)
     (nm "htr_cons") bConsF)
@@ -185,16 +186,16 @@ private theorem st1Lit_sound : StateSound σ guestCtx st1Lit :=
     c_consF) c_bdepF) c_bexF
 
 private def litList : List (MlS × Nat) :=
-  [(nm "htr_bexit", 2133525006727), (nm "htr_bdep", 2545841867255),
-   (nm "htr_cons", 3027951946982), (nm "htr_wdreq", 2408402913746),
-   (nm "htr_deposit", 2820719774274), (nm "htr_withdrawal", 2063731787529),
-   (nm "htr_bytes_list", 756987986750), (nm "htr_bytes_vector", 894426940254),
-   (nm "htr_pcontainer", 18446766645910221980), (nm "htr_pbytes", 22847078577387),
-   (nm "htr_plist_chunks", 22572200670362),
-   (nm "htr_u64_at", 274877907018), (nm "pack_bytes", 274877907021),
-   (nm "mix_in_length", 137438953513),
-   (nm "merkleize_progressive", 22434761716847), (nm "merkleize", 344671126211),
-   (nm "memcpy", 137438953508), (nm "memzero", 137438953508),
+  [(nm "htr_bexit", 344671127621), (nm "htr_bdep", 373662156912),
+   (nm "htr_cons", 472446405402), (nm "htr_wdreq", 363998480482),
+   (nm "htr_deposit", 392989509773), (nm "htr_withdrawal", 274877908423),
+   (nm "htr_bytes_list", 118111601355), (nm "htr_bytes_vector", 127775277780),
+   (nm "htr_pcontainer", 18446749907348924631), (nm "htr_pbytes", 5852966725880),
+   (nm "htr_plist_chunks", 5833639373013),
+   (nm "htr_u64_at", 19327352860), (nm "pack_bytes", 19327352863),
+   (nm "mix_in_length", 9663676434),
+   (nm "merkleize_progressive", 5823975696577), (nm "merkleize", 89120572053),
+   (nm "memcpy", 9663676429), (nm "memzero", 9663676429),
    (nm "alloc", 2), (nm "heap_mark", 0), (nm "heap_release", 0),
    (nm "sha256_pair", 0), (nm "st_le64", 2)]
 
@@ -210,49 +211,49 @@ theorem tbPF_sound : TblSound σ guestCtx tbPF := (st1Flat_sound (σ := σ)).1
 
 /-! ## Fast `htr_payload` (step-by-step `strideCost` walk) -/
 
-private theorem hpc_23 : strideCost tbPF hpS23 = some 22847078577388 := by rw [hpS23]; simp only [strideCost]; all_goals decide_cbv
-private theorem hpc_22 : strideCost tbPF hpS22 = some 49063727695208137189850 := by rw [hpS22]; simp only [strideCost, hpc_23]; all_goals decide_cbv
-private theorem hpc_32 : strideCost tbPF hpS32 = some 2063731787530 := by rw [hpS32]; simp only [strideCost]; all_goals decide_cbv
-private theorem hpc_31 : strideCost tbPF hpS31 = some 2215915137917779971606 := by rw [hpS31]; simp only [strideCost, hpc_32]; all_goals decide_cbv
+private theorem hpc_23 : strideCost tbPF hpS23 = some 5852966725881 := by rw [hpS23]; simp only [strideCost]; all_goals decide_cbv
+private theorem hpc_22 : strideCost tbPF hpS22 = some 12569150347825626829300 := by rw [hpS22]; simp only [strideCost, hpc_23]; all_goals decide_cbv
+private theorem hpc_32 : strideCost tbPF hpS32 = some 274877908424 := by rw [hpS32]; simp only [strideCost]; all_goals decide_cbv
+private theorem hpc_31 : strideCost tbPF hpS31 = some 295147907319320284050 := by rw [hpS31]; simp only [strideCost, hpc_32]; all_goals decide_cbv
 private theorem hpc_40 : strideCost tbPF hpS40 = some 1 := by rw [hpS40]; simp only [strideCost]; all_goals decide_cbv
-private theorem hpc_39 : strideCost tbPF hpS39 = some 18446766645910221982 := by rw [hpS39]; simp only [strideCost, hpc_40]; all_goals decide_cbv
-private theorem hpc_38 : strideCost tbPF hpS38 = some 18446766920788129001 := by rw [hpS38]; simp only [strideCost, hpc_39]; all_goals decide_cbv
-private theorem hpc_37 : strideCost tbPF hpS37 = some 18446789767866706389 := by rw [hpS37]; simp only [strideCost, hpc_38]; all_goals decide_cbv
-private theorem hpc_36 : strideCost tbPF hpS36 = some 18446790042744613408 := by rw [hpS36]; simp only [strideCost, hpc_37]; all_goals decide_cbv
-private theorem hpc_35 : strideCost tbPF hpS35 = some 18446790317622520427 := by rw [hpS35]; simp only [strideCost, hpc_36]; all_goals decide_cbv
-private theorem hpc_34 : strideCost tbPF hpS34 = some 18446790317622520428 := by rw [hpS34]; simp only [strideCost, hpc_35]; all_goals decide_cbv
-private theorem hpc_33 : strideCost tbPF hpS33 = some 18446812889823190791 := by rw [hpS33]; simp only [strideCost, hpc_34]; all_goals decide_cbv
-private theorem hpc_30 : strideCost tbPF hpS30 = some 2234361950807603162397 := by rw [hpS30]; simp only [strideCost, hpc_31, hpc_33]; all_goals decide_cbv
-private theorem hpc_29 : strideCost tbPF hpS29 = some 2234361950807603162397 := by rw [hpS29]; simp only [strideCost, hpc_30]; all_goals decide_cbv
-private theorem hpc_28 : strideCost tbPF hpS28 = some 2234361950807603162400 := by rw [hpS28]; simp only [strideCost, hpc_29]; all_goals decide_cbv
-private theorem hpc_27 : strideCost tbPF hpS27 = some 2234361950807603162400 := by rw [hpS27]; simp only [strideCost, hpc_28]; all_goals decide_cbv
-private theorem hpc_26 : strideCost tbPF hpS26 = some 2234361950807603162400 := by rw [hpS26]; simp only [strideCost, hpc_27]; all_goals decide_cbv
-private theorem hpc_25 : strideCost tbPF hpS25 = some 2234361950807603162401 := by rw [hpS25]; simp only [strideCost, hpc_26]; all_goals decide_cbv
-private theorem hpc_24 : strideCost tbPF hpS24 = some 2234361973379803832764 := by rw [hpS24]; simp only [strideCost, hpc_25]; all_goals decide_cbv
-private theorem hpc_21 : strideCost tbPF hpS21 = some 51298089668587941022614 := by rw [hpS21]; simp only [strideCost, hpc_22, hpc_24]; all_goals decide_cbv
-private theorem hpc_20 : strideCost tbPF hpS20 = some 51298089668587941022614 := by rw [hpS20]; simp only [strideCost, hpc_21]; all_goals decide_cbv
-private theorem hpc_19 : strideCost tbPF hpS19 = some 51298089668587941022617 := by rw [hpS19]; simp only [strideCost, hpc_20]; all_goals decide_cbv
-private theorem hpc_18 : strideCost tbPF hpS18 = some 51298089668587941022618 := by rw [hpS18]; simp only [strideCost, hpc_19]; all_goals decide_cbv
-private theorem hpc_17 : strideCost tbPF hpS17 = some 51298089668587941022618 := by rw [hpS17]; simp only [strideCost, hpc_18]; all_goals decide_cbv
-private theorem hpc_16 : strideCost tbPF hpS16 = some 51298089668587941022618 := by rw [hpS16]; simp only [strideCost, hpc_17]; all_goals decide_cbv
-private theorem hpc_15 : strideCost tbPF hpS15 = some 51298089668725379976127 := by rw [hpS15]; simp only [strideCost, hpc_16]; all_goals decide_cbv
-private theorem hpc_14 : strideCost tbPF hpS14 = some 51298089668862818929636 := by rw [hpS14]; simp only [strideCost, hpc_15]; all_goals decide_cbv
-private theorem hpc_13 : strideCost tbPF hpS13 = some 51298089669619806916387 := by rw [hpS13]; simp only [strideCost, hpc_14]; all_goals decide_cbv
-private theorem hpc_12 : strideCost tbPF hpS12 = some 51298089669894684823406 := by rw [hpS12]; simp only [strideCost, hpc_13]; all_goals decide_cbv
-private theorem hpc_11 : strideCost tbPF hpS11 = some 51298089670169562730425 := by rw [hpS11]; simp only [strideCost, hpc_12]; all_goals decide_cbv
-private theorem hpc_10 : strideCost tbPF hpS10 = some 51298089670444440637444 := by rw [hpS10]; simp only [strideCost, hpc_11]; all_goals decide_cbv
-private theorem hpc_9 : strideCost tbPF hpS9 = some 51298089670719318544463 := by rw [hpS9]; simp only [strideCost, hpc_10]; all_goals decide_cbv
-private theorem hpc_8 : strideCost tbPF hpS8 = some 51298089670856757497972 := by rw [hpS8]; simp only [strideCost, hpc_9]; all_goals decide_cbv
-private theorem hpc_7 : strideCost tbPF hpS7 = some 51298089671751184438227 := by rw [hpS7]; simp only [strideCost, hpc_8]; all_goals decide_cbv
-private theorem hpc_6 : strideCost tbPF hpS6 = some 51298089671888623391736 := by rw [hpS6]; simp only [strideCost, hpc_7]; all_goals decide_cbv
-private theorem hpc_5 : strideCost tbPF hpS5 = some 51298089672026062345245 := by rw [hpS5]; simp only [strideCost, hpc_6]; all_goals decide_cbv
-private theorem hpc_4 : strideCost tbPF hpS4 = some 51298089672920489285500 := by rw [hpS4]; simp only [strideCost, hpc_5]; all_goals decide_cbv
-private theorem hpc_3 : strideCost tbPF hpS3 = some 51298089673057928239009 := by rw [hpS3]; simp only [strideCost, hpc_4]; all_goals decide_cbv
-private theorem hpc_2 : strideCost tbPF hpS2 = some 51298089673057928239012 := by rw [hpS2]; simp only [strideCost, hpc_3]; all_goals decide_cbv
-private theorem hpc_1 : strideCost tbPF hpS1 = some 51298089673057928239013 := by rw [hpS1]; simp only [strideCost, hpc_2]; all_goals decide_cbv
-private theorem hpc_0 : strideCost tbPF hpS0 = some 51298089673057928239013 := by rw [hpS0]; simp only [strideCost, hpc_1]; all_goals decide_cbv
+private theorem hpc_39 : strideCost tbPF hpS39 = some 18446749907348924633 := by rw [hpS39]; simp only [strideCost, hpc_40]; all_goals decide_cbv
+private theorem hpc_38 : strideCost tbPF hpS38 = some 18446749926676277494 := by rw [hpS38]; simp only [strideCost, hpc_39]; all_goals decide_cbv
+private theorem hpc_37 : strideCost tbPF hpS37 = some 18446755779643003375 := by rw [hpS37]; simp only [strideCost, hpc_38]; all_goals decide_cbv
+private theorem hpc_36 : strideCost tbPF hpS36 = some 18446755798970356236 := by rw [hpS36]; simp only [strideCost, hpc_37]; all_goals decide_cbv
+private theorem hpc_35 : strideCost tbPF hpS35 = some 18446755818297709097 := by rw [hpS35]; simp only [strideCost, hpc_36]; all_goals decide_cbv
+private theorem hpc_34 : strideCost tbPF hpS34 = some 18446755818297709098 := by rw [hpS34]; simp only [strideCost, hpc_35]; all_goals decide_cbv
+private theorem hpc_33 : strideCost tbPF hpS33 = some 18446761651937082112 := by rw [hpS33]; simp only [strideCost, hpc_34]; all_goals decide_cbv
+private theorem hpc_30 : strideCost tbPF hpS30 = some 313594668971257366162 := by rw [hpS30]; simp only [strideCost, hpc_31, hpc_33]; all_goals decide_cbv
+private theorem hpc_29 : strideCost tbPF hpS29 = some 313594668971257366162 := by rw [hpS29]; simp only [strideCost, hpc_30]; all_goals decide_cbv
+private theorem hpc_28 : strideCost tbPF hpS28 = some 313594668971257366165 := by rw [hpS28]; simp only [strideCost, hpc_29]; all_goals decide_cbv
+private theorem hpc_27 : strideCost tbPF hpS27 = some 313594668971257366165 := by rw [hpS27]; simp only [strideCost, hpc_28]; all_goals decide_cbv
+private theorem hpc_26 : strideCost tbPF hpS26 = some 313594668971257366165 := by rw [hpS26]; simp only [strideCost, hpc_27]; all_goals decide_cbv
+private theorem hpc_25 : strideCost tbPF hpS25 = some 313594668971257366166 := by rw [hpS25]; simp only [strideCost, hpc_26]; all_goals decide_cbv
+private theorem hpc_24 : strideCost tbPF hpS24 = some 313594674804896739180 := by rw [hpS24]; simp only [strideCost, hpc_25]; all_goals decide_cbv
+private theorem hpc_21 : strideCost tbPF hpS21 = some 12882745022630523568480 := by rw [hpS21]; simp only [strideCost, hpc_22, hpc_24]; all_goals decide_cbv
+private theorem hpc_20 : strideCost tbPF hpS20 = some 12882745022630523568480 := by rw [hpS20]; simp only [strideCost, hpc_21]; all_goals decide_cbv
+private theorem hpc_19 : strideCost tbPF hpS19 = some 12882745022630523568483 := by rw [hpS19]; simp only [strideCost, hpc_20]; all_goals decide_cbv
+private theorem hpc_18 : strideCost tbPF hpS18 = some 12882745022630523568484 := by rw [hpS18]; simp only [strideCost, hpc_19]; all_goals decide_cbv
+private theorem hpc_17 : strideCost tbPF hpS17 = some 12882745022630523568484 := by rw [hpS17]; simp only [strideCost, hpc_18]; all_goals decide_cbv
+private theorem hpc_16 : strideCost tbPF hpS16 = some 12882745022630523568484 := by rw [hpS16]; simp only [strideCost, hpc_17]; all_goals decide_cbv
+private theorem hpc_15 : strideCost tbPF hpS15 = some 12882745022640187244914 := by rw [hpS15]; simp only [strideCost, hpc_16]; all_goals decide_cbv
+private theorem hpc_14 : strideCost tbPF hpS14 = some 12882745022649850921344 := by rw [hpS14]; simp only [strideCost, hpc_15]; all_goals decide_cbv
+private theorem hpc_13 : strideCost tbPF hpS13 = some 12882745022767962522700 := by rw [hpS13]; simp only [strideCost, hpc_14]; all_goals decide_cbv
+private theorem hpc_12 : strideCost tbPF hpS12 = some 12882745022787289875561 := by rw [hpS12]; simp only [strideCost, hpc_13]; all_goals decide_cbv
+private theorem hpc_11 : strideCost tbPF hpS11 = some 12882745022806617228422 := by rw [hpS11]; simp only [strideCost, hpc_12]; all_goals decide_cbv
+private theorem hpc_10 : strideCost tbPF hpS10 = some 12882745022825944581283 := by rw [hpS10]; simp only [strideCost, hpc_11]; all_goals decide_cbv
+private theorem hpc_9 : strideCost tbPF hpS9 = some 12882745022845271934144 := by rw [hpS9]; simp only [strideCost, hpc_10]; all_goals decide_cbv
+private theorem hpc_8 : strideCost tbPF hpS8 = some 12882745022854935610574 := by rw [hpS8]; simp only [strideCost, hpc_9]; all_goals decide_cbv
+private theorem hpc_7 : strideCost tbPF hpS7 = some 12882745022982710888355 := by rw [hpS7]; simp only [strideCost, hpc_8]; all_goals decide_cbv
+private theorem hpc_6 : strideCost tbPF hpS6 = some 12882745022992374564785 := by rw [hpS6]; simp only [strideCost, hpc_7]; all_goals decide_cbv
+private theorem hpc_5 : strideCost tbPF hpS5 = some 12882745023002038241215 := by rw [hpS5]; simp only [strideCost, hpc_6]; all_goals decide_cbv
+private theorem hpc_4 : strideCost tbPF hpS4 = some 12882745023129813518996 := by rw [hpS4]; simp only [strideCost, hpc_5]; all_goals decide_cbv
+private theorem hpc_3 : strideCost tbPF hpS3 = some 12882745023139477195426 := by rw [hpS3]; simp only [strideCost, hpc_4]; all_goals decide_cbv
+private theorem hpc_2 : strideCost tbPF hpS2 = some 12882745023139477195429 := by rw [hpS2]; simp only [strideCost, hpc_3]; all_goals decide_cbv
+private theorem hpc_1 : strideCost tbPF hpS1 = some 12882745023139477195430 := by rw [hpS1]; simp only [strideCost, hpc_2]; all_goals decide_cbv
+private theorem hpc_0 : strideCost tbPF hpS0 = some 12882745023139477195430 := by rw [hpS0]; simp only [strideCost, hpc_1]; all_goals decide_cbv
 
-abbrev hpPriceFast : Nat := 51298089673057928239013
+abbrev hpPriceFast : Nat := 12882745023139477195430
 
 theorem hp_cost_fast : CalleeCost σ guestCtx (nm "htr_payload") hpPriceFast := by
   intro vs actual callee rs lookup
@@ -266,7 +267,7 @@ theorem hp_cost_fast : CalleeCost σ guestCtx (nm "htr_payload") hpPriceFast := 
 
 def bIterF : Nat := 1 + bConsF
 def bHitF : Nat := ((2 ^ 35 + 8 + (32 - 1)) / 32 + 1) * (bIterF + 1)
-def bRestF : Nat := 22572200670364
+def bRestF : Nat := 5833639373015
 def rlPriceFast : Nat := 1 + 0 + (1 + 2 + (bHitF + bRestF))
 
 private theorem loop_costP_fast (o : Option (ValueHOL 64)) : Inv.CostP σ guestCtx (KP o) rlLoop bIterF := by
@@ -356,7 +357,7 @@ private theorem while_cost_fast : Cost σ guestCtx (.while lc rlLoop) bHitF := b
 private theorem rest_cost_fast : Cost σ guestCtx rlRest bRestF :=
   CompactCostReplay.program_cost st1Flat_sound (by decide_cbv)
 
-abbrev rlPriceFastLit : Nat := 3251238675167056023152
+abbrev rlPriceFastLit : Nat := 507285471859266600723
 
 theorem rl_cost_fast : CalleeCost σ guestCtx (nm "htr_request_list") rlPriceFastLit := by
   have h : CalleeCost σ guestCtx (nm "htr_request_list") rlPriceFast := by
@@ -370,7 +371,7 @@ theorem rl_cost_fast : CalleeCost σ guestCtx (nm "htr_request_list") rlPriceFas
       (cost_dec (cost_seq while_cost_fast rest_cost_fast)))
   exact h.mono' (by unfold rlPriceFastLit rlPriceFast bHitF bIterF bConsF bRestF; omega)
 
-abbrev rqPriceFast : Nat := 16274640142481190337751
+abbrev rqPriceFast : Nat := 2554874109203681928257
 
 private def st3Fast : TblState := ((nm "htr_request_list", rlPriceFastLit) :: litList, [], [])
 
@@ -406,15 +407,15 @@ theorem tbNF_sound : TblSound σ guestCtx tbNF := by
     · exact tbPF_sound g B hg
 
 private theorem nrc_7 : costS tbNF nrS7 = some 1 := by rw [nrS7]; simp only [costS]; all_goals decide_cbv
-private theorem nrc_6 : costS tbNF nrS6 = some 344671126213 := by rw [nrS6]; simp only [costS, nrc_7]; all_goals decide_cbv
-private theorem nrc_5 : costS tbNF nrS5 = some 16274640142825861463965 := by rw [nrS5]; simp only [costS, nrc_6]; all_goals decide_cbv
-private theorem nrc_4 : costS tbNF nrS4 = some 16274640142963300417474 := by rw [nrS4]; simp only [costS, nrc_5]; all_goals decide_cbv
-private theorem nrc_3 : costS tbNF nrS3 = some 16274640165535501087837 := by rw [nrS3]; simp only [costS, nrc_4]; all_goals decide_cbv
-private theorem nrc_2 : costS tbNF nrS2 = some 67572729838593429326851 := by rw [nrS2]; simp only [costS, nrc_3]; all_goals decide_cbv
-private theorem nrc_1 : costS tbNF nrS1 = some 67572729838593429326854 := by rw [nrS1]; simp only [costS, nrc_2]; all_goals decide_cbv
-private theorem nrc_0 : costS tbNF nrS0 = some 67572729838593429326855 := by rw [nrS0]; simp only [costS, nrc_1]; all_goals decide_cbv
+private theorem nrc_6 : costS tbNF nrS6 = some 89120572055 := by rw [nrS6]; simp only [costS, nrc_7]; all_goals decide_cbv
+private theorem nrc_5 : costS tbNF nrS5 = some 2554874109292802500313 := by rw [nrS5]; simp only [costS, nrc_6]; all_goals decide_cbv
+private theorem nrc_4 : costS tbNF nrS4 = some 2554874109302466176743 := by rw [nrS4]; simp only [costS, nrc_5]; all_goals decide_cbv
+private theorem nrc_3 : costS tbNF nrS3 = some 2554874115136105549757 := by rw [nrS3]; simp only [costS, nrc_4]; all_goals decide_cbv
+private theorem nrc_2 : costS tbNF nrS2 = some 15437619138275582745188 := by rw [nrS2]; simp only [costS, nrc_3]; all_goals decide_cbv
+private theorem nrc_1 : costS tbNF nrS1 = some 15437619138275582745191 := by rw [nrS1]; simp only [costS, nrc_2]; all_goals decide_cbv
+private theorem nrc_0 : costS tbNF nrS0 = some 15437619138275582745192 := by rw [nrS0]; simp only [costS, nrc_1]; all_goals decide_cbv
 
-abbrev nprPriceFast : Nat := 67572729838593429326855
+abbrev nprPriceFast : Nat := 15437619138275582745192
 
 theorem npr_cost_fast : CalleeCost σ guestCtx (nm "htr_new_payload_request") nprPriceFast := by
   intro vs actual callee rs lookup

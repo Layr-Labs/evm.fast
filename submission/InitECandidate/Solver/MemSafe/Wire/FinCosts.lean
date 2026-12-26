@@ -5,6 +5,7 @@ import InitECandidate.Solver.Improvements.CompactCreateFinish
 import InitECandidate.Solver.MemSafe.Wire.Guest
 import InitECandidate.Solver.Walk.HFind
 import InitECandidate.Solver.MemSafe.Frames.FinRb
+import InitECandidate.Solver.Dst.SetCode
 
 /-!
 # Wiring: the callee costs of `finish_child`
@@ -40,13 +41,13 @@ def finBsGuest : Frames.FinBs where
   sr := 13904119496
   rf := 0
   fh := 0
-  cf := 160577159125969
+  cf := 9663676440 + Dst.bSC
   rb := 4185403640
   ie := 0
   cr := 1
   sd := 9663676433
   sp := 9663676433
-  ios := 377241526630295
+  ios := 8333588375
   au := 34359738382
   mn := 0
   mc := 9663676429

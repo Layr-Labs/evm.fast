@@ -76,7 +76,7 @@ private def ssReplay : TblState :=
 private theorem ssReplay_sound : StateSound σ guestCtx ssReplay :=
   ThirdNamedCostReplay.replayNamed_sound ["set_storage"] ssTbl_sound
 
-def pSetStorage : Nat := 18690699439968
+def pSetStorage : Nat := 5721850638631
 
 theorem set_storage_cost_fast : CalleeCost σ guestCtx (nm "set_storage") pSetStorage :=
   calleeCost_of_tbl (ssReplay_sound (σ := σ)).1 (by decide_cbv)

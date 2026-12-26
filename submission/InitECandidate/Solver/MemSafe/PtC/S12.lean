@@ -45,7 +45,8 @@ section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
   {QT : Option (PanSemResultExact 64) → State σ → Prop}
 
-theorem ctb6 (hP : TlPre K) (hQT : LocIns QT)
+theorem ctb6 (hP : TlPre K) (hDelCnt : K.ref0 (K.out + BitVec.ofNat 64 24) ≠ 0 →
+      Inv.CNT K.E.s0.memory (K.ref0 (K.out + BitVec.ofNat 64 24)) ≤ delCap) (hQT : LocIns QT)
     (hz : Z (K.out + BitVec.ofNat 64 24) ∧ ref (K.out + BitVec.ofNat 64 24) = K.ref0 (K.out + BitVec.ofNat 64 24))
     (hout : En (nm "out") = some (.val (.word K.out))) (hdel : En (nm "del") = none)
     (hdcap : En (nm "dcap") = none) (hs : En (nm "s") = none) (hi : En (nm "i") = none)
@@ -96,7 +97,7 @@ theorem ctb6 (hP : TlPre K) (hQT : LocIns QT)
       rw [hE1, env_set_ne _ _ (by decide)]; exact hdl
     have hcE : E1 (nm "dcap") = some (.val (.word (Inv.hdr K.E.s0.memory d 24))) := env_set_self _ _ _
     refine Eb.cw_seq (cw_hnN (hassignT_g hB (w' := 0) (fun s hpa v hv => (evI_cw s 0) v hv))) ?_
-    refine Eb.cw_post ⟨costP_deletionLoop hF rfl hdE hcE hsE, hn_delLoop hF rfl hdE hcE hsE⟩ ?_
+    refine Eb.cw_post ⟨costP_deletionLoop hF rfl (hDelCnt hd0) hdE hcE hsE, hn_delLoop hF rfl hdE hcE hsE⟩ ?_
     intro r t _ h
     refine ⟨h.1, pag_mono h.2 ?_ (fun s h => h)⟩
     intro y v hy

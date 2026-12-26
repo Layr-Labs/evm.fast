@@ -50,15 +50,15 @@ set_option autoImplicit false
 /-- The native gap from the source clock bound `Bsrc` of `main` in the challenge context and
 the program side conditions `ProgramBounds` of the baseline compiler's outputs (quantified over
 the pass outputs). -/
-theorem native_halts_within_of_programBounds_src (Bsrc Sc Sw ScS SlS SrS CrepSrS : Nat)
-    (hB : ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw ScS SlS SrS CrepSrS)
+theorem native_halts_within_of_programBounds_src (Bsrc Sc Sw Ss : Nat)
+    (hB : ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw Ss)
     (input : Guest.InputBlob)
     (hsrc : ∀ s0, panDeclsInit (sourceInitialState input) (Guest.Software.guestAst.map declToHOL) =
       some s0 → SourceCost.SrcBoundAt s0 (ofString "main") Bsrc)
     (outcome : HolOutcome) (events : List HolIoEvent)
     (source : sourceBehaviour input = .terminate outcome events)
     (ms : riscv_state) (related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound Bsrc Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound Bsrc Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events := by
   -- the installation at `ms` (`baseline_installation_transport`)
@@ -108,7 +108,7 @@ theorem native_halts_within_of_programBounds_src (Bsrc Sc Sw ScS SlS SrS CrepSrS
   obtain ⟨s0, hs0, hchain⟩ := panToTarget_halts_bounded (oracleCompilerConfig WordBackend.oracles)
     baselineMachineConfig hmc.1 sourceDeclarations InitECandidate.nativeCode InitECandidate.bitmaps
     baselineConfig (some depth) (sourceInitialState input) (sourceFfi input) ms globalsWords
-    baselineHeapLen baselineAdj2 baselineAdj4 3788 0 (ofString "main") Sc Sw ScS SlS SrS CrepSrS
+    baselineHeapLen baselineAdj2 baselineAdj4 3788 0 (ofString "main") Sc Sw Ss
     (by rw [hconfig]; exact hB) hprecise
     ⟨hcomp, sourceGoodCode, sourceDistinctParams, sourceDistinctFunctions,
       rfl, rfl, rfl, sourceExceptionBound, rfl, hcfg, riscvMachineConfigOk _ hmc, hinit,
@@ -149,76 +149,85 @@ theorem inCtx_of_panDeclsInit (input : Guest.InputBlob)
     exact SourceCost.inCtx_guestCtx (SourceCost.guestDecls_code_lookup input st s0 hdecls)
       hd.1 hd.2
 
-theorem native_halts_within_of_programBounds (Bsrc Sc Sw ScS SlS SrS CrepSrS : Nat)
+theorem native_halts_within_of_programBounds (Bsrc Sc Sw Ss : Nat)
     (hcost : Cost Guest.HostMemory guestCtx (.call none (ofString "main") []) Bsrc)
-    (hB : ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw ScS SlS SrS CrepSrS)
+    (hB : ProgramBounds baselineCompilerConfig riscvConfig sourceDeclarations Sc Sw Ss)
     (input : Guest.InputBlob) (outcome : HolOutcome) (events : List HolIoEvent)
     (source : sourceBehaviour input = .terminate outcome events)
     (ms : riscv_state) (related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound Bsrc Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound Bsrc Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events :=
-  native_halts_within_of_programBounds_src Bsrc Sc Sw ScS SlS SrS CrepSrS hB input
+  native_halts_within_of_programBounds_src Bsrc Sc Sw Ss hB input
     (fun _ hdecls => SourceCost.srcBoundAt_of_cost (inCtx_of_panDeclsInit input hdecls) hcost)
     outcome events source ms related
 
 /-- `native_halts_within_param` from a clock bound for `main` at the post-declaration states
 (e.g. a conditional cost of `main` whose precondition those states satisfy). -/
-theorem native_halts_within_param_src (Bsrc Sc Sw ScS SlS SrS CrepSrS : Nat)
-    (hB : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS) (input : Guest.InputBlob)
+theorem native_halts_within_param_src (Bsrc Sc Sw Ss : Nat)
+    (hB : BaselineProgramBounds Sc Sw Ss) (input : Guest.InputBlob)
     (hsrc : ∀ s0, panDeclsInit (sourceInitialState input) (Guest.Software.guestAst.map declToHOL) =
       some s0 → SourceCost.SrcBoundAt s0 (ofString "main") Bsrc)
     (outcome : HolOutcome) (events : List HolIoEvent)
     (source : sourceBehaviour input = .terminate outcome events)
     (ms : riscv_state) (related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound Bsrc Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound Bsrc Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events :=
-  native_halts_within_of_programBounds_src Bsrc Sc Sw ScS SlS SrS CrepSrS (programBounds_baseline hB) input
-    hsrc outcome events source ms related
+  native_halts_within_of_programBounds_src Bsrc Sc Sw Ss (programBounds_baseline hB) input hsrc
+    outcome events source ms related
 
-/-- **The native gap, parametrized.** -/
-theorem native_halts_within_param (Bsrc Sc Sw ScS SlS SrS CrepSrS : Nat)
+/-- **The native gap, parametrized.** Hypotheses: the source clock bound `Bsrc` of `main` in
+the challenge context (`hcost`), and the program side conditions `BaselineProgramBounds Sc Sw Ss`
+on the baseline's certified compiled programs (`csize ≤ Sc` on the Crep program, `wsize ≤ Sw` on
+`BackendStages.Native.programs0`, `noA` / `okP` on `BackendStages.Native.stack`, `psize ≤ Ss` on
+its `stack_remove` image, `3 ≤ Sc`, `1 ≤ Sw`). From the installed native entry `ms`, the
+baseline machine halts with the source outcome and events within
+`nativeStepBound Bsrc Sc Sw Ss =
+  7 * ((2 * Ss + 3) * (2 * ((Sw + 2) * ((Sc + 2) * (Bsrc + 1) + 3) + 1) + 1) + 4 * Ss) + 7`
+steps. -/
+theorem native_halts_within_param (Bsrc Sc Sw Ss : Nat)
     (hcost : Cost Guest.HostMemory guestCtx (.call none (ofString "main") []) Bsrc)
-    (hB : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS)
+    (hB : BaselineProgramBounds Sc Sw Ss)
     (input : Guest.InputBlob) (outcome : HolOutcome) (events : List HolIoEvent)
     (source : sourceBehaviour input = .terminate outcome events)
     (ms : riscv_state) (related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound Bsrc Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound Bsrc Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events :=
-  native_halts_within_of_programBounds Bsrc Sc Sw ScS SlS SrS CrepSrS hcost (programBounds_baseline hB)
-    input outcome events source ms related
+  native_halts_within_of_programBounds Bsrc Sc Sw Ss hcost (programBounds_baseline hB) input
+    outcome events source ms related
 
 /-- `native_halts_within_param` with the clock bound of `main` read off a sound cost table for
 `guestCtx` (as `SourceCost.sourceBehaviour_terminate_bounded_of_table`): `Bsrc = 1 + Bm`. -/
-theorem native_halts_within_param_of_table (Bm Sc Sw ScS SlS SrS CrepSrS : Nat) {st : SourceCost.TblState}
+theorem native_halts_within_param_of_table (Bm Sc Sw Ss : Nat) {st : SourceCost.TblState}
     (hst : SourceCost.StateSound Guest.HostMemory guestCtx st)
     (hm : st.1.lookup (ofString "main") = some Bm)
-    (hB : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS)
+    (hB : BaselineProgramBounds Sc Sw Ss)
     (input : Guest.InputBlob) (outcome : HolOutcome) (events : List HolIoEvent)
     (source : sourceBehaviour input = .terminate outcome events)
     (ms : riscv_state) (related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound (1 + Bm) Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound (1 + Bm) Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events :=
-  native_halts_within_param (1 + Bm + 0) Sc Sw ScS SlS SrS CrepSrS
+  native_halts_within_param (1 + Bm + 0) Sc Sw Ss
     (SourceCost.cost_call_of_table hst hm []) hB input outcome events source ms related
 
-/-- `native_halts_within_param` in the exact shape of `Skeleton.native_halts_within`. -/
-theorem native_halts_within_skeleton (Bsrc Sc Sw ScS SlS SrS CrepSrS : Nat)
+/-- `native_halts_within_param` in the exact shape of `Skeleton.native_halts_within` (with
+`nativeBound := nativeStepBound Bsrc Sc Sw Ss`; the gas and coverage premises are not needed). -/
+theorem native_halts_within_skeleton (Bsrc Sc Sw Ss : Nat)
     (hcost : Cost Guest.HostMemory guestCtx (.call none (ofString "main") []) Bsrc)
-    (hB : BaselineProgramBounds Sc Sw ScS SlS SrS CrepSrS)
+    (hB : BaselineProgramBounds Sc Sw Ss)
     (input : Guest.InputBlob)
     (_gas : Guest.GasLimit.declaredGasLimit input ≤ 200000000)
     (outcome : HolOutcome) (events : List HolIoEvent)
     (_source : sourceBehaviour input = .terminate outcome events)
     (_covered : coveredOutcome outcome)
     (ms : riscv_state) (_related : targetStateRel riscvTarget installedAsm ms) :
-    ∃ n ≤ nativeStepBound Bsrc Sc Sw ScS SlS SrS CrepSrS, ∃ post ffi',
+    ∃ n ≤ nativeStepBound Bsrc Sc Sw Ss, ∃ post ffi',
       evaluateTargetHOL baselineMachineConfig (sourceFfi input) n ms =
         (.halt outcome, post, ffi') ∧ ffi'.ioEvents = events :=
-  native_halts_within_param Bsrc Sc Sw ScS SlS SrS CrepSrS hcost hB input outcome events _source ms _related
+  native_halts_within_param Bsrc Sc Sw Ss hcost hB input outcome events _source ms _related
 
 end InitECandidate.Solver.Assembly
 

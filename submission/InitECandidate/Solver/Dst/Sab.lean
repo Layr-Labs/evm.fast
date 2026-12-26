@@ -47,7 +47,7 @@ theorem fe_smsc : findEnt ceEnv sabA3 (nm "modify_state_commit")
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bSAB : Nat :=
-  1 + Band3.GetAcctFast.pGetAcct + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
+  1 + M6.GetAcctG.bGaG + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
 
 theorem sab_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC ceCaps) (hsg : a.sg = ceSig) (hcp : a.caps = ceCaps)
@@ -59,8 +59,8 @@ theorem sab_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa
   have hcE : ceEnv.caps = a.caps := hcp.symm
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold sabBody bSAB
-  refine costP_dc_chk ha hE hT hsg' hcE fs_cga
-    Band3.GetAcctFast.get_account_cost ?_ Γ Θ
+  refine costP_dc_cond ha hE hT hsg' hcE fe_cga
+    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
   intro Γ Θ
   unfold sabK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := sabCp) ceA2_eq

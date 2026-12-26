@@ -27,7 +27,7 @@ private theorem decode_amhp :
         ArgsOK guestC Γ p Rec.txSig.params vs ∧ Spec.Mpt.Dec.SlPre vs s)
       cDecTx cDecTx :=
   InitECandidate.Solver.Tight2.amhpCallee_of_cost
-    (Inv.calleeCostP_of_calleeCost cc_cDecTx) (fun _ _ _ => trivial)
+    cc_cDecTx (fun _ _ ⟨Γ, _, hG, _, _, hsl⟩ => ⟨⟨Γ, hG⟩, hsl⟩)
     (FunSpec.mono (Rec.sumSpecA_decode_transaction (σ := σ)) fun vs s r t hS ⟨Γ, p, hG, hp, hargs, hsl⟩ v hv => by
       subst hv
       obtain ⟨Γ', q, p', hc, -⟩ := hS (by simp [Good]) (by simp [Abortive]) Γ hG ⟨p, hp, hargs⟩ hsl

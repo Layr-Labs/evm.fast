@@ -61,8 +61,49 @@ theorem cpt_c6a {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       fxs_get hfx (f := Fct.prop (wt.toNat + 200 ≤ wa.toNat)) (by simp),
       fxs_get hfx (f := Fct.arrbuf wa nbl 1 20) (by simp), fxs_get hfx (f := Fct.prop (BlkP wt 200)) (by simp [hppt]), hrd⟩
   unfold ptS54
-  refine cw_seqN (P1 := fun t => ∃ nkv : BitVec 64, nkv.toNat = nsS E.s0.memory (lst0 E) nv.toNat ∧
-    PA E (LE En nv nkv) (L1S S wa nbl nv) t) ?_ ?_
+  refine cw_seqC (P1 := fun t => ∃ nkv : BitVec 64, nkv.toNat = nsS E.s0.memory (lst0 E) nv.toNat ∧
+    PA E (LE En nv nkv) (L1S S wa nbl nv) t) ⟨?_, ?_⟩ ?_
+  · rw [cbdAlCountLoop]; unfold ptS56 alCountLoopPrice
+    have hnv_le : nv.toNat ≤ 10485760 := nalOK_le_cap hP.toPtPre hnv
+    let I : State σ → Prop := fun s =>
+      s.locals.lookup (nm "nal") = some (.val (.word nv)) ∧
+      ∃ x : BitVec 64, s.locals.lookup (nm "i") = some (.val (.word x)) ∧ x.toNat ≤ nv.toNat
+    let μ : State σ → Nat := fun s =>
+      match s.locals.lookup (nm "i") with
+      | some (.val (.word x)) => nv.toNat - x.toNat
+      | _ => 0
+    have hbody0 : Cost σ guestCtx ptS218 0 := by
+      unfold ptS218 ptS219 ptS221 ptS220
+      exact cost_dec (cost_seq (cost_store _ _) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
+    have hkeep : Keeps σ (nm "nal") ptS218 := keepsB_sound (nm "nal") ptS218 (by decide_cbv)
+    have hstep : Steps σ (nm "i") (· + 1) ptS218 := by
+      have h := stepsB_sound (σ := σ) (nm "i") true ptS218 (by decide_cbv)
+      simpa [stepFun] using h
+    refine Inv.CostP.mono
+      (Inv.CostP.pre
+        (AcceptedExactWhileCost.costP_while_exact (I := I) μ 10485760
+          (fun _ h => h) (fun _ => rfl) (Inv.costP_of_cost hbody0) ?_ ?_ ?_ ?_)
+        (fun s _ hpa => ⟨hpa.2 _ _ hnal, 0, hpa.2 _ _ hni, Nat.zero_le _⟩))
+      (by omega)
+    · intro s _ ⟨⟨hnal', x, hx, hxle⟩, hc⟩ _ hexit
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnal') (by omega) (by omega) hc
+      have hnal1 := hkeep s (by rcases hexit with h | h <;> simp [LoopExit, h])
+      have hx1 := hstep s x hx hexit
+      refine ⟨hnal1.trans hnal', x + 1, hx1, ?_⟩
+      rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]; omega
+    · intro s _ ⟨_, x, hx, _⟩ _
+      simp only [μ, hx]; omega
+    · intro s _ ⟨hnal', x, hx, hxle⟩ hc
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnal') (by omega) (by omega) hc
+      simp only [μ, hx]; omega
+    · intro k s _ ⟨⟨hnal', x, hx, hxle⟩, hc, hk⟩ _ hexit
+      have hlt := cond_lt_gen (evI_lv hx) (evI_lv hnal') (by omega) (by omega) hc
+      have hx1 := hstep s x hx hexit
+      have hk' : nv.toNat - x.toNat = k := by simpa [μ, hx] using hk
+      have hsucc : (x + 1).toNat = x.toNat + 1 := by
+        rw [BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 from rfl, Nat.mod_eq_of_lt (by omega)]
+      have hμ' : μ (evaluateHOLFiniteState s ptS218).2 = nv.toNat - (x.toNat + 1) := by simp only [μ, hx1, hsucc]
+      rw [hμ']; omega
   · refine hoare_pre (pt_loop1 hP K) ?_
     intro s _ hpa
     rw [le_zero_same hnk hni]

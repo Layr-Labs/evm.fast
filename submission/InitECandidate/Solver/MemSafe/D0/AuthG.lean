@@ -4,6 +4,10 @@ import InitECandidate.Solver.MemSafe.D0.AuthorizationBindCost
 import InitECandidate.Solver.AuthorizationWork.AuthMulmod
 import InitECandidate.Solver.Dst.SetCode
 import InitECandidate.Solver.MemSafe.Frames.GcrJL
+import InitECandidate.Solver.M6.AuthFastG
+import InitECandidate.Solver.Copy.Tiny
+import InitECandidate.Solver.Copy.MemeqTiny
+import InitECandidate.Solver.Tight2.VbalTight
 
 /-!
 # `set_delegation`'s loop iteration under the frame invariant
@@ -40,6 +44,28 @@ theorem stc {p : ProgHOL 64} {B : Nat}
 theorem stf {f : MlS} {B : Nat} (h : AuthMulmod.st.1.lookup f = some B) : CalleeCost σ guestCtx f B :=
   calleeCost_of_tbl (AuthMulmod.st_sound (σ := σ)).1 h
 
+private def fastU : List (MlS × Nat) :=
+  [(nm "alloc", 2),
+   (nm "charge_state_gas", 1),
+   (nm "charge_gas", 0),
+   (nm "is_valid_delegation", 0),
+   (nm "u256_is_zero", 0),
+   (nm "u256_fits_word", 0)]
+
+private theorem fastU_all :
+    fastU.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by
+  decide_cbv
+
+private theorem fastU_cost {f : MlS} {B : Nat} (h : (f, B) ∈ fastU) : CalleeCost σ guestCtx f B :=
+  InitECandidate.Solver.Walk.hFind23_cost (beq_iff_eq.mp (List.all_eq_true.mp fastU_all _ h))
+
+private theorem cAlloc : CalleeCost σ guestCtx (nm "alloc") 2 := fastU_cost (by decide)
+private theorem cChargeStateGas : CalleeCost σ guestCtx (nm "charge_state_gas") 1 := fastU_cost (by decide)
+private theorem cChargeGas : CalleeCost σ guestCtx (nm "charge_gas") 0 := fastU_cost (by decide)
+private theorem cIvd : CalleeCost σ guestCtx (nm "is_valid_delegation") 0 := fastU_cost (by decide)
+private theorem cUz : CalleeCost σ guestCtx (nm "u256_is_zero") 0 := fastU_cost (by decide)
+private theorem cFw : CalleeCost σ guestCtx (nm "u256_fits_word") 0 := fastU_cost (by decide)
+
 section
 local notation "HJ" => (Hooks.guestHooksR (σ := σ))
 local notation "gwJ" => [Hooks.gJn]
@@ -63,6 +89,103 @@ theorem costP_kpCallC {gw : List MlS} {u0 : State σ} (hu : KP HJ gw Γ0 s0 p0 f
   have hG := hrun.2.2.2.2.2.1
   obtain ⟨hargs, hpre⟩ := hA vs hvs Γ1 p1 hrun hp hG hch hE
   exact ⟨Γ1, p1, (G_locFree hH s _ _).mpr hG, by rw [ptrsOf_congr rfl]; exact hp, hargs, hpre callee⟩
+
+/-- A call priced via `CalleeCostP` from a single state `u0`. -/
+theorem costP_kpCallP {u0 : State σ} {f : MlS} {args : List (ExpHOL 64)}
+    {PreC : List (ValueHOL 64) → State σ → Prop} {B : Nat}
+    (hf : Inv.CalleeCostP σ guestCtx f PreC B)
+    (hPre : ∀ vs, evs u0 args = some vs → ∀ callee, PreC vs (callEntryStateHOLFinite u0 callee)) :
+    Inv.CostP σ guestCtx (fun t => t = u0) (.call (some (none, none)) f args) (1 + B + 0) := by
+  refine Inv.costP_callD hf ?_
+  rintro s - rfl vs hvs callee
+  exact hPre vs hvs callee
+
+/-- A `decCall` priced via `CalleeCostP` (including `CondCost`) from a `KP` state. -/
+theorem costP_kpDecCallP {gw : List MlS} (hfs : fs = (e, c) :: rest) {f : MlS} {args : List (ExpHOL 64)} {sg : Sig}
+    {ks : List Nat} {Pre : List (ValueHOL 64) → State σ → Gam → Prop}
+    {PW : List (ValueHOL 64) → State σ → Gam → BitVec 64 → Prop}
+    {Q : List (ValueHOL 64) → State σ → Gam → PanSemResultExact 64 → State σ → Gam → Prop}
+    (hspec : SumSpecA σ guestCtx guestC HJ f sg Pre PW Q) (hkf : KeepsFp σ guestCtx f)
+    (hsub : ∀ g, g ∈ sg.gw → g ∈ gw) (hgwE : nmEv ∉ sg.gw ∧ nmCC ∉ sg.gw) (hgJ : JrOut sg.gw)
+    (hks : ∀ k ∈ ks, k ∈ gasKs) {u0 : State σ} (hu : KP HJ gw Γ0 s0 p0 fs e mg u0)
+    (hA : ∀ vs, evs u0 args = some vs → ∀ Γ1 p1, RunT guestC HJ gw Γ0 s0 Γ1 u0 p0 p1 →
+      ptrsOf u0 = some p1 → G guestC HJ Γ1 u0 →
+      ChainL guestC tEV tCK Γ1 u0 fs → ChainE GP GR Γ1 u0 fs →
+      ArgsOK guestC Γ1 p1 sg.params vs ∧ ∀ callee, Pre vs (callEntryStateHOLFinite u0 callee) Γ1)
+    (hpw : ∀ vs callee Γ1 a, G guestC HJ Γ1 u0 → ProtCell guestC Γ1 a →
+      PW vs (callEntryStateHOLFinite u0 callee) Γ1 a →
+      PWtopM tEV tCK ks vs (callEntryStateHOLFinite u0 callee) Γ1 a)
+    (hgas : ks = [] ∨ ∀ vs callee Γ1 r st Γ2, Q vs (callEntryStateHOLFinite u0 callee) Γ1 r st Γ2 →
+      (fld st.memory e 64).toNat + (fld st.memory e 192).toNat ≤
+        (fld u0.memory e 64).toNat + (fld u0.memory e 192).toNat)
+    {rn : MlS} {sh : ShapeHOL} {k : ProgHOL 64}
+    {PreC : List (ValueHOL 64) → State σ → Prop} {Bf Bk : Nat}
+    (hf : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hPreC : ∀ vs, evs u0 args = some vs → ∀ callee, PreC vs (callEntryStateHOLFinite u0 callee))
+    (hk : ∀ vs callee, evs u0 args = some vs → ∀ v (st : State σ),
+      KPd HJ gw Γ0 s0 p0 fs e mg st (fun Γ2 p2 => ∃ Γ1,
+        Q vs (callEntryStateHOLFinite u0 callee) Γ1 (.returned v) st Γ2 ∧ ptrsOf st = some p2) →
+      shapeEqHOL (shapeOfHOLExact v) sh = true →
+      Inv.CostP σ guestCtx (fun t => t = setVarHOLFinite rn v { st with locals := u0.locals }) k Bk) :
+    Inv.CostP σ guestCtx (fun t => t = u0) (.decCall rn sh f args k) (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  have key : ∀ vs, evs u0 args = some vs → ∀ callee r st,
+      SumRelX guestC HJ sg Pre (fun vs s Γ a => ProtCell guestC Γ a ∧ PW vs s Γ a) Q vs
+        (callEntryStateHOLFinite u0 callee) r st →
+      (Good (some r) → ¬ Abortive r →
+        st.globals.lookup gFrame = (callEntryStateHOLFinite u0 callee).globals.lookup gFrame) →
+      Good (some r) → ¬ Abortive r →
+      KPd HJ gw Γ0 s0 p0 fs e mg st (fun Γ2 p2 => ∃ Γ1,
+        Q vs (callEntryStateHOLFinite u0 callee) Γ1 r st Γ2 ∧ ptrsOf st = some p2) := by
+    intro vs hvs callee r st hR hfk hg hna
+    exact kp_stepQT hF hfs hsub hgwE hgJ hks hu hR (hfk hg hna) hg hna
+      (fun Γ1 p1 hr hp hG hL hE =>
+        ⟨(hA vs hvs Γ1 p1 hr hp hG hL hE).1, (hA vs hvs Γ1 p1 hr hp hG hL hE).2 callee⟩)
+      (fun Γ1 a hG hp hw => hpw vs callee Γ1 a hG hp hw)
+      (hgas.imp id fun h Γ1 Γ2 hq => h vs callee Γ1 r st Γ2 hq)
+  refine Band.costP_decCall hf (fun s _ hs vs hvs callee => by subst hs; exact hPreC vs hvs callee)
+    (FunSpec.and (sumSpecA_relX hspec) hkf) ?_
+  intro s _ hs vs hvs callee v st ⟨hR, hfk⟩ _ hsh
+  subst hs
+  exact hk vs callee hvs v st (key vs hvs callee _ st hR hfk (by simp [Good]) (not_abortive_ret v)) hsh
+
+private theorem gaCaps_g' : ∀ c ∈ M6.GetAcctG.gaCaps, c.g ≠ anyG →
+    (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
+
+private theorem gcCaps_g' : ∀ c ∈ M6.GetAcctG.gcCaps, c.g ≠ anyG →
+    (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
+
+private theorem ecoCaps_g' : ∀ c ∈ M6.GetAcctG.ecoCaps, c.g ≠ anyG →
+    (c.g = nmJr ∧ c.t = tJOURNAL) ∨ (c.g = nmSk ∧ c.t = tB64) := by decide
+
+theorem htab_findPre_of_kp {gw : List MlS} {u0 : State σ} (hu : KP HJ gw Γ0 s0 p0 fs e mg u0)
+    {T K : BitVec 64} (hT : Fits Γ0 (.ptr tHTh20) T) (callee : Locs) :
+    Htab.FindPre [.val (.word T), .val (.word K)] (callEntryStateHOLFinite u0 callee) := by
+  have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
+  obtain ⟨-, Γ1, p1, hrun, -⟩ := hu
+  have hG1 : G guestC HJ Γ1 (callEntryStateHOLFinite u0 callee) := (G_locFree hH u0 _ _).mpr hrun.2.2.2.2.2.1
+  obtain ⟨o, ho, hob, hot⟩ := fits_ext hrun.2.2.2.1 hT
+  exact Htab.findPre_of_G Hooks.htabHooks_guestR hG1 ho hob (by rw [hot]; decide)
+
+theorem htab_newLeafPre_of_kp {gw : List MlS} {u0 : State σ} (hu : KP HJ gw Γ0 s0 p0 fs e mg u0)
+    {T K V : BitVec 64} (hT : Fits Γ0 (.ptr tHTh20) T) (callee : Locs) :
+    Htab.NewLeafPre [.val (.word T), .val (.word K), .val (.word V)] (callEntryStateHOLFinite u0 callee) := by
+  have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
+  obtain ⟨-, Γ1, p1, hrun, -⟩ := hu
+  have hG1 : G guestC HJ Γ1 (callEntryStateHOLFinite u0 callee) := (G_locFree hH u0 _ _).mpr hrun.2.2.2.2.2.1
+  obtain ⟨o, ho, hob, hot⟩ := fits_ext hrun.2.2.2.1 hT
+  exact Htab.newLeafPre_of_G Hooks.htabHooks_guestR hG1 ho hob (by rw [hot]; decide)
+
+theorem evs_any2_cw {u : State σ} {e1 e2 : ExpHOL 64} {n : Nat} {vs : List (ValueHOL 64)}
+    (h : evs u [e1, e2, cw n] = some vs) :
+    ∃ v1 v2, vs = [v1, v2, .val (.word (BitVec.ofNat 64 n))] := by
+  obtain ⟨v1, vs1, rfl, -, h1⟩ := evs_cons_inv h
+  obtain ⟨v2, vs2, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨v3, vs3, rfl, hv3, h3⟩ := evs_cons_inv h2
+  rw [evs_zero h3]
+  rw [ev_cw] at hv3
+  rw [← Option.some.inj hv3]
+  exact ⟨v1, v2, rfl⟩
 
 /-- `p1; p2` with `p1`'s memory-safety post `PLQ`. -/
 theorem costP_plq_seq {gw : List MlS} {Pl : Locs → Prop} {p1 p2 : ProgHOL 64} {u0 : State σ} {B1 B2 : Nat}
@@ -120,7 +243,7 @@ theorem costP_kp_alloc24 {gw : List MlS} (hfs : fs = (e, c) :: rest)
       st.globals.lookup gFrame = (callEntryStateHOLFinite u0 callee).globals.lookup gFrame :=
     fun callee st h => h gFrame (by decide)
   refine Band.costP_decCall (Pre := fun _ _ => True)
-    (Inv.calleeCostP_of_calleeCost (stf (f := nm "alloc") (B := 2) (by decide_cbv)))
+    (Inv.calleeCostP_of_calleeCost (cAlloc (σ := σ)))
     (fun _ _ _ _ _ _ => trivial) (FunSpec.and (allocSpec_alloc guestCtx_code) (funSpec_dom _)) ?_
   intro s _ hs vs hvs callee v st ⟨hAl, hd, hbe⟩ _ _
   subst s
@@ -164,7 +287,7 @@ theorem costP_kp_alloc24 {gw : List MlS} (hfs : fs = (e, c) :: rest)
       argsOK_any (by simp) rfl, fun _ _ _ _ => False, hc, fun a _ h => h.elim, Or.inl rfl⟩
     exact ⟨⟨⟨q, tB8, 24⟩, List.mem_append_right _ (List.mem_singleton_self _), rfl, rfl, le_refl _⟩, hq8⟩
 
-def bSdSC : Nat := 1 + 2 + (0 + (0 + (0 + (9663676430 + (1 + Dst.bSC + 0)))))
+def bSdSC : Nat := 1 + 2 + (0 + (0 + (0 + ((1 + Copy.Tiny.tinyCopy 20 + 0) + (1 + Dst.bSC + 0)))))
 
 /-- **The `set_code` tail of `sdSet`** under the frame invariant (mirrors `sd_set_code`). -/
 theorem sdSC_cost (hfs : fs = (e, c) :: rest) {u0 : State σ}
@@ -202,19 +325,19 @@ theorem sdSC_cost (hfs : fs = (e, c) :: rest) {u0 : State σ}
     exact hoareG_kpStByteN hfs hk hoff hq8 hx fun Γ1 p1 hr => freshB_ext hr.2.2.2.1 hfr
   have hqq : ∀ u : State σ, u.locals = s2.locals → u.locals.lookup (nm "code") = some (.val (.word q)) :=
     fun u hu' => by rw [hu']; exact hq
-  refine costP_psn_seq (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_psn_seq (Inv.costP_of_cost (cost_storeByte _ _))
     (hbyte 0 _ _ s2 hu2s (by omega) ?_) fun u3 hk3 hl3 => ?_
   · intro w hw
     rw [ev_lv, hq] at hw
     simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hw
     rw [← hw]; simp
-  refine costP_psn_seq (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_psn_seq (Inv.costP_of_cost (cost_storeByte _ _))
     (hbyte 1 _ _ u3 hk3 (by omega) ?_) fun u4 hk4 hl4 => ?_
   · intro w hw
     rw [ev_add2 (ev_lv_eq (hqq u3 hl3)) (ev_cw u3 1)] at hw
     simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hw
     exact hw.symm
-  refine costP_psn_seq (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_psn_seq (Inv.costP_of_cost (cost_storeByte _ _))
     (hbyte 2 _ _ u4 hk4 (by omega) ?_) fun u5 hk5 hl5 => ?_
   · intro w hw
     rw [ev_add2 (ev_lv_eq (hqq u4 (hl4.trans hl3))) (ev_cw u4 2)] at hw
@@ -223,7 +346,9 @@ theorem sdSC_cost (hfs : fs = (e, c) :: rest) {u0 : State σ}
   have hl5' : u5.locals = s2.locals := hl5.trans (hl4.trans hl3)
   have hlq5 : LA u5.locals ((nm "code", .val (.word q)) :: xs) := by rw [hl5']; exact hl2
   refine costP_plq_seq (Pl := fun L => LA L ((nm "code", .val (.word q)) :: xs))
-    (Inv.costP_of_cost (stc (by decide_cbv)))
+    (costP_kpCallP (Copy.Tiny.memcpy_tiny (M := 20) (by decide) guestCtx_code) fun vs hvs _ => by
+      obtain ⟨v2, rfl⟩ := evs_addk (hqq u5 hl5') hvs
+      exact ⟨BitVec.ofNat 64 20, rfl, by decide⟩)
     (plq_call hfs memcpy_sa memcpy_fp (sgOK0 (gw := [Hooks.gJn]) rfl).1 (sgOK0 (gw := [Hooks.gJn]) rfl).2.1
       (sgOK0 (gw := [Hooks.gJn]) rfl).2.2 hk5 hlq5 ?_ (fun _ _ _ _ _ _ h => h.elim)) fun u6 hk6 hl6 => ?_
   · intro vs hvs Γ1 p1 hr hp hG hL hE'
@@ -271,7 +396,7 @@ theorem costP_kpInc {u0 : State σ} (hu : KP HJ gwJ Γ0 s0 p0 fs e mg u0) {args 
   obtain ⟨ha, hj⟩ := hargs_buf1 (sg := Dst.inSig) rfl harg hu hb vs hvs Γ1 p1 hr hp hG hL hE
   exact ⟨ha, fun callee => reqOK_jrs incCaps_g ((G_locFree hH u0 _ _).mpr hG) (hj callee)⟩
 
-def bSdSet : Nat := 1 + 44023414832 + (2 + (180388626655 + bSdSC))
+def bSdSet : Nat := 1 + Htab.bGetFast + (2 + ((1 + Htab.bSetFast + 0) + bSdSC))
 
 /-- **`sdSet`** under the frame invariant (mirrors `sd_set`). -/
 theorem sdSet_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State σ}
@@ -284,9 +409,12 @@ theorem sdSet_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State �
   have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
   have g := sgOK0 (sg := (⟨[.any, .any], [], [], false⟩ : Sig)) (gw := gwJ) rfl
   unfold sdSet bSdSet
-  refine costP_kpDecCallT (Hooks.frameCfg_guestHooksR (σ := σ)) hfs htf_kp htf_fp g.1 g.2.1 g.2.2
+  refine costP_kpDecCallP hfs htf_kp htf_fp g.1 g.2.1 g.2.2
     (ks := []) (by simp) hu (hargs_any (by simp) rfl hu) (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
-    (stf (by decide_cbv)) ?_
+    (Tight2.htab_has_cost_fast (σ := σ))
+    (fun vs hvs callee => by
+      rw [evs_lv2 (la_lookup hl hxS) (la_lookup hl hxa) hvs]
+      exact htab_findPre_of_kp hu hS callee) ?_
   intro vs callee hvs v st hst hsh
   have hu1 : KP HJ gwJ Γ0 s0 p0 fs e mg (setVarHOLFinite (nm "sf") v { st with locals := u0.locals }) :=
     kp_locals hH (kp_of_kpd hst) _
@@ -298,9 +426,13 @@ theorem sdSet_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State �
     rw [lk_cons_ne (by decide)]; exact hxa
   have hxc1 : ((nm "sf", v) :: xs).lookup (nm "code") = none := by
     rw [lk_cons_ne (by decide)]; exact hxc
-  refine costP_plq_seq (Pl := fun L => LA L ((nm "sf", v) :: xs)) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L ((nm "sf", v) :: xs))
+    (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) (cChargeStateGas (σ := σ)) (fun _ _ _ _ h => by cases h)) cost_skip))
     (plq_ite (plq_ps hl1 (hoareG_kp_csgN hfs hu1)) (plq_skip hu1 hl1)) fun u2 hk2 hl2 => ?_
-  refine costP_plq_seq (Pl := fun L => LA L ((nm "sf", v) :: xs)) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L ((nm "sf", v) :: xs))
+    (costP_kpCallP (Htab.htab_set_cost_fast (σ := σ)) fun vs' hvs' callee => by
+      rw [evs_lv2cw (la_lookup hl2 hxS1) (la_lookup hl2 hxa1) hvs']
+      exact htab_newLeafPre_of_kp hk2 hS callee)
     (plq_call hfs hs_kp hs_fp (sgOK0 (gw := [Hooks.gJn]) rfl).1 (sgOK0 (gw := [Hooks.gJn]) rfl).2.1
       (sgOK0 (gw := [Hooks.gJn]) rfl).2.2 hk2 hl2 ?_ (fun _ _ _ _ _ _ h => h))
     fun u3 hk3 hl3 => ?_
@@ -310,8 +442,8 @@ theorem sdSet_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State �
   exact sdSC_cost hfs hk3 hG0 hxa1 hxc1 hl3 hbuf
 
 def bSdAuth : Nat :=
-  1 + Band3.GetAcctFast.pAcctExists + (2 + (1 + 44023414832 + (180388626656 +
-    (1 + Band3.GetAcctFast2.pGetPreStateAcct + (1 + 351113576877 + (1 + 0 + (1 + 9663676429 +
+  1 + M6.AuthFastG.bAeG + (2 + (1 + Htab.bGetFast + (max (1 + (1 + Htab.bSetFast + 0)) 0 +
+    (1 + M6.AuthFastG.bGpsaG + (1 + M6.GetAcctG.bGcG + (1 + 0 + (1 + Copy.Tiny.tinyCopy 20 +
       (max (1 + Dst.bSC + 0) bSdSet + (1 + Dst.bIN + 0)))))))))
 
 /-- **`sdAuth`** under the frame invariant (mirrors `sd_auth`). -/
@@ -341,20 +473,41 @@ theorem sdAuth_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State 
       LA (setVarHOLFinite n v { st with locals := u.locals }).locals xs :=
     fun n hn v st u hst hlu => ⟨kp_locals hH hst _, la_setv hlu hn v st⟩
   -- ex
-  refine costP_kpDecCallT hFC hfs ae_kp ae_fp g0.1 g0.2.1 g0.2.2 (ks := []) (by simp) hu
+  refine costP_kpDecCallP hfs ae_kp ae_fp g0.1 g0.2.1 g0.2.2 (ks := []) (by simp) hu
     (hargs_buf1 rfl (fun vs hvs => evs_lv1 (la_lookup hl hxa) hvs) hu (fun Γ1 p1 hr => hbufA _ Γ1 p1 hr))
-    (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+    (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (M6.AuthFastG.account_exists_cost_G (σ := σ))
+    (fun vs hvs callee => by
+      obtain ⟨hJ, Γ1, p1, hrun, hch, hE, -⟩ := id hu
+      have hp := hrun.2.1
+      have hG := hrun.2.2.2.2.2.1
+      have ha := (hargs_buf1 (sg := M6.GetAcctG.gaSig) rfl (fun vs hvs => evs_lv1 (la_lookup hl hxa) hvs) hu
+        (fun Γ1 p1 hr => hbufA _ Γ1 p1 hr) vs hvs Γ1 p1 hrun hp hG hch hE).1
+      exact ⟨Γ1, p1, (G_locFree hH u0 _ _).mpr hG, by rw [ptrsOf_congr rfl]; exact hp, ha,
+        reqOK_jrs gaCaps_g' ((G_locFree hH u0 _ _).mpr hG) (jrNZ_congr rfl hJ)⟩) ?_
   intro vs callee hvs v st hst hsh
   obtain ⟨hu1, hl1⟩ := step _ fEx v st u0 (kp_of_kpd hst) hl
-  refine costP_plq_seq (Pl := fun L => LA L xs) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L xs)
+    (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) (cChargeStateGas (σ := σ)) (fun _ _ _ _ h => by cases h)) cost_skip))
     (plq_ite (plq_ps hl1 (hoareG_kp_csgN hfs hu1)) (plq_skip hu1 hl1)) fun u2 hk2 hl2 => ?_
   -- wr
-  refine costP_kpDecCallT hFC hfs htf_kp htf_fp g1.1 g1.2.1 g1.2.2 (ks := []) (by simp) hk2
-    (hargs_any (by simp) rfl hk2) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+  refine costP_kpDecCallP hfs htf_kp htf_fp g1.1 g1.2.1 g1.2.2 (ks := []) (by simp) hk2
+    (hargs_any (by simp) rfl hk2) (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
+    (Tight2.htab_has_cost_fast (σ := σ))
+    (fun vs2 hvs2 callee2 => by
+      rw [evs_lv2 (la_lookup hl2 hxW) (la_lookup hl2 hxa) hvs2]
+      exact htab_findPre_of_kp hk2 hW callee2) ?_
   intro vs2 callee2 hvs2 v2 st2 hst2 hsh2
   obtain ⟨hu3, hl3⟩ := step _ fWr v2 st2 u2 (kp_of_kpd hst2) hl2
-  refine costP_plq_seq (Pl := fun L => LA L xs) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L xs)
+    (Inv.costP_ite ?_ ((Inv.costP_of_cost cost_skip).pre fun _ _ _ => trivial))
     (plq_ite ?_ (plq_skip hu3 hl3)) fun u4 hk4 hl4 => ?_
+  · refine Inv.CostP.pre (P := fun t => t = _) ?_ (fun _ _ h => h.1)
+    refine costP_psn_seq (Inv.costP_of_cost (cost_call (Bh := 0) (cChargeGas (σ := σ)) (fun _ _ _ _ h => by cases h)))
+      (hoareG_kp_chargeN hfs hu3) fun u5 hk5 hl5 => ?_
+    have hl5' : LA u5.locals xs := by rw [hl5]; exact hl3
+    exact costP_kpCallP (Htab.htab_set_cost_fast (σ := σ)) fun vs' hvs' callee => by
+      rw [evs_lv2cw (la_lookup hl5' hxW) (la_lookup hl5' hxa) hvs']
+      exact htab_newLeafPre_of_kp hk5 hW callee
   · refine plq_seq_ps (Pl := fun L => LA L xs) (Pl' := fun L => LA L xs) (hoareG_kp_chargeN hfs hu3) fun u5 hk5 hl5 => ?_
     have hl5' : LA u5.locals xs := by rw [hl5]; exact hl3
     refine plq_call hfs hs_kp hs_fp g4.1 g4.2.1 g4.2.2 hk5 hl5' ?_ (fun _ _ _ _ _ _ h => h)
@@ -362,24 +515,45 @@ theorem sdAuth_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State 
     rw [evs_lv2cw (la_lookup hl5' hxW) (la_lookup hl5' hxa) hvs']
     exact ⟨argsOK_set (fits_ext hr.2.2.2.1 hW) (hbufA _ Γ1 p1 hr), fun _ => trivial⟩
   -- pre
-  refine costP_kpDecCallT hFC hfs gpsa_sum gpsa_fp g0.1 g0.2.1 g0.2.2 (ks := []) (by simp) hk4
+  refine costP_kpDecCallP hfs gpsa_sum gpsa_fp g0.1 g0.2.1 g0.2.2 (ks := []) (by simp) hk4
     (hargs_buf1 rfl (fun vs hvs => evs_lv1 (la_lookup hl4 hxa) hvs) hk4 (fun Γ1 p1 hr => hbufA _ Γ1 p1 hr))
-    (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+    (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (M6.AuthFastG.get_pre_state_account_cost_G (σ := σ))
+    (fun vs3 hvs3 callee3 => by
+      obtain ⟨hJ, Γ1, p1, hrun, hch, hE, -⟩ := id hk4
+      have hp := hrun.2.1
+      have hG := hrun.2.2.2.2.2.1
+      have ha := (hargs_buf1 (sg := M6.GetAcctG.gaSig) rfl (fun vs hvs => evs_lv1 (la_lookup hl4 hxa) hvs) hk4
+        (fun Γ1 p1 hr => hbufA _ Γ1 p1 hr) vs3 hvs3 Γ1 p1 hrun hp hG hch hE).1
+      exact ⟨Γ1, p1, (G_locFree hH u4 _ _).mpr hG, by rw [ptrsOf_congr rfl]; exact hp, ha,
+        reqOK_jrs gaCaps_g' ((G_locFree hH u4 _ _).mpr hG) (jrNZ_congr rfl hJ)⟩) ?_
   intro vs3 callee3 hvs3 v3 st3 hst3 hsh3
   obtain ⟨hu5, hl5⟩ := step _ fPre v3 st3 u4 (kp_of_kpd hst3) hl4
   -- pre_code
-  refine costP_kpDecCallT hFC hfs gc_kp gc_fp g2.1 g2.2.1 g2.2.2 (ks := []) (by simp) hu5
-    (hargs_any (by simp) rfl hu5) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+  refine costP_kpDecCallP hfs gc_kp gc_fp g2.1 g2.2.1 g2.2.2 (ks := []) (by simp) hu5
+    (hargs_any (by simp) rfl hu5) (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
+    (M6.GetAcctG.get_code_cost_G (σ := σ))
+    (fun vs4 hvs4 callee4 => by
+      obtain ⟨hJ, Γ1, p1, hrun, hch, hE, -⟩ := id hu5
+      have hp := hrun.2.1
+      have hG := hrun.2.2.2.2.2.1
+      have ha := (hargs_any (sg := M6.GetAcctG.gcSig) (by simp [M6.GetAcctG.gcSig]) rfl hu5
+        vs4 hvs4 Γ1 p1 hrun hp hG hch hE).1
+      exact ⟨Γ1, p1, (G_locFree hH _ _ _).mpr hG, by rw [ptrsOf_congr rfl]; exact hp, ha,
+        reqOK_jrs gcCaps_g' ((G_locFree hH _ _ _).mpr hG) (jrNZ_congr rfl hJ)⟩) ?_
   intro vs4 callee4 hvs4 v4 st4 hst4 hsh4
   obtain ⟨hu6, hl6⟩ := step _ fPc v4 st4 _ (kp_of_kpd hst4) hl5
   -- delegated_before
   refine costP_kpDecCallT hFC hfs ivd_kp ivd_fp g1.1 g1.2.1 g1.2.2 (ks := []) (by simp) hu6
-    (hargs_any (by simp) rfl hu6) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+    (hargs_any (by simp) rfl hu6) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (cIvd (σ := σ)) ?_
   intro vs5 callee5 hvs5 v5 st5 hst5 hsh5
   obtain ⟨hu7, hl7⟩ := step _ fDb v5 st5 _ (kp_of_kpd hst5) hl6
   -- is_null
-  refine costP_kpDecCallT hFC hfs mq_kp mq_fp g3.1 g3.2.1 g3.2.2 (ks := []) (by simp) hu7
-    (hargs_any (by simp) rfl hu7) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+  refine costP_kpDecCallP hfs mq_kp mq_fp g3.1 g3.2.1 g3.2.2 (ks := []) (by simp) hu7
+    (hargs_any (by simp) rfl hu7) (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
+    (Copy.Tiny.memeq_tiny (M := 20) (by decide))
+    (fun vs6 hvs6 _ => by
+      obtain ⟨v1, v2, rfl⟩ := evs_any2_cw hvs6
+      exact ⟨BitVec.ofNat 64 20, rfl, by decide⟩) ?_
   intro vs6 callee6 hvs6 v6 st6 hst6 hsh6
   obtain ⟨hu8, hl8⟩ := step _ fIn v6 st6 _ (kp_of_kpd hst6) hl7
   set u8 := setVarHOLFinite (nm "is_null") v6 { st6 with locals := (setVarHOLFinite (nm "delegated_before") v5
@@ -458,15 +632,128 @@ theorem sdAfter_cost (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {t : State 
       h _ (by decide) (by decide) (by decide) (by decide), h _ (by decide) (by decide) (by decide) (by decide)⟩
   unfold bSdAfter
   refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ ?_) (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost (stc (by decide_cbv)))
+    (Inv.costP_of_cost (cost_assign _ _ _))
   · rintro u hu ⟨rfl, w, hw, hne⟩ hg
     have ha : a ≠ 0 := (evc_nz_iff (la_lookup hlt hxaA) hw).1 hne
     have hbuf2 : BufOK guestC Γ2 p2 a.toNat 20 := hbr.resolve_left ha
     exact sdAuth_cost hSC hfs hu2 hG2 hxWA hxSA hxaA hfrA hlt (fits_ext hrun.2.2.2.1 hW)
       (fits_ext hrun.2.2.2.1 hS) hbuf2 u hu rfl hg
-  · exact (Inv.costP_of_cost (stc (by decide_cbv))).pre (fun _ _ _ => trivial)
+  · exact (Inv.costP_of_cost cost_skip).pre (fun _ _ _ => trivial)
 
-def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (19081230611901 + bSdAfter))))
+def bRaAuth : Nat := 371203819085
+
+def bSdValid : Nat :=
+  max (1 + bRaAuth + max ((1 + M6.GetAcctG.bWaG + 0) + (1 + M6.AuthFastG.bVacG + max 0 0)) 0) 0
+
+/-- **`sdValid`** under the frame invariant (mirrors `Sd5.sd_valid`), using G-aware `warm_address`
+and `validate_authorization_checks`. -/
+theorem sdValid_cost (hRA : RaH σ) (hfs : fs = (e, c) :: rest) {u0 : State σ}
+    (hu : KP HJ gwJ Γ0 s0 p0 fs e mg u0) (hG0 : G guestC HJ Γ0 s0) {av : BitVec 64}
+    {xs : List (MlS × ValueHOL 64)} (hxA : xs.lookup (nm "auth") = some (.val (.word av)))
+    (hfr : ValidFresh xs)
+    (hl : LA u0.locals ((nm "authority", .val (.word 0)) :: xs))
+    (hAuth : ∀ Γ1 p1, RunT guestC HJ gwJ Γ0 s0 Γ1 u0 p0 p1 →
+      ∃ x ∈ Γ1, x.ty = tAUTH ∧ x.lo ≤ av.toNat ∧ av.toNat + 120 ≤ x.hi) :
+    Inv.CostP σ guestCtx (fun t => t = u0) sdValid bSdValid := by
+  have hH := (Hooks.frameCfg_guestHooksR (σ := σ)).hooks
+  have hFC := Hooks.frameCfg_guestHooksR (σ := σ)
+  obtain ⟨fRec, fOk, fAu⟩ := hfr
+  have hxA' : ((nm "authority", ValueHOL.val (.word (0 : BitVec 64))) :: xs).lookup (nm "auth") =
+      some (.val (.word av)) := by rw [lk_cons_ne (by decide)]; exact hxA
+  unfold sdValid bSdValid
+  refine Inv.costP_ite ?_ ((Inv.costP_of_cost cost_skip).pre fun _ _ _ => trivial)
+  refine Inv.CostP.pre (P := fun t => t = u0) ?_ (fun _ _ h => h.1)
+  have g0 := sgOK0 (sg := (⟨[.any], [], [], true⟩ : Sig)) (gw := gwJ) rfl
+  refine costP_kpDecCallT hFC hfs (ra_kp hRA) ra_fp g0.1 g0.2.1 g0.2.2
+    (ks := []) (by simp) hu ?_ (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
+    (stf (f := nm "recover_authority") (B := bRaAuth) (by decide_cbv)) ?_
+  · intro vs hvs Γ1 p1 hr hp hG hL hE'
+    rw [evs_lv1 (la_lookup hl hxA') hvs]
+    exact ⟨argsOK_any (by simp) rfl, fun callee => ⟨av, rfl, hAuth Γ1 p1 hr⟩⟩
+  · intro vs callee hvs v st hst hsh
+    obtain ⟨r, rfl⟩ := val_of_shapeEq_one' hsh
+    have hst' := hst
+    obtain ⟨hJ, Γ2, p2, hrun, hch, hE, hΦ, h112, Γ1', hQ, hp2⟩ := hst
+    have hG2 := hrun.2.2.2.2.2.1
+    have hbr : r = 0 ∨ BufOK guestC Γ2 p2 r.toNat 20 := by
+      obtain ⟨w, hw, h0⟩ := hQ (.val (.word r)) rfl
+      simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hw
+      subst hw
+      rcases h0 with h | h
+      · exact Or.inl h
+      · exact Or.inr (h p2 hp2)
+    have hu2 : KP HJ gwJ Γ2 st p2 fs e mg st :=
+      ⟨hJ, Γ2, p2, runT_refl hG2 hrun.2.1, hch, hE, le_refl _, h112⟩
+    set s2 := setVarHOLFinite (nm "rec") (.val (.word r)) { st with locals := u0.locals } with hs2
+    have hu2s : KP HJ gwJ Γ2 st p2 fs e mg s2 := kp_locals hH hu2 s2.locals
+    have hl2 : LA s2.locals ((nm "rec", .val (.word r)) :: (nm "authority", .val (.word 0)) :: xs) :=
+      la_set hl _ _ st
+    have hxr : s2.locals.lookup (nm "rec") = some (.val (.word r)) := lk_set_self _ _ _
+    have hAu0 : s2.locals.lookup (nm "authority") = some (.val (.word 0)) :=
+      la_lookup hl2 (by rw [lk_cons_ne (by decide)]; simp [List.lookup])
+    refine Inv.costP_ite ?_ ((Inv.costP_of_cost cost_skip).pre fun _ _ _ => trivial)
+    rintro u hu_ctx ⟨rfl, w, hw, hne⟩ hg
+    have hr0 : r ≠ 0 := (evc_nz_iff hxr hw).1 hne
+    have hbr' : BufOK guestC Γ2 p2 r.toNat 20 := hbr.resolve_left hr0
+    let xs3 : List (MlS × ValueHOL 64) := (nm "rec", .val (.word r)) :: xs
+    let PlV : Locs → Prop := fun L => LA L xs3 ∧
+      (L.lookup (nm "authority") = some (.val (.word 0)) ∨
+        L.lookup (nm "authority") = some (.val (.word r)))
+    have hxs3a : xs3.lookup (nm "authority") = none := by
+      show ((nm "rec", ValueHOL.val (.word r)) :: xs).lookup (nm "authority") = none
+      rw [lk_cons_ne (by decide)]; exact fAu
+    have hxs3A : xs3.lookup (nm "auth") = some (.val (.word av)) := by
+      show ((nm "rec", ValueHOL.val (.word r)) :: xs).lookup (nm "auth") = _
+      rw [lk_cons_ne (by decide)]; exact hxA
+    have hlV : LA s2.locals xs3 := by
+      intro x w' hx
+      by_cases hxr' : x = nm "rec"
+      · subst hxr'
+        have hw' : w' = .val (.word r) := by simpa [xs3, List.lookup] using hx.symm
+        rw [hw']; exact hxr
+      · have hxa : x ≠ nm "authority" := by
+          rintro rfl; rw [hxs3a] at hx; cases hx
+        rw [lk_cons_ne hxr'] at hx
+        exact hl2 x w' (by rw [lk_cons_ne hxr', lk_cons_ne hxa]; exact hx)
+    have hPlV : PlV s2.locals := ⟨hlV, Or.inl hAu0⟩
+    have g1 := sgOK0 (sg := (⟨[.buf 20], [], [], true⟩ : Sig)) (gw := gwJ) rfl
+    have hbody : Inv.CostP σ guestCtx (fun t => t = s2)
+        (.seq (callD (nm "warm_address") [lv (nm "rec")])
+          (.decCall (nm "ok") .one (nm "validate_authorization_checks") [lv (nm "auth"), lv (nm "rec")]
+            (.ite (.cmp .notEqual (lv (nm "ok")) (cw 0))
+              (.assign .local (nm "authority") (lv (nm "rec"))) .skip)))
+        ((1 + M6.GetAcctG.bWaG + 0) + (1 + M6.AuthFastG.bVacG + max 0 0)) := by
+      refine costP_plq_seq (Pl := PlV) ?_
+        (plq_call hfs wa_kp wa_fp g1.1 g1.2.1 g1.2.2 hu2s hPlV
+          (hargs_buf1 rfl (fun vs hvs => evs_lv1 hxr hvs) hu2s (fun Γ1 p1 hr => bufOK_runT hG2 hr hbr'))
+          (fun _ _ _ _ _ _ h => h)) fun u7 hk7 hl7 => ?_
+      · refine costP_kpCallC hu2s (M6.GetAcctG.warm_address_cost_G (σ := σ)) ?_
+        intro vs' hvs' Γ1 p1 hr hp hG hL hE'
+        have ha := (hargs_buf1 (sg := M6.GetAcctG.gaSig) rfl (fun vs hvs => evs_lv1 hxr hvs) hu2s
+          (fun Γ1 p1 hr => bufOK_runT hG2 hr hbr') vs' hvs' Γ1 p1 hr hp hG hL hE').1
+        exact ⟨ha, fun callee => reqOK_jrs gaCaps_g' ((G_locFree hH s2 _ _).mpr hG) (jrNZ_congr rfl hu2s.1)⟩
+      · have hauth7 : u7.locals.lookup (nm "auth") = some (.val (.word av)) := la_lookup hl7.1 hxs3A
+        have hrec7 : u7.locals.lookup (nm "rec") = some (.val (.word r)) :=
+          la_lookup hl7.1 (by simp [xs3, List.lookup])
+        have g2 := sgOK0 (sg := (⟨[.any, .buf 20], [], [], true⟩ : Sig)) (gw := gwJ) rfl
+        refine costP_kpDecCallP hfs vac_kp vac_fp g2.1 g2.2.1 g2.2.2 (ks := []) (by simp) hk7
+          (hargs_any_buf rfl (fun vs hvs => evs_lv2 hauth7 hrec7 hvs) hk7
+            (fun Γ1 p1 hr => bufOK_runT hG2 hr hbr'))
+          (fun _ _ _ _ _ _ h => h) (Or.inl rfl)
+          (M6.AuthFastG.validate_authorization_checks_cost_G (σ := σ))
+          (fun vs' hvs' callee' => by
+            obtain ⟨hJ7, Γ1, p1, hrun7, hch7, hE7, -⟩ := id hk7
+            have hp7 := hrun7.2.1
+            have hG7 := hrun7.2.2.2.2.2.1
+            have ha := (hargs_any_buf (sg := M6.AuthFastG.vacSig) rfl (fun vs hvs => evs_lv2 hauth7 hrec7 hvs) hk7
+              (fun Γ1 p1 hr => bufOK_runT hG2 hr hbr') vs' hvs' Γ1 p1 hrun7 hp7 hG7 hch7 hE7).1
+            exact ⟨Γ1, p1, (G_locFree hH u7 _ _).mpr hG7, by rw [ptrsOf_congr rfl]; exact hp7, ha,
+              reqOK_jrs ecoCaps_g' ((G_locFree hH u7 _ _).mpr hG7) (jrNZ_congr rfl hJ7)⟩) ?_
+        intro _ _ _ _ _ _ _
+        exact Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip)
+    exact hbody s2 hu_ctx rfl hg
+
+def bSdIter : Nat := 1 + 0 + (1 + 0 + (0 + (0 + (max bSdValid 0 + bSdAfter))))
 
 /-- **One loop iteration** under the frame invariant (mirrors `sd_iter`). -/
 theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: rest) {u0 : State σ}
@@ -505,13 +792,13 @@ theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: res
   set u3 := setVarHOLFinite (nm "cid") v u2 with hu3d
   have g1 := sgOK0 (sg := (⟨[.any], [], [], false⟩ : Sig)) (gw := gwJ) rfl
   refine costP_kpDecCallT hFC hfs uz_kp uz_fp g1.1 g1.2.1 g1.2.2 (ks := []) (by simp) hu3
-    (hargs_any (by simp) rfl hu3) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+    (hargs_any (by simp) rfl hu3) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (cUz (σ := σ)) ?_
   intro vs4 callee4 hvs4 vz st4 hst4 hsh4
   have hu4 := kp_locals hH (kp_of_kpd hst4) (setVarHOLFinite (nm "cz") vz { st4 with locals := u3.locals }).locals
   have hl4 := la_set (s := st4) hl3 (nm "cz") vz
   set u4 := setVarHOLFinite (nm "cz") vz { st4 with locals := u3.locals } with hu4d
   refine costP_kpDecCallT hFC hfs fw_kp fw_fp g1.1 g1.2.1 g1.2.2 (ks := []) (by simp) hu4
-    (hargs_any (by simp) rfl hu4) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (stf (by decide_cbv)) ?_
+    (hargs_any (by simp) rfl hu4) (fun _ _ _ _ _ _ h => h) (Or.inl rfl) (cFw (σ := σ)) ?_
   intro vs5 callee5 hvs5 vf st5 hst5 hsh5
   have hu5 := kp_locals hH (kp_of_kpd hst5) (setVarHOLFinite (nm "cfit") vf { st5 with locals := u4.locals }).locals
   have hl5 := la_set (s := st5) hl4 (nm "cfit") vf
@@ -537,10 +824,10 @@ theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: res
       (lk_none_cons (lk_none_cons (lk_none_cons hok (by decide)) (by decide)) (by decide)))
       (lk_none_cons (lk_none_cons hfi (by decide)) (by decide)))
       (lk_none_cons hcz (by decide))) hci
-  refine costP_plq_seq (Pl := fun L => LA L ys0) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L ys0) (Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip))
     (plq_iteG (plq_assign hu6 fun v hv => la_setv hl7 hok v u6) (plq_skipG hu6 hl7))
     fun u8 hk8 hl8 => ?_
-  refine costP_plq_seq (Pl := fun L => LA L ys0) (Inv.costP_of_cost (stc (by decide_cbv)))
+  refine costP_plq_seq (Pl := fun L => LA L ys0) (Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip))
     (plq_iteG (plq_assign hk8 fun v hv => la_setv hl8 hok v u8) (plq_skipG hk8 hl8))
     fun u9 hk9 hl9 => ?_
   have hxA' : xs'.lookup (nm "auth") = some (.val (.word av)) := by simp [xs', List.lookup]
@@ -562,7 +849,8 @@ theorem sdIter_cost (hRA : RaH σ) (hSC : SetCodeH σ) (hfs : fs = (e, c) :: res
   refine Inv.costP_seq (R := fun t => ∃ a : BitVec 64,
       KPd HJ gwJ Γ0 s0 p0 fs e mg t (fun Γ p => a = 0 ∨ BufOK guestC Γ p a.toNat 20) ∧
       LA t.locals ((nm "authority", .val (.word a)) :: xs'))
-    (Inv.costP_of_cost (stc (by decide_cbv))) ?_ ?_
+    (Inv.costP_ite ((sdValid_cost hRA hfs hk9 hG0 hxA' hvf hl9 hAuthOK).pre fun _ _ h => h.1)
+      ((Inv.costP_of_cost cost_skip).pre fun _ _ _ => trivial)) ?_ ?_
   · intro s hs hp ht hr
     have H := Frames.hoare_of_hoareG HV s hs hp ht
     rw [hr] at H

@@ -312,7 +312,13 @@ theorem ilRest_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptr
       · exact hL p hp
     refine gp_seq (L := LKV kv3) (E := fun Γ _ _ => EΓ3 Γ) ?_ ?_
     · refine hoareG_ite ?_ (gp_skip fun s h => h.1)
-      refine hoareG_pre (P := GI a (LKV kv3) (fun Γ _ _ => EΓ3 Γ)) ?_ (fun s _ h => h.1)
+      refine hoareG_pre (P := GI a (LKV kv3) (fun Γ _ _ => EΓ3 Γ ∧ PL ≠ 0)) ?_
+        (fun s _ ⟨⟨hL, Γ, q, he, hh, hsc, hE⟩, w, hw, hw0⟩ => by
+          obtain ⟨x, y, hx, hy, hxy⟩ := Spec.cmp_true hw hw0
+          rw [ev_cw] at hx; cases hx
+          rw [ev_lw (hL (nm "pl", PL) (by simp [kv3, kv2]))] at hy; cases hy
+          have hpl0 : PL ≠ 0 := by intro h; subst h; simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hxy
+          exact ⟨hL, Γ, q, he, hh, hsc, hE, hpl0⟩)
       refine gp_tail ha node_new_extT_guestR (ctor_sp hX ctor_ext_sp) (by simp [Node.neSig])
         (fun _ => rfl) ?_ ?_
       · intro s Γ q _ hL hh hE vs1 hvs
@@ -322,10 +328,10 @@ theorem ilRest_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptr
             (evs_cons (ev_lw (hL (nm "pl", PL) (by simp [kv3, kv2]))) (evs_cons (ev_lw (hL _ hbr)) evs_nil))
         rw [hev] at hvs
         cases hvs
-        obtain ⟨o, ho, hb, ht⟩ := hE.2
+        obtain ⟨o, ho, hb, ht⟩ := hE.1.2
         exact ⟨argsOK_ext (Or.inr ⟨o, ho, hb, by simp [Node.nodeTys, ht]⟩),
           fun x => argCells_fitsany (by simp [Node.neSig]),
-          fun _ => ⟨W, PL, B, rfl, nIn_prefix hE.1.1.2.2.1 hE.1.2.1⟩⟩
+          fun _ => ⟨W, PL, B, rfl, nIn_prefix hE.1.1.1.2.2.1 hE.1.1.2.1, hE.2⟩⟩
       · intro s st vs1 callee r Γ Γ' q q' _ hL hvs he hE hLc hQ co
         refine ⟨scrOld_sp_co haC co hLc, fun v hv => ?_⟩
         obtain ⟨o, ho, rfl, hot⟩ := hQ v hv

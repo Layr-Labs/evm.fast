@@ -31,7 +31,7 @@ open InitECandidate.Solver.Band
 open AcceptedCostOverrideRules
 
 /-- The largest price of the handlers other than the 5 gas-bounded / fast-modexp overrides (`pre_p256verify`). -/
-def handlerBoundG : Nat := 253197987549285
+def handlerBoundG : Nat := 4582090455165
 
 def overrideNamesG : List MlS :=
   [nm "pre_alt_bn128_pairing_check", nm "pre_bls_g1_msm", nm "pre_bls_g2_msm",

@@ -1,14 +1,15 @@
 import InitECandidate.Solver.MemSafe.PtC.Eq4
 
 /-!
-# PtC: stages 1 to 3
+# PtC: literal `cbd` evaluation shard 5
 -/
 
 set_option autoImplicit false
 set_option maxRecDepth 100000
-set_option maxHeartbeats 3000000
+set_option maxHeartbeats 0
 set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
+set_option linter.unusedSimpArgs false
 
 namespace InitECandidate.Solver.MemSafe.PtC
 open Flapjack Flapjack.PanSemStateFiniteExact
@@ -18,53 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-private theorem indexInitCost : cbd (.assign .local (nm "i") (cw 0)) = 0 := by decide_cbv
+theorem cbk_165 : cbd ptS165 = 23140376785547703798 := by
+  rw [ptS165, cbd, tblVal_lst_push, cbk_167] <;> omega
 
-theorem cbk_165 : cbd ptS165 = 1503946700961685923308 := by
-  have callPrice : tbl (nm "lst_push") = 9663676433 := by decide +kernel
-  conv_lhs => rw [ptS165, cbd, callPrice, cbk_167]
+theorem cbk_164 : cbd ptS164 = 23140376785581258230 := by
+  rw [ptS164, cbd, cbk_166, cbk_165] <;> omega
 
-theorem cbk_164 : cbd ptS164 = 1522393445035395474925 := by
-  conv_lhs => rw [ptS164, cbd, cbk_166, cbk_165]
+theorem cbk_163 : cbd ptS163 = 23140376785581258230 := by
+  rw [ptS163, cbd, cbk_164]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_163 : cbd ptS163 = 1522393445035395474925 := by
-  rw [ptS163, cbd, indexInitCost, cbk_164, Nat.zero_add]
-
-theorem cbk_162 : cbd ptS162 = 1522393445035395474925 := by
+theorem cbk_162 : cbd ptS162 = 23140376785581258230 := by
   rw [ptS162, cbd, cbk_163]
 
-theorem cbk_161 : cbd ptS161 = 1522393445035395474925 := by
-  have storeCost : cbd (.store (.op .add [(lv (nm "stable_logs")), (cw 8)]) (lv (nm "nl"))) = 0 := by
-    decide_cbv
-  rw [ptS161, cbd, storeCost, cbk_162, Nat.zero_add]
+theorem cbk_161 : cbd ptS161 = 23140376785581258230 := by
+  rw [ptS161, cbd, cbk_162]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_160 : cbd ptS160 = 0 := by
-  unfold ptS160
-  try simp only [callD, cbd]
-  try decide_cbv
+  rw [ptS160]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_159 : cbd ptS159 = 1522393445035395474932 := by
-  have callPrice : tbl (nm "lst_new") = 6 := by decide +kernel
-  conv_lhs => rw [ptS159, cbd, callPrice, cbk_161]
+theorem cbk_159 : cbd ptS159 = 23140376785581258237 := by
+  rw [ptS159, cbd, tblVal_lst_new, cbk_161] <;> omega
 
-theorem cbk_158 : cbd ptS158 = 1522393445035395474932 := by
-  rw [ptS158, cbd, cbk_160, cbk_159, Nat.zero_add]
+theorem cbk_158 : cbd ptS158 = 23140376785581258237 := by
+  rw [ptS158, cbd, cbk_160, cbk_159] <;> omega
 
-theorem cbk_157 : cbd ptS157 = 41505174266778222630 := by
-  unfold ptS157
-  try simp only [callD, cbd, cbk_184]
-  try decide_cbv
+theorem cbk_157 : cbd ptS157 = 263883461754880 := by
+  rw [cbdLogPush]; decide_cbv
 
-theorem cbk_156 : cbd ptS156 = 1522393445035395474932 := by
+theorem cbk_156 : cbd ptS156 = 23140376785581258237 := by
   rw [ptS156, cbd, cbk_158]
 
-theorem cbk_155 : cbd ptS155 = 1563898619302173697562 := by
-  conv_lhs => rw [ptS155, cbd, cbk_157, cbk_156]
+theorem cbk_155 : cbd ptS155 = 23140640669043013117 := by
+  rw [ptS155, cbd, cbk_157, cbk_156] <;> omega
 
-theorem cbk_154 : cbd ptS154 = 1563898619302173697562 := by
-  rw [ptS154, cbd, indexInitCost, cbk_155, Nat.zero_add]
+theorem cbk_154 : cbd ptS154 = 23140640669043013117 := by
+  rw [ptS154, cbd, cbk_155]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC
-
-#print axioms InitECandidate.Solver.MemSafe.PtC.cbk_165
-#print axioms InitECandidate.Solver.MemSafe.PtC.cbk_159

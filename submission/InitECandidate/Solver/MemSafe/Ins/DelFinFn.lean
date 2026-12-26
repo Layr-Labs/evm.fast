@@ -268,7 +268,7 @@ theorem dxFin_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs
   have hncC : (nm "nc", NC) ∈ kvC := List.mem_cons_of_mem _ hncK
   refine gp_decV ha.hH
     (L1 := fun v m => LKV kvC m ∧ m.lookup (nm "cl") = some v ∧ ∃ CL : BitVec 64, v = .val (.word CL))
-    (E1 := fun v Γ _ _ => EK2 Γ ∧ ∀ CL : BitVec 64, v = .val (.word CL) → NIn Γ CAT CL)
+    (E1 := fun v Γ _ _ => EK2 Γ ∧ ∀ CL : BitVec 64, v = .val (.word CL) → NIn Γ CAT CL ∧ (K0 = 2 → CL ≠ 0))
     (L2 := fun _ => True) (E2 := fun _ _ _ => True)
     (fun s hs hL v hv => ?_) (fun s Γ q hs hL hh' hE v hv => ⟨hE.1, fun CL hCL => ?_⟩) ?_
     (fun _ _ _ _ => trivial)
@@ -282,21 +282,46 @@ theorem dxFin_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs
     simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hCL ey
     subst ex
     rw [← hCL, ey]
-    exact hE.2
+    refine ⟨hE.2, fun hK2 => ?_⟩
+    have hext : ∃ o ∈ Γ, o.base = NC ∧ o.ty = Types.tNEXT := by
+      rcases ndT_leafext hE.1.1.2 hE.1.2.2 hE.1.2.1 with ⟨h1', -⟩ | ⟨-, h⟩
+      · exact absurd (h1'.symm.trans hK2) (by decide)
+      · exact h
+    obtain ⟨o, ho, hob, hot⟩ := hext
+    have hne := Hooks.ext_len_ne_zero hh'.1 ho hot
+    have hnin := Hooks.nIn_of_node hh'.1 ho (Or.inr hot)
+    rw [hob] at hne hnin
+    have hlt1 : x.toNat ≤ heapEnd := by
+      rcases hE.1.1.1.2.1 with h0 | ⟨hb, _⟩
+      · rw [h0]; simp
+      · omega
+    have hlt2 : (rd s.memory (NC + 40)).toNat ≤ heapEnd := by
+      rcases hnin with h0 | ⟨hb, _⟩
+      · exact absurd h0 hne
+      · omega
+    have hpos : 0 < (rd s.memory (NC + 40)).toNat :=
+      Nat.pos_of_ne_zero (fun h0 => hne (BitVec.eq_of_toNat_eq (by simpa using h0)))
+    have hE' : heapEnd < 2 ^ 32 := by decide
+    intro h0
+    have h0' : x + rd s.memory (NC + 40) = 0 := h0
+    have htn := congrArg BitVec.toNat h0'
+    have h0n : (0 : BitVec 64).toNat = 0 := rfl
+    rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega), h0n] at htn
+    omega
   intro v
   by_cases hw : ∃ CL : BitVec 64, v = .val (.word CL)
   swap
   · exact hoareG_false fun s _ h => hw h.1.2.2
   obtain ⟨CL, rfl⟩ := hw
   set kvL : List (MlS × BitVec 64) := (nm "cl", CL) :: kvC with hkvL
-  refine hoareG_pre (P := GI a (LKV kvL) (fun Γ _ _ => EK2 Γ ∧ NIn Γ CAT CL)) ?_
+  refine hoareG_pre (P := GI a (LKV kvL) (fun Γ _ _ => EK2 Γ ∧ NIn Γ CAT CL ∧ (K0 = 2 → CL ≠ 0))) ?_
     (fun s _ ⟨⟨hL, hk, _⟩, Γ, q, he, hh, hsc, hE⟩ => ⟨lkv_cons hL hk, Γ, q, he, hh, hsc, hE.1,
       hE.2 CL rfl⟩)
   have hckL : (nm "ck", K0) ∈ kvL := by simp [kvL, kvC, kvK]
   have hncL : (nm "nc", NC) ∈ kvL := by simp [kvL, kvC, kvK, kv0]
   have hcatL : (nm "cat", CAT) ∈ kvL := by simp [kvL, kvC]
   have hclL : (nm "cl", CL) ∈ kvL := by simp [kvL]
-  refine gp_seq (L := LKV kvL) (E := fun Γ _ _ => (EK2 Γ ∧ NIn Γ CAT CL) ∧ K0 ≠ 2) ?_ ?_
+  refine gp_seq (L := LKV kvL) (E := fun Γ _ _ => (EK2 Γ ∧ NIn Γ CAT CL ∧ (K0 = 2 → CL ≠ 0)) ∧ K0 ≠ 2) ?_ ?_
   · refine ite_val hckL (fun s h => h.1) (fun hc => ?_) (fun hc => ?_)
     · have hK2 : K0 = 2 := by simpa [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] using hc
       refine gp_tail ha node_new_extT_guestR (ctor_sp hX ctor_ext_sp) (by simp [Node.neSig])
@@ -316,7 +341,7 @@ theorem dxFin_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs
           · exact absurd (h1'.symm.trans hK2) (by decide)
           · exact h
         exact ⟨argsOK_ext (ext_facts hh.1 hext).2, fun x => argCells_fitsany (by simp [Node.neSig]),
-          fun _ => ⟨CAT, CL, _, rfl, hE.2⟩⟩
+          fun _ => ⟨CAT, CL, _, rfl, hE.2.1, hE.2.2 hK2⟩⟩
       · intro s st vs1 callee r Γ Γ' q q' _ hL hvs he hE hLc hQ co
         refine ⟨scrOld_sp_co haC co hLc, fun v hv => ?_⟩
         obtain ⟨o, ho, rfl, hot⟩ := hQ v hv
@@ -347,7 +372,7 @@ theorem dxFin_G {vs : List (ValueHOL 64)} {s0 : State σ} {Γ0 : Gam} {p0 : Ptrs
       rw [hob] at hvo
       exact ⟨(anyArgsG (by simp [Node.nlSig]) rfl hvs).1,
         fun x hx => argCells_any (by simp [Node.nlSig]) hx,
-        fun _ => ⟨CAT, CL, _, _, rfl, hE.1.2, hvo⟩⟩
+        fun _ => ⟨CAT, CL, _, _, rfl, hE.1.2.1, hvo⟩⟩
     · intro s st vs1 callee r Γ Γ' q q' _ hL hvs he hE hLc hQ co
       refine ⟨scrOld_sp_co haC co hLc, fun v hv => ?_⟩
       obtain ⟨o, ho, rfl, hot⟩ := hQ v hv

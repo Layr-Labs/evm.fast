@@ -39,11 +39,7 @@ theorem compCorrectSkipB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.skip : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.skip : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.skip : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -54,8 +50,7 @@ theorem compCorrectSkipB {width : Nat} [NeZero width] {C F : Type}
   subst compiled
   subst result
   subst sourcePost
-  refine ⟨0, target, none, ?_, ?_, hbound, fun Sc Sl Sr _ => by
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  refine ⟨0, target, none, ?_, ?_, hbound⟩
   · simp only [Nat.add_zero, StackSemEvaluate.evaluate_skip]
   · simpa only [compCorrectResult, compileResult, Option.map_some, Option.map_none,
       ne_eq, not_true_eq_false, ↓reduceIte] using premises.2.2.1
@@ -88,11 +83,7 @@ theorem compCorrectBreakB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.break label : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.break label : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.break label : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -103,8 +94,7 @@ theorem compCorrectBreakB {width : Nat} [NeZero width] {C F : Type}
   subst compiled
   subst result
   subst sourcePost
-  refine ⟨0, target, some (.break label), ?_, ?_, hbound, fun Sc Sl Sr _ => by
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  refine ⟨0, target, some (.break label), ?_, ?_, hbound⟩
   · simp only [Nat.add_zero, StackSemEvaluate.evaluate_break]
   · simpa only [compCorrectResult, compileResult, Option.map_some, Option.map_none,
       ne_eq, not_true_eq_false, ↓reduceIte] using premises.2.2.1
@@ -137,11 +127,7 @@ theorem compCorrectContinueB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.continue label : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.continue label : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.continue label : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have execution := premises.1
   simp only [WordSemStateFiniteExact.evaluate] at execution
@@ -152,8 +138,7 @@ theorem compCorrectContinueB {width : Nat} [NeZero width] {C F : Type}
   subst compiled
   subst result
   subst sourcePost
-  refine ⟨0, target, some (.continue label), ?_, ?_, hbound, fun Sc Sl Sr _ => by
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  refine ⟨0, target, some (.continue label), ?_, ?_, hbound⟩
   · simp only [Nat.add_zero, StackSemEvaluate.evaluate_continue]
   · simpa only [compCorrectResult, compileResult, Option.map_some, Option.map_none,
       ne_eq, not_true_eq_false, ↓reduceIte] using premises.2.2.1
@@ -186,11 +171,7 @@ theorem compCorrectTickB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.tick : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.tick : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.tick : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have related := premises.2.2.1
   have clocks : source.clock = target.clock := by
@@ -206,8 +187,7 @@ theorem compCorrectTickB {width : Nat} [NeZero width] {C F : Type}
     obtain ⟨resultEq, postEq⟩ := Prod.mk.inj execution
     subst result
     subst sourcePost
-    refine ⟨0, StackSemStateOps.emptyEnv target, some .timeOut, ?_, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_tick]; exact Nat.zero_le _⟩
+    refine ⟨0, StackSemStateOps.emptyEnv target, some .timeOut, ?_, ?_, hbound⟩
     · change StackSemEvaluate.evaluate (.tick, target) =
         (some .timeOut, StackSemStateOps.emptyEnv target)
       rw [StackSemEvaluate.evaluate_tick, if_pos (clocks.symm.trans zero)]
@@ -218,8 +198,7 @@ theorem compCorrectTickB {width : Nat} [NeZero width] {C F : Type}
     obtain ⟨resultEq, postEq⟩ := Prod.mk.inj execution
     subst result
     subst sourcePost
-    refine ⟨0, StackSemStateOps.decClock target, none, ?_, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_tick]; exact Nat.zero_le _⟩
+    refine ⟨0, StackSemStateOps.decClock target, none, ?_, ?_, hbound⟩
     · change StackSemEvaluate.evaluate (.tick, target) =
         (none, StackSemStateOps.decClock target)
       have targetNonzero : target.clock ≠ 0 := fun h => zero (clocks.trans h)
@@ -248,11 +227,7 @@ theorem compCorrectMustTerminateB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.mustTerminate body : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.mustTerminate body : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.mustTerminate body : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have related := premises.2.2.1
   unfold stateRel at related
@@ -291,11 +266,7 @@ theorem compCorrectAssignB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.assign name expression : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.assign name expression : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.assign name expression : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have flat := premises.2.2.2.2.1
   simp only [flatExpConventions, Bool.false_eq_true] at flat
@@ -321,11 +292,7 @@ theorem compCorrectStoreB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.store address value : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.store address value : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.store address value : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   have flat := premises.2.2.2.2.1
   simp only [flatExpConventions, Bool.false_eq_true] at flat
@@ -365,11 +332,7 @@ theorem compCorrectFFIB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.ffi index ptr1 len1 ptr2 len2 names : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.ffi index ptr1 len1 ptr2 len2 names : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.ffi index ptr1 len1 ptr2 len2 names : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, -, compilation, -, -, -, -, -⟩ := premises
   obtain ⟨rfl, rfl, rfl, rfl, hc1, hc2⟩ :=
@@ -415,8 +378,7 @@ theorem compCorrectFFIB {width : Nat} [NeZero width] {C F : Type}
     try exact absurd execution.1.symm notError
   rcases hcall : callFFIHOL source.ffi (.extCall index) bytes bytes2 with ⟨newFfi, newBytes⟩ | outcome <;>
     simp only [hcall, Prod.mk.injEq] at execution ⊢ <;> obtain ⟨rfl, rfl⟩ := execution
-  · refine ⟨_, _, ⟨rfl, rfl⟩, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  · refine ⟨_, _, ⟨rfl, rfl⟩, ?_, hbound⟩
     unfold compCorrectResult
     simp only [Option.map_none, ne_eq, not_true_eq_false, if_false]
     have henv : env = sptUnion (sptInter source.locals names.2) (sptInter source.locals names.1) := by
@@ -449,8 +411,7 @@ theorem compCorrectFFIB {width : Nat} [NeZero width] {C F : Type}
       refine ⟨he, ?_⟩
       rw [if_neg (by omega)] at hif ⊢
       exact hif
-  · refine ⟨_, _, ⟨rfl, rfl⟩, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  · refine ⟨_, _, ⟨rfl, rfl⟩, ?_, hbound⟩
     unfold compCorrectResult
     simp only [Option.map_some, compileResult, ne_eq, not_true_eq_false, if_false]
     exact ⟨r4.symm, r1⟩
@@ -484,11 +445,7 @@ theorem compCorrectAllocB {width : Nat} [NeZero width] {C F : Type}
       StackSemEvaluate.evaluate (compiled, {target with clock := target.clock + extraClock}) =
         (targetResult, targetPost) ∧
       compCorrectResult ac k f frame source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.alloc dest names : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr (.alloc dest names : WordLangProgHOL (BitVec width)) source) := by
+      extraClock + S * sourcePost.clock ≤ S * source.clock + wsizeRes (.alloc dest names : WordLangProgHOL (BitVec width)) result := by
   have hbound := boundZero S premises.1
   obtain ⟨execution, notError, related, conventions, -, compilation, hbsn, hbsl, hpre, -,
     maxVar⟩ := premises
@@ -551,10 +508,7 @@ theorem compCorrectAllocB {width : Nat} [NeZero width] {C F : Type}
         ⟨execution, hn1, hn2, hf, hrel5, hpush5, hcut, notError⟩
     refine ⟨0, t1, res1, ?_, finish t1 res1
       (fun hr => by rw [if_pos hr] at hif; exact ⟨hif.1, hif.2.1⟩)
-      (fun hr => by rw [if_neg hr] at hif; exact hif), hbound, fun Sc Sl Sr _ => by
-        rw [htarget, stackRvBudget_seq_clock_eq_none Sc Sl Sr hev5 hclock5,
-          InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]
-        exact Nat.zero_le _⟩
+      (fun hr => by rw [if_neg hr] at hif; exact hif), hbound⟩
     rw [htarget, StackSemEvaluate.evaluate_seq, hev5]
     simp only [StackSemControl.fixClock]
     rw [show min target.clock t5.clock = t5.clock by omega]
@@ -592,9 +546,7 @@ theorem compCorrectAllocB {width : Nat} [NeZero width] {C F : Type}
         ⟨execution, related, hd1, hd2, notError⟩
     refine ⟨0, t1, res1, ?_, finish t1 res1
       (fun hr => by rw [if_pos hr] at hif; exact ⟨hif.1, hif.2.1⟩)
-      (fun hr => by rw [if_neg hr] at hif; exact hif), hbound, fun Sc Sl Sr _ => by
-        rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]
-        exact Nat.zero_le _⟩
+      (fun hr => by rw [if_neg hr] at hif; exact hif), hbound⟩
     rw [htarget, StackSemEvaluate.evaluate_seq, StackSemEvaluate.evaluate_skip]
     simp only [StackSemControl.fixClock, Nat.min_self]
     show StackSemEvaluate.evaluate (Prog.alloc 1, target) = (res1, t1)
@@ -651,11 +603,8 @@ theorem compCorrectGetB {width : Nat} [NeZero width] {C F : Type}
     have programEq := congrArg Prod.fst compilation
     simp only [compNative] at programEq
     subst compiled
-    have hrun' : StackSemEvaluate.evaluate (wRegWrite1Native (fun r => .get r (storeNameOfWord name)) register (k, f, frame),
-        {target with clock := target.clock + 0}) = (none, post) := by
-      simpa only [Nat.add_zero, ← twice] using actual
-    refine ⟨0, post, none, hrun', ?_, hbound,
-      rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (postRel.1.symm.trans related.1)⟩
+    refine ⟨0,post,none,?_,?_, hbound⟩
+    · simpa only [Nat.add_zero,← twice] using actual
     · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
         ↓reduceIte,← twice] using postRel
 
@@ -705,9 +654,8 @@ theorem compCorrectSetB {width : Nat} [NeZero width] {C F : Type}
       cases name <;> simp only [compNative,format] at programEq <;>
         first | exact programEq.symm | contradiction
     subst compiled
-    have hrun' : StackSemEvaluate.evaluate (wStackLoadNative loads (.set (storeNameOfWord name) reg),
-        {target with clock := target.clock + 0}) = (none, StackSemStateOps.setStore name value loaded) := by
-      simp only [Nat.add_zero,LoadRegister.evaluateWStackLoadSeq,
+    refine ⟨0,StackSemStateOps.setStore name value loaded,none,?_,?_, hbound⟩
+    · simp only [Nat.add_zero,LoadRegister.evaluateWStackLoadSeq,
         StackSemEvaluate.evaluate_seq,loadRun]
       have fix : StackSemControl.fixClock target ((none : Option (StackSemResult width)),loaded) = (none,loaded) := by
         have le : loaded.clock ≤ target.clock := by omega
@@ -715,8 +663,6 @@ theorem compCorrectSetB {width : Nat} [NeZero width] {C F : Type}
       rw [fix]
       simp only [StackSemEvaluate.evaluate_set,useStore,not_true_eq_false,if_false,
         loadedRead,codec]
-    refine ⟨0,StackSemStateOps.setStore name value loaded,none,hrun',?_, hbound,
-      rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) clockEq.symm⟩
     · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
         ↓reduceIte] using StateRelStoreUpdate.stateRelSetStore ac k f frame source
           loaded lens 0 name value notHandler loadRel
@@ -770,11 +716,8 @@ theorem compCorrectLocValueB {width : Nat} [NeZero width] {C F : Type}
     have programEq := congrArg Prod.fst compilation
     simp only [compNative] at programEq
     subst compiled
-    have hrun' : StackSemEvaluate.evaluate (wRegWrite1Native (fun r => .locValue r location 0) register (k, f, frame),
-        {target with clock := target.clock + 0}) = (none, post) := by
-      simpa only [Nat.add_zero, ← twice] using actual
-    refine ⟨0,post,none,hrun',?_, hbound,
-      rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (postRel.1.symm.trans related.1)⟩
+    refine ⟨0,post,none,?_,?_, hbound⟩
+    · simpa only [Nat.add_zero,← twice] using actual
     · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
         ↓reduceIte,← twice] using postRel
 
@@ -826,18 +769,14 @@ theorem compCorrectOpCurrHeapB {width : Nat} [NeZero width] {C F : Type}
   have programEq := congrArg Prod.fst compilation
   simp only [compNative,format] at programEq
   subst compiled
-  have hrun' : StackSemEvaluate.evaluate (wStackLoadNative loads
-      (wRegWrite1Native (fun d => .opCurrHeap operator d reg) dst (k, f, frame)),
-      {target with clock := target.clock + 0}) = (none, post) := by
-    simp only [Nat.add_zero,LoadRegister.evaluateWStackLoadSeq,
+  refine ⟨0,post,none,?_,?_, hbound⟩
+  · simp only [Nat.add_zero,LoadRegister.evaluateWStackLoadSeq,
       StackSemEvaluate.evaluate_seq,loadRun]
     have fix : StackSemControl.fixClock target ((none : Option (StackSemResult width)),loaded) = (none,loaded) := by
       have le : loaded.clock ≤ target.clock := by omega
       simp only [StackSemControl.fixClock,Nat.min_eq_right le]
     simp only [fix]
     simpa only [← dstEq] using actual
-  refine ⟨0,post,none,hrun',?_, hbound,
-    rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (postRel.1.symm.trans related.1)⟩
   · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
       ↓reduceIte,← dstEq] using postRel
 
@@ -876,12 +815,7 @@ theorem compCorrectInstB {width : Nat} [NeZero width] {C F : Type}
         (by simpa only [HolInst.to_of] using physical)
         (by simpa only [HolInst.to_of, maxVarHOL] using maxBound)
         (by rw [← instArgConvention_ofWordLangInst]; exact convention) related
-    have hrun' : StackSemEvaluate.evaluate (wInstNative (HolInst.ofWordLangInst i) (k, f, frame),
-        {target with clock := target.clock + 0}) = (none, post') := by simpa using run
-    have hclk' : post'.clock = target.clock :=
-      postRel.1.symm.trans ((WordSemStateFiniteExact.instConst i source post instRun).1.trans related.1)
-    refine ⟨0, post', none, hrun', ?_, hbound,
-      rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) hclk'⟩
+    refine ⟨0, post', none, by simpa using run, ?_, hbound⟩
     simp only [compCorrectResult, Option.map_none, ne_eq, not_true_eq_false, if_false]
     exact postRel
 
@@ -925,11 +859,8 @@ theorem compCorrectMoveB {width : Nat} [NeZero width] {C F : Type}
   have program := congrArg Prod.fst compilation
   simp only [compNative] at program
   subst compiled
-  have hrun' : StackSemEvaluate.evaluate (wMoveNative moves (k, f, frame),
-      {target with clock := target.clock + 0}) = (none, post) := by
-    simpa only [Nat.add_zero] using run
-  refine ⟨0,post,none,hrun',?_, hbound,
-    rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (relation.1.symm.trans related.1)⟩
+  refine ⟨0,post,none,?_,?_, hbound⟩
+  · simpa only [Nat.add_zero] using run
   · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,↓reduceIte] using relation
 
 end Flapjack.WordToStackProofs.CompCorrect.MoveFull
@@ -968,9 +899,8 @@ theorem compCorrectCodeBufferWriteB {width : Nat} [NeZero width] {C F : Type}
   have programEq := congrArg Prod.fst compilation
   simp only [compNative,fmt1,fmt2] at programEq
   subst compiled
-  have hrun' : StackSemEvaluate.evaluate (wStackLoadNative (xs ++ ys) (.codeBufferWrite reg1 reg2),
-      {target with clock := target.clock + 0}) = (none, {t2 with codeBuffer := cb}) := by
-    simp only [Nat.add_zero,wStackLoadAppend,Function.comp_apply]
+  refine ⟨0,{t2 with codeBuffer := cb},none,?_,?_, hbound⟩
+  · simp only [Nat.add_zero,wStackLoadAppend,Function.comp_apply]
     rw [LoadRegister.evaluateWStackLoadSeq,StackSemEvaluate.evaluate_seq,run1]
     have fix1 : StackSemControl.fixClock target ((none : Option (StackSemResult width)),t1) = (none,t1) := by
       have le : t1.clock ≤ target.clock := by omega
@@ -982,8 +912,6 @@ theorem compCorrectCodeBufferWriteB {width : Nat} [NeZero width] {C F : Type}
       simp only [StackSemControl.fixClock,Nat.min_eq_right le]
     simp only [fix2]
     simp only [StackSemEvaluate.evaluate_codeBufferWrite,read1Final,loaded2,bufferEq,writeEq]
-  refine ⟨0,{t2 with codeBuffer := cb},none,hrun',?_, hbound,
-    rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (by dsimp only; omega)⟩
   · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
       ↓reduceIte] using codeBufferRelation cb rel2
 
@@ -1032,9 +960,8 @@ theorem compCorrectDataBufferWriteB {width : Nat} [NeZero width] {C F : Type}
   have programEq := congrArg Prod.fst compilation
   simp only [compNative,fmt1,fmt2] at programEq
   subst compiled
-  have hrun' : StackSemEvaluate.evaluate (wStackLoadNative (xs ++ ys) (.dataBufferWrite reg1 reg2),
-      {target with clock := target.clock + 0}) = (none, {t2 with dataBuffer := cb}) := by
-    simp only [Nat.add_zero,wStackLoadAppend,Function.comp_apply]
+  refine ⟨0,{t2 with dataBuffer := cb},none,?_,?_, hbound⟩
+  · simp only [Nat.add_zero,wStackLoadAppend,Function.comp_apply]
     rw [LoadRegister.evaluateWStackLoadSeq,StackSemEvaluate.evaluate_seq,run1]
     have fix1 : StackSemControl.fixClock target ((none : Option (StackSemResult width)),t1) = (none,t1) := by
       have le : t1.clock ≤ target.clock := by omega
@@ -1047,8 +974,6 @@ theorem compCorrectDataBufferWriteB {width : Nat} [NeZero width] {C F : Type}
     simp only [fix2]
     have useStack : t2.useStack = true := rel2.2.2.2.2.1
     simp only [StackSemEvaluate.evaluate_dataBufferWrite,useStack,not_true_eq_false,if_false,read1Final,loaded2,bufferEq,writeEq]
-  refine ⟨0,{t2 with dataBuffer := cb},none,hrun',?_, hbound,
-    rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (by dsimp only; omega)⟩
   · simpa only [compCorrectResult,Option.map_none,ne_eq,not_true_eq_false,
       ↓reduceIte] using dataBufferRelation cb capacity rel2
 
@@ -1113,8 +1038,7 @@ theorem compCorrectStoreConstsB {width : Nat} [NeZero width] {C F : Type}
     rw [domains]
     exact addresses
   subst post
-  refine ⟨0,targetPost k n address offset words target,none,?_,?_, hbound, fun Sc Sl Sr _ => by
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_of_budgetZero Sc Sl Sr _ _ rfl]; exact Nat.zero_le _⟩
+  refine ⟨0,targetPost k n address offset words target,none,?_,?_, hbound⟩
   · simpa only [Nat.add_zero] using targetSuccess k n address offset words target xs ys
       large storeEnabled allocEnabled stub targetAddress targetOffset bitmapSlice indexEq
       indexBound targetAddresses dimension
@@ -1178,11 +1102,8 @@ theorem compCorrectReturnB {width : Nat} [NeZero width] {C F : Type}
         have freeBound : loaded.stackSpace + free ≤ loaded.stack.length := by
           dsimp [free, Compiler.Backend.WordToStack.skipFree]
           omega
-        have hrun' : StackSemEvaluate.evaluate
-            (wStackLoadNative loads (seqStackFreeNative free (.ret output)),
-              {target with clock := target.clock + 0}) =
-            (some (.result (.loc first second)), post) := by
-          simp only [Nat.add_zero]
+        refine ⟨0, post, some (.result (.loc first second)), ?_, ?_, hbound⟩
+        · simp only [Nat.add_zero]
           rw [LoadRegister.evaluateWStackLoadSeq, StackSemEvaluate.evaluate_seq, loadRun]
           simp only [StackSemControl.fixClock, clockSame, Nat.min_self]
           rw [CallHelpers.evaluateSeqStackFree free (.ret output) loaded
@@ -1193,8 +1114,6 @@ theorem compCorrectReturnB {width : Nat} [NeZero width] {C F : Type}
           rw [StackSemEvaluate.evaluate_ret]
           simp only [StackSemStateOps.getVar] at outputValue ⊢
           rw [outputValue]
-        refine ⟨0, post, some (.result (.loc first second)), hrun', ?_, hbound,
-          rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) clockSame.symm⟩
         · have lengths := WordSemStateFiniteExact.getVarsLengthLemma names source values sourceValues
           have kLarge : 4 < k := related.2.2.2.2.2.2.2.2.2.1
           have extraEq : values.length - (k - 1) = count := by
@@ -1324,18 +1243,15 @@ theorem compCorrectInstallB {width : Nat} [NeZero width] {C F : Type}
     rcases compileWordToStackNative ac false k ps (.nil, b1) with ⟨a, b, c⟩
     exact hcfg.2
   -- The target run and the related post-states.
-  have hrun' : StackSemEvaluate.evaluate
-      (wStackLoadNative (xs ++ ys) (.install (2 / 2) (4 / 2) reg3 reg4 0),
-        {target with clock := target.clock + 0}) =
-      (none, { t2 with
-        bitmaps := t2.bitmaps ++ appListAppend bm.1
-        codeBuffer := cb
-        dataBuffer := db
-        code := sptUnion t2.code (sptFromAList ((kk2, prog2) :: rest2))
-        regs := (StackSemStateOps.restrictIn t2.regs t2.ffiSaveRegs).updateEq (1, .loc kk2 0)
-        fpRegs := HolFiniteMapExact.empty
-        compileOracle := holShiftSeq 1 t2.compileOracle }) := by
-    simp only [Nat.add_zero, wStackLoadAppend, Function.comp_apply,
+  refine ⟨0, { t2 with
+      bitmaps := t2.bitmaps ++ appListAppend bm.1
+      codeBuffer := cb
+      dataBuffer := db
+      code := sptUnion t2.code (sptFromAList ((kk2, prog2) :: rest2))
+      regs := (StackSemStateOps.restrictIn t2.regs t2.ffiSaveRegs).updateEq (1, .loc kk2 0)
+      fpRegs := HolFiniteMapExact.empty
+      compileOracle := holShiftSeq 1 t2.compileOracle }, none, ?_, ?_, hbound⟩
+  · simp only [Nat.add_zero, wStackLoadAppend, Function.comp_apply,
       show (2 : Nat) / 2 = 1 by rfl, show (4 : Nat) / 2 = 2 by rfl]
     rw [LoadRegister.evaluateWStackLoadSeq, StackSemEvaluate.evaluate_seq, run1]
     have fix1 : StackSemControl.fixClock target ((none : Option (StackSemResult width)), t1) =
@@ -1352,8 +1268,6 @@ theorem compCorrectInstallB {width : Nat} [NeZero width] {C F : Type}
     rw [StackSemEvaluate.evaluate_install]
     simp only [read1, read2, read3, loaded2, hor2, r20, r19, r5, hcf, hflush, if_true, htc]
     rw [if_pos ⟨hcond.1, hcond.2.1.trans (congrArg (fun x => x.2.2) hor2).symm, hnew⟩]
-  refine ⟨0, _, none, hrun', ?_, hbound,
-    rvBudget_zero_of_clock_eq hrun' (by simp) (by simp) (by dsimp only; omega)⟩
   · simp only [compCorrectResult, Option.map_none, ne_eq, not_true_eq_false, ↓reduceIte]
     exact installRelation ac k f frame source t2 lens rel2 names hc1 hc2 env hce bm0 cfg kk2 argc
       prog rest hor (_ :: rest2) fs bm hcw cfg2 hcfg cb db hdata hdb
@@ -1401,9 +1315,9 @@ theorem compCorrectRaiseB {width : Nat} [NeZero width] {C F : Type}
       exact related
     have observed := placement 2 value valueEq
     simpa [show 1 < k by omega] using observed.2
-  have hraiseEv := evaluateRaiseCall target k offset l1 l2 saved parts.2.2.2 parts.1 parts.2.1
+  refine ⟨1,unwindTarget target k offset l1 l2 saved,some (.exception (.loc l1 l2)),?_,?_,hbound⟩
+  · exact evaluateRaiseCall target k offset l1 l2 saved parts.2.2.2 parts.1 parts.2.1
       handler offsetWidth space location savedWord
-  refine ⟨1,unwindTarget target k offset l1 l2 saved,some (.exception (.loc l1 l2)),hraiseEv,?_,hbound,?_⟩
   · rw [resultEq]
     simp only [compCorrectResult,Option.map,compileResult,ne_eq,not_true_eq_false,if_false]
     refine ⟨nonGc,gc,?_,?_,?_⟩
@@ -1411,29 +1325,6 @@ theorem compCorrectRaiseB {width : Nat} [NeZero width] {C F : Type}
     · simp only [postEq]
     · have distinct : 1 ≠ k := by omega
       simpa [unwindTarget,HolFiniteMapExact.lookup_updateEq,FUPDATE_HOL,distinct] using placed
-  · intro Sc Sl Sr _
-    rw [InitECandidate.Solver.RvBound.wordRvBudget]
-    rw [InitECandidate.Solver.RvBound.stackRvBudget]
-    simp only [StackSemControl.findCode, parts.2.2.2, Nat.add_one_ne_zero, ↓reduceDIte,
-      InitECandidate.Solver.RvBound.callDestWeight, ↓reduceIte]
-    have hstubEv : StackSemEvaluate.evaluate (@raiseStubNative width _ false k,
-        StackSemStateOps.decClock {target with clock := target.clock + 1}) =
-        (some (.exception (.loc l1 l2)), unwindTarget target k offset l1 l2 saved) := by
-      have hc := hraiseEv
-      rw [StackSemEvaluate.evaluate_call] at hc
-      simp only [StackSemControl.findCode, parts.2.2.2, Nat.add_one_ne_zero, ↓reduceIte,
-        StackSemEvaluateClock.fixClockEvaluate] at hc
-      rcases hs : StackSemEvaluate.evaluate (@raiseStubNative width _ false k,
-          StackSemStateOps.decClock {target with clock := target.clock + 1}) with ⟨rs, ss⟩
-      rw [hs] at hc
-      split_ifs at hc
-      · cases (Prod.mk.inj hc).1
-      · exact hc
-    have hstubClk : (unwindTarget target k offset l1 l2 saved).clock =
-        (StackSemStateOps.decClock {target with clock := target.clock + 1}).clock := by
-      simp [unwindTarget, StackSemStateOps.decClock]
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_eq_zero_of_clock_eq Sc Sl Sr _ _ _ _
-      hstubEv (by simp) (by simp) hstubClk, Nat.add_zero]
 
 end Flapjack.WordToStackProofs.CompCorrect.Raise
 
@@ -1643,9 +1534,7 @@ theorem compCorrectShareInstB {width : Nat} [NeZero width] {C F : Type}
     obtain ⟨a', rfl⟩ : ∃ a', ad = 2 * a' := ⟨ad / 2, by omega⟩
     obtain ⟨t1, h, hc⟩ :=
       evaluateShareInstCorrectLemmaB ⟨execution, notError, related, by omega, by omega⟩
-    refine ⟨1, t1, result.map compileResult, ?_, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.wordRvBudget]
-      exact stackRvBudget_wShareInstNative_le_one Sc Sl Sr _ _ _ _ _⟩
+    refine ⟨1, t1, result.map compileResult, ?_, ?_, hbound⟩
     · rw [Nat.add_comm]; simpa [HolAddr.ofWordLangAddr] using h
     · rcases hc with ⟨rfl, hr⟩ | ⟨fv, rfl, hffi, hclk⟩
       · simpa [compCorrectResult] using hr
@@ -1655,9 +1544,7 @@ theorem compCorrectShareInstB {width : Nat} [NeZero width] {C F : Type}
     obtain ⟨a', rfl⟩ : ∃ a', ad = 2 * a' := ⟨ad / 2, by omega⟩
     obtain ⟨t1, h, hc⟩ :=
       evaluateShareInstCorrectLemmaB ⟨execution, notError, related, by omega, by omega⟩
-    refine ⟨1, t1, result.map compileResult, ?_, ?_, hbound, fun Sc Sl Sr _ => by
-      rw [InitECandidate.Solver.RvBound.wordRvBudget]
-      exact stackRvBudget_wShareInstNative_le_one Sc Sl Sr _ _ _ _ _⟩
+    refine ⟨1, t1, result.map compileResult, ?_, ?_, hbound⟩
     · rw [Nat.add_comm]; simpa [HolAddr.ofWordLangAddr] using h
     · rcases hc with ⟨rfl, hr⟩ | ⟨fv, rfl, hffi, hclk⟩
       · simpa [compCorrectResult] using hr

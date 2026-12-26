@@ -135,146 +135,6 @@ theorem inductionHypothesesOfOriginalB {width : Nat} [NeZero width] {C F : Type}
       retCode (l1,l2) l1 l2 envs
       ⟨get,bad,find,rfl,rfl,rfl,rfl,rfl,rfl,rfl,valid,cut,clock⟩
 
-theorem stackRvBudget_popHandlerNative_eq {width : Nat} [NeZero width] {C F : Type} {β γ : Type}
-    (Sc Sl Sr : Nat) (kf : Nat × β × γ) (kont : HolProg width)
-    (target restored : StackSemStateFiniteExact width C F)
-    (popRun : StackSemEvaluate.evaluate (popHandlerNative false kf .skip, target) = (none, restored)) :
-    InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr (popHandlerNative false kf kont) target =
-      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr kont restored := by
-  unfold popHandlerNative at popRun ⊢
-  rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate] at popRun
-  rcases h1 : StackSemEvaluate.evaluate (.stackLoad kf.1 2, target) with ⟨r1, s1⟩
-  rw [h1] at popRun
-  cases r1 with
-  | some _ => cases (Prod.mk.inj popRun).1
-  | none =>
-    dsimp only at popRun
-    rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl h1]
-    rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate] at popRun
-    rcases h2 : StackSemEvaluate.evaluate (.set .handler kf.1, s1) with ⟨r2, s2⟩
-    rw [h2] at popRun
-    cases r2 with
-    | some _ => cases (Prod.mk.inj popRun).1
-    | none =>
-      dsimp only at popRun
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl h2]
-      rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate] at popRun
-      rcases h3 : StackSemEvaluate.evaluate
-          (.stackFree (Compiler.Backend.WordToStack.handlerSlots false), s2) with ⟨r3, s3⟩
-      rw [h3] at popRun
-      cases r3 with
-      | some _ => cases (Prod.mk.inj popRun).1
-      | none =>
-        dsimp only at popRun
-        rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl h3]
-        rw [StackSemEvaluate.evaluate_skip] at popRun
-        rw [(Prod.mk.inj popRun).2]
-
-theorem stackRvBudget_copyRet_popHandler_eq {width : Nat} [NeZero width] {C F : Type} {β γ : Type}
-    (Sc Sl Sr : Nat) (kf : Nat × Nat × γ) (vs : List β) (kont : HolProg width)
-    (target restored : StackSemStateFiniteExact width C F)
-    (restoreRun : StackSemEvaluate.evaluate
-      (copyRetNative false true kf vs (popHandlerNative false kf .skip), target) = (none, restored)) :
-    InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
-      (copyRetNative false true kf vs (popHandlerNative false kf kont)) target =
-      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr kont restored := by
-  unfold copyRetNative at restoreRun ⊢
-  dsimp only at restoreRun ⊢
-  rcases hnum : Compiler.Backend.WordToStack.numStackRet kf.1 vs with _ | m
-  · simp only [hnum, ↓reduceIte] at restoreRun ⊢
-    exact stackRvBudget_popHandlerNative_eq Sc Sl Sr kf kont target restored restoreRun
-  · simp only [hnum, Nat.succ_ne_zero, ↓reduceIte] at restoreRun ⊢
-    rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate] at restoreRun
-    rcases h1 : StackSemEvaluate.evaluate
-        (copyRetAuxNative kf.1 (kf.2.1 + Compiler.Backend.WordToStack.handlerSlots false) (m + 1),
-          target) with ⟨r1, mid⟩
-    rw [h1] at restoreRun
-    cases r1 with
-    | some _ => cases (Prod.mk.inj restoreRun).1
-    | none =>
-      dsimp only at restoreRun
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr
-        (CallReturning.budgetZero_copyRetAuxNative _ _ _) h1]
-      simp only [seqStackFreeNative, Nat.succ_ne_zero, ↓reduceIte] at restoreRun ⊢
-      rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate] at restoreRun
-      rcases h2 : StackSemEvaluate.evaluate (.stackFree (m + 1), mid) with ⟨r2, s2⟩
-      rw [h2] at restoreRun
-      cases r2 with
-      | some _ => cases (Prod.mk.inj restoreRun).1
-      | none =>
-        dsimp only at restoreRun
-        rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl h2]
-        exact stackRvBudget_popHandlerNative_eq Sc Sl Sr kf kont s2 restored restoreRun
-
-theorem completeHandlerCallFromPreludeRv {width : Nat} [NeZero width] {C F : Type}
-    (Sc Sl Sr : Nat) (ac : AsmConfigExact width) (k frame payload : Nat)
-    (values : List Nat) (names : WordLangCutsetsHOL)
-    (retCode handlerCode : WordLangProgHOL (BitVec width))
-    (l1 l2 handlerVar h1 h2 : Nat) (dest : Option Nat) (args : List Nat)
-    (bs savedBs retBs handlerBs : AppList (BitVec width))
-    (n savedIndex retIndex handlerIndex : Nat)
-    (destinationCode savedCode returnCode handlerTarget compiled : HolProg width)
-    (destination : Sum Nat Nat)
-    (originalTarget moved : StackSemStateFiniteExact width C F) (extra : Nat)
-    (destinationCompile : callDestNative dest args (k, frame, payload) = (destinationCode, destination))
-    (savedCompile : wLiveNative names (bs, n) (k, frame, payload) = (savedCode, (savedBs, savedIndex)))
-    (returnCompile : compNative ac false retCode (savedBs, savedIndex) (k, frame, payload) =
-      (returnCode, (retBs, retIndex)))
-    (handlerCompile : compNative ac false handlerCode (retBs, retIndex) (k, frame, payload) =
-      (handlerTarget, (handlerBs, handlerIndex)))
-    (compilation : compNative ac false
-      (.call (some (values, names, retCode, l1, l2)) dest args
-        (some (handlerVar, handlerCode, h1, h2))) (bs, n) (k, frame, payload) =
-      (compiled, (handlerBs, handlerIndex)))
-    (preludeRun : StackSemEvaluate.evaluate
-      (.seq destinationCode (.seq savedCode (.seq (pushHandlerNative false h1 h2 (k, frame, payload))
-        (stackHandlerArgsNative false destination (args.length + 1) (k, frame, payload)))),
-        originalTarget) = (none, moved)) :
-    InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-        {originalTarget with clock := originalTarget.clock + extra} =
-      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
-        (.call (some (.seq .skip (copyRetNative false true (k, frame, payload) values
-            (popHandlerNative false (k, frame, payload) returnCode)), 0, l1, l2))
-          destination (some (handlerTarget, h1, h2)))
-        {moved with clock := moved.clock + extra} := by
-  have free := completeHandlerPreludeClockFree (C := C) (F := F) k frame payload h1 h2 dest args names
-    (bs, n) (savedBs, savedIndex) destinationCode savedCode destination destinationCompile savedCompile
-  have fixed := free originalTarget originalTarget.clock
-  change StackSemEvaluate.evaluate
-    (.seq destinationCode (.seq savedCode (.seq (pushHandlerNative false h1 h2 (k, frame, payload))
-      (stackHandlerArgsNative false destination (args.length + 1) (k, frame, payload)))),
-      originalTarget) =
-    (Prod.map id (fun state => {state with clock := originalTarget.clock}))
-      (StackSemEvaluate.evaluate
-        (.seq destinationCode (.seq savedCode (.seq (pushHandlerNative false h1 h2 (k, frame, payload))
-          (stackHandlerArgsNative false destination (args.length + 1) (k, frame, payload)))),
-          originalTarget)) at fixed
-  rw [preludeRun] at fixed
-  have clockEq : moved.clock = originalTarget.clock :=
-    congrArg (fun state => state.clock) (Prod.mk.inj fixed).2
-  have shifted := free originalTarget (originalTarget.clock + extra)
-  rw [preludeRun] at shifted
-  simp only [Prod.map, id_eq] at shifted
-  have outputClock : {moved with clock := originalTarget.clock + extra} =
-      {moved with clock := moved.clock + extra} := by rw [clockEq]
-  rw [outputClock] at shifted
-  have shifted' : StackSemEvaluate.evaluate
-      (.seq (.seq (.seq destinationCode savedCode) (pushHandlerNative false h1 h2 (k, frame, payload)))
-        (stackHandlerArgsNative false destination (args.length + 1) (k, frame, payload)),
-        {originalTarget with clock := originalTarget.clock + extra}) =
-      (none, {moved with clock := moved.clock + extra}) := by
-    simpa only [Compiler.Backend.StackRemove.CopyLoopProof.sequenceAssoc] using shifted
-  simp only [compNative, destinationCompile, savedCompile, returnCompile, handlerCompile,
-    Bool.false_eq_true, if_false, Prod.mk.injEq] at compilation
-  obtain ⟨rfl, _⟩ := compilation
-  rw [← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr destinationCode savedCode,
-    ← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr (.seq destinationCode savedCode),
-    ← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr
-      (.seq (.seq destinationCode savedCode) (pushHandlerNative false h1 h2 (k, frame, payload)))]
-  rw [stackRvBudget_seq_clock_eq_none Sc Sl Sr shifted' (by dsimp only; omega)]
-  exact InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl
-    (StackSemEvaluate.evaluate_skip _)
-
 theorem simulateHandlerCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k f frame : Nat)
     (values : List Nat) (names : WordLangCutsetsHOL)
@@ -342,15 +202,7 @@ theorem simulateHandlerCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
           (WordSemStateFiniteExact.pushEnv envs (some (handlerVar,handlerCode,h1,h2))
             (WordSemStateFiniteExact.decClock source))) bodyPost targetPost bodyResult
         targetResult (frame :: lens) ∧
-      extra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr calleeCode
-          {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved)
-            with clock := (StackSemStateOps.decClock moved).clock + extra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr prog
-            (WordSemStateFiniteExact.callEnv args1 ss
-              (WordSemStateFiniteExact.pushEnv envs (some (handlerVar,handlerCode,h1,h2))
-                (WordSemStateFiniteExact.decClock source)))) := by
+      extra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog := by
   let expectedFrame := max (maxVarHOL prog / 2 + 1-k) (args1.length-k)
   have countEq := CallReturning.stackArgumentCount values names retCode l1 l2 dest args
     source xs args1 prog ss envs k f frame destinationCode destination guards destinationCompile
@@ -420,7 +272,7 @@ theorem simulateHandlerCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
     (some (handlerVar,handlerCode,h1,h2)) source sourcePost bodyPost result bodyResult
     xs args1 prog ss envs guards nonzero wholeExecution notError bodyRun
   have simulation := ihB.2.2 xs args1 prog ss envs ⟨guards,nonzero⟩
-  obtain ⟨extra,targetPost,targetResult,execution,conclusion,bndBody,rvBody⟩ :=
+  obtain ⟨extra,targetPost,targetResult,execution,conclusion,bndBody⟩ :=
     simulation k calleeSize calleeFrame bodyPost entry bodyResult calleeBs calleeBsPost
       calleeIndex calleeIndexPost body (frame :: lens)
       ⟨bodyRun,bodyNotError,entryRelation,bodyConventions,bodyFlat,bodyCompile,
@@ -451,10 +303,7 @@ theorem simulateHandlerCalleeBodyB {width : Nat} [NeZero width] {C F : Type}
     exact execution
   exact ⟨destinationTarget,saved,header,moved,entry,targetPost,calleeCode,body,calleeSize,
     calleeFrame,extra,targetResult,destinationRun,savedRun,pushRun,moveRun,found,codeEq,
-    allocateRun,execution,calleeExecution,conclusion,bndBody, fun Sc Sl Sr hSr => by
-      rw [codeEq, InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl
-        (allocationClock extra)]
-      exact rvBody Sc Sl Sr hSr⟩
+    allocateRun,execution,calleeExecution,conclusion,bndBody⟩
 
 theorem simulateHandlerNormalContinuationB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -509,15 +358,7 @@ theorem simulateHandlerNormalContinuationB {width : Nat} [NeZero width] {C F : T
           (popHandlerNative false (k,frame,payload) compiled),
           {target with clock := target.clock+extraClock}) = (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes retCode result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
-          (copyRetNative false true (k,frame,payload) values
-            (popHandlerNative false (k,frame,payload) compiled))
-          {target with clock := target.clock+extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr retCode
-            (WordSemStateFiniteExact.setVars values returnedValues
-              (bodyPost.popEnv.getD bodyPost))) := by
+      extraClock + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes retCode result := by
   obtain ⟨gc,rest,popped,sourceFrame,keys,tailKeys,handlerEq,poppedEq,popRun,domain,
     valid,sourceContinuation,continuationIH⟩ := sourceHandlerReturningContinuation
       ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
@@ -554,7 +395,7 @@ theorem simulateHandlerNormalContinuationB {width : Nat} [NeZero width] {C F : T
       (codeBoundedW_evaluate S bodyRun (CodeBoundedW.callEnv_pushEnv args1 ss envs _ bndCode)))
   have popClock : popped.clock = bodyPost.clock :=
     (WordSemStateFiniteExact.popEnvConst _ _ popRun).1
-  obtain ⟨extraClock,targetPost,targetResult,continuationRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨extraClock,targetPost,targetResult,continuationRun,conclusion,bndCont⟩ :=
     (ihB.1 xs args1 prog ss envs location returnedValues bodyPost popped
       ⟨guards, nonzero, bodyRun, valid, popRun, domain⟩)
       k frame payload sourcePost restored result bs bsPost n nPost compiled lens
@@ -567,19 +408,13 @@ theorem simulateHandlerNormalContinuationB {width : Nat} [NeZero width] {C F : T
       (popHandlerNative false (k,frame,payload) .skip)) target none restored ⟨restoreRun,by simp⟩
   have sourceHandler : (WordSemStateFiniteExact.setVars values returnedValues popped).handler =
       source.handler := by rw [poppedEq]; rfl
-  refine ⟨extraClock,targetPost,targetResult,?_,?_,bndCont,?_⟩
+  refine ⟨extraClock,targetPost,targetResult,?_,?_,bndCont⟩
   · rw [handlerRestoreContinuationSequence,StackSemEvaluate.evaluate_seq,
       StackSemEvaluateClock.fixClockEvaluate,extendedRestore]
     exact continuationRun
   · unfold compCorrectResult at conclusion ⊢
     rw [sourceHandler] at conclusion
     exact conclusion
-  · intro Sc Sl Sr hSr
-    rw [stackRvBudget_copyRet_popHandler_eq Sc Sl Sr (k,frame,payload) values compiled
-      {target with clock := target.clock + extraClock} {restored with clock := restored.clock + extraClock}
-      extendedRestore]
-    rw [popRun, Option.getD_some]
-    exact rvCont Sc Sl Sr hSr
 
 theorem simulateHandlerExceptionContinuationB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -633,12 +468,7 @@ theorem simulateHandlerExceptionContinuationB {width : Nat} [NeZero width] {C F 
         (compiled,
           {target with clock := target.clock+extraClock}) = (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
-      extraClock + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes handlerCode result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock+extraClock} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr handlerCode
-            (WordSemStateFiniteExact.setVar handlerVar value bodyPost)) := by
+      extraClock + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes handlerCode result := by
   obtain ⟨valid,domain,sourceContinuation,continuationIH⟩ := sourceHandlerExceptionContinuation
     ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
     result xs args1 prog ss envs location value guards ih nonzero wholeRun notError bodyRun
@@ -659,12 +489,12 @@ theorem simulateHandlerExceptionContinuationB {width : Nat} [NeZero width] {C F 
   have contCode : CodeBoundedW S (WordSemStateFiniteExact.setVar handlerVar value bodyPost) :=
     CodeBoundedW.setVar _ _
       (codeBoundedW_evaluate S bodyRun (CodeBoundedW.callEnv_pushEnv args1 ss envs _ bndCode))
-  obtain ⟨extraClock,targetPost,targetResult,continuationRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨extraClock,targetPost,targetResult,continuationRun,conclusion,bndCont⟩ :=
     (ihB.2.1 xs args1 prog ss envs location value bodyPost ⟨guards,nonzero,bodyRun,valid,domain⟩)
       k frame payload sourcePost target result bs bsPost n nPost compiled lens
       ⟨sourceContinuation,notError,restoredRelation,handlerConventions,handlerFlat,compilation,
         lengthBound,bitmapBound,bitmapPrefix,labels,handlerMax⟩ bndSize contCode
-  refine ⟨extraClock,targetPost,targetResult,continuationRun,?_,bndCont,rvCont⟩
+  refine ⟨extraClock,targetPost,targetResult,continuationRun,?_,bndCont⟩
   unfold compCorrectResult at conclusion ⊢
   change bodyPost.handler = source.handler at handlerEq
   simp only [WordSemStateFiniteExact.setVar,handlerEq] at conclusion
@@ -733,15 +563,7 @@ theorem normalHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type}
           {moved with clock := moved.clock+(bodyExtra+continuationExtra)}) =
         (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
-      continuationExtra + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes retCode result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr
-          (copyRetNative false true (k,frame,payload) values
-            (popHandlerNative false (k,frame,payload) compiled))
-          {target with clock := target.clock+continuationExtra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr retCode
-            (WordSemStateFiniteExact.setVars values returnedValues
-              (bodyPost.popEnv.getD bodyPost))) := by
+      continuationExtra + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes retCode result := by
   obtain ⟨gc,rest,popped,sourceFrame,keys,tailKeys,handlerEq,poppedEq,popRun,domain,
     valid,sourceContinuation,continuationIH⟩ := sourceHandlerReturningContinuation
     ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
@@ -749,7 +571,7 @@ theorem normalHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type}
   have locationEq : location = .loc l1 l2 := by
     by_contra different
     exact valid (Or.inl different)
-  obtain ⟨continuationExtra,targetPost,targetResult,continuationRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨continuationExtra,targetPost,targetResult,continuationRun,conclusion,bndCont⟩ :=
     simulateHandlerNormalContinuationB ac k frame payload source sourcePost bodyPost originalTarget target
       lens prior values names retCode handlerCode l1 l2 h1 h2 handlerVar dest args xs args1 prog ss envs
       guards ih conventions flat maximum nonzero result wholeRun notError location returnedValues
@@ -770,7 +592,7 @@ theorem normalHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type}
     returningHandlerCallNormalRun moved target targetPost l1 l2 h1 h2 bodyExtra continuationExtra
       destination calleeCode (.seq .skip (copyRetNative false true (k,frame,payload) values
         (popHandlerNative false (k,frame,payload) compiled))) handlerTarget targetResult
-      found movedNonzero normalRun skipped,conclusion,bndCont,rvCont⟩
+      found movedNonzero normalRun skipped,conclusion,bndCont⟩
 
 theorem exceptionHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -832,19 +654,14 @@ theorem exceptionHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type
         (.call (some (continuationTarget,0,l1,l2)) destination (some (compiled,h1,h2)),
           {moved with clock := moved.clock+(bodyExtra+handlerExtra)}) = (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
-      handlerExtra + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes handlerCode result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock+handlerExtra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr handlerCode
-            (WordSemStateFiniteExact.setVar handlerVar value bodyPost)) := by
+      handlerExtra + S * sourcePost.clock ≤ S * bodyPost.clock + wsizeRes handlerCode result := by
   obtain ⟨valid,domain,sourceContinuation,continuationIH⟩ := sourceHandlerExceptionContinuation
     ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
     result xs args1 prog ss envs location value guards ih nonzero wholeRun notError bodyRun
   have locationEq : location = .loc h1 h2 := by
     by_contra different
     exact valid different
-  obtain ⟨handlerExtra,targetPost,targetResult,handlerRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨handlerExtra,targetPost,targetResult,handlerRun,conclusion,bndCont⟩ :=
     simulateHandlerExceptionContinuationB ac k frame payload source sourcePost bodyPost originalTarget target
       lens prior values names retCode handlerCode l1 l2 h1 h2 handlerVar dest args xs args1 prog ss envs
       guards ih conventions flat maximum nonzero result wholeRun notError location value
@@ -858,7 +675,7 @@ theorem exceptionHandlerCallFromCalleeB {width : Nat} [NeZero width] {C F : Type
   exact ⟨handlerExtra,targetPost,targetResult,
     returningHandlerCallExceptionRun moved target targetPost l1 l2 h1 h2 bodyExtra handlerExtra
       destination calleeCode continuationTarget compiled targetResult found movedNonzero exceptionRun
-      handlerRun,conclusion,bndCont,rvCont⟩
+      handlerRun,conclusion,bndCont⟩
 
 theorem normalCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -931,27 +748,13 @@ theorem normalCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C F 
       handlerVar h1 h2 handlerCode source) (bndCode : CodeBoundedW S source)
     (bndSize : wsize ((.call (some (values,names,retCode,l1,l2)) dest args
         (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) ≤ S)
-    (bodyBound : bodyExtra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog)
-    (bodyRv : ∀ Sc Sl Sr, Sr ≤ Sc →
-      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr calleeCode
-        {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-          clock := (StackSemStateOps.decClock moved).clock + bodyExtra} ≤
-        InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr prog
-          (WordSemStateFiniteExact.callEnv args1 ss
-            (WordSemStateFiniteExact.pushEnv envs (some (handlerVar,handlerCode,h1,h2))
-              (WordSemStateFiniteExact.decClock source)))) :
+    (bodyBound : bodyExtra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog) :
     ∃ extra targetPost targetResult,
       StackSemEvaluate.evaluate (compiled,{originalTarget with clock := originalTarget.clock+extra}) =
         (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
       extra + S * sourcePost.clock ≤ S * source.clock + wsizeRes ((.call (some (values,names,retCode,l1,l2)) dest args
-        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {originalTarget with clock := originalTarget.clock + extra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-            (.call (some (values,names,retCode,l1,l2)) dest args
-              (some (handlerVar,handlerCode,h1,h2))) source) := by
+        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result := by
   have contSize : wsize retCode ≤ S := by simp only [wsize, wsizePair] at bndSize ⊢; omega
   have free := completeHandlerPreludeClockFree (C := C) (F := F) k frame payload h1 h2 dest args names
     (bs,n) (savedBs,savedIndex) destinationCode savedCode destination destinationCompile savedCompile
@@ -983,7 +786,7 @@ theorem normalCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C F 
     intro loc member
     exact LocationLabels.locCheckSubset originalTarget.code target.code growth.2 loc
       (continuationLabels loc member)
-  obtain ⟨continuationExtra,targetPost,targetResult,callRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨continuationExtra,targetPost,targetResult,callRun,conclusion,bndCont⟩ :=
     normalHandlerCallFromCalleeB ac k frame payload source sourcePost bodyPost originalTarget target
       lens prior values names retCode handlerCode l1 l2 h1 h2 handlerVar dest args xs args1 prog ss envs
       guards ih conventions flat maximum nonzero result wholeRun notError location returnedValues
@@ -991,59 +794,14 @@ theorem normalCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C F 
       savedBs retBs savedIndex retIndex returnCode returnCompile
       continuationLength (continuationBound.trans growth.1.length_le)
       (continuationPrefix.trans (growth.1.drop _)) bodyLabels S ihB bndCode contSize
-  refine ⟨bodyExtra+continuationExtra,targetPost,targetResult,
+  exact ⟨bodyExtra+continuationExtra,targetPost,targetResult,
     completeHandlerCallFromPrelude ac k frame payload values names retCode handlerCode l1 l2 handlerVar
       h1 h2 dest args bs savedBs retBs handlerBs n savedIndex retIndex handlerIndex destinationCode savedCode
       returnCode handlerTarget compiled destination originalTarget moved targetPost
       (bodyExtra+continuationExtra) targetResult destinationCompile savedCompile returnCompile handlerCompile
       compilation preludeRun callRun,conclusion,
     callBound nonzero (CodeBoundedW.findCode guards.2.2.1 bndCode) bodyBound bndCont
-      (wsizeRes_call_ret values names retCode l1 l2 dest args (some (handlerVar,handlerCode,h1,h2)) result), ?_⟩
-  intro Sc Sl Sr hSr
-  rw [completeHandlerCallFromPreludeRv Sc Sl Sr ac k frame payload values names retCode handlerCode
-    l1 l2 handlerVar h1 h2 dest args bs savedBs retBs handlerBs n savedIndex retIndex handlerIndex
-    destinationCode savedCode returnCode handlerTarget compiled destination originalTarget moved
-    (bodyExtra + continuationExtra) destinationCompile savedCompile returnCompile handlerCompile
-    compilation preludeRun]
-  have hnzM : moved.clock + (bodyExtra + continuationExtra) ≠ 0 := by omega
-  have hdecM : StackSemStateOps.decClock
-      (StackSemStateOps.setVar 0 (.loc l1 l2) {moved with clock := moved.clock + (bodyExtra + continuationExtra)}) =
-      {{StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-          clock := (StackSemStateOps.decClock moved).clock + bodyExtra} with
-        clock := ((StackSemStateOps.decClock moved).clock + bodyExtra) + continuationExtra} := by
-    simp only [StackSemStateOps.setVar, StackSemStateOps.decClock]; congr 1; omega
-  obtain ⟨_, _, popped, _, _, _, _, _, hpop, hdom, hval, _, _⟩ := sourceHandlerReturningContinuation
-    ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
-    result xs args1 prog ss envs location returnedValues guards ih nonzero wholeRun notError bodyRun
-  have locationEq : location = .loc l1 l2 := by
-    by_contra different; exact hval (Or.inl different)
-  have normalRun : StackSemEvaluate.evaluate
-      (calleeCode, {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-        clock := (StackSemStateOps.decClock moved).clock + bodyExtra}) =
-      (some (.result (.loc l1 l2)), target) := by simpa only [locationEq] using calleeRun
-  have hextCallee := Compiler.Backend.StackProps.evaluateAddClock continuationExtra calleeCode
-    {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-      clock := (StackSemStateOps.decClock moved).clock + bodyExtra}
-    (some (.result (.loc l1 l2))) target ⟨normalRun, by simp⟩
-  conv_lhs => rw [InitECandidate.Solver.RvBound.stackRvBudget]
-  simp only [found, hnzM, ↓reduceDIte, hdecM, hextCallee, ne_eq, not_true_eq_false, ↓reduceIte]
-  rw [InitECandidate.Solver.RvBound.stackRvBudget_addClock Sc Sl Sr calleeCode _ _ target
-    continuationExtra normalRun (by simp)]
-  rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_none Sc Sl Sr rfl
-    (StackSemEvaluate.evaluate_skip _)]
-  obtain ⟨gGet, gBad, gFind, gValid, gCut⟩ := guards
-  conv_rhs => rw [InitECandidate.Solver.RvBound.wordRvBudget]
-  simp only [gGet, gBad, Bool.false_eq_true, ↓reduceIte, gFind, gValid, gCut, nonzero, ↓reduceDIte]
-  rw [WordSemStateFiniteExact.fix_clock_evaluate, bodyRun]
-  dsimp only
-  rw [if_neg hval, hpop]
-  dsimp only
-  rw [if_pos hdom]
-  have hcw := callDestWeight_le_Sc hSr destination
-  have hb1 := bodyRv Sc Sl Sr hSr
-  have hb2 := rvCont Sc Sl Sr hSr
-  rw [hpop, Option.getD_some] at hb2
-  exact Nat.add_le_add (Nat.add_le_add hcw hb1) hb2
+      (wsizeRes_call_ret values names retCode l1 l2 dest args (some (handlerVar,handlerCode,h1,h2)) result)⟩
 
 theorem exceptionCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -1116,27 +874,13 @@ theorem exceptionCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C
       handlerVar h1 h2 handlerCode source) (bndCode : CodeBoundedW S source)
     (bndSize : wsize ((.call (some (values,names,retCode,l1,l2)) dest args
         (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) ≤ S)
-    (bodyBound : bodyExtra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog)
-    (bodyRv : ∀ Sc Sl Sr, Sr ≤ Sc →
-      InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr calleeCode
-        {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-          clock := (StackSemStateOps.decClock moved).clock + bodyExtra} ≤
-        InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr prog
-          (WordSemStateFiniteExact.callEnv args1 ss
-            (WordSemStateFiniteExact.pushEnv envs (some (handlerVar,handlerCode,h1,h2))
-              (WordSemStateFiniteExact.decClock source)))) :
+    (bodyBound : bodyExtra + S * bodyPost.clock ≤ S * (source.clock - 1) + wsize prog) :
     ∃ extra targetPost targetResult,
       StackSemEvaluate.evaluate (compiled,{originalTarget with clock := originalTarget.clock+extra}) =
         (targetResult,targetPost) ∧
       compCorrectResult ac k frame payload source sourcePost targetPost result targetResult lens ∧
       extra + S * sourcePost.clock ≤ S * source.clock + wsizeRes ((.call (some (values,names,retCode,l1,l2)) dest args
-        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {originalTarget with clock := originalTarget.clock + extra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-            (.call (some (values,names,retCode,l1,l2)) dest args
-              (some (handlerVar,handlerCode,h1,h2))) source) := by
+        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result := by
   have contSize : wsize handlerCode ≤ S := by simp only [wsize, wsizePair] at bndSize ⊢; omega
   have free := completeHandlerPreludeClockFree (C := C) (F := F) k frame payload h1 h2 dest args names
     (bs,n) (savedBs,savedIndex) destinationCode savedCode destination destinationCompile savedCompile
@@ -1168,7 +912,7 @@ theorem exceptionCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C
     intro loc member
     exact LocationLabels.locCheckSubset originalTarget.code target.code growth.2 loc
       (continuationLabels loc member)
-  obtain ⟨continuationExtra,targetPost,targetResult,callRun,conclusion,bndCont,rvCont⟩ :=
+  obtain ⟨continuationExtra,targetPost,targetResult,callRun,conclusion,bndCont⟩ :=
     exceptionHandlerCallFromCalleeB ac k frame payload source sourcePost bodyPost originalTarget target
       lens prior values names retCode handlerCode l1 l2 h1 h2 handlerVar dest args xs args1 prog ss envs
       guards ih conventions flat maximum nonzero result wholeRun notError location value
@@ -1177,54 +921,14 @@ theorem exceptionCompiledHandlerCallFromHistoryB {width : Nat} [NeZero width] {C
       retBs handlerBs retIndex handlerIndex handlerTarget handlerCompile
       continuationLength (continuationBound.trans growth.1.length_le)
       (continuationPrefix.trans (growth.1.drop _)) bodyLabels S ihB bndCode contSize
-  refine ⟨bodyExtra+continuationExtra,targetPost,targetResult,
+  exact ⟨bodyExtra+continuationExtra,targetPost,targetResult,
     completeHandlerCallFromPrelude ac k frame payload values names retCode handlerCode l1 l2 handlerVar
       h1 h2 dest args bs savedBs retBs handlerBs n savedIndex retIndex handlerIndex destinationCode savedCode
       returnCode handlerTarget compiled destination originalTarget moved targetPost
       (bodyExtra+continuationExtra) targetResult destinationCompile savedCompile returnCompile handlerCompile
       compilation preludeRun callRun,conclusion,
     callBound nonzero (CodeBoundedW.findCode guards.2.2.1 bndCode) bodyBound bndCont
-      (wsizeRes_call_handler values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode result), ?_⟩
-  intro Sc Sl Sr hSr
-  rw [completeHandlerCallFromPreludeRv Sc Sl Sr ac k frame payload values names retCode handlerCode
-    l1 l2 handlerVar h1 h2 dest args bs savedBs retBs handlerBs n savedIndex retIndex handlerIndex
-    destinationCode savedCode returnCode handlerTarget compiled destination originalTarget moved
-    (bodyExtra + continuationExtra) destinationCompile savedCompile returnCompile handlerCompile
-    compilation preludeRun]
-  have hnzM : moved.clock + (bodyExtra + continuationExtra) ≠ 0 := by omega
-  have hdecM : StackSemStateOps.decClock
-      (StackSemStateOps.setVar 0 (.loc l1 l2) {moved with clock := moved.clock + (bodyExtra + continuationExtra)}) =
-      {{StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-          clock := (StackSemStateOps.decClock moved).clock + bodyExtra} with
-        clock := ((StackSemStateOps.decClock moved).clock + bodyExtra) + continuationExtra} := by
-    simp only [StackSemStateOps.setVar, StackSemStateOps.decClock]; congr 1; omega
-  obtain ⟨hval, hdom, _, _⟩ := sourceHandlerExceptionContinuation
-    ac values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source sourcePost bodyPost
-    result xs args1 prog ss envs location value guards ih nonzero wholeRun notError bodyRun
-  have locationEq : location = .loc h1 h2 := by
-    by_contra different; exact hval different
-  have excRun : StackSemEvaluate.evaluate
-      (calleeCode, {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-        clock := (StackSemStateOps.decClock moved).clock + bodyExtra}) =
-      (some (.exception (.loc h1 h2)), target) := by simpa only [locationEq] using calleeRun
-  have hextCallee := Compiler.Backend.StackProps.evaluateAddClock continuationExtra calleeCode
-    {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-      clock := (StackSemStateOps.decClock moved).clock + bodyExtra}
-    (some (.exception (.loc h1 h2))) target ⟨excRun, by simp⟩
-  conv_lhs => rw [InitECandidate.Solver.RvBound.stackRvBudget]
-  simp only [found, hnzM, ↓reduceDIte, hdecM, hextCallee, ne_eq, not_true_eq_false, ↓reduceIte]
-  rw [InitECandidate.Solver.RvBound.stackRvBudget_addClock Sc Sl Sr calleeCode _ _ target
-    continuationExtra excRun (by simp)]
-  obtain ⟨gGet, gBad, gFind, gValid, gCut⟩ := guards
-  conv_rhs => rw [InitECandidate.Solver.RvBound.wordRvBudget]
-  simp only [gGet, gBad, Bool.false_eq_true, ↓reduceIte, gFind, gValid, gCut, nonzero, ↓reduceDIte]
-  rw [WordSemStateFiniteExact.fix_clock_evaluate, bodyRun]
-  dsimp only
-  rw [if_neg hval, if_pos hdom]
-  have hcw := callDestWeight_le_Sc hSr destination
-  have hb1 := bodyRv Sc Sl Sr hSr
-  have hb2 := rvCont Sc Sl Sr hSr
-  exact Nat.add_le_add (Nat.add_le_add hcw hb1) hb2
+      (wsizeRes_call_handler values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode result)⟩
 
 theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (k frame payload : Nat)
@@ -1287,13 +991,7 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
         (targetResult,targetFinal) ∧
       compCorrectResult ac k frame payload source sourcePost targetFinal result targetResult lens ∧
       extra + S * sourcePost.clock ≤ S * source.clock + wsizeRes ((.call (some (values,names,retCode,l1,l2)) dest args
-        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-            (.call (some (values,names,retCode,l1,l2)) dest args
-              (some (handlerVar,handlerCode,h1,h2))) source) := by
+        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result := by
   have postClock : sourcePost.clock ≤ bodyPost.clock :=
     returningCallPostClock values names retCode l1 l2 dest args (some (handlerVar,handlerCode,h1,h2))
       source sourcePost bodyPost result bodyResult xs args1 prog ss envs guards.1 guards.2.1
@@ -1313,7 +1011,7 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
     simp only [StackSem.getLabelsExact,or_true,true_or]
   obtain ⟨destinationTarget,saved,header,moved,entry,calleeTarget,calleeCode,body,
     calleeSize,calleeFrame,bodyExtra,targetResult,destinationRun,savedRun,pushRun,argumentsRun,
-    found,calleeShape,allocationRun,bodyTargetRun,calleeRun,bodyConclusion,bodyBound,bodyRv⟩ :=
+    found,calleeShape,allocationRun,bodyTargetRun,calleeRun,bodyConclusion,bodyBound⟩ :=
     simulateHandlerCalleeBodyB ac k frame payload values names retCode l1 l2 dest args handlerVar h1 h2
       handlerCode source sourcePost bodyPost result bodyResult target lens xs args1 prog ss envs bs
       savedBitmaps n savedIndex destinationCode savedCode destination guards related conventions maximum
@@ -1346,30 +1044,6 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
   rw [preludeRun] at fixed
   have clockEq : moved.clock = target.clock := congrArg (fun state => state.clock) (Prod.mk.inj fixed).2
   have movedNonzero : moved.clock ≠ 0 := by rw [clockEq,← related.1]; exact nonzero
-  have hwordBase : ∀ Sc Sl Sr,
-      Sc + InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr prog
-        (WordSemStateFiniteExact.callEnv args1 ss
-          (WordSemStateFiniteExact.pushEnv envs (some (handlerVar,handlerCode,h1,h2))
-            (WordSemStateFiniteExact.decClock source))) ≤
-      InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-        (.call (some (values,names,retCode,l1,l2)) dest args
-          (some (handlerVar,handlerCode,h1,h2))) source := by
-    intro Sc Sl Sr
-    obtain ⟨gGet, gBad, gFind, gValid, gCut⟩ := guards
-    conv_rhs => rw [InitECandidate.Solver.RvBound.wordRvBudget]
-    simp only [gGet, gBad, Bool.false_eq_true, ↓reduceIte, gFind, gValid, gCut, nonzero, ↓reduceDIte]
-    rw [WordSemStateFiniteExact.fix_clock_evaluate, bodyRun]
-    cases bodyResult with
-    | none => dsimp only; omega
-    | some r =>
-      cases r with
-      | result loc ys =>
-        dsimp only; split_ifs
-        · omega
-        · cases WordSemStateFiniteExact.popEnv bodyPost <;> (dsimp only; try split_ifs) <;> omega
-      | exception loc val =>
-        dsimp only; split_ifs <;> omega
-      | _ => dsimp only; omega
   have finishTerminal
       (terminal : targetResult = some .timeOut ∨ (∃ value, targetResult = some (.halt value)) ∨
         ∃ event, targetResult = some (.finalFFI event)) :
@@ -1378,43 +1052,19 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
           (finalResult,targetFinal) ∧
         compCorrectResult ac k frame payload source sourcePost targetFinal result finalResult lens ∧
         extra + S * sourcePost.clock ≤ S * source.clock + wsizeRes ((.call (some (values,names,retCode,l1,l2)) dest args
-          (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result ∧
-        (∀ Sc Sl Sr, Sr ≤ Sc →
-          InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-            {target with clock := target.clock + extra} ≤
-            InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-              (.call (some (values,names,retCode,l1,l2)) dest args
-                (some (handlerVar,handlerCode,h1,h2))) source) := by
+        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result := by
     obtain ⟨callRun,conclusion⟩ := terminalHandlerCallFromCallee ac k frame payload calleeSize calleeFrame
       values names retCode handlerCode l1 l2 handlerVar h1 h2 dest args source sourcePost bodyPost
       result bodyResult target moved calleeTarget targetResult lens xs args1 prog ss envs bodyExtra
       destination calleeCode (.seq .skip (copyRetNative false true (k,frame,payload) values
         (popHandlerNative false (k,frame,payload) returnCode))) handlerTarget guards related nonzero
       wholeExecution bodyRun found movedNonzero calleeRun bodyConclusion terminal
-    refine ⟨bodyExtra,calleeTarget,targetResult,
+    exact ⟨bodyExtra,calleeTarget,targetResult,
       completeHandlerCallFromPrelude ac k frame payload values names retCode handlerCode l1 l2 handlerVar
         h1 h2 dest args bs savedBitmaps retBs handlerBs n savedIndex retIndex handlerIndex destinationCode
         savedCode returnCode handlerTarget compiled destination target moved calleeTarget bodyExtra targetResult
         destinationCompile savedCompile returnCompile handlerCompile compilation preludeRun callRun,conclusion,
-      witnessBound, ?_⟩
-    intro Sc Sl Sr hSr
-    rw [completeHandlerCallFromPreludeRv Sc Sl Sr ac k frame payload values names retCode handlerCode
-      l1 l2 handlerVar h1 h2 dest args bs savedBitmaps retBs handlerBs n savedIndex retIndex handlerIndex
-      destinationCode savedCode returnCode handlerTarget compiled destination target moved bodyExtra
-      destinationCompile savedCompile returnCompile handlerCompile compilation preludeRun]
-    have hnzM : moved.clock + bodyExtra ≠ 0 := by omega
-    have hdecM : StackSemStateOps.decClock
-        (StackSemStateOps.setVar 0 (.loc l1 l2) {moved with clock := moved.clock + bodyExtra}) =
-        {StackSemStateOps.setVar 0 (.loc l1 l2) (StackSemStateOps.decClock moved) with
-          clock := (StackSemStateOps.decClock moved).clock + bodyExtra} := by
-      simp only [StackSemStateOps.setVar, StackSemStateOps.decClock]; congr 1; omega
-    conv_lhs => rw [InitECandidate.Solver.RvBound.stackRvBudget]
-    simp only [found, hnzM, ↓reduceDIte, hdecM, calleeRun]
-    have hcw := callDestWeight_le_Sc hSr destination
-    have hb1 := bodyRv Sc Sl Sr hSr
-    have hwb := hwordBase Sc Sl Sr
-    rcases terminal with rfl | ⟨_, rfl⟩ | ⟨_, rfl⟩ <;>
-      (dsimp only; exact Nat.le_trans (Nat.add_le_add hcw hb1) hwb)
+        witnessBound⟩
   by_cases matching : bodyResult.map compileResult = targetResult
   · have outcomes := handlerCalleeOutcomeCases values names retCode handlerCode l1 l2 handlerVar h1 h2
       dest args source sourcePost bodyPost result bodyResult xs args1 prog ss envs guards nonzero
@@ -1430,7 +1080,7 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
         bodyExtra found calleeRun bs savedBitmaps retBs handlerBs n savedIndex retIndex handlerIndex
         destinationCode savedCode returnCode handlerTarget compiled destinationCompile savedCompile
         returnCompile handlerCompile compilation bitmapLength bitmapBound bitmapPrefix labels preludeRun
-        S ihB bndCode bndSize bodyBound bodyRv
+        S ihB bndCode bndSize bodyBound
     · have targetEq : targetResult = some (.exception location) := by
         simpa only [Option.map_some,compileResult] using matching.symm
       subst targetResult
@@ -1441,7 +1091,7 @@ theorem simulateSuccessfulHandlerCallB {width : Nat} [NeZero width] {C F : Type}
         bodyExtra found calleeRun bs savedBitmaps retBs handlerBs n savedIndex retIndex handlerIndex
         destinationCode savedCode returnCode handlerTarget compiled destinationCompile savedCompile
         returnCompile handlerCompile compilation bitmapLength bitmapBound bitmapPrefix labels preludeRun
-        S ihB bndCode bndSize bodyBound bodyRv
+        S ihB bndCode bndSize bodyBound
     · apply finishTerminal
       left
       simpa only [timeout,Option.map_some,compileResult] using matching.symm
@@ -1509,13 +1159,7 @@ theorem simulateHandlerCallWithGuardsB {width : Nat} [NeZero width] {C F : Type}
         (targetResult,targetFinal) ∧
       compCorrectResult ac k frame payload source sourcePost targetFinal result targetResult lens ∧
       extra + S * sourcePost.clock ≤ S * source.clock + wsizeRes ((.call (some (values,names,retCode,l1,l2)) dest args
-        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result ∧
-      (∀ Sc Sl Sr, Sr ≤ Sc →
-        InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr compiled
-          {target with clock := target.clock + extra} ≤
-          InitECandidate.Solver.RvBound.wordRvBudget Sc Sl Sr
-            (.call (some (values,names,retCode,l1,l2)) dest args
-              (some (handlerVar,handlerCode,h1,h2))) source) := by
+        (some (handlerVar,handlerCode,h1,h2))) : WordLangProgHOL (BitVec width)) result := by
   have hbound0 := boundZero S wholeExecution
   by_cases room : 3 ≤ target.stackSpace
   · by_cases arguments : Compiler.Backend.WordToStack.stackArgCount destination (args.length+1) k ≤
@@ -1534,14 +1178,9 @@ theorem simulateHandlerCallWithGuardsB {width : Nat} [NeZero width] {C F : Type}
           returnCode destination guards related conventions maximum destinationCompile savedCompile
           returnCompile handlerBs handlerIndex handlerTarget handlerCompile room location bitmapLength
           bitmapBound compiled compilation wholeExecution arguments zero bitmapPrefix
-        refine ⟨0,targetPost,some .timeOut,?_,contract,hbound0,?_⟩
-        · have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
-          rwa [unchanged]
-        · intro Sc Sl Sr _
-          have hcz : ({target with clock := target.clock + 0} : StackSemStateFiniteExact width C F).clock = 0 := by
-            have := related.1; dsimp only; omega
-          rw [CallReturning.stackRvBudget_clock_zero Sc Sl Sr compiled _ hcz]
-          exact Nat.zero_le _
+        refine ⟨0,targetPost,some .timeOut,?_,contract,hbound0⟩
+        have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
+        rwa [unchanged]
       · by_cases calleeSpace : (if max (maxVarHOL prog / 2 + 1-k) (args1.length-k) = 0 then 0
             else max (maxVarHOL prog / 2 + 1-k) (args1.length-k)+1) ≤ target.stackSpace-3
         · rcases bodyRun : WordSemStateFiniteExact.evaluate prog
@@ -1561,180 +1200,26 @@ theorem simulateHandlerCallWithGuardsB {width : Nat} [NeZero width] {C F : Type}
             maximum destinationCompile savedCompile returnCompile handlerBs handlerIndex handlerTarget compiled
             handlerCompile compilation wholeExecution bitmapLength bitmapBound bitmapPrefix labels
             room arguments zero (by omega)
-          refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0,?_⟩
-          · have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
-            rwa [unchanged]
-          · intro Sc Sl Sr hSr
-            have retPrefix := (compImpIsPrefix ac false handlerCode (retBs,retIndex) (k,frame,payload)
-              handlerTarget (handlerBs,handlerIndex) handlerCompile).trans bitmapPrefix
-            have savedPrefix := (compImpIsPrefix ac false retCode (savedBitmaps,savedIndex) (k,frame,payload)
-              returnCode (retBs,retIndex) returnCompile).trans retPrefix
-            have hloc : StackSem.locCheckExact target.code (h1,h2) := by
-              apply labels (h1,h2)
-              have shape := compilation
-              simp only [compNative,destinationCompile,savedCompile,returnCompile,handlerCompile,
-                Bool.false_eq_true,if_false,Prod.mk.injEq] at shape
-              obtain ⟨rfl,_⟩ := shape
-              simp only [StackSem.getLabelsExact,or_true,true_or]
-            obtain ⟨destinationTarget,saved,header,moved,calleeCode,calleeSize,calleeBs,calleePostBs,
-              calleeIndex,calleePostIndex,savedHandler,destinationRun,savedRun,pushRun,moveRun,
-              savedRelation,prePushRelation,headerRelation,calleeCompile,_,_,_,localSize,found,
-              savedLookup,headerState,savedSpace,movedClock,_⟩ :=
-              prepareHandlerCalleeDestination ac k frame payload values names retCode l1 l2 dest args
-                handlerVar h1 h2 handlerCode source target lens xs args1 prog ss envs bs savedBitmaps n
-                savedIndex destinationCode savedCode destination guards related conventions maximum
-                destinationCompile savedCompile bitmapLength bitmapBound savedPrefix room hloc arguments
-            obtain ⟨body,calleeFrame,calleeShape,_,frameShape,capacity,_,frameDef⟩ := calleeBodyCompilation ac k
-              args1.length prog calleeBs calleePostBs calleeIndex calleePostIndex calleeCode calleeSize calleeCompile
-            have sizeDef : calleeSize = if max (maxVarHOL prog / 2 + 1-k) (args1.length-k) = 0 then 0
-                else max (maxVarHOL prog / 2 + 1-k) (args1.length-k)+1 := by
-              rw [← frameDef]
-              by_cases hz : calleeFrame = 0
-              · simpa only [hz,if_true] using frameShape
-              · simpa only [hz,if_false] using frameShape
-            have count := CallReturning.stackArgumentCount values names retCode l1 l2 dest args source xs args1
-              prog ss envs k frame payload destinationCode destination guards destinationCompile
-            have savedUseStack : saved.useStack = true := savedRelation.2.2.2.2.1
-            have savedBound := savedRelation.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-            have moveBound := CallReturning.stackArgumentFrameBound ac k frame payload values names retCode l1 l2
-              dest args source saved lens xs args1 prog ss envs destinationCode destination guards savedRelation
-              (conventionsWithoutHandler k values names retCode l1 l2 dest args
-                (some (handlerVar,handlerCode,h1,h2)) conventions)
-              (lt_of_le_of_lt (maximumWithoutHandler values names retCode l1 l2 dest args
-                (some (handlerVar,handlerCode,h1,h2))) maximum) destinationCompile
-            have savedRoom : 3 ≤ saved.stackSpace := by omega
-            have resources := CallReturnHandler.pushedHandlerStateResources saved h1 h2 k savedHandler savedRoom
-            have headerSpace : header.stackSpace + 3 = target.stackSpace := by rw [headerState]; omega
-            obtain ⟨moved',_,_,moveRun',movedState,_,_,movedSpace,_,_⟩ := evaluateHandlerArguments
-              k frame payload h1 h2 destination (args.length+1) saved savedHandler savedUseStack savedRoom
-              savedBound moveBound (by rw [← headerState]; omega)
-            rw [← headerState] at moveRun' movedState movedSpace
-            have sameMoved : moved' = moved := (Prod.mk.inj (moveRun'.symm.trans moveRun)).2
-            rw [sameMoved] at movedState movedSpace
-            have movedUseStack : moved.useStack = true := by rw [movedState, headerState]; exact savedUseStack
-            have allocInsufficient : moved.stackSpace < calleeSize - (args1.length - k) := by
-              rw [count] at movedSpace; split at frameShape <;> omega
-            have preludeRun : StackSemEvaluate.evaluate
-                (.seq destinationCode (.seq savedCode (.seq (pushHandlerNative false h1 h2 (k,frame,payload))
-                  (stackHandlerArgsNative false destination (args.length+1) (k,frame,payload)))),target) =
-                (none,moved) := by
-              rw [StackSemEvaluate.evaluate_seq,StackSemEvaluateClock.fixClockEvaluate,destinationRun]
-              simp only
-              rw [StackSemEvaluate.evaluate_seq,StackSemEvaluateClock.fixClockEvaluate,savedRun]
-              simp only
-              rw [StackSemEvaluate.evaluate_seq,StackSemEvaluateClock.fixClockEvaluate,pushRun]
-              exact moveRun
-            rw [completeHandlerCallFromPreludeRv Sc Sl Sr ac k frame payload values names retCode handlerCode
-              l1 l2 handlerVar h1 h2 dest args bs savedBitmaps retBs handlerBs n savedIndex retIndex handlerIndex
-              destinationCode savedCode returnCode handlerTarget compiled destination target moved 0
-              destinationCompile savedCompile returnCompile handlerCompile compilation preludeRun]
-            have hnzM : moved.clock ≠ 0 := by rw [movedClock, ← related.1]; exact zero
-            let entry := StackSemStateOps.decClock (StackSemStateOps.setVar 0 (.loc l1 l2) moved)
-            have calleeFail : StackSemEvaluate.evaluate (calleeCode, entry) =
-                (some (.halt (.word 2)), StackSemStateOps.emptyEnv entry) := by
-              rw [calleeShape, StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate,
-                StackSemEvaluate.evaluate_stackAlloc]
-              change (match (if !moved.useStack then (some .error, entry)
-                else if moved.stackSpace < calleeSize - (args1.length - k) then
-                  (some (.halt (.word (BitVec.ofNat width 2))), StackSemStateOps.emptyEnv entry)
-                else (none, {entry with stackSpace := moved.stackSpace - (calleeSize - (args1.length - k))})) with
-                  | (none, state) => StackSemEvaluate.evaluate (body, state)
-                  | (res, state) => (res, state)) = _
-              simp only [movedUseStack, Bool.not_true, Bool.false_eq_true, if_false, allocInsufficient, if_true]
-              rfl
-            have hfailB : InitECandidate.Solver.RvBound.stackRvBudget Sc Sl Sr calleeCode entry = 0 :=
-              InitECandidate.Solver.RvBound.stackRvBudget_eq_zero_of_clock_eq Sc Sl Sr calleeCode entry _ _
-                calleeFail (by simp) (by simp) (by simp [StackSemStateOps.emptyEnv])
-            simp only [Nat.add_zero]
-            conv_lhs => rw [InitECandidate.Solver.RvBound.stackRvBudget]
-            simp only [found, hnzM, ↓reduceDIte]
-            dsimp only [entry] at calleeFail hfailB
-            simp only [calleeFail, hfailB, Nat.add_zero]
-            exact le_trans (callDestWeight_le_Sc hSr destination)
-              (CallReturning.wordRvBudget_returningCall_ge_Sc Sc Sl Sr values names retCode l1 l2
-                dest args (some (handlerVar, handlerCode, h1, h2)) source xs args1 prog ss envs guards zero)
+          refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0⟩
+          have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
+          rwa [unchanged]
     · obtain ⟨targetPost,run,contract⟩ := compiledHandlerArgumentsFailure ac k frame payload values names retCode l1 l2 dest args handlerVar h1 h2
         handlerCode source sourcePost result target lens xs args1 prog ss envs bs savedBitmaps retBs
         n savedIndex retIndex destinationCode savedCode returnCode destination guards related conventions
         maximum destinationCompile savedCompile returnCompile handlerBs handlerIndex handlerTarget compiled
         handlerCompile compilation wholeExecution bitmapLength bitmapBound bitmapPrefix labels
         room (by omega)
-      refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0,?_⟩
-      · have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
-        rwa [unchanged]
-      · intro Sc Sl Sr _
-        have retPrefix := (compImpIsPrefix ac false handlerCode (retBs,retIndex) (k,frame,payload)
-          handlerTarget (handlerBs,handlerIndex) handlerCompile).trans bitmapPrefix
-        have hloc : StackSem.locCheckExact target.code (h1,h2) := by
-          apply labels (h1,h2)
-          have shape := compilation
-          simp only [compNative,destinationCompile,savedCompile,returnCompile,handlerCompile,
-            Bool.false_eq_true,if_false,Prod.mk.injEq] at shape
-          obtain ⟨rfl,_⟩ := shape
-          simp only [StackSem.getLabelsExact,or_true,true_or]
-        obtain ⟨header,headerRun,headerRelation,headerSpace,_⟩ := evaluateHandlerHeader ac k frame payload
-          values names retCode l1 l2 dest args handlerVar h1 h2 handlerCode source target lens xs args1
-          prog ss envs bs savedBitmaps retBs n savedIndex retIndex destinationCode savedCode
-          returnCode destination guards related conventions maximum destinationCompile savedCompile
-          returnCompile bitmapLength bitmapBound retPrefix room hloc
-        have argFail := handlerArgumentsAllocationFailure header destination (args.length + 1)
-          k frame payload
-          (.seq .skip (.call (some (.seq .skip (copyRetNative false true (k,frame,payload) values
-            (popHandlerNative false (k,frame,payload) returnCode)),0,l1,l2)) destination
-            (some (handlerTarget,h1,h2))))
-          headerRelation.2.2.2.2.1 (by omega)
-        have hclkH : header.clock = target.clock := headerRelation.1.symm.trans related.1
-        simp only [compNative,destinationCompile,savedCompile,returnCompile,handlerCompile,
-          Bool.false_eq_true,if_false,Prod.mk.injEq] at compilation
-        obtain ⟨rfl,_⟩ := compilation
-        simp only [Nat.add_zero]
-        rw [← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr destinationCode savedCode,
-          ← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr (.seq destinationCode savedCode)]
-        rw [stackRvBudget_seq_clock_eq_none Sc Sl Sr headerRun hclkH]
-        rw [InitECandidate.Solver.RvBound.stackRvBudget_eq_zero_of_clock_eq Sc Sl Sr _ header _ _
-          argFail (by simp) (by simp) (by simp [StackSemStateOps.emptyEnv])]
-        exact Nat.zero_le _
+      refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0⟩
+      have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
+      rwa [unchanged]
   · obtain ⟨targetPost,run,contract⟩ := compiledHandlerHeaderFailure ac k frame payload values names retCode l1 l2 dest args handlerVar h1 h2
       handlerCode source sourcePost result target lens xs args1 prog ss envs bs savedBitmaps retBs
       n savedIndex retIndex destinationCode savedCode returnCode destination guards related conventions
       maximum destinationCompile savedCompile returnCompile handlerBs handlerIndex handlerTarget compiled
       handlerCompile compilation wholeExecution bitmapLength bitmapBound bitmapPrefix (by omega)
-    refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0,?_⟩
-    · have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
-      rwa [unchanged]
-    · intro Sc Sl Sr _
-      have retPrefix := (compImpIsPrefix ac false handlerCode (retBs,retIndex) (k,frame,payload)
-        handlerTarget (handlerBs,handlerIndex) handlerCompile).trans bitmapPrefix
-      obtain ⟨saved, preludeRun, _, savedRelation, _, savedSpace⟩ :=
-        CallReturning.evaluatePrelude ac k frame payload values names retCode l1 l2 dest args source target
-          lens xs args1 prog ss envs bs savedBitmaps retBs n savedIndex retIndex destinationCode savedCode
-          returnCode destination guards related
-          (conventionsWithoutHandler k values names retCode l1 l2 dest args
-            (some (handlerVar,handlerCode,h1,h2)) conventions)
-          (lt_of_le_of_lt (maximumWithoutHandler values names retCode l1 l2 dest args
-            (some (handlerVar,handlerCode,h1,h2))) maximum)
-          destinationCompile savedCompile returnCompile bitmapLength bitmapBound retPrefix
-      have savedRun := preludeRun 0
-      simp only [Nat.add_zero] at savedRun
-      have savedClock : saved.clock = target.clock := savedRelation.1.symm.trans related.1
-      have pushFail : StackSemEvaluate.evaluate (pushHandlerNative false h1 h2 (k,frame,payload), saved) =
-          (some (.halt (.word (BitVec.ofNat width 2))), StackSemStateOps.emptyEnv saved) := by
-        unfold pushHandlerNative
-        rw [StackSemEvaluate.evaluate_seq, StackSemEvaluateClock.fixClockEvaluate,
-          StackSemEvaluate.evaluate_stackAlloc]
-        have hu : saved.useStack = true := savedRelation.2.2.2.2.1
-        have hlt : saved.stackSpace < Compiler.Backend.WordToStack.handlerSlots false := by
-          simp only [Compiler.Backend.WordToStack.handlerSlots, Bool.false_eq_true, ↓reduceIte]
-          omega
-        simp only [hu, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hlt]
-      simp only [compNative,destinationCompile,savedCompile,returnCompile,handlerCompile,
-        Bool.false_eq_true,if_false,Prod.mk.injEq] at compilation
-      obtain ⟨rfl,_⟩ := compilation
-      simp only [Nat.add_zero]
-      rw [← CallReturning.stackRvBudget_seq_assoc Sc Sl Sr destinationCode savedCode]
-      rw [stackRvBudget_seq_clock_eq_none Sc Sl Sr savedRun savedClock]
-      rw [InitECandidate.Solver.RvBound.stackRvBudget_seq_budgetZero_some Sc Sl Sr rfl pushFail]
-      exact Nat.zero_le _
+    refine ⟨0,targetPost,some (.halt (.word 2)),?_,contract,hbound0⟩
+    have unchanged : {target with clock := target.clock+0} = target := by cases target; rfl
+    rwa [unchanged]
 
 theorem returningHandlerCaseB {width : Nat} [NeZero width] {C F : Type}
     (ac : AsmConfigExact width) (S : Nat) (values : List Nat) (names : WordLangCutsetsHOL)

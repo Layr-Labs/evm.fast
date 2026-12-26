@@ -81,7 +81,7 @@ private theorem loop_rfield_cost {f : MlS} {cap : Nat} {body : ProgHOL 64}
 
 abbrev bRdf16 : Nat := Rlp.TwFast16.bRdfOrd
 abbrev bRi16 : Nat := Rlp.TwFast16.bRiOrd
-abbrev bLs16 : Nat := Rlp.lsP2
+abbrev bLs16 : Nat := Rlp.TwFast16.bLsOrd
 abbrev bMz16 : Nat := CopyS.copyPriceT
 
 abbrev decAcctP16 : Nat :=
@@ -97,7 +97,7 @@ theorem decAcct_cost16 : CalleeCost σ guestCtx (nm "decode_account_from_leaf") 
       (by decide_cbv)
   have cRdf : CalleeCost σ guestCtx (nm "rlp_decode_fully") bRdf16 := Rlp.TwFast16.rdf_callee_ord
   have cRi : CalleeCost σ guestCtx (nm "rlp_item") bRi16 := Rlp.TwFast16.ri_callee_ord
-  have cLs : CalleeCost σ guestCtx (nm "rlp_list_to_slices") bLs16 := Rlp.ls_callee2
+  have cLs : CalleeCost σ guestCtx (nm "rlp_list_to_slices") bLs16 := Rlp.TwFast16.ls_callee_ord
   have cMz : CalleeCost σ guestCtx (nm "memzero") bMz16 := CopyS.memzero_costT
   have hG : ∀ c k, Cost σ guestCtx (.ite c (callD (nm "mpt_fail") [cw k]) .skip) 1 := fun c k =>
     (cost_ite (cost_call (Bh := 0) cMptFail (by intro _ _ _ _ h; cases h)) cost_skip).mono (by omega)

@@ -4,7 +4,7 @@ import InitECandidate.Solver.Walk.HtabSet3
 import InitECandidate.Solver.Tight.KeccakFast
 import InitECandidate.Solver.Band7.U256MinFast
 import InitECandidate.Solver.Band7.EncodeAccountFast
-import InitECandidate.Solver.Band3.WsShortFast
+import InitECandidate.Solver.Band3.WsShortFast16
 import InitECandidate.Solver.MemSafe.Trie.CsrFinal
 import InitECandidate.Solver.Band7.Bmi1
 import InitECandidate.Solver.Band7.Ms8
@@ -68,15 +68,15 @@ private theorem tbH23_sound {f : MlS} {B : Nat} (h : tbH23.lookup f = some B) : 
 
 private def cgrRows : TblState :=
   ([(nm "htab_has", 44023414832),
-    (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast)], [], [])
+    (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast16.rootP16)], [], [])
 
 private theorem cgrRows_sound : StateSound σ guestCtx cgrRows :=
   AcceptedCostOverrideRules.overrideCost_sound
     (AcceptedCostOverrideRules.overrideCost_sound stateSound_empty
-      InitECandidate.Solver.Band3.WsShortFast.root_cost_fast)
+      InitECandidate.Solver.Band3.WsShortFast16.root_cost16)
     (tbH23_sound (f := nm "htab_has") (B := 44023414832) (by decide))
 
-abbrev cacheGetRootP : Nat := 1 + 44023414832 + (1 + InitECandidate.Solver.Band3.WsShortFast.rootPFast)
+abbrev cacheGetRootP : Nat := 1 + 44023414832 + (1 + InitECandidate.Solver.Band3.WsShortFast16.rootP16)
 
 set_option cbv.maxSteps 4000000000 in
 theorem cache_get_root_cost : CalleeCost σ guestCtx (nm "cache_get_root") cacheGetRootP :=
@@ -93,8 +93,8 @@ def tbL : List (MlS × Nat) :=
    (nm "encode_account", EncodeAccountFast.bEncodeAccountFast),
    (nm "keccak256", InitECandidate.Solver.Tight.KeccakFast.bKeccakFast),
    (nm "htab_set", InitECandidate.Solver.Walk.hsP3),
-   (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast.rootPFast),
-   (nm "ws_get_account_optional", InitECandidate.Solver.Band3.WsShortFast.gaoPFast),
+   (nm "ws_storage_root_of", InitECandidate.Solver.Band3.WsShortFast16.rootP16),
+   (nm "ws_get_account_optional", InitECandidate.Solver.Band3.WsShortFast16.gaoP16),
    (nm "cache_get_root", cacheGetRootP),
    (nm "mpt_get", 324518553855198145851500668127010)] ++ tbH23
 
@@ -110,9 +110,9 @@ theorem tbL_sound {f : MlS} {B : Nat} (h : tbL.lookup f = some B) : CalleeCost �
   split at h
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Walk.hs_cost3
   split at h
-  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast.root_cost_fast
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast16.root_cost16
   split at h
-  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast.gao_cost_fast
+  · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact InitECandidate.Solver.Band3.WsShortFast16.gao_cost16
   split at h
   · rename_i he; cases h; rw [beq_iff_eq.mp he]; exact cache_get_root_cost
   split at h

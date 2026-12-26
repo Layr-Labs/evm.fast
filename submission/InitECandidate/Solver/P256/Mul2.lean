@@ -111,14 +111,14 @@ private theorem fpState_sound : StateSound σ guestCtx fpState :=
   ThirdNamedCostReplay.replayNamed_sound ["p256_fp_inv", "p256_ec_double", "p256_ec_add_affine"]
     (overrideCost_sound (overrideCost_sound InitECandidate.Solver.Tight.state_sound fp_mul_cost) fp_sqr_cost)
 
-private theorem cDbl : CalleeCost σ guestCtx (nm "p256_ec_double") 171798691981 :=
+private theorem cDbl : CalleeCost σ guestCtx (nm "p256_ec_double") 1469 :=
   calleeCost_of_tbl (fpState_sound (σ := σ)).1 (by decide_cbv)
-private theorem cAddAff : CalleeCost σ guestCtx (nm "p256_ec_add_affine") 408021893389 :=
+private theorem cAddAff : CalleeCost σ guestCtx (nm "p256_ec_add_affine") 3423 :=
   calleeCost_of_tbl (fpState_sound (σ := σ)).1 (by decide_cbv)
 private theorem cBit : CalleeCost σ guestCtx (nm "u256_bit") 1 :=
   InitECandidate.Solver.Tight.tblT_sound _ _ (by decide_cbv)
 
-theorem iter_cost : Cost σ guestCtx m2Iter 987842478766 := by
+theorem iter_cost : Cost σ guestCtx m2Iter 8322 := by
   unfold m2Iter
   refine Cost.mono (cost_seq (cost_assign _ _ _)
     (cost_seq (cost_call (Bh := 0) cDbl (by intro _ _ _ _ h; cases h))
@@ -135,7 +135,7 @@ theorem hMx : CalleeCost σ guestCtx (nm "max") 0 :=
 theorem hSI : Cost σ guestCtx (.call (some (none, none)) (nm "p256_set_infinity") [v "out"]) 1 :=
   InitECandidate.Solver.Tight.cost_guest_costAT (by decide_cbv)
 
-abbrev m2Price : Nat := 1 + (1 + 4 + (1 + 4 + (1 + 0 + (256 * (987842478766 + 1) + 0))))
+abbrev m2Price : Nat := 1 + (1 + 4 + (1 + 4 + (1 + 0 + (256 * (8322 + 1) + 0))))
 
 theorem m2_body_cost : Cost σ guestCtx m2Body m2Price := by
   apply Inv.cost_of_costP_true
