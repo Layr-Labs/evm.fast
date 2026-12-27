@@ -31,6 +31,9 @@ jobs:
         run: bash scripts/blacksmith.sh start
       - name: Setup
         run: bash scripts/blacksmith.sh setup
+      - name: Record failed program starts
+        timeout-minutes: 3
+        run: bash experiments/fast-export/guest.sh watch
       - name: Build and test the faster exporter
         timeout-minutes: 30
         run: bash experiments/fast-export/guest.sh build

@@ -20,6 +20,10 @@ The baseline is the normal run of the same submission, 97ad51db: run 51920742328
 It took 13.6 hours, 10.2 of them in the final check. Two normal runs of near-identical earlier
 submissions differed by 1.3% in the final check.
 
+`watch_exec.py` records, from outside the sandbox, why the kernel refuses to start a program. The
+first full run (52051609493) stopped in the build because Lean could no longer be started, as did
+five earlier submissions, and their logs leave out the reason. Results are in `exec-watch/`.
+
 ## Running it
 
 It uses a paid runner and needs approval from whoever pays:
