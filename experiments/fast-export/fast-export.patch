@@ -1,0 +1,357 @@
+--- a/Export.lean
++++ b/Export.lean
+@@ -29,15 +29,53 @@
+ def Lean.KVMap.toJson (kvs: Lean.KVMap) : Json :=
+   .mkObj <| kvs.entries.map (fun (k, v) => (k.toString, reprStr v))
+ 
++/-- Address of an expression, used only as a cache key while the expression is kept alive. -/
++private unsafe def exprAddrImpl (e : Expr) : Nat := (ptrAddrUnsafe e).toNat >>> 3
++@[implemented_by exprAddrImpl] private opaque exprAddr (e : Expr) : Nat
++
++/-- A small number used as a hash key. Two class ids are packed into one key by `PairKey.mk2`. -/
++structure PairKey where
++  val : Nat
++deriving BEq
++
++@[inline] instance : Hashable PairKey where
++  hash k := k.val.toUInt64 * 0x9E3779B97F4A7C15
++
++/-- Class ids stay below this, so packing two of them into one `Nat` is injective. -/
++def maxClasses : Nat := 2147483648
++
++@[inline] def PairKey.mk2 (a b : Nat) : PairKey := ⟨a * maxClasses + b⟩
++
++/-- Start a new address cache once it holds this many entries. This bounds memory. -/
++def maxAddrs : Nat := 8000000
++
+ structure Context where
+   env : Environment
+ 
+ structure State where
+   visitedNames : HashMap Name Nat := HashMap.emptyWithCapacity 200000 |>.insert .anonymous 0
+   visitedLevels : HashMap Level Nat := HashMap.emptyWithCapacity 1000 |>.insert .zero 0
+-  visitedExprs : HashMap Expr Nat := HashMap.emptyWithCapacity 10000000
++  visitedExprs : HashMap Expr Nat := {}
+   visitedConstants : NameHashSet := {}
+-  noMDataExprs : HashMap Expr Expr := HashMap.emptyWithCapacity 100000
++  /-- Every expression gets a class number. Two expressions have the same number iff they are equal
++  up to `mdata`, binder names and binder info, which is what `==` on stripped expressions decides.
++  Numbers are found bottom-up from the children's numbers, so no deep comparison is needed. -/
++  numClasses : Nat := 0
++  leafClass : HashMap Expr Nat := {}
++  appClass : HashMap PairKey Nat := HashMap.emptyWithCapacity 1000000
++  lamClass : HashMap PairKey Nat := {}
++  piClass : HashMap PairKey Nat := {}
++  letClass : HashMap (Nat × Nat × Nat) Nat := {}
++  projClass : HashMap (Name × Nat × Nat) Nat := {}
++  /-- Expression address to class number. Valid only while `roots` keeps the expressions alive. -/
++  addrClass : HashMap PairKey Nat := {}
++  roots : Array Expr := #[]
++  depth : Nat := 0
++  /-- Class number to export index plus one; zero if not exported yet. -/
++  classIdx : Array Nat := #[]
++  numExported : Nat := 0
++  /-- Output not written yet. -/
++  buf : String := ""
+   exportMData : Bool := false
+   exportUnsafe : Bool := false
+   ignoreMissing : Bool := false
+@@ -47,10 +85,22 @@
+ 
+ abbrev M := ReaderT Context <| StateT State IO
+ 
++def flushOut : M Unit := do
++  let b ← modifyGet fun st => (st.buf, { st with buf := "" })
++  (← IO.getStdout).putStr b
++
++@[inline] def emitLine (f : String → String) : M Unit := do
++  modify fun st => { st with buf := (f st.buf).push '\n' }
++  if (← get).buf.utf8ByteSize > 65536 then flushOut
++
+ def M.run (env : Environment) (act : M α) : IO α :=
+   StateT.run' (s := {}) do
+     ReaderT.run (r := { env }) do
+-      act
++      let r ← act
++      flushOut
++      -- Without this, a failed write could go unnoticed and the run would still report success.
++      (← IO.getStdout).flush
++      return r
+ 
+ /--
+ Initialize the exporter state from an environment and cli options.
+@@ -60,6 +110,10 @@
+ together in that order.
+ -/
+ def initState (env : Environment) (cliOptions : List String := []) : M Unit := do
++  -- The two modes number expressions in separate tables, so one output cannot mix them.
++  let st ← get
++  if (st.numExported != 0 || !st.visitedExprs.isEmpty) && st.exportMData != cliOptions.any (· == "--export-mdata") then
++    throw <| IO.userError "cannot change --export-mdata after expressions were exported"
+   let mut recursorMap : NameMap NameSet := {}
+   for (_, constInfo) in env.constants do
+     if let .recInfo recVal := constInfo then
+@@ -88,7 +142,8 @@
+   let s ← rec
+   let m ← getM <$> get
+   let idx := m.size
+-  IO.println (s.setObjVal! namespaced idx).compress
++  let line := (s.setObjVal! namespaced idx).compress
++  emitLine (· ++ line)
+   modify fun st => setM st ((getM st).insert x idx)
+   return idx
+ 
+@@ -127,33 +182,172 @@
+   let nameIdxs ← uparams.mapM dumpName
+   return nameIdxs.toJson
+ 
+-def removeMData (e : Expr) : M Expr := do
+-  if let some x := (← get).noMDataExprs[e]? then
+-    return x
+-  let e' ← match e with
+-  | .mdata _ e' => removeMData e'
+-  | .fvar .. | .mvar ..=> unreachable!
+-  | .bvar .. | .sort .. | .const .. | .lit _ => pure e
+-  | .app f a =>
+-    pure <| e.updateApp! (← removeMData f) (← removeMData a)
+-  | .lam _ d b _ =>
+-    pure <| e.updateLambdaE! (← removeMData d) (← removeMData b)
+-  | .letE _ d v b _ =>
+-    -- Normalize `nonDep` to `false` to avoid duplicate expression indices.
+-    -- Lean's `BEq` for `Expr` considers the `nonDep` flag, but external type checkers
+-    -- (e.g., nanoda_lib) treat expressions as identical regardless of this optimization hint.
+-    -- Without normalization, the same expression can get different indices, causing parse errors.
+-    -- See: https://github.com/ammkrn/lean4export/commit/eb023e5
+-    pure <| e.updateLet! (← removeMData d) (← removeMData v) (← removeMData b) false
+-  | .forallE _ d b _ =>
+-    pure <| e.updateForallE! (← removeMData d) (← removeMData b)
+-  | .proj _ _ e2 =>
+-    pure <| e.updateProj! (← removeMData e2)
+-  modify (fun st => { st with noMDataExprs := st.noMDataExprs.insert e e' })
+-  pure e'
++@[inline] private def newClass (setM : State → Nat → State) : M Nat := do
++  let c := (← get).numClasses
++  if c + 1 ≥ maxClasses then throw <| IO.userError "too many distinct expressions"
++  modify fun st => setM { st with numClasses := c + 1, classIdx := st.classIdx.push 0 } c
++  return c
+ 
++/-! The helpers below are not inlined, so that the recursive functions that call them need little stack. -/
++
++@[noinline] private def leafClassOf (e : Expr) : M Nat := do
++  if let some c := (← get).leafClass[e]? then return c
++  newClass fun st c => { st with leafClass := st.leafClass.insert e c }
++
++@[noinline] private def appClassOf (f a : Nat) : M Nat := do
++  let k := .mk2 f a
++  if let some c := (← get).appClass[k]? then return c
++  newClass fun st c => { st with appClass := st.appClass.insert k c }
++
++@[noinline] private def lamClassOf (d b : Nat) : M Nat := do
++  let k := .mk2 d b
++  if let some c := (← get).lamClass[k]? then return c
++  newClass fun st c => { st with lamClass := st.lamClass.insert k c }
++
++@[noinline] private def piClassOf (d b : Nat) : M Nat := do
++  let k := .mk2 d b
++  if let some c := (← get).piClass[k]? then return c
++  newClass fun st c => { st with piClass := st.piClass.insert k c }
++
++@[noinline] private def letClassOf (d v b : Nat) : M Nat := do
++  let k := (d, v, b)
++  if let some c := (← get).letClass[k]? then return c
++  newClass fun st c => { st with letClass := st.letClass.insert k c }
++
++@[noinline] private def projClassOf (s : Name) (i e : Nat) : M Nat := do
++  let k := (s, i, e)
++  if let some c := (← get).projClass[k]? then return c
++  newClass fun st c => { st with projClass := st.projClass.insert k c }
++
++@[noinline] private def cachedClass (addr : PairKey) : M (Option Nat) :=
++  return (← get).addrClass[addr]?
++
++@[noinline] private def cacheClass (addr : PairKey) (c : Nat) : M Nat := do
++  modify fun st => { st with addrClass := st.addrClass.insert addr c }
++  return c
++
++/-- The class number of `e`, ignoring `mdata`. Throws on free variables and metavariables: a panic
++would return class 0, which belongs to another expression.
++Private because `e` must be kept alive by `roots`; `dumpExpr` is the entry point. -/
++private partial def classOf (e : Expr) : M Nat := do
++  let addr : PairKey := ⟨exprAddr e⟩
++  if let some c ← cachedClass addr then return c
++  let c ← match e with
++    | .fvar .. | .mvar .. => throw <| IO.userError "cannot export free variables or metavariables"
++    | .mdata _ e' => classOf e'
++    | .bvar .. | .sort .. | .const .. | .lit .. => leafClassOf e
++    | .app f a => appClassOf (← classOf f) (← classOf a)
++    | .lam _ d b _ => lamClassOf (← classOf d) (← classOf b)
++    | .forallE _ d b _ => piClassOf (← classOf d) (← classOf b)
++    -- `nonDep` is ignored here and exported as `false`, so that it cannot split equal expressions.
++    | .letE _ d v b _ => letClassOf (← classOf d) (← classOf v) (← classOf b)
++    | .proj s i e' => projClassOf s i (← classOf e')
++  cacheClass addr c
++
++def binderInfoStr : BinderInfo → String
++  | .default => "default"
++  | .implicit => "implicit"
++  | .strictImplicit => "strictImplicit"
++  | .instImplicit => "instImplicit"
++
++/-- Write the line of class `c` and record its export index. -/
++@[inline] private def finish (c : Nat) (line : String → String → String) : M Nat := do
++  let idx := (← get).numExported
++  emitLine fun s => line s (toString idx)
++  modify fun st => { st with numExported := idx + 1, classIdx := st.classIdx.set! c (idx + 1) }
++  return idx
++
++@[noinline] private def exportedIdx (c : Nat) : M Nat :=
++  return (← get).classIdx[c]!
++
++@[noinline] private def finishApp (c f a : Nat) : M Nat :=
++  finish c fun s n => s ++ "{\"app\":{\"arg\":" ++ toString a ++ ",\"fn\":" ++ toString f ++ "},\"ie\":" ++ n ++ "}"
++
++@[noinline] private def finishLam (c nm d b : Nat) (bi : BinderInfo) : M Nat :=
++  finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"lam\":{\"binderInfo\":\"" ++ binderInfoStr bi ++ "\",\"body\":" ++ toString b
++    ++ ",\"name\":" ++ toString nm ++ ",\"type\":" ++ toString d ++ "}}"
++
++@[noinline] private def finishPi (c nm d b : Nat) (bi : BinderInfo) : M Nat :=
++  finish c fun s n => s ++ "{\"forallE\":{\"binderInfo\":\"" ++ binderInfoStr bi ++ "\",\"body\":" ++ toString b
++    ++ ",\"name\":" ++ toString nm ++ ",\"type\":" ++ toString d ++ "},\"ie\":" ++ n ++ "}"
++
++@[noinline] private def finishLet (c nm d v b : Nat) : M Nat :=
++  finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"letE\":{\"body\":" ++ toString b ++ ",\"name\":" ++ toString nm
++    ++ ",\"nondep\":false,\"type\":" ++ toString d ++ ",\"value\":" ++ toString v ++ "}}"
++
++@[noinline] private def finishProj (c sn i e : Nat) : M Nat :=
++  finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"proj\":{\"idx\":" ++ toString i ++ ",\"struct\":" ++ toString e
++    ++ ",\"typeName\":" ++ toString sn ++ "}}"
++
+ mutual
+ 
++/-- Export `e` without `mdata`. Lines and their order match `dumpExprAux` on the expression with `mdata` removed.
++Private for the same reason as `classOf`. -/
++private partial def dumpFast (e : Expr) : M Nat := do
++  let c ← classOf e
++  let i ← exportedIdx c
++  if i != 0 then return i - 1
++  match e with
++  | .fvar .. | .mvar .. => throw <| IO.userError "cannot export free variables or metavariables"
++  | .mdata _ e' => dumpFast e'
++  | .bvar .. | .lit .. | .sort .. | .const .. => dumpLeaf c e
++  | .app f a =>
++    let f ← dumpFast f
++    let a ← dumpFast a
++    finishApp c f a
++  | .lam nm d b bi =>
++    let nm ← dumpName nm
++    let d ← dumpFast d
++    let b ← dumpFast b
++    finishLam c nm d b bi
++  | .forallE nm d b bi =>
++    let nm ← dumpName nm
++    let d ← dumpFast d
++    let b ← dumpFast b
++    finishPi c nm d b bi
++  | .letE nm d v b _ =>
++    let nm ← dumpName nm
++    let d ← dumpFast d
++    let v ← dumpFast v
++    let b ← dumpFast b
++    finishLet c nm d v b
++  | .proj sn i e' =>
++    let sn ← dumpName sn
++    let e' ← dumpFast e'
++    finishProj c sn i e'
++
++@[noinline] private partial def dumpLeaf (c : Nat) (e : Expr) : M Nat := do
++  match e with
++  | .bvar i => finish c fun s n => s ++ "{\"bvar\":" ++ toString i ++ ",\"ie\":" ++ n ++ "}"
++  | .lit (.natVal v) =>
++    dumpNatDeps
++    finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"natVal\":\"" ++ toString v ++ "\"}"
++  | .lit (.strVal v) =>
++    dumpStrDeps
++    let v := (Json.str v).compress
++    finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"strVal\":" ++ v ++ "}"
++  | .sort l =>
++    let l ← dumpLevel l
++    finish c fun s n => s ++ "{\"ie\":" ++ n ++ ",\"sort\":" ++ toString l ++ "}"
++  | .const nm us =>
++    let nm ← dumpName nm
++    let us := (← us.mapM dumpLevel).toJson.compress
++    finish c fun s n => s ++ "{\"const\":{\"name\":" ++ toString nm ++ ",\"us\":" ++ us ++ "},\"ie\":" ++ n ++ "}"
++  | _ => throw <| IO.userError "not a leaf expression"
++
++partial def dumpNatDeps : M Unit := do
++  let nat := ``Nat
++  if (!(← get).visitedConstants.contains nat) && ((← read).env.find? nat).isSome
++  then dumpConstant nat
++
++partial def dumpStrDeps : M Unit := do
++  let charOfNat := ``Char.ofNat
++  if (!(← get).visitedConstants.contains charOfNat) && ((← read).env.find? charOfNat).isSome
++  then dumpConstant charOfNat
++  let stringOfList := ``String.ofList
++  if (!(← get).visitedConstants.contains stringOfList) && ((← read).env.find? stringOfList).isSome
++  then dumpConstant stringOfList
++
+ partial def dumpExprAux (e : Expr) : M Nat := do
+   getIdx e "ie" (·.visitedExprs) ({ · with visitedExprs := · }) do
+     match e with
+@@ -213,24 +407,16 @@
+         ("struct", ← dumpExprAux e)
+       ])
+     ]
+-where
+-  dumpNatDeps : M Unit := do
+-    let nat := ``Nat
+-    if (!(← get).visitedConstants.contains nat) && ((← read).env.find? nat).isSome
+-    then dumpConstant nat
+-  dumpStrDeps : M Unit := do
+-    let charOfNat := ``Char.ofNat
+-    if (!(← get).visitedConstants.contains charOfNat) && ((← read).env.find? charOfNat).isSome
+-    then dumpConstant charOfNat
+-    let stringOfList := ``String.ofList
+-    if (!(← get).visitedConstants.contains stringOfList) && ((← read).env.find? stringOfList).isSome
+-    then dumpConstant stringOfList
+ 
+ partial def dumpExpr (e : Expr) : M Nat := do
+-    let aux (e : Expr) : M Expr := do
+-      modify (fun st => { st with noMDataExprs := HashMap.emptyWithCapacity })
+-      removeMData e
+-    dumpExprAux <| ← if (← get).exportMData then pure e else aux e
++  if (← get).exportMData then return ← dumpExprAux e
++  -- Addresses are reused only while `roots` holds the expressions, and never dropped mid-expression.
++  if (← get).depth == 0 && (← get).addrClass.size > maxAddrs then
++    modify fun st => { st with addrClass := {}, roots := #[] }
++  modify fun st => { st with roots := st.roots.push e, depth := st.depth + 1 }
++  let i ← dumpFast e
++  modify fun st => { st with depth := st.depth - 1 }
++  return i
+ 
+ partial def dumpConstant (c : Name) : M Unit := do
+   let some declar := (← read).env.find? c
+@@ -409,7 +595,8 @@
+       ("rhs", ← dumpExpr rule.rhs),
+     ]
+   dumpObj (fields : List (String × Json)) : M Unit :=
+-    IO.println <| Json.mkObj fields |>.compress
++    let line := Json.mkObj fields |>.compress
++    emitLine (· ++ line)
+ 
+ end
+ 
+@@ -435,4 +622,4 @@
+   ]
+ 
+ def dumpMetadata : M Unit := do
+-  IO.println exportMetadata.compress
++  emitLine (· ++ exportMetadata.compress)
+--- a/Main.lean
++++ b/Main.lean
+@@ -14,5 +14,4 @@
+     let _ ← initState env opts
+     dumpMetadata
+     for c in constants do
+-      modify (fun st => { st with noMDataExprs := {} })
+       dumpConstant c
