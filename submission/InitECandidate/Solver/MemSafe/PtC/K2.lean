@@ -45,8 +45,8 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-/-- The bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted). -/
-def bPmc : Nat := 7897718439150046439
+/-- The bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted, 2144 auth cap). -/
+def bPmc : Nat := 1190523389923602051
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=

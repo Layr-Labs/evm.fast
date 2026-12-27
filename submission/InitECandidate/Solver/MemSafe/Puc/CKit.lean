@@ -137,7 +137,7 @@ theorem cw_decCall_gen
   exact ⟨hB', hLK s st v hp.2⟩
 
 /-- The bound of `process_message_call` at `M = 30000002` (`hpPotMaxPure + Stage4.pmcBaFast 30000002`). -/
-def bPmcP : Nat := 515856897426257037287
+def bPmcP : Nat := 507334898978528485603
 
 /-- Walk-table overrides of table entries. -/
 def ovP : List (MlS × Nat) := [(nm "ext_code_of", InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf)]

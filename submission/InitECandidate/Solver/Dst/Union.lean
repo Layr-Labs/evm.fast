@@ -270,6 +270,95 @@ theorem un_cost_G {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
   · rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hdst
   · rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hsrc
 
+/-- Parameterized amortized cost of `htab_union_into` when `CNT(src) ≤ C`. -/
+def bUnFastC (C : Nat) : Nat := C * (bUBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase) + 0
+
+/-- Parameterized precondition for fast `htab_union_into(D, S)` under `G` with `CNT(S) ≤ C`. -/
+def UnPreGC (H : Hooks σ) (C : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
+  ∃ (D S : BitVec 64) (Γ0 : Gam) (p0 : Ptrs) (th ts : Nat) (od0 os0 : Obj),
+    vs = [.val (.word D), .val (.word S)] ∧
+    G guestC H Γ0 s ∧ ptrsOf s = some p0 ∧
+    th ∈ hdrTys ∧ ts ∈ hdrTys ∧
+    htKL ts = htKL th ∧ valK ts = valK th ∧
+    od0 ∈ Γ0 ∧ os0 ∈ Γ0 ∧ od0.ty = th ∧ os0.ty = ts ∧
+    od0.base = D ∧ os0.base = S ∧ D ≠ S ∧ Inv.CNT s.memory S ≤ C
+
+private theorem un_while_costP_G_cap {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
+    (hM : HooksMono guestC H) (hT : HtabHooks H)
+    {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {th ts : Nat}
+    (hth : th ∈ hdrTys) (hts : ts ∈ hdrTys)
+    (hKLe : htKL ts = htKL th) (hVe : valK ts = valK th)
+    (hord0 : p0.Ordered) (hL0 : Layout guestC p0 Γ0)
+    {od0 os0 : Obj} (hod0 : od0 ∈ Γ0) (hos0 : os0 ∈ Γ0)
+    (hodt : od0.ty = th) (host : os0.ty = ts)
+    {D S : BitVec 64} (hodb : od0.base = D) (hosb : os0.base = S) (hDS : D ≠ S)
+    {C : Nat} (hC : C < 2 ^ 63) :
+    Inv.CostP σ guestCtx (fun t => LI C t ∧ HtabEntries.UI H Γ0 s0 p0 th D S t)
+      unWhile (C * (bUBodyFast + 1) + (MemSafe.heapEnd - MemSafe.heapBase)) := by
+  have hH := hF.hH
+  have hpres := HtabEntries.un_body2 (s0 := s0) hF hM hT hth hts hKLe hVe hord0 hL0 hod0 hos0 hodt host hodb hosb hDS
+  unfold unWhile
+  refine Tight2.amort1_to_costP
+    (Tight2.amort1_while_exact
+      (I := fun t => LI C t ∧ HtabEntries.UI H Γ0 s0 p0 th D S t) mu C
+      (fun s ⟨h1, h2⟩ => ⟨h1, HtabEntries.ui_congr hH h2 rfl rfl rfl rfl rfl⟩) (fun _ => rfl)
+      ((un_body_amort_G hH hT hth hod0 hodt hodb).pre fun _ _ ⟨⟨_, hU⟩, _⟩ => hU) ?_ ?_ ?_ ?_)
+    (fun _ ⟨_, _, _, _, _, hTs⟩ => Tight2.hpPot1_of_G (Struct.trk_G hTs))
+  · intro s hs ⟨⟨hI, hU⟩, hc⟩ _ hr
+    refine ⟨(un_body_step hC s hI hc hr).1, ?_⟩
+    have htr : Tracked (evaluateHOLFiniteState s HtabEntries.unLoop).1 := by
+      rcases hr with h | h <;> simp [Tracked, show HtabEntries.unLoop = unLoopBody from rfl, h]
+    exact (hpres s hs ⟨hU, hc⟩ htr).2
+  · intro s _ ⟨⟨w, x, hw, hx, hwC, hxw⟩, _⟩ _
+    rw [mu_eq hw hx]; omega
+  · intro s _ ⟨⟨w, x, hw, hx, hwC, hxw⟩, _⟩ hc
+    have := guard_lt hx hw (by omega) hxw hc
+    rw [mu_eq hw hx]; omega
+  · intro k s _ ⟨⟨hI, _⟩, hc, hk⟩ _ hr
+    have := (un_body_step hC s hI hc hr).2
+    omega
+
+theorem un_cost_G_cap {H : Hooks σ} (hF : FoldOK σ guestCtx guestC H)
+    (hM : HooksMono guestC H) (hT : HtabHooks H) {C : Nat} (hC : C < 2 ^ 63) :
+    Inv.CalleeCostP σ guestCtx (nm "htab_union_into") (UnPreGC H C) (bUnFastC C) := by
+  have hH := hF.hH
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, -, hb⟩ := lookupCode_gen code_un hl
+  unfold unBody bUnFastC
+  refine Inv.costP_dec ?_
+  rintro s hctx ⟨hloc, D, S, Γ0, p0, th, ts, od0, os0, rfl, hG0, hp0, hth, hts, hKLe, hVe,
+    hod0, hos0, hodt, host, hodb, hosb, hDS, hc⟩ v hv -
+  have hdst : s.locals.lookup (nm "dst") = some (.val (.word D)) := by
+    rw [hloc]; exact (hb 0 (by simp [unParams]) (by simp)).1
+  have hsrc : s.locals.lookup (nm "src") = some (.val (.word S)) := by
+    rw [hloc]; exact (hb 1 (by simp [unParams]) (by simp)).1
+  obtain ⟨w, hw, hmem, rfl⟩ := ev_load_one hv
+  obtain ⟨x, y, hx1, hy, hxy⟩ := Inv.ev_add2_inv hw
+  rw [ev_cw] at hy
+  have hx1' : ev s (lv (nm "src")) = some (.val (.word S)) := by rw [ev_lv]; exact hsrc
+  rw [hx1'] at hx1
+  simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hy hxy hx1
+  subst hy hxy hx1
+  obtain ⟨q0, hq0, hord0, hL0, -⟩ := id hG0
+  rw [hp0] at hq0; cases hq0
+  refine Inv.costP_dec ?_
+  rintro s2 hctx2 rfl v2 hv2 -
+  rw [ev_cw] at hv2
+  cases hv2
+  refine Inv.costP_seq (R := fun _ => True)
+    ((un_while_costP_G_cap (s0 := s) hF hM hT hth hts hKLe hVe hord0 hL0 hod0 hos0 hodt host hodb hosb hDS hC).pre ?_)
+    (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_return (cw 0)))
+  rintro t - rfl
+  refine ⟨⟨rd s.memory (S + BitVec.ofNat 64 24), BitVec.ofNat 64 0, ?_, lk_set_self _ _ _, ?_, by simp⟩,
+    ?_, ?_, ⟨_, lk_set_self _ _ _⟩, Γ0, Struct.trk_congr hH (Struct.trk_refl hG0 hp0) rfl rfl rfl rfl⟩
+  · rw [lk_set_ne _ _ (by decide), lk_set_self]
+    show some (ValueHOL.val (s.memory (S + BitVec.ofNat 64 24))) = _
+    unfold rd; cases s.memory (S + BitVec.ofNat 64 24); rfl
+  · exact hc
+  · rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hdst
+  · rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact hsrc
+
 #eval ("bUnFast", bUnFast)
 
 end InitECandidate.Solver.Dst

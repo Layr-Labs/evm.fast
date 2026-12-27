@@ -21,10 +21,12 @@ open InitECandidate.Solver.MemSafe.Trie
 variable {σ : Type}
 
 
-/-- The cheap price is used for concrete storage deletion and tiny `memcpy` (`w ≤ 33`). -/
+/-- The cheap price is used for concrete storage deletion, non-empty insert, and tiny `memcpy` (`w ≤ 33`). -/
 def debitCall (f : MlS) : List (ExpHOL 64) → Nat
   | [.var .local m, .rfield _ _, .const _, .const p, .const v] =>
       if f = nm "mpt_set" ∧ m = nm "mpt" ∧ p = 0 ∧ v = 0 then msDeleteB else tb f
+  | [.var .local m, .rfield _ _, .const _, .var .local enc, .var .local w] =>
+      if f = nm "mpt_set" ∧ m = nm "mpt" ∧ enc = nm "enc" ∧ w = nm "w" then msInsertB else tb f
   | [_, _, .var .local w] =>
       if f = nm "memcpy" ∧ w = nm "w" then InitECandidate.Solver.Copy.Tiny.tinyCopy 33 else tb f
   | _ => tb f
@@ -121,7 +123,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
     InitECandidate.Solver.Bnm.RlpSmall.rlp_encode_bytes_small_cost ?_
     (L1 := fun v m => LV kv1 m ∧ m.lookup (nm "w") = some v ∧ ∃ W : BitVec 64, v = .val (.word W))
     (E1 := fun v Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ N.toNat ≤ 32) ∧
-      ∀ W : BitVec 64, v = .val (.word W) → W.toNat ≤ 33)
+      ∀ W : BitVec 64, v = .val (.word W) → 1 ≤ W.toNat ∧ W.toNat ≤ 33)
     (L2 := fun m => ∃ W : BitVec 64, LV ((nm "w", .val (.word W)) :: kv1) m) (E2 := IA a K C NR SW AW ND M VB)
     ?_ ?_ ?_ ?_ (fun m0 m _ ⟨W, h⟩ => ⟨N, lv_res (lv_mono h (fun p hp => List.mem_cons_of_mem _ hp)) hw' _⟩)
   · intro s Γ q hs hL hh hE vs hvs _
@@ -170,7 +172,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
       simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at h2
       have hk33 : k ≤ 33 := by rw [hh1] at hk2; omega
       rw [h2, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-      exact hk33
+      exact ⟨hk1, hk33⟩
   · intro s st v hL hsh
     exact ⟨lv_set hL hw' v, by simp [setVarHOLFinite, FUPDATE], val_of_shapeEq_one' hsh⟩
   intro v2
@@ -180,7 +182,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
   obtain ⟨W, rfl⟩ := hw2
   let kv2 : List (MlS × ValueHOL 64) := (nm "w", .val (.word W)) :: kv1
   refine ch_pre (P := GI a (LV kv2) (fun Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ N.toNat ≤ 32) ∧
-      W.toNat ≤ 33)) ?_
+      1 ≤ W.toNat ∧ W.toNat ≤ 33)) ?_
     (fun s _ ⟨⟨hL, hk, _⟩, Γ, q, he, hh, hsc, hE⟩ =>
       ⟨lv_cons hL hk, Γ, q, he, hh, hsc, hE.1, hE.2 W rfl⟩)
   unfold csr_enc_1
@@ -203,7 +205,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
     (by simp) (fun h => by simp at h)
     (L1 := fun v m => LV kv2 m ∧ m.lookup (nm "enc") = some v ∧ ∃ H : BitVec 64, v = .val (.word H))
     (E1 := fun v Γ q mm => ∀ H : BitVec 64, v = .val (.word H) →
-      (IA a K C NR SW AW ND M VB Γ q mm ∧ W.toNat ≤ 33) ∧ FBlk a.p0 H 40 Γ q ∧ VB.toNat + 96 ≤ H.toNat)
+      (IA a K C NR SW AW ND M VB Γ q mm ∧ 1 ≤ W.toNat ∧ W.toNat ≤ 33) ∧ FBlk a.p0 H 40 Γ q ∧ VB.toNat + 96 ≤ H.toNat)
     (L2 := fun m => ∃ H : BitVec 64, LV ((nm "enc", .val (.word H)) :: kv2) m) (E2 := IA a K C NR SW AW ND M VB)
     ?_ ?_ ?_ ?_ (fun m0 m _ ⟨H, h⟩ => ⟨W, lv_res (lv_mono h (fun p hp => List.mem_cons_of_mem _ hp)) hen' _⟩)
   · intro s Γ q hs hL hh hE vs hvs
@@ -234,7 +236,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
   · exact ch_false fun s _ h => hw3 h.1.2.2
   obtain ⟨H, rfl⟩ := hw3
   let kv3 : List (MlS × ValueHOL 64) := (nm "enc", .val (.word H)) :: kv2
-  refine ch_pre (P := GI a (LV kv3) (fun Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ W.toNat ≤ 33) ∧
+  refine ch_pre (P := GI a (LV kv3) (fun Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ 1 ≤ W.toNat ∧ W.toNat ≤ 33) ∧
       FBlk a.p0 H 40 Γ q ∧ VB.toNat + 96 ≤ H.toNat)) ?_
     (fun s _ ⟨⟨hL, hk, _⟩, Γ, q, he, hh, hsc, hE⟩ =>
       ⟨lv_cons hL hk, Γ, q, he, hh, hsc, hE H rfl⟩)
@@ -248,7 +250,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
     fun m hm => hm _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hmpt)))
   have heL3 : ∀ m : LocalsH, LV kv3 m → m.lookup (nm "e") = some (wv [e0, e1, e2]) :=
     fun m hm => hm _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ he)))
-  refine gc_seq (L := LV kv3) (E := fun Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ W.toNat ≤ 33) ∧ VO H Γ) ?_ ?_
+  refine gc_seq (L := LV kv3) (E := fun Γ q mm => (IA a K C NR SW AW ND M VB Γ q mm ∧ 1 ≤ W.toNat ∧ W.toNat ≤ 33) ∧ VO H Γ ∧ H ≠ 0) ?_ ?_
   · refine gc_callXA ha (cs := []) (capSub_nil _) (sa_cast hCb haH Dn.memcpy_R) (funSpec_true _)
       (by simp [Helpers.sigMemcpy]) (fun h => by simp [Helpers.sigMemcpy] at h)
       (InitECandidate.Solver.Copy.Tiny.memcpy_tiny (M := 33) (by decide) guestCtx_code) ?_ ?_ ?_
@@ -257,13 +259,13 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
           some [.val (.word H), .val (.word (VB + BitVec.ofNat 64 40)), .val (.word W)] :=
         evs_cons (ev_lw (hencL3 _ hL)) (evs_cons (ev_vb8 (hvbL3 _ hL) 40) (evs_cons (ev_lw (hwL3 _ hL)) evs_nil))
       rw [hev] at hvs; cases hvs
-      exact ⟨W, rfl, hE.1.2⟩
+      exact ⟨W, rfl, hE.1.2.2⟩
     · intro s Γ q hs hL hh hE vs hvs
       have hev : evs s [lv (nm "enc"), .op .add [lv (nm "vbuf"), cw 40], lv (nm "w")] =
           some [.val (.word H), .val (.word (VB + BitVec.ofNat 64 40)), .val (.word W)] :=
         evs_cons (ev_lw (hencL3 _ hL)) (evs_cons (ev_vb8 (hvbL3 _ hL) 40) (evs_cons (ev_lw (hwL3 _ hL)) evs_nil))
       rw [hev] at hvs; cases hvs
-      obtain ⟨⟨hIA, hW33⟩, hFB, hHV⟩ := hE
+      obtain ⟨⟨hIA, hW1, hW33⟩, hFB, hHV⟩ := hE
       obtain ⟨-, hb, hbo⟩ := blk_buf hCb hFB (heap_ord hh) (off := 0) (n := 1 * W.toNat + 0) (by omega) (by omega)
       have e0 : H + BitVec.ofNat 64 0 = H := by simp
       rw [e0] at hb hbo
@@ -274,7 +276,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
           some [.val (.word H), .val (.word (VB + BitVec.ofNat 64 40)), .val (.word W)] :=
         evs_cons (ev_lw (hencL3 _ hL)) (evs_cons (ev_vb8 (hvbL3 _ hL) 40) (evs_cons (ev_lw (hwL3 _ hL)) evs_nil))
       rw [hev] at hvs; cases hvs
-      obtain ⟨⟨hIA, hW33⟩, hFB, hHV⟩ := hE
+      obtain ⟨⟨hIA, hW1, hW33⟩, hFB, hHV⟩ := hE
       refine ⟨scrOld_of_nf0 (layout_of_heap haC hh') (hnfp rfl), fun _ => ?_⟩
       have hord := heap_ord hh; have hord' := heap_ord hh'
       obtain ⟨-, hb, hbo⟩ := blk_buf hCb hFB hord (off := 0) (n := 1 * W.toNat + 0) (by omega) (by omega)
@@ -286,6 +288,11 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
           exact ⟨this.1, by omega, by omega⟩) hIA
       have hFB' : FBlk a.p0 H 40 Γ' q' := fblk_persist_g hFB hord hord' hnf hmo
       obtain ⟨h8, hs8, hbase, hq', hc'⟩ := hFB'
+      have hHne : H ≠ 0 := by
+        intro h0; subst h0
+        have : 0 < heapBase := by decide
+        have h0n : (0 : BitVec 64).toNat = 0 := rfl
+        rw [h0n] at hbase; omega
       have hnw : nw 40 = 5 := by decide
       obtain ⟨Γ'', hx, hh2, hnew, hVO⟩ := adopt_val2 ha haC haH hgr hh' (Ar := H) (L := 40) (by omega) hbase
         (by rw [hnw]; have := hord'.2.1; omega) h8
@@ -297,7 +304,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
       rw [hnw] at hnew hVO
       have hnew' : ∀ o ∈ Γ'', o ∈ Γ' ∨ (o.lo = H.toNat ∧ o.hi = H.toNat + 8 * 5) := fun o ho =>
         (hnew o ho).elim Or.inl (fun h => Or.inr ⟨h.2.1, h.2.2⟩)
-      refine ⟨Γ'', hx, hh2, scrOld_adopt_val hnew, ⟨ia_adopt hK hx hnew' hHV (gamOK_of_layout (layout_of_heap haC hh2)) hIA', hW33⟩, ?_⟩
+      refine ⟨Γ'', hx, hh2, scrOld_adopt_val hnew, ⟨ia_adopt hK hx hnew' hHV (gamOK_of_layout (layout_of_heap haC hh2)) hIA', hW1, hW33⟩, ?_, hHne⟩
       obtain ⟨x, hxm, hty, hlo, hhi⟩ := hVO
       exact ⟨x, hxm, hty, hlo, by omega⟩
   · have hms : SumSpecA σ guestCtx a.Cb a.H (nm "mpt_set") mpsSig MpsPre
@@ -311,14 +318,17 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
       evs_cons (ev_lw (hmptL3 _ hL)) (evs_cons (ev_rfield_wv (x := lv (nm "e")) (ws := [e0, e1, e2])
         (by rw [ev_lv]; exact heL3 _ hL) (i := 1) (by simp))
         (evs_cons (ev_cw s 32) (evs_cons (ev_lw (hencL3 _ hL)) (evs_cons (ev_lw (hwL3 _ hL)) evs_nil))))
-    refine ch_weakL (L := LV kv3) (fun m hm => ⟨H, hm⟩) (gc_callX ha (cs := insCaps) hcI hms (funSpec_true _) (by simp [mpsSig]) (fun _ => hgr) cc_ms ?_ ?_ ?_)
+    refine ch_weakL (L := LV kv3) (fun m hm => ⟨H, hm⟩) (gc_callX ha (cs := insCaps) hcI hms (funSpec_true _) (by simp [mpsSig]) (fun _ => hgr) msInsertCost_R ?_ ?_ ?_)
     · intro s Γ q hs hL hh hE vs hvs callee
       rw [hevm s hL] at hvs; cases hvs
-      obtain ⟨⟨hIA, hW33⟩, hVO⟩ := hE
-      exact preMs_of_heap haC haH hh callee ⟨M, e1, BitVec.ofNat 64 32, H, W, rfl, mrecF_of_hRec hh.2.1 hIA.2.2.1.1, by decide⟩ (by decide)
+      obtain ⟨⟨hIA, hW1, hW33⟩, hVO, hHne⟩ := hE
+      have hWne : W ≠ 0 := by intro h0; subst h0; simp at hW1
+      have hpre := preMs_of_heap haC haH hh callee ⟨M, e1, BitVec.ofNat 64 32, H, W, rfl, mrecF_of_hRec hh.2.1 hIA.2.2.1.1, by decide⟩ (by decide)
+      obtain ⟨Γ0, p0, hG0, hp0, hA0, h8K⟩ := hpre
+      exact ⟨Γ0, p0, hG0, hp0, hA0, h8K, H, W, rfl, rfl, hHne, hWne⟩
     · intro s Γ q hs hL hh hE vs hvs
       rw [hevm s hL] at hvs; cases hvs
-      obtain ⟨⟨hIA, hW33⟩, hVO⟩ := hE
+      obtain ⟨⟨hIA, hW1, hW33⟩, hVO, hHne⟩ := hE
       have hHR := hIA.2.2.1
       refine ⟨argsOK_mps (bufok_hrec hHR.1), fun x hx => ?_, fun callee => ?_⟩
       · exact Or.inr (Or.inr (Or.inl (hHR.2 x (argCells_mps hx))))
@@ -327,7 +337,7 @@ theorem cstage_write_fast {a : Act σ} (ha : ActOK a guestCtx) (haC : a.C = Type
         right; exact ⟨x, hx, hty, by omega, by omega⟩
     · intro s st vs callee r Γ Γ' q q' hs hL hvs he hE hLc hQ hh hext hh' hmo hnf hnfp hmd hret
       rw [hevm s hL] at hvs; cases hvs
-      obtain ⟨⟨hIA, hW33⟩, hVO⟩ := hE
+      obtain ⟨⟨hIA, hW1, hW33⟩, hVO, hHne⟩ := hE
       obtain ⟨hTB, hND, hHR, hFB, hMV, hKΓ⟩ := hIA
       refine ⟨hQ.1, fun ⟨v, hv⟩ => ?_⟩
       have hq0 : ptrsOf (callEntryStateHOLFinite s callee) = some q :=

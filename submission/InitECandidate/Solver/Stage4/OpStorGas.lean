@@ -3,6 +3,7 @@ import InitECandidate.Solver.Improvements.DispG
 import InitECandidate.Solver.MemSafe.Stor3.Final
 import InitECandidate.Solver.MemSafe.Stor4.Final
 import InitECandidate.Solver.MemSafe.FramesAsm
+import InitECandidate.Solver.M6.WarmDelegG
 
 /-!
 # Gas-weighted `op_sload`, `op_sstore` & `op_dispatch` (`Stage4/OpStorGas.lean`)
@@ -287,6 +288,101 @@ private theorem cheapOrDrop_decCall {x : MlS} {sh : ShapeHOL} {f : MlS} {args : 
             | «break» => dsimp only; intro hg'; exact absurd rfl hg'.2
             | «continue» => dsimp only; intro hg'; exact absurd rfl hg'.2
 
+/-- `var x = f(args); k` with conditional callee cost `CalleeCostP`. -/
+private theorem cheapOrDrop_decCallP {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)}
+    {k : ProgHOL 64} {s0 u0 : State σ} {c_used Bf B : Nat}
+    {PreC : List (ValueHOL 64) → State σ → Prop}
+    {R : ValueHOL 64 → State σ → Prop}
+    (hf_c : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hpreC : ∀ vs callee, evs u0 args = some vs → PreC vs (callEntryStateHOLFinite u0 callee))
+    (hf_h : ∀ vs body callee rs v st,
+      lookupCodeHOLFinite guestCtx.code.lookup f vs = some (body, callee, rs) →
+      evs u0 args = some vs → u0.clock ≠ 0 →
+      evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body = (some (.returned v), st) →
+      shapeEqHOL (shapeOfHOLExact v) sh = true → shapeEqHOL (shapeOfHOLExact v) rs = true →
+      R v (setVarHOLFinite x v { st with locals := u0.locals }))
+    (hclk : s0.clock ≤ u0.clock + c_used) (hle : c_used + (1 + Bf) ≤ B)
+    (hk : ∀ v u, InCtx u guestCtx → R v u → s0.clock ≤ u.clock + (c_used + (1 + Bf)) →
+      Good (evaluateHOLFiniteState u k).1 →
+      CheapOrDrop B s0 (evaluateHOLFiniteState u k).1 (evaluateHOLFiniteState u k).2) :
+    InCtx u0 guestCtx → Good (evaluateHOLFiniteState u0 (.decCall x sh f args k)).1 →
+      CheapOrDrop B s0 (evaluateHOLFiniteState u0 (.decCall x sh f args k)).1
+        (evaluateHOLFiniteState u0 (.decCall x sh f args k)).2 := by
+  intro hu0 hg
+  revert hg
+  rw [evaluateHOLFiniteState_eq_evaluate_def u0 (.decCall x sh f args k)]
+  dsimp only
+  split
+  · intro hg'; exact absurd rfl hg'.2
+  · rename_i vs hvs
+    rw [hu0.1]
+    split
+    · intro hg'; exact absurd rfl hg'.2
+    · rename_i body callee rs hlook
+      split
+      · intro hg'; exact absurd rfl hg'.1
+      · rename_i hclk0
+        have heCtx : InCtx (callEntryStateHOLFinite u0 callee) guestCtx := hu0
+        have hceClk : (callEntryStateHOLFinite u0 callee).clock + 1 = u0.clock := by
+          simp [callEntryStateHOLFinite]; omega
+        have hpc : PreC vs (callEntryStateHOLFinite u0 callee) := hpreC vs callee hvs
+        cases hres : evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body with
+        | mk r st =>
+          try dsimp only
+          cases r with
+          | none => intro hg'; exact absurd rfl hg'.2
+          | some rv =>
+            cases rv with
+            | returned v =>
+              dsimp only
+              split
+              · rename_i hsh
+                intro hg'
+                have ⟨hsh1, hsh2⟩ := (Bool.and_eq_true _ _).mp hsh
+                have hGoodB : Good (evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body).1 := by
+                  rw [hres]; simp [Good]
+                have hcB := hf_c vs body callee rs hlook (callEntryStateHOLFinite u0 callee) heCtx ⟨rfl, hpc⟩ hGoodB
+                rw [hres] at hcB; dsimp only at hcB
+                set u1 := setVarHOLFinite x v { st with locals := u0.locals }
+                have hu1Ctx : InCtx u1 guestCtx := by
+                  have := inCtx_eval heCtx body; rw [hres] at this; exact this
+                have hR1 : R v u1 := hf_h vs body callee rs v st hlook hvs hclk0 hres hsh1 hsh2
+                have hu1clk : u1.clock = st.clock := rfl
+                have hstep := hk v u1 hu1Ctx hR1 (by omega) hg'
+                intro r' hr' hna
+                have hres' := hstep r' hr' hna
+                have hclk_eq : ({ (evaluateHOLFiniteState u1 k).2 with
+                    locals := (evaluateHOLFiniteState u1 k).2.locals.resVarEq (x, u0.locals.lookup x) } : State σ).clock =
+                    (evaluateHOLFiniteState u1 k).2.clock := rfl
+                have hPhi_eq : Phi { (evaluateHOLFiniteState u1 k).2 with
+                    locals := (evaluateHOLFiniteState u1 k).2.locals.resVarEq (x, u0.locals.lookup x) } =
+                    Phi (evaluateHOLFiniteState u1 k).2 := phi_locFree _ _ _
+                rw [hclk_eq, hPhi_eq]
+                exact hres'
+              · intro hg'; exact absurd rfl hg'.2
+            | exception eid v =>
+              dsimp only
+              intro hg'
+              have hGoodB : Good (evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body).1 := by
+                rw [hres]; exact hg'
+              have hcB := hf_c vs body callee rs hlook (callEntryStateHOLFinite u0 callee) heCtx ⟨rfl, hpc⟩ hGoodB
+              rw [hres] at hcB; dsimp only at hcB
+              intro r' hr' _
+              exact Or.inl (by change s0.clock ≤ st.clock + B; omega)
+            | finalFfi _ =>
+              dsimp only
+              intro hg'
+              have hGoodB : Good (evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body).1 := by
+                rw [hres]; exact hg'
+              have hcB := hf_c vs body callee rs hlook (callEntryStateHOLFinite u0 callee) heCtx ⟨rfl, hpc⟩ hGoodB
+              rw [hres] at hcB; dsimp only at hcB
+              intro r' hr' _
+              exact Or.inl (by change s0.clock ≤ st.clock + B; omega)
+            | timeOut => dsimp only; intro hg'; exact absurd rfl hg'.1
+            | error => dsimp only; intro hg'; exact absurd rfl hg'.2
+            | «break» => dsimp only; intro hg'; exact absurd rfl hg'.2
+            | «continue» => dsimp only; intro hg'; exact absurd rfl hg'.2
+
 /-- `var x = e; k`: zero ticks, passes straight to `k`. -/
 private theorem cheapOrDrop_dec {x : MlS} {sh : ShapeHOL} {e : ExpHOL 64} {k : ProgHOL 64}
     {s0 u0 : State σ} {B : Nat}
@@ -322,7 +418,48 @@ private theorem cheapOrDrop_dec {x : MlS} {sh : ShapeHOL} {e : ExpHOL 64} {k : P
 
 /-! ## 4. `op_sload` gas-drop disjunction (`B_pre = 10^12` or `Phi t + 100 ≤ Phi s0`) -/
 
-def B_pre : Nat := 300000000000
+def B_pre : Nat := 100000000
+
+private theorem skCaps_reqOK_gk {gw : List MlS} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
+    {fs : List Frame} {d : Nat} {u : State σ}
+    (hu : GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs d u)
+    {vs : List (ValueHOL 64)} {args : List (ExpHOL 64)} (hlen : args.length = 2)
+    (hvs : evs u args = some vs) (cal : Locs) :
+    ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite u cal) ∧
+      ptrsOf (callEntryStateHOLFinite u cal) = some p ∧
+      ArgsOK guestC Γ p M6.WarmDelegG.iwskSig.params vs ∧
+      ReqOK M6.WarmDelegG.skCaps (callEntryStateHOLFinite u cal) Γ := by
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  obtain ⟨⟨hJ, Γ1, p1, hrun, -, -⟩, -, -⟩ := hu
+  have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u cal) :=
+    (G_locFree hH u _ _).mpr hrun.2.2.2.2.2.1
+  refine ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+    argsOK_any (by simp [M6.WarmDelegG.iwskSig]) (by rw [evs_len hvs, hlen]; rfl), ?_⟩
+  intro c hc _
+  simp only [M6.WarmDelegG.skCaps, List.mem_singleton] at hc; subst hc
+  exact Frames.sk_obj hGe (jrNZ_congr rfl hJ)
+
+private theorem gcCaps_reqOK_gk {gw : List MlS} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
+    {fs : List Frame} {d : Nat} {u : State σ}
+    (hu : GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs d u)
+    {vs : List (ValueHOL 64)} {args : List (ExpHOL 64)} (hlen : args.length = 2)
+    (hvs : evs u args = some vs) (cal : Locs) :
+    ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite u cal) ∧
+      ptrsOf (callEntryStateHOLFinite u cal) = some p ∧
+      ArgsOK guestC Γ p M6.GetAcctG.gcSig.params vs ∧
+      ReqOK M6.GetAcctG.gcCaps (callEntryStateHOLFinite u cal) Γ := by
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  obtain ⟨⟨hJ, Γ1, p1, hrun, -, -⟩, -, -⟩ := hu
+  have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u cal) :=
+    (G_locFree hH u _ _).mpr hrun.2.2.2.2.2.1
+  refine ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+    argsOK_any (by simp [M6.GetAcctG.gcSig]) (by rw [evs_len hvs, hlen]; rfl), ?_⟩
+  intro c hc hne
+  rcases List.mem_cons.mp hc with rfl | hm
+  · exact Frames.sk_obj hGe (jrNZ_congr rfl hJ)
+  · simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hm
+    rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      exact (hne rfl).elim
 
 private theorem pop_cost : CalleeCost σ guestCtx (nm "stack_pop") 0 :=
   Wire.calleeCost_guest (f := nm "stack_pop") (B := 0) rfl
@@ -563,9 +700,11 @@ theorem op_sload_disj {M : Nat}
   have lT4 : u4.locals.lookup (nm "target") = some (.val (.word T)) := lk_set_self _ _ _
   have lK4 : u4.locals.lookup (nm "key") = some (.val (.word w)) := by
     rw [lk_set_ne _ _ (by decide), hlu3]; exact lk_set_self _ _ _
-  -- Step 5: `var warm = is_warm_storage_key(target, key)`
+  -- Step 5: `var warm = is_warm_storage_key(target, key)` (`543` ticks via `M6.WarmDelegG`)
   have hu4 : InCtx u4 guestCtx := hu3
-  refine cheapOrDrop_decCall (c_used := 0 + (1 + 0) + (1 + Band3.bTb + 0)) iw_cost
+  refine cheapOrDrop_decCallP (c_used := 0 + (1 + 0) + (1 + Band3.bTb + 0))
+    M6.WarmDelegG.is_warm_storage_key_cost_G
+    (fun vs1 cal1 hvs1 => skCaps_reqOK_gk hku4 rfl hvs1 cal1)
     (R := fun _ u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u3 pd fs 0 u ∧
       u.locals.lookup (nm "target") = some (.val (.word T)) ∧
       u.locals.lookup (nm "key") = some (.val (.word w)))
@@ -579,15 +718,24 @@ theorem op_sload_disj {M : Nat}
       by rw [lk_set_ne _ _ (by decide), hH.2 rfl]; exact lK4⟩
   intro warmv u5 hu5 ⟨hku5, lT5, lK5⟩ hclk5 hg5
   -- Step 6: `if warm != 0 { charge_gas(100) } else { charge_gas(2100); warm_storage_key(target, key) };`
+  have hchg2100_h : Hoare σ guestCtx (fun u => u = u5) (callD (nm "charge_gas") [cw 2100])
+      (fun ro t => ro = none → GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u3 pd fs 100 t) :=
+    fun s hs hp _ hr =>
+      ((hl_chargeDynD hF charge_fp hfs (x := cw 2100) (D := 100) hku5
+        (fun a ha => by rw [ev_cw] at ha; cases ha; decide)) s hs hp (by rw [hr]; simp [Good])).1 hr |>.1
   have hchg_c : Inv.CostP σ guestCtx (fun u => u = u5)
       (.ite (.cmp .notEqual (lv (nm "warm")) (cw 0))
         (callD (nm "charge_gas") [cw 100])
         (.seq (callD (nm "charge_gas") [cw 2100])
           (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")])))
-      (max (1 + 0 + 0) ((1 + 0 + 0) + (1 + Band3.bWskFast + 0))) :=
-    Inv.costP_of_cost (cost_ite (cost_call cg_cost (fun _ _ _ _ h => by cases h))
-      (cost_seq (cost_call cg_cost (fun _ _ _ _ h => by cases h))
-        (cost_call wsk_cost (fun _ _ _ _ h => by cases h))))
+      (max (1 + 0 + 0) ((1 + 0 + 0) + (1 + M6.WarmDelegG.bWskG + 0))) :=
+    Inv.costP_ite
+      (Inv.costP_of_cost (cost_call cg_cost (fun _ _ _ _ h => by cases h)))
+      (Inv.costP_seq
+        (Inv.costP_of_cost (cost_call cg_cost (fun _ _ _ _ h => by cases h)))
+        (Spec.hoare_pre hchg2100_h fun _ _ h => h.1)
+        (Inv.costP_callD M6.WarmDelegG.warm_storage_key_cost_G
+          fun s _ hks vs hvs cal => gcCaps_reqOK_gk hks rfl hvs cal))
   have hchg_h : HoareG σ guestCtx (fun u => u = u5)
       (.ite (.cmp .notEqual (lv (nm "warm")) (cw 0))
         (callD (nm "charge_gas") [cw 100])
@@ -619,8 +767,8 @@ theorem op_sload_disj {M : Nat}
       refine ⟨hK'.mono _ _ _ (hback6 _ _ (h.1.1 hr)) (by omega), ?_, ?_⟩
       · rw [h.2 hr, hlu6]; exact lT5
       · rw [h.2 hr, hlu6]; exact lK5
-  refine cheapOrDrop_seq (c_used := 0 + (1 + 0) + (1 + Band3.bTb + 0) + (1 + Band3.bIwFast))
-    (Ba := max (1 + 0 + 0) ((1 + 0 + 0) + (1 + Band3.bWskFast + 0)))
+  refine cheapOrDrop_seq (c_used := 0 + (1 + 0) + (1 + Band3.bTb + 0) + (1 + M6.WarmDelegG.bIwskG))
+    (Ba := max (1 + 0 + 0) ((1 + 0 + 0) + (1 + M6.WarmDelegG.bWskG + 0)))
     hchg_c hchg_h hclk5 (by decide +kernel) ?_ hu5 hg5
   intro u7 hu7 ⟨hku7, lT7, lK7⟩ _ hg7
   -- Step 7: Suffix `var v = get_storage(target, key); oslSuf` from `GK ... 100 u7`!
@@ -731,9 +879,11 @@ theorem op_sstore_disj {M : Nat}
   have hC' := callSem_s3E (σ := σ) (Γ0 := Γd) (s0 := u5) (p0 := pd) hfs
   have hku6 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u6 := kok_loc hK' hk0' _
   have LK6 : LkTK T w u6.locals := ⟨lk_set_self _ _ _, by rw [lk_set_ne _ _ (by decide), hlu5]; exact lk_set_self _ _ _⟩
-  -- Step 7: `var warm = is_warm_storage_key(target, key)`
+  -- Step 7: `var warm = is_warm_storage_key(target, key)` (`543` ticks via `M6.WarmDelegG`)
   have hu6 : InCtx u6 guestCtx := hu5
-  refine cheapOrDrop_decCall (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0)) iw_cost
+  refine cheapOrDrop_decCallP (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0))
+    M6.WarmDelegG.is_warm_storage_key_cost_G
+    (fun vs1 cal1 hvs1 => skCaps_reqOK_gk hku6 rfl hvs1 cal1)
     (R := fun _ u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u ∧ LkTK T w u.locals)
     (fun vs1 b1 cal1 rs1 v1 st1 hl1 hvs1 hclki hres1 _ hsh2 => ?_)
     (by exact hclk5) (by decide +kernel) ?_ hu6 hg6
@@ -749,7 +899,7 @@ theorem op_sstore_disj {M : Nat}
   have hku8 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u8 := kok_loc hK' hku7 _
   have LK8 : LkTK T w u8.locals := lkTK_set (by decide) (by decide) _ _ LK7
   -- Step 9: `if warm == 0 { access_cost = 2100 };` (0 ticks, establishes `100 ≤ access_cost`)
-  refine cheapOrDrop_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + Band3.bIwFast))
+  refine cheapOrDrop_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + M6.WarmDelegG.bIwskG))
     (Ba := max 0 0)
     (R := fun u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u ∧
       (∃ ga, u.locals.lookup (nm "access_cost") = some (.val (.word ga)) ∧ 100 ≤ ga.toNat) ∧
@@ -761,7 +911,7 @@ theorem op_sstore_disj {M : Nat}
   intro u9 hu9 ⟨hku9, ⟨ga, hgal, hga100⟩, LK9⟩ hclk9 hg9
   -- Step 10: `var mx = max(access_cost, 2301)`
   refine cheapOrDrop_decCall
-    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + Band3.bIwFast) + max 0 0)
+    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + M6.WarmDelegG.bIwskG) + max 0 0)
     max_cost
     (R := fun _ u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u ∧
       u.locals.lookup (nm "access_cost") = some (.val (.word ga)) ∧ LkTK T w u.locals)
@@ -776,7 +926,7 @@ theorem op_sstore_disj {M : Nat}
   intro mxv u10 hu10 ⟨hku10, hga10, LK10⟩ hclk10 hg10
   -- Step 11: `check_gas(mx);`
   refine cheapOrDrop_seq
-    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + Band3.bIwFast) + max 0 0 + (1 + 0))
+    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + M6.WarmDelegG.bIwskG) + max 0 0 + (1 + 0))
     (Ba := 1 + 0 + 0)
     (R := fun u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 0 u ∧
       u.locals.lookup (nm "access_cost") = some (.val (.word ga)) ∧ LkTK T w u.locals)
@@ -787,7 +937,7 @@ theorem op_sstore_disj {M : Nat}
   intro u11 hu11 ⟨hku11, hga11, LK11⟩ hclk11 hg11
   -- Step 12: `charge_gas(access_cost);` (1 tick! Establishes `GK Γd u5 pd fs 100`!)
   refine cheapOrDrop_seq
-    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + Band3.bIwFast) + max 0 0 + (1 + 0) + (1 + 0 + 0))
+    (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 0) + (1 + Band3.bTb + 0) + (1 + M6.WarmDelegG.bIwskG) + max 0 0 + (1 + 0) + (1 + 0 + 0))
     (Ba := 1 + 0 + 0)
     (R := fun u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u5 pd fs 100 u ∧ LkTK T w u.locals)
     (Inv.costP_of_cost (cost_call cg_cost (fun _ _ _ _ h => by cases h)))

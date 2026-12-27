@@ -122,25 +122,38 @@ theorem g_of_heap {a : Act σ} (ha : ActOK a guestCtx) (hCb : a.Cb = Types.guest
 
 /-! ## 2. Unconditional `Cost` bounds for the loop-free stages of `decode_transaction_rlp` -/
 
-private def cU256 : Nat := 25872882997530
+private def stateTxOrd : TblState :=
+  ThirdNamedCostReplay.replayNamed ["tx_to_item", "tx_bytes_item"] PayloadDecoder.FastRlpOrd.stateOrd
+
+private theorem stateTxOrd_sound : StateSound σ guestCtx stateTxOrd :=
+  ThirdNamedCostReplay.replayNamed_sound _ PayloadDecoder.FastRlpOrd.stateOrd_sound
+
+private def cU256 : Nat := PayloadDecoder.FastRlpOrd.bTxScalarU256Ord
 private def cWord : Nat := PayloadDecoder.bTxScalarWordFast
-private def cFix : Nat := 25838523259147
-private def cTo : Nat := 25838523259147
-private def cBytes : Nat := 25838523259147
-private def cList : Nat := 25838523259147
-private def cRdf : Nat := 25838523259148
-private def cRls : Nat := 13709535612240
+private def cFix : Nat := PayloadDecoder.FastRlpOrd.bTxFixedBytesOrd
+private def cTo : Nat := InitECandidate.Solver.Rlp.TwFast16.bRiOrd + 1
+private def cBytes : Nat := InitECandidate.Solver.Rlp.TwFast16.bRiOrd + 1
+private def cList : Nat := PayloadDecoder.FastRlpOrd.bTxListItemOrd
+private def cRdf : Nat := InitECandidate.Solver.Rlp.TwFast16.bRdfOrd
+private def cRls : Nat := PayloadDecoder.FastRlpOrd.lsPOrd
 private def cMz : Nat := 9663676429
 private def cAlloc : Nat := 2
 
-private theorem cc_u256 : CalleeCost σ guestCtx (nm "tx_scalar_u256") cU256 := tableCost (by decide)
+private theorem cc_u256 : CalleeCost σ guestCtx (nm "tx_scalar_u256") cU256 :=
+  PayloadDecoder.FastRlpOrd.tx_scalar_u256_ord
 private theorem cc_word : CalleeCost σ guestCtx (nm "tx_scalar_word") cWord := tx_scalar_word_cost_fast
-private theorem cc_fix : CalleeCost σ guestCtx (nm "tx_fixed_bytes") cFix := tableCost (by decide)
-private theorem cc_to : CalleeCost σ guestCtx (nm "tx_to_item") cTo := tableCost (by decide)
-private theorem cc_bytes : CalleeCost σ guestCtx (nm "tx_bytes_item") cBytes := tableCost (by decide)
-private theorem cc_list : CalleeCost σ guestCtx (nm "tx_list_item") cList := tableCost (by decide)
-private theorem cc_rdf : CalleeCost σ guestCtx (nm "rlp_decode_fully") cRdf := tableCost (by decide)
-private theorem cc_rls : CalleeCost σ guestCtx (nm "rlp_list_to_slices") cRls := tableCost (by decide)
+private theorem cc_fix : CalleeCost σ guestCtx (nm "tx_fixed_bytes") cFix :=
+  PayloadDecoder.FastRlpOrd.tx_fixed_bytes_ord
+private theorem cc_to : CalleeCost σ guestCtx (nm "tx_to_item") cTo :=
+  calleeCost_of_tbl (stateTxOrd_sound (σ := σ)).1 (by decide_cbv)
+private theorem cc_bytes : CalleeCost σ guestCtx (nm "tx_bytes_item") cBytes :=
+  calleeCost_of_tbl (stateTxOrd_sound (σ := σ)).1 (by decide_cbv)
+private theorem cc_list : CalleeCost σ guestCtx (nm "tx_list_item") cList :=
+  PayloadDecoder.FastRlpOrd.tx_list_item_ord
+private theorem cc_rdf : CalleeCost σ guestCtx (nm "rlp_decode_fully") cRdf :=
+  InitECandidate.Solver.Rlp.TwFast16.rdf_callee_ord
+private theorem cc_rls : CalleeCost σ guestCtx (nm "rlp_list_to_slices") cRls :=
+  PayloadDecoder.FastRlpOrd.ls_callee_ord
 private theorem cc_mz : CalleeCost σ guestCtx (nm "memzero") cMz := tableCost (by decide)
 private theorem cc_alloc : CalleeCost σ guestCtx (nm "alloc") cAlloc := tableCost (by decide)
 

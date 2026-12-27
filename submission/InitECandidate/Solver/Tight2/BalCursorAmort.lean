@@ -754,10 +754,205 @@ theorem amort_while_cursor {I : State σ → Prop} {c : ExpHOL 64} {body : ProgH
   have h2 := hΦle s hI
   omega
 
+/-! ## 3b. Tight `ramEnd` upper bound for `memcpy` (`domTopTight = InitE.ramEnd + 64`) -/
+
+def domTopTight : Nat := InitE.ramEnd + 64
+
+private theorem domBelow_ramEnd : ∀ a : BitVec 64, guestCtx.memaddrs a → a.toNat < InitE.ramEnd := by
+  intro a ha
+  obtain ⟨i, hi, rfl⟩ := (Compiler.Backend.StackRemove.mem_addresses _ _ _).mp ha
+  simp only [Compiler.Backend.StackRemove.bytesInWord, BitVec.toNat_add, BitVec.toNat_mul,
+    BitVec.toNat_ofNat]
+  simp only [InitE.stackStart, InitE.sourceBase, InitE.ramEnd, InitE.ramStart, InitE.ramSize,
+    InitE.stackSize, InitE.globalsWords] at hi ⊢
+  omega
+
+private theorem domTopTight_small : domTopTight < 2 ^ 62 := by decide
+
+private def BWR (d n i : MlS) (D N : BitVec 64) (t : State σ) : Prop :=
+  t.locals.lookup d = some (.val (.word D)) ∧ t.locals.lookup n = some (.val (.word N)) ∧
+    ∃ I : BitVec 64, t.locals.lookup i = some (.val (.word I)) ∧ I.toNat ≤ N.toNat ∧
+      (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight)
+
+private theorem hoareG_stOR {d n i : MlS} {D N I : BitVec 64}
+    {K c : Nat} {k : SK} {e : ExpHOL 64} (hc : c < K) (hK : K ≤ 64)
+    (hD : D.toNat ≤ 2 ^ 62) (he : k = .w → OneWord (σ := σ) e) :
+    HoareG σ guestCtx (fun t => BWR d n i D N t ∧ t.locals.lookup i = some (.val (.word I)) ∧
+        I.toNat + K ≤ N.toNat ∧ (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight))
+      (stO d i k c e)
+      (fun r t => r = none ∧ BWR d n i D N t ∧ t.locals.lookup i = some (.val (.word I)) ∧
+        I.toNat + K ≤ N.toNat ∧ D.toNat + I.toNat + c ≤ InitE.ramEnd + 8) := by
+  have hs0 := domTopTight_small
+  have haddr : ∀ t : State σ, BWR d n i D N t → t.locals.lookup i = some (.val (.word I)) →
+      (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight) →
+      ∀ w, ev t (offI d i c) = some (.val (.word w)) → w.toNat = D.toNat + I.toNat + c := by
+    intro t hbw hi hb w hw
+    rw [ev_offI hbw.1 hi] at hw; cases hw; rw [toNat_add3 (by omega)]
+  cases k with
+  | w =>
+    refine hoareG_store fun t hs ⟨hbw, hi, hK', hb⟩ w v mem ha hv hst => ?_
+    obtain ⟨x, hx⟩ := he rfl t v hv
+    rw [hx] at hst
+    obtain ⟨_, hdom⟩ := store1_mod hst
+    have hlt := domBelow_ramEnd w (hs.2.1 ▸ hdom)
+    have hw := haddr t hbw hi hb w ha
+    exact ⟨rfl, hbw, hi, hK', by omega⟩
+  | b =>
+    refine hoareG_storeByte fun t hs ⟨hbw, hi, hK', hb⟩ w x mem ha _ hst => ?_
+    have hlt := domBelow_ramEnd _ (hs.2.1 ▸ storeByte_dom hst)
+    have hba := byteAlign_toNat w
+    have hw := haddr t hbw hi hb w ha
+    exact ⟨rfl, hbw, hi, hK', by omega⟩
+
+private theorem hoareG_blkR_R {d n i : MlS} {D N I : BitVec 64}
+    {K : Nat} (hid : i ≠ d) (hin : i ≠ n) (hK : K ≤ 32) (hD : D.toNat ≤ 2 ^ 62) :
+    ∀ {ss : List (SK × Nat × ExpHOL 64)}, BlkOK (σ := σ) K ss →
+    HoareG σ guestCtx (fun t => BWR d n i D N t ∧ t.locals.lookup i = some (.val (.word I)) ∧
+        I.toNat + K ≤ N.toNat ∧ D.toNat + I.toNat ≤ InitE.ramEnd + 8)
+      (blk d i K ss) (fun r t => r = none ∧ BWR d n i D N t)
+  | [], _ => by
+    refine hoareG_assign fun t _ ⟨hbw, hi, hK', hb⟩ v hv _ => ?_
+    rw [ev_add2 (ev_lw hi) (ev_cw _ _)] at hv; cases hv
+    have hs0 := domTopTight_small
+    obtain ⟨hld, hln, -⟩ := hbw
+    have hadd : (I + BitVec.ofNat 64 K).toNat = I.toNat + K := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := K) (by omega),
+        Nat.mod_eq_of_lt (by unfold domTopTight at hs0; omega)]
+    refine ⟨rfl, (lk_set_ne _ _ hid).trans hld, (lk_set_ne _ _ hin).trans hln,
+      _, lk_set_self _ _ _, by rw [hadd]; exact hK', Or.inr (by rw [hadd]; unfold domTopTight; omega)⟩
+  | (k, c, e) :: rest, hss => by
+    have h0 := hss (k, c, e) (by simp)
+    have hrest : BlkOK (σ := σ) K rest := fun x hx => hss x (by simp [hx])
+    refine hoareG_seq (R := fun r t => r = none ∧ BWR d n i D N t ∧
+        t.locals.lookup i = some (.val (.word I)) ∧ I.toNat + K ≤ N.toNat ∧
+        D.toNat + I.toNat ≤ InitE.ramEnd + 8) ?_ (fun _ _ _ hr _ h => absurd h.1 hr) ?_
+    · refine hoareG_conseq (hoareG_stOR (n := n) (N := N) (I := I) h0.1 (by omega) hD h0.2) ?_ ?_
+      · intro t _ ⟨hbw, hi, hK', hb⟩
+        exact ⟨hbw, hi, hK', Or.inr (by unfold domTopTight; omega)⟩
+      · intro r t _ _ ⟨hr, hbw, hi, hK', hb⟩
+        exact ⟨hr, hbw, hi, hK', by omega⟩
+    · exact hoareG_pre (hoareG_blkR_R hid hin hK hD hrest) fun _ _ h => h.2
+
+private theorem hoareG_blk0_R {d n i : MlS} {D N I : BitVec 64}
+    {K : Nat} (hid : i ≠ d) (hin : i ≠ n) (hK : K ≤ 32) (hK0 : 0 < K)
+    (hD : D.toNat ≤ 2 ^ 62) {k : SK} {e : ExpHOL 64} {rest : List (SK × Nat × ExpHOL 64)}
+    (hss : BlkOK (σ := σ) K ((k, 0, e) :: rest)) :
+    HoareG σ guestCtx (fun t => BWR d n i D N t ∧ t.locals.lookup i = some (.val (.word I)) ∧
+        I.toNat + K ≤ N.toNat ∧ (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight))
+      (blk d i K ((k, 0, e) :: rest)) (fun r t => r = none ∧ BWR d n i D N t) := by
+  have h0 := hss (k, 0, e) (by simp)
+  have hrest : BlkOK (σ := σ) K rest := fun x hx => hss x (by simp [hx])
+  refine hoareG_seq (R := fun r t => r = none ∧ BWR d n i D N t ∧
+      t.locals.lookup i = some (.val (.word I)) ∧ I.toNat + K ≤ N.toNat ∧
+      D.toNat + I.toNat ≤ InitE.ramEnd + 8) ?_ (fun _ _ _ hr _ h => absurd h.1 hr) ?_
+  · exact hoareG_conseq (hoareG_stOR (n := n) (N := N) (I := I) h0.1 (by omega) hD h0.2)
+      (fun _ _ h => h) fun r t _ _ ⟨hr, hbw, hi, hK', hb⟩ => ⟨hr, hbw, hi, hK', by omega⟩
+  · exact hoareG_pre (hoareG_blkR_R hid hin hK hD hrest) fun _ _ h => h.2
+
+private theorem hoareG_wloopR {d n i : MlS} {D N : BitVec 64}
+    {K : Nat} {c : ExpHOL 64} {k : SK} {e : ExpHOL 64}
+    {rest ss : List (SK × Nat × ExpHOL 64)} (hss0 : ss = (k, 0, e) :: rest) (hid : i ≠ d)
+    (hin : i ≠ n) (hK : K ≤ 32) (hK0 : 0 < K) (hD : D.toNat ≤ 2 ^ 62) (hss : BlkOK (σ := σ) K ss)
+    (hg : ∀ t : State σ, BWR d n i D N t → CondTrue t c →
+      ∃ I : BitVec 64, t.locals.lookup i = some (.val (.word I)) ∧ I.toNat + K ≤ N.toNat ∧
+        (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight))
+    {Q : Option (PanSemResultExact 64) → State σ → Prop}
+    (hx : ∀ t : State σ, BWR d n i D N t → ev t c = some (.val (.word 0)) → Q none t) :
+    HoareG σ guestCtx (BWR d n i D N) (.while c (blk d i K ss)) Q := by
+  subst hss0
+  refine hoareG_while (fun t h => h) ?_ (fun t _ h hc => hx t h hc)
+  intro t hs ⟨hbw, hc⟩ hgood
+  obtain ⟨I, hi, hIK, hb⟩ := hg t hbw hc
+  obtain ⟨hr, hbw'⟩ := hoareG_blk0_R (I := I) hid hin hK hK0 hD hss t hs ⟨hbw, hi, hIK, hb⟩ hgood
+  rw [hr]
+  exact ⟨fun _ => hbw', (fun h => nomatch h), (fun h => nomatch h), (fun r' h => nomatch h)⟩
+
+theorem funSpec_memcpy_ramEnd :
+    FunSpec σ guestCtx (nm "memcpy") (fun vs _ r _ => Good (some r) → ∀ D N : BitVec 64,
+      argW vs 0 = some D → argW vs 2 = some N → D.toNat ≤ 2 ^ 62 →
+      N.toNat = 0 ∨ D.toNat + N.toNat ≤ domTopTight) := by
+  have hs0 := domTopTight_small
+  intro vs body callee rs hl s0 hs0' hloc r hr hg D N hDa hNa hD
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, Cc, rfl, hA', -, hC', hla, -, hlc⟩ :=
+    lookupCode_three code_memcpy (by decide) (by decide) (by decide) hl
+  obtain ⟨D', rfl⟩ := val_of_shapeEq_one hA'
+  obtain ⟨N', rfl⟩ := val_of_shapeEq_one hC'
+  cases hDa; cases hNa
+  have hOK : ∀ (k : SK) {K : Nat} (cs : List Nat), (∀ c ∈ cs, c < K) →
+      BlkOK (σ := σ) K (cs.map fun c => (k, c, cpE k c)) := by
+    intro k K cs hcs x hx
+    simp only [List.mem_map] at hx
+    obtain ⟨c, hc, rfl⟩ := hx
+    refine ⟨hcs c hc, fun hk => ?_⟩
+    cases k with
+    | w => exact oneWord_load _
+    | b => cases hk
+  have guardGe : ∀ (K : Nat) (t : State σ), K < 2 ^ 32 → BWR dN nN iN D N t → CondTrue t (geK nN iN K) →
+      ∃ I : BitVec 64, t.locals.lookup iN = some (.val (.word I)) ∧ I.toNat + K ≤ N.toNat ∧
+        (I.toNat = 0 ∨ D.toNat + I.toNat ≤ domTopTight) := by
+    intro K t hK ⟨_, hln, ⟨I, hi, hIN, hb⟩⟩ ⟨w, hw, hw0⟩
+    obtain ⟨x, y, hx, hy, hxy⟩ := cmp_true hw hw0
+    rw [ev_lw hln] at hx; cases hx
+    rw [ev_add2 (ev_lw hi) (ev_cw _ _)] at hy; cases hy
+    refine ⟨I, hi, ?_, hb⟩
+    simp only [wordCmpHOL, Bool.not_eq_true', decide_eq_false_iff_not, BitVec.lt_def] at hxy
+    rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (a := K) (by omega),
+      Nat.mod_eq_of_lt (by omega)] at hxy
+    omega
+  have loopGe : ∀ (K : Nat) (k : SK) (cs : List Nat), 0 < K → K ≤ 32 → (∀ c ∈ 0 :: cs, c < K) →
+      HoareG σ guestCtx (BWR dN nN iN D N)
+        (.while (geK nN iN K) (blk dN iN K ((0 :: cs).map fun c => (k, c, cpE k c))))
+        (fun r t => r = none ∧ BWR dN nN iN D N t) := fun K k cs h0 h1 hcs =>
+    hoareG_wloopR rfl iN_ne_dN iN_ne_nN h1 h0 hD (hOK k _ hcs) (fun t hbw hc =>
+      guardGe K t (by omega) hbw hc) fun t h _ => ⟨rfl, h⟩
+  have loopLt : HoareG σ guestCtx (BWR dN nN iN D N)
+      (.while (ltN iN nN) (blk dN iN 1 (([0] : List Nat).map fun c => (SK.b, c, cpE SK.b c))))
+      (fun r _ => (N.toNat = 0 ∨ D.toNat + N.toNat ≤ domTopTight) ∧ r = none) :=
+    hoareG_wloopR rfl iN_ne_dN iN_ne_nN (by omega) (by omega) hD (hOK SK.b [0] (by simp))
+      (fun t ⟨_, hln, ⟨I, hi, _, hb⟩⟩ ⟨w, hw, hw0⟩ => by
+        obtain ⟨x, y, hx, hy, hxy⟩ := cmp_true hw hw0
+        rw [ev_lw hi] at hx; cases hx; rw [ev_lw hln] at hy; cases hy
+        exact ⟨I, hi, lower_true hxy, hb⟩)
+      fun t ⟨_, hln, ⟨I, hi, hIN, hb⟩⟩ hc => by
+        rw [show ltN iN nN = ExpHOL.cmp .lower (lv iN) (lv nN) from rfl, ev_cmp (ev_lw hi) (ev_lw hln)] at hc
+        simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hc
+        have hNI : N.toNat ≤ I.toNat := by
+          by_contra hlt
+          have : wordCmpHOL .lower I N = true := by simp only [wordCmpHOL, decide_eq_true_eq, BitVec.lt_def]; omega
+          rw [this] at hc; simp at hc
+        have hEq : I.toNat = N.toNat := by omega
+        exact ⟨by rcases hb with h | h <;> [exact Or.inl (by omega); exact Or.inr (by omega)], rfl⟩
+  have H : HoareG σ guestCtx (fun t => t = s0) memcpyBody
+      (fun _ _ => N.toNat = 0 ∨ D.toNat + N.toNat ≤ domTopTight) := by
+    unfold memcpyBody memSkel
+    refine hoareG_dec fun s _ hs v hv _ => ?_
+    subst s; rw [ev_cw] at hv; cases hv
+    refine hoareG_conseq (P := BWR dN nN iN D N)
+      (Q := fun _ _ => N.toNat = 0 ∨ D.toNat + N.toNat ≤ domTopTight) ?_ ?_ fun _ _ _ _ h => h
+    · refine hoareG_seq (R := fun r t => r = none ∧ BWR dN nN iN D N t) ?_
+        (fun _ _ _ hr _ h => absurd h.1 hr) ?_
+      · refine hoareG_ite ?_ (hoareG_skip fun t _ h => ⟨rfl, h.1⟩)
+        refine hoareG_pre (P := BWR dN nN iN D N) ?_ fun _ _ h => h.1
+        exact hoareG_seq (loopGe 32 SK.w [8, 16, 24] (by decide) (by decide) (by simp))
+          (fun _ _ _ hr _ h => absurd h.1 hr)
+          (hoareG_pre (loopGe 8 SK.w [] (by decide) (by decide) (by simp)) fun _ _ h => h.2)
+      · refine hoareG_pre (P := BWR dN nN iN D N) ?_ fun _ _ h => h.2
+        refine hoareG_seq (loopGe 8 SK.b [1, 2, 3, 4, 5, 6, 7] (by decide) (by decide) (by simp))
+          (fun _ _ _ hr _ h => absurd h.1 hr) ?_
+        refine hoareG_seq (R := fun r _ => (N.toNat = 0 ∨ D.toNat + N.toNat ≤ domTopTight) ∧ r = none)
+          (hoareG_pre loopLt fun _ _ h => h.2) (fun _ _ _ hr _ h => absurd h.2 hr) ?_
+        exact hoareG_return fun _ _ h _ _ => h.1
+    · rintro t _ rfl
+      exact ⟨(lk_set_ne _ _ iN_ne_dN).trans (hloc ▸ hla), (lk_set_ne _ _ iN_ne_nN).trans (hloc ▸ hlc),
+        0, lk_set_self _ _ _, by simp, Or.inl (by simp)⟩
+  exact H s0 hs0' rfl (by show Good (evaluateHOLFiniteState s0 memcpyBody).1; rw [hr]; exact hg)
+
 /-! ## 4. Normal-completion helpers for `wrapS`, `codeSec`'s `entryBody`, and `slotBody`'s `entryLoop` -/
 
 /-- Normal completion of `wrapS hl b c k` (just the wrap prefix, before `k`):
-tracks the exact advance `B' = B + hl + (C - (B + 9))` and linear cost `≤ (C - (B + 9)) + 40`. -/
+tracks the exact advance `B' = B + hl + (C - (B + 9))`, linear cost `≤ (C - (B + 9)) + 40`,
+and tight `ramEnd + 64` upper bound whenever payload length `C - (B + 9) > 0`. -/
 theorem wrapS_step {hl b c : MlS} {k : ProgHOL 64}
     (hhlb : hl ≠ b) (hhlc : hl ≠ c) (hbc : b ≠ c)
     (hcal : AcceptedBalEncodeCore.CalleeCosts σ guestCtx)
@@ -776,7 +971,8 @@ theorem wrapS_step {hl b c : MlS} {k : ProgHOL 64}
       (evaluateHOLFiniteState sk k).1 = none ∧
       (evaluateHOLFiniteState s (MemSafe.BalEnc.wrapS hl b c k)).2 =
         { (evaluateHOLFiniteState sk k).2 with
-          locals := (evaluateHOLFiniteState sk k).2.locals.resVarEq (hl, s.locals.lookup hl) } := by
+          locals := (evaluateHOLFiniteState sk k).2.locals.resVarEq (hl, s.locals.lookup hl) } ∧
+      (B.toNat + 9 < C.toNat → (B + HL + (C - (B + 9#64))).toNat ≤ domTopTight) := by
   have hB0v : B0 = 2 ^ 40 + 128 := rfl
   have hsub_ev : ev s (MemSafe.BalEnc.subE c b) = some (.val (.word (C - (B + 9#64)))) := by
     unfold MemSafe.BalEnc.subE
@@ -866,6 +1062,25 @@ theorem wrapS_step {hl b c : MlS} {k : ProgHOL 64}
                       (callD (nm "memcpy") [.op .add [lv b, lv hl], .op .add [lv b, cw 9], MemSafe.BalEnc.subE c b])
                     rw [h2] at this; exact this
                   have ht2_loc : t2.locals = u1.locals := callD_locals h2
+                  have hmc_ram : B.toNat + 9 < C.toNat → (B + HL + (C - (B + 9#64))).toNat ≤ domTopTight := by
+                    intro hlt
+                    have hspec : (C - (B + 9#64)).toNat = 0 ∨ (B + HL).toNat + (C - (B + 9#64)).toNat ≤ domTopTight := by
+                      have hh := hoare_callD funSpec_memcpy_ramEnd (P := fun t => t = u1)
+                        (Q := fun _ _ => (C - (B + 9#64)).toNat = 0 ∨ (B + HL).toNat + (C - (B + 9#64)).toNat ≤ domTopTight)
+                        (args := [.op .add [lv b, lv hl], .op .add [lv b, cw 9], MemSafe.BalEnc.subE c b]) ?_
+                      · exact hh u1 hu1_ctx rfl (by
+                          change Tracked (evaluateHOLFiniteState u1 (callD (nm "memcpy")
+                            [.op .add [lv b, lv hl], .op .add [lv b, cw 9], MemSafe.BalEnc.subE c b])).1
+                          rw [h2]; trivial)
+                      · rintro t _ rfl vs2 hvs2 _ v2 _ hR2 _
+                        obtain ⟨va, vb, vc, rfl, ea, eb, ec⟩ := evs_three hvs2
+                        rw [ev_add2 (ev_lw hu1_b) (ev_lw hu1_hl)] at ea; cases ea
+                        rw [hu1_sub] at ec; cases ec
+                        exact hR2 (by simp [Good]) (B + HL) (C - (B + 9#64)) rfl rfl (by bv_omega)
+                    rcases hspec with h0 | hle
+                    · omega
+                    · have hdomS := domTopTight_small
+                      rw [BitVec.toNat_add, Nat.mod_eq_of_lt (by omega)]; exact hle
                   -- Step 3: `rlp_encode_list_header(b, subE c b)`
                   rw [evaluateHOLFiniteState_eq_evaluate_def t2 (.seq _ _)] at hn ⊢
                   dsimp only at hn ⊢
@@ -919,7 +1134,7 @@ theorem wrapS_step {hl b c : MlS} {k : ProgHOL 64}
                           have hu1_t1 : u1.clock = t1.clock := rfl
                           have hhl_c1 := hhl_c.1
                           rw [hsub_nat] at hu1_clk
-                          refine ⟨HL, t4, by omega, by omega, by omega, ht4_ctx, ht4_loc, hn, rfl⟩
+                          refine ⟨HL, t4, by omega, by omega, by omega, ht4_ctx, ht4_loc, hn, rfl, hmc_ram⟩
             · intro hn; cases hn
           | _ => intro hn; cases hn
 
@@ -1150,7 +1365,7 @@ theorem codeEntryBody_amort {i b lp e c hl : MlS}
                         rw [BitVec.toNat_add, BitVec.toNat_ofNat, hC1,
                           Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
                       -- `wrapS hl b c (i = i + 1)`
-                      obtain ⟨HL, sk, hHL1, hHL9, hsk_clk, hsk_ctx, hsk_loc, hsk_n, hsk_eq⟩ :=
+                      obtain ⟨HL, sk, hHL1, hHL9, hsk_clk, hsk_ctx, hsk_loc, hsk_n, hsk_eq, _⟩ :=
                         wrapS_step hhlb hhlc hcb.symm hcal ht4_ctx ht4_loc.1 ht4_loc.2 (by omega) (by omega) hn
                       have hinc_clk : sk.clock ≤ (evaluateHOLFiniteState sk (.assign .local i (.op .add [lv i, cw 1]))).2.clock + 0 := by
                         exact ((cost_assign .local i (.op .add [lv i, cw 1])) sk hsk_ctx (by rw [hsk_n]; simp [Good])).1
@@ -1387,7 +1602,7 @@ theorem slotEntryBody_advance {a : AwE σ} (hK : AwOK a) (hc : CsE a)
                         show (Q0 + 9#64 + BitVec.ofNat 64 k1 + BitVec.ofNat 64 k2).toNat = _
                         rw [BitVec.toNat_add, BitVec.toNat_ofNat, hC1,
                           Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
-                      obtain ⟨HL, sk, hHL1, hHL9, -, hsk_ctx, hsk_loc, hsk_n, hsk_eq⟩ :=
+                      obtain ⟨HL, sk, hHL1, hHL9, -, hsk_ctx, hsk_loc, hsk_n, hsk_eq, _⟩ :=
                         wrapS_step hhlb hhlc hcb.symm hcal ht4_ctx ht4_loc.1 ht4_loc.2 (by omega) (by omega) hn
                       set Q' : BitVec 64 := Q0 + HL + (C2 - (Q0 + 9#64))
                       have hQ'nat : Q'.toNat = Q0.toNat + HL.toNat + k1 + k2 := by

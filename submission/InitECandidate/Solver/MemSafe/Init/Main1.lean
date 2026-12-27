@@ -3,6 +3,7 @@ import InitECandidate.Solver.MemSafe.Init.Pinit
 import InitECandidate.Solver.MemSafe.Sp.Kit
 import InitECandidate.Solver.MemSafe.Ra.AttFinal
 import InitECandidate.Solver.MemSafe.Dhi.Main
+import InitECandidate.Solver.Walk.HFind23
 
 /-!
 # Init: `main`'s cost walk, part 1 (table costs, the tail and the `verify` step)
@@ -42,6 +43,23 @@ theorem cost_tb (f : String) (h : (Shards.finalState.1.lookup (nm f)).isSome = t
 theorem tb_ser : (Shards.finalState.1.lookup (nm "serialize_result")).isSome = true := by decide +kernel
 theorem tb_ow : (Shards.finalState.1.lookup (nm "output_write")).isSome = true := by decide +kernel
 
+abbrev bSerResFast : Nat := 9663676433
+abbrev bHeaderInitFast : Nat := 9663676433
+abbrev bForkInitFast : Nat := 18446744093036904593
+abbrev bMemzeroFast : Nat := 9663676429
+
+theorem calleeCost_serRes : CalleeCost σ guestCtx (nm "serialize_result") bSerResFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
+theorem calleeCost_headerInit : CalleeCost σ guestCtx (nm "header_init") bHeaderInitFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
+theorem calleeCost_forkInit : CalleeCost σ guestCtx (nm "fork_init") bForkInitFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
+theorem calleeCost_memzeroFast : CalleeCost σ guestCtx (nm "memzero") bMemzeroFast :=
+  InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+
 /-- The tail of `main` (and the handler's shape): `n = serialize_result(..); st8 ..; output_write(..); @halt; return`. -/
 theorem cost_tail {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a b : ExpHOL 64} {args2 : List (ExpHOL 64)}
     {c1 c2 c3 c4 e : ExpHOL 64} :
@@ -49,8 +67,8 @@ theorem cost_tail {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a b : Exp
       (.decCall n sh (nm "serialize_result") args
         (.seq (.storeByte a b) (.seq (.call (some (none, none)) (nm "output_write") args2)
           (.seq (.extCall (nm "halt") c1 c2 c3 c4) (.return e)))))
-      (1 + tbN "serialize_result" + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))) := by
-  refine Band.costP_decCallT (calleeCost_tb "serialize_result" tb_ser) (fun s hs hp v st => ?_)
+      (1 + bSerResFast + (0 + ((1 + tbN "output_write" + 0) + (0 + 0)))) := by
+  refine Band.costP_decCallT calleeCost_serRes (fun s hs hp v st => ?_)
   refine Inv.costP_of_cost ?_
   exact cost_seq (cost_storeByte _ _) (cost_seq (cost_tb "output_write" tb_ow)
     (cost_seq (cost_extCall _ _ _ _ _) (cost_return _)))

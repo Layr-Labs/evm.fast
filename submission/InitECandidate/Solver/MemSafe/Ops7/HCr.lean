@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Ops7.HK
 import InitECandidate.Solver.MemSafe.Ops7.Create
 import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-! # `op_create`, paired: the handler walk with `generic_create` priced under `PreGCR` -/
 
@@ -31,7 +32,8 @@ structure CrCosts (σ : Type) (Bgc : Nat) : Prop where
   sw : CalleeCost σ guestCtx (nm "sat_word") 0
   cca : CalleeCost σ guestCtx (nm "compute_contract_address") 173251451367
   al : CalleeCost σ guestCtx (nm "alloc") 2
-  ga : CalleeCost σ guestCtx (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
+  ga : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "get_account")
+    M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) M6.GetAcctG.bGaG
   em : CalleeCost σ guestCtx (nm "extend_memory") 274877907021
   emc : CalleeCost σ guestCtx (nm "extend_memory_cost1") 20
   wo : CalleeCost σ guestCtx (nm "words_of") 2
@@ -45,7 +47,7 @@ def bGcrC (Bgc : Nat) : Nat := 1 + Bgc + bTailC
 def bSC (Bgc : Nat) : Nat := 1 + 0 + bGcrC Bgc
 def bCaC (Bgc : Nat) : Nat := (1 + 173251451367 + 0) + bSC Bgc
 def bAlC (Bgc : Nat) : Nat := 1 + 2 + bCaC Bgc
-def bGaC (Bgc : Nat) : Nat := 1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + bAlC Bgc
+def bGaC (Bgc : Nat) : Nat := 1 + M6.GetAcctG.bGaG + bAlC Bgc
 def bEmC (Bgc : Nat) : Nat := (1 + 274877907021 + 0) + bGaC Bgc
 def bCostC (BK : Nat) : Nat := 1 + 0 + (1 + 20 + (1 + 2 + (1 + 0 + ((1 + 0 + 0) + BK))))
 def bCrC (Bgc : Nat) : Nat :=
@@ -277,8 +279,14 @@ theorem hcr_ga {Bgc : Nat} (hCr : CrCosts σ Bgc) (hP : PreHyps σ) (hcca : CcaH
     HC σ guestCtx (fun t => t = u0) crGa QC (bGaC Bgc) := by
   unfold bGaC
   unfold crGa
-  refine hcq_tab hfs ha0 (fun g h => h) ga_mem ga_fp (ga_ok 1 rfl) (funSpec_true _) hCr.ga hu ?_ ?_
-  · intro vs hvs Γ1 p1 hrun hch hE _
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  have hA : ∀ vs, evs u0 [.load .one (.op .add [lv (nm "msg"), cw 32])] = some vs →
+      ∀ (Γ1 : Gam) (p1 : Ptrs),
+        RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
+        ChainL guestC tEV tCK Γ1 u0 fs → ChainE GP GR Γ1 u0 fs →
+        (∀ b ∈ ([] : List (BitVec 64)), BufOK guestC Γ1 p1 b.toNat 20) →
+        ArgsOK guestC Γ1 p1 gaSg.params vs := by
+    intro vs hvs Γ1 p1 hrun hch hE _
     obtain ⟨x1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
     have := evs_zero hr1
     subst this
@@ -297,7 +305,26 @@ theorem hcr_ga {Bgc : Nat} (hCr : CrCosts σ Bgc) (hP : PreHyps σ) (hcca : CcaH
       rw [hmsg] at hgp
       exact hgp
     · simp [gaSg] at hpt
-  · intro vs hvs callee v st hk1 hkE hk112 _ _
+  have hgaReq : ∀ (s : State σ) (Γ : Gam), ReqOK M6.GetAcctG.gaCaps s Γ := fun s Γ c hc hne => by
+    simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      exact (hne rfl).elim
+  refine hcq_decCall (Q := QC)
+    (FunSpec.and (sumSpecA_relX (tabJL_guestR (nm "get_account") gaSg gaCs ga_mem)) ga_fp)
+    hCr.ga (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    obtain ⟨hJ, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    exact ⟨Γ1, p1, (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1,
+      (ptrsOf_congr rfl).trans hrun.2.1, hA vs hvs Γ1 p1 hrun hch hE hB, hgaReq _ _⟩
+  · intro vs hvs callee r st ⟨hR, hfk⟩ habn
+    exact fun r' hr' hna => by
+      cases hr'
+      obtain ⟨hk1, -⟩ := kcall_tab hfs (fun g h => h) (ga_ok 1 rfl) hu (hA vs hvs) hR
+        (hfk (good_of_abn habn) hna) (good_of_abn habn) hna
+      exact qcall_of_gk ha0 (kcall_gk hk1) (by rw [rbd_abn habn]; exact Nat.zero_le _) r rfl hna
+  · intro vs hvs callee v st ⟨hR, hfk⟩ _
+    obtain ⟨hk1, hkE, hk112⟩ := kcall_tab hfs (fun g h => h) (ga_ok 1 rfl) hu (hA vs hvs) hR
+      (hfk (by simp [Good]) (not_abortive_ret v)) (by simp [Good]) (not_abortive_ret v)
     have hsp1 : (fld st.memory e 16).toNat < (fld st.memory e 232).toNat := by
       have h16 : fld st.memory e 16 = fld u0.memory e 16 :=
         hkE 2 (by decide) (by simp [evKs, gaCs])

@@ -95,6 +95,7 @@ theorem cpt_c11 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       S' (Fct.bufok0 v32 20) → S' (Fct.prop (v120.toNat + 63 < 2 ^ 64)) →
       S' (Fct.prop (v96.toNat < 2 ^ 32)) →
       S' (tgtF (rd E.s0.memory (E.tx + BitVec.ofNat 64 152)) v32) →
+      (∀ f, S f → S' f) →
       CW' (PA E En' S') ptS108 (cbd ptS108) QT) :
     CW' (PA E En S) ptS104 (cbd ptS104) QT := by
   unfold ptS104
@@ -129,6 +130,7 @@ theorem cpt_c11 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
   refine hk _ _ v32 v96 v120 Kc ?_ ?_ ?_ ?_ (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (by simp))))))))
     (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (by simp)))))))
     (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr (by simp)))))) (Or.inr (by simp))
+    (fun f hf => sc_ofS _ _ _ _ _ _ _ (Or.inl hf))
   · rw [env_del_ne _ (by decide), env_del_ne _ (by decide), env_set_ne _ _ (by decide)]; exact haa
   · rw [env_del_ne _ (by decide), env_del_ne _ (by decide), env_set_ne _ _ (by decide)]; exact hak'
   · exact sc_ofS _ _ _ _ _ _ _ (Or.inl hoa)

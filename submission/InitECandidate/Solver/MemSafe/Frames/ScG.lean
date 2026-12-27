@@ -3,6 +3,7 @@ import InitECandidate.Solver.Dst.Inc
 import InitECandidate.Solver.Dst.Ds
 import InitECandidate.Solver.MemSafe.Frames.ProJL
 import InitECandidate.Solver.MemSafe.Frames.StartXJL
+import InitECandidate.Solver.M6.RunPreFastG
 
 /-! # `start_child` under `G` for the guest (`guestHooksR`) -/
 
@@ -37,7 +38,7 @@ theorem condCost_of_cc {C : Cfg} {H : Hooks σ} {f : MlS} {sg : Sig}
     CondCost σ X C H f sg Pre B :=
   Inv.calleeCostP_of_calleeCost h
 
-def bScG : Nat := bSCB Dst.bDS 180388626655 Dst.bIN 63350767708 D0.bFst
+def bScG : Nat := bSCB Dst.bDS 180388626655 Dst.bIN 63350767708 M6.RunPreFastG.bFstFast
 
 /-- **`start_child` under `G`** for the guest (`M ≤ MCap`). -/
 theorem sc_cost_guest (hP : PreHyps σ) {M : Nat} (hM : M ≤ InitECandidate.Solver.Pair.GasPp.MCap) :
@@ -67,7 +68,7 @@ theorem sc_cost_guest (hP : PreHyps σ) {M : Nat} (hM : M ≤ InitECandidate.Sol
     (fst_sumSpecX_guestRh hP) noEvm_fstart_guestR
     (fun h => Walk.cost_guest_costAH23 h)
     (Dst.ds_cost _ _) (condCost_of_cc (Walk.hFind23_cost (by decide_cbv))) cinc
-    (Walk.hFind23_cost (by decide_cbv)) (Walk.hFind23_cost (by decide_cbv)) (D0.fst_cost hM)
+    (Walk.hFind23_cost (by decide_cbv)) (Walk.hFind23_cost (by decide_cbv)) (M6.RunPreFastG.fst_cost_fast hM)
   intro g hg
   simp only [List.cons_append, List.nil_append, List.append_nil, List.mem_cons, not_or]
   rcases jrGs_cases hg with rfl | rfl <;> decide

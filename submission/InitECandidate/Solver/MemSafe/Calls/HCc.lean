@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.Calls.H23Lit
 import InitECandidate.Solver.MemSafe.Calls.HOc
 import InitECandidate.Solver.MemSafe.Calls.CcOp
 import InitECandidate.Solver.Walk.H23A
@@ -27,11 +28,11 @@ variable {σ : Type}
 /-- `generic_call`'s conditional price, for every bound `M`. -/
 def cInsB : Nat := (1 + 9663676433 + 0) + ((1 + 9663676433 + 0) + (0 + (0 + 0)))
 def cGcB (Bgc : Nat) : Nat := 1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 + (1 + Bgc + 0))))
-def cK5 (Bgc : Nat) : Nat := 1 + Band3.GetAcctFast.pGetAcct + (1 + 0 + (max cInsB (cGcB Bgc) + bTailO))
+def cK5 (Bgc : Nat) : Nat := 1 + M6.GetAcctG.bGaG + (1 + 0 + (max cInsB (cGcB Bgc) + bTailO))
 def cK4 (Bgc : Nat) : Nat :=
   1 + 0 + (1 + 4 + ((1 + 0 + 0) + (0 + ((1 + 19327352863 + 0) + (0 + cK5 Bgc)))))
-def cK3 (Bgc : Nat) : Nat := 1 + Band3.GetAcctFast.pExtCodeOf + cK4 Bgc
-def cK2 (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + Band3.GetAcctFast.pCalcDelegCost +
+def cK3 (Bgc : Nat) : Nat := 1 + M6.GetAcctG.bEcoG + cK4 Bgc
+def cK2 (Bgc : Nat) : Nat := max ((1 + 180388626655 + 0) + 0) 0 + (1 + M6.GetAcctG2.bCdcG +
   (max ((1 + 0 + 0) + ((1 + 180388626655 + 0) + 0)) 0 + cK3 Bgc))
 def cK1 (Bgc : Nat) : Nat := 1 + 42 + (1 + 44023414833 + (max 0 0 + (1 + 0 +
   (max 0 0 + (1 + 0 + ((1 + 0 + 0) + cK2 Bgc))))))
@@ -56,7 +57,7 @@ theorem hcc_satw {Q : Option (PanSemResultExact 64) → State σ → Prop} (hQ :
       LocsAre u1.locals ((rn, .val (.word (Struct.satWordF a0 a1 a2 a3))) :: xs) →
       HC σ guestCtx (fun t => t = u1) k Q Bk) :
     HC σ guestCtx (fun t => t = u0) (.decCall rn .one (nm "sat_word") [lv x] k) Q (1 + 0 + Bk) := by
-  refine hcq_pure (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hQ (Struct.pure_sat_word guestCtx_code)
+  refine hcq_pure (hcf := callsH23_cost (B := 0)) hQ (Struct.pure_sat_word guestCtx_code)
     fun vs hvs callee v st hm hg hd hbe hR _ => ?_
   rw [evs_cons (la_ev hL hx) evs_nil] at hvs
   cases hvs
@@ -169,15 +170,15 @@ theorem hcc_ins (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {Bs : List (BitVe
   unfold cInsB
   have hQ := postOK_qj (Γ0 := Γ0) (p0 := p0) (fs := fs) ha0
   unfold ccIns
-  refine hcq_tabC (hcf := Walk.hFind23_cost (B := 9663676433) (by decide_cbv)) hfs hQ.toC (fun g h => h) spC_mem sp_fpC callE_sp hu
+  refine hcq_tabC (hcf := callsH23_cost (B := 9663676433)) hfs hQ.toC (fun g h => h) spC_mem sp_fpC callE_sp hu
     (fun vs hvs Γ1 p1 _ _ _ _ => argsOK_any (by simp [spSgC]) (by rw [evs_len hvs]; rfl))
     fun st1 hk1 _ _ => ?_
   refine hc_dec fun s _ hs v _ _ => ?_
   subst s
   refine hc_conseq (Q := QJ Γ0 s0) ?_ (fun _ _ h => h) (fun r t _ _ hq => hQ.loc r t _ hq)
   have hL1 := la_set (s := { st1 with locals := u0.locals }) hL (nm "empty") v
-  refine hcq_sd (hcf := Walk.hFind23_cost (B := 9663676433) (by decide_cbv)) hfs hQ.toC (kcall_congr (t := setVarHOLFinite (nm "empty") v { st1 with locals := u0.locals }) hk1 rfl rfl rfl rfl) fun st2 hk2 => ?_
-  refine hcq_st64B (hcs := Walk.cost_guest_costAH23 (B := 0) (by decide_cbv)) hfs (y := M1) (kcall_loc hk2 _) ?_ hd fun st3 hk3 hl3 => ?_
+  refine hcq_sd (hcf := callsH23_cost (B := 9663676433)) hfs hQ.toC (kcall_congr (t := setVarHOLFinite (nm "empty") v { st1 with locals := u0.locals }) hk1 rfl rfl rfl rfl) fun st2 hk2 => ?_
+  refine hcq_st64B (hcs := cost_store _ _) hfs (y := M1) (kcall_loc hk2 _) ?_ hd fun st3 hk3 hl3 => ?_
   · intro v' hv'
     obtain ⟨w, rfl⟩ := ev_op_word hv'
     obtain ⟨y, z, hy, hz, rfl⟩ := ev_add2_inv hv'
@@ -187,7 +188,7 @@ theorem hcc_ins (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {Bs : List (BitVe
     · cases hz
       rfl
     · exact hL1 _ _ (lk_cons_ne (by decide) l5)
-  refine hc_unseq (hcq_stB (hcs := Walk.cost_guest_costAH23 (B := 0) (by decide_cbv)) hfs (j := 9) rfl (by simp [evDriverSlots]) (by decide) (by decide)
+  refine hc_unseq (hcq_stB (hcs := cost_store _ _) hfs (j := 9) rfl (by simp [evDriverSlots]) (by decide) (by decide)
     (by decide) hk3 (fun v' hv' => ev_op_word hv') (kont := .skip) fun x st4 hk4 _ _ => ?_)
   exact hc_skip fun t _ ht => Or.inl ⟨rfl, by rw [ht]; exact kf1_of_kcall hk4 (by omega)⟩
 
@@ -217,19 +218,19 @@ theorem hcc_k5 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
     HC σ guestCtx (fun t => t = u0) ccK5 (QCall Γ0 s0) (cK5 Bgc) := by
   unfold cK5
   unfold ccK5
-  refine hcq_tab (hcf := Band3.GetAcctFast.get_account_cost) hfs ha0 (fun g h => h) ga_mem ga_fp callE_ga (funSpec_true _) hu ?_
+  refine hcq_tab_G (hcf := M6.GetAcctG.get_account_cost_G) hfs ha0 (fun g h => h) ga_mem ga_fp callE_ga (funSpec_true _) hu ?_
     fun vs hvs callee v st hk1 hkE hk112 _ _ => ?_
   · intro vs hvs Γ1 p1 hrun hch hE hB
     rw [evs_cons (la_ev hL lto) evs_nil] at hvs
     cases hvs
     refine ⟨rfl, fun i pt v hpt hv => ?_⟩
     rcases i with _ | i
-    · simp only [gaSg, List.getElem?_cons_zero, Option.some.injEq] at hpt hv
+    · simp only [M6.GetAcctG.gaSig, List.getElem?_cons_zero, Option.some.injEq] at hpt hv
       subst hpt; subst hv
       exact ⟨_, rfl, hB TO hTO⟩
-    · simp [gaSg] at hpt
+    · simp [M6.GetAcctG.gaSig] at hpt
   have hL1 := la_set (s := { st with locals := u0.locals }) hL (nm "sender") v
-  refine hcq_tab (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (fun g h => h) ultC_mem ult_fpC callE_ult (funSpec_true _)
+  refine hcq_tab (hcf := callsH23_cost (B := 0)) hfs ha0 (fun g h => h) ultC_mem ult_fpC callE_ult (funSpec_true _)
     (kcall_congr hk1 rfl rfl rfl rfl) (fun vs hvs Γ1 p1 _ _ _ _ =>
       argsOK_any (by simp [ultSgC]) (by rw [evs_len hvs]; rfl))
     fun vs2 hvs2 callee2 v2 st2 hk2 hkE2 hk112' _ _ => ?_
@@ -267,7 +268,7 @@ theorem hcc_k5 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
       fun t _ h => h.1
   · refine hc_pt fun t hJ => ?_
     rcases hJ with ⟨-, hkf⟩ | ⟨h', -⟩
-    · exact hcq_tail (Walk.hFind23_cost (B := 0) (by decide_cbv)) (Walk.cost_guest_costAH23 (B := 0) (by decide_cbv)) hkf
+    · exact hcq_tail (callsH23_cost (B := 0)) (cost_return _) hkf
     · exact absurd rfl h'
 
 /-- **`ccK4`**. -/
@@ -303,7 +304,7 @@ theorem hcc_k4 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
   refine hcc_satw hQ hu hL lg fun u1 hu1 hm1 hL1 => ?_
   set GW := Struct.satWordF g0 g1 g2 g3
   -- `mcg = calculate_message_call_gas(value, gw, GAS, 0, 0)`
-  refine hcq_pure (hcf := Walk.hFind23_cost (B := 4) (by decide_cbv)) hQ (pure_mcg guestCtx_code) fun vs hvs callee v st2 hm2 hg2 hd2 hb2 hR2 hsh2 => ?_
+  refine hcq_pure (hcf := callsH23_cost (B := 4)) hQ (pure_mcg guestCtx_code) fun vs hvs callee v st2 hm2 hg2 hd2 hb2 hR2 hsh2 => ?_
   obtain ⟨x1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
   obtain ⟨x2, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
   obtain ⟨x3, r3, rfl, h3, hr3⟩ := evs_cons_inv hr2
@@ -321,10 +322,10 @@ theorem hcc_k4 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
   have hL2 := la_set (s := { st2 with locals := u1.locals }) hL1 (nm "mcg") (wv [M0, M1])
   have hm2' : st2.memory = u0.memory := hm2.trans hm1
   -- `charge_gas(mcg.0)`
-  refine hcq_charge (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs hPh hQ.toC (a := M0) hu2
+  refine hcq_charge (hcf := callsH23_cost (B := 0)) hfs hPh hQ.toC (a := M0) hu2
     (Struct.ev_wv_word (hL2 (nm "mcg") (wv [M0, M1]) rfl) (i := 0) (by simp)) fun st3 hk3 _ _ hm3 _ => ?_
   -- `st ev + 184, …`
-  refine hcq_stB (hcs := Walk.cost_guest_costAH23 (B := 0) (by decide_cbv)) hfs (j := 23) rfl (by simp [evDriverSlots]) (by decide) (by decide) (by decide)
+  refine hcq_stB (hcs := cost_store _ _) hfs (j := 23) rfl (by simp [evDriverSlots]) (by decide) (by decide) (by decide)
     (kcall_loc hk3 _) (fun v' hv' => ev_op_word hv') fun x4 st4 hk4 hm4 hl4 => ?_
   have k3 : ∀ k, k < 2 ^ 64 → k ≠ 64 → k ≠ 184 → fld st3.memory e k = fld u0.memory e k :=
     fun k hk h64 h184 => by
@@ -341,7 +342,7 @@ theorem hcc_k4 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
   unfold ccK4b
   have hL4 : LocsAre st4.locals ((nm "mcg", wv [M0, M1]) :: (nm "gw", .val (.word GW)) :: xs) := by
     rw [hl4]; exact hL2
-  refine hcq_emB (hcf := Walk.hFind23_cost (B := 19327352863) (by decide_cbv)) hfs hk4 (X := X1)
+  refine hcq_emB (hcf := callsH23_cost (B := 19327352863)) hfs hk4 (X := X1)
     (Struct.ev_wv_word (hL4 _ _ (lk_cons_ne (by decide) (lk_cons_ne (by decide) lx))) (i := 1)
       (by simp)) hX32 (by rw [k4 32 (by decide) (by decide) (by decide), hcur]; omega)
     fun st5 hk5 hlen5 hkeep5 h112' => ?_
@@ -362,7 +363,7 @@ theorem hcc_k4 (hP : PreHyps σ) {Bgc : Nat} (hcg : GcC σ Bgc) (hfs : fs = (e, 
   set R := fld st5.memory e 72
   have hL5 := la_set (s := { st5 with locals := st4.locals }) hL4 (nm "reservoir") (.val (.word R))
   -- `st ev + 72, 0`
-  refine hcq_stB (hcs := Walk.cost_guest_costAH23 (B := 0) (by decide_cbv)) hfs (j := 9) rfl (by simp [evDriverSlots]) (by decide) (by decide) (by decide)
+  refine hcq_stB (hcs := cost_store _ _) hfs (j := 9) rfl (by simp [evDriverSlots]) (by decide) (by decide) (by decide)
     (kcall_loc hk5 _) (fun v' hv' => by rw [ev_cw] at hv'; exact ⟨_, (Option.some.inj hv').symm⟩)
     fun x6 st6 hk6 hm6 hl6 => ?_
   have k6 : ∀ k, k < 2 ^ 64 → k ≠ 72 → fld st6.memory e k = fld st5.memory e k :=
@@ -411,7 +412,7 @@ theorem hcc_k3 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
     HC σ guestCtx (fun t => t = u0) ccK3 (QCall Γ0 s0) (cK3 Bgc) := by
   unfold cK3
   unfold ccK3
-  refine hcq_ecoB (hcf := Band3.GetAcctFast.ext_code_of_cost) hCH.eco hfs ha0 hu hCA (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
+  refine hcq_ecoB (hcf := M6.GetAcctG.ext_code_of_cost_G) hCH.eco hfs ha0 hu hCA (la_ev hL l10) fun C0 C1 st hk1 hcn hkE hk112 => ?_
   have hL1 := la_set (s := { st with locals := u0.locals }) hL (nm "code") (wv [C0, C1])
   have e16 : fld st.memory e 16 = fld u0.memory e 16 := hkE 2 (by simp [evProtSlots])
   have e232 : fld st.memory e 232 = fld u0.memory e 232 := hkE 29 (by simp [evProtSlots])
@@ -456,7 +457,7 @@ theorem hcc_k2 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   have hS0 : Slots e u0.memory u0.memory := fun k _ => rfl
   refine hc_seq (R := JP Γ0 s0 F1) (hc_ite ?_ ?_)
     (fun r t _ hr _ h => h.elim (fun h' => absurd h'.1 hr) (fun h' => h'.2)) ?_
-  · refine hc_pre (hc_unseq (hcq_tabC (hcf := Walk.hFind23_cost (B := 180388626655) (by decide_cbv)) hfs (postOKC_jp (p0 := p0) (fs := fs) ha0 F1)
+  · refine hc_pre (hc_unseq (hcq_tabC (hcf := callsH23_cost (B := 180388626655)) hfs (postOKC_jp (p0 := p0) (fs := fs) ha0 F1)
       (fun g h => h) wa_memC wa_fpC callE_wa hu
       (fun vs hvs Γ1 p1 hrun hch _ _ => ca0_argsOK hfs hL l9 hvs hrun hch)
       fun st hk hkE hk112 => hc_skip fun t _ ht => Or.inl ⟨rfl, ?_⟩)) fun t _ h => h.1
@@ -469,7 +470,7 @@ theorem hcc_k2 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   · exact absurd rfl h'
   have hL1 : LocsAre t1.locals xs := by rw [hl1]; exact hL
   -- `dl = calculate_delegation_cost(to)`
-  refine hcq_dlgB (hcf := Band3.GetAcctFast.calculate_delegation_cost_cost) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
+  refine hcq_dlgB (hcf := M6.GetAcctG2.calculate_delegation_cost_G) hCH.dlg hfs ha0 hk1 (la_ev hL1 l9)
     fun a b cc st hk2 hab hkE2 hk112 => ?_
   have hS2 : Slots e st.memory u0.memory := by
     intro k hk
@@ -498,11 +499,11 @@ theorem hcc_k2 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   · unfold ocDlgIte
     refine hc_ite ?_ (hc_skip fun t _ ⟨ht, _⟩ => Or.inl ⟨rfl, by rw [ht]; exact ⟨hk3, rfl, hS2⟩⟩)
     refine hc_pre (P := fun t => t = u3) ?_ fun t _ h => h.1
-    refine hcq_charge (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs hPh (postOKC_jp (p0 := p0) (fs := fs) ha0 F2) (a := cc) hk3
+    refine hcq_charge (hcf := callsH23_cost (B := 0)) hfs hPh (postOKC_jp (p0 := p0) (fs := fs) ha0 F2) (a := cc) hk3
       (Struct.ev_wv_word (hL3 (nm "dl") (wv [a, b, cc]) rfl) (i := 2) (by simp))
       fun st4 hk4 _ _ hm4 _ => ?_
     have hS4 : Slots e st4.memory u0.memory := by rw [hm4]; exact slots_charge hS2
-    refine hc_unseq (hcq_tabC (hcf := Walk.hFind23_cost (B := 180388626655) (by decide_cbv)) hfs (postOKC_jp (p0 := p0) (fs := fs) ha0 F2)
+    refine hc_unseq (hcq_tabC (hcf := callsH23_cost (B := 180388626655)) hfs (postOKC_jp (p0 := p0) (fs := fs) ha0 F2)
       (fun g h => h) wa_memC wa_fpC callE_wa (kcall_mono (kcall_loc hk4 u3.locals) (Nat.le_add_right d _))
       (fun vs hvs Γ1 p1 hrun hch hE hB => ?_)
       fun st5 hk5 hkE5 hk5_112 => hc_skip fun t _ ht => Or.inl ⟨rfl, ?_⟩)
@@ -561,7 +562,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   set cur := fld u0.memory e 32 with hcur
   unfold ccK1
   -- `x = extend_memory_cost2(…)`
-  refine hcq_pure (hcf := Walk.hFind23_cost (B := 42) (by decide_cbv)) hQ (pure_emc2 guestCtx_code) fun vs hvs callee v st1 hm1 hg1 hd1 hb1 hR1 _ => ?_
+  refine hcq_pure (hcf := callsH23_cost (B := 42)) hQ (pure_emc2 guestCtx_code) fun vs hvs callee v st1 hm1 hg1 hd1 hb1 hR1 _ => ?_
   rw [evs_cons (la_ev hL l1) (evs_cons (la_ev hL l2) (evs_cons (la_ev hL l3)
     (evs_cons (la_ev hL l4) evs_nil)))] at hvs
   cases hvs
@@ -573,7 +574,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   have hL1 := la_set (s := { st1 with locals := u0.locals }) hL (nm "x") (wv [XX.1, XX.2])
   have hm1' : st1.memory = u0.memory := hm1
   -- `warm = is_warm_address(to)`
-  refine hcq_tab (hcf := Walk.hFind23_cost (B := 44023414833) (by decide_cbv)) hfs ha0 (fun g h => h) iwa_mem iwa_fp callE_iwa (funSpec_true _) hu1
+  refine hcq_tab (hcf := callsH23_cost (B := 44023414833)) hfs ha0 (fun g h => h) iwa_mem iwa_fp callE_iwa (funSpec_true _) hu1
     (fun vs hvs Γ1 p1 _ _ _ _ => argsOK_any (by simp [iwaSg]) (by rw [evs_len hvs]; rfl))
     fun vs2 hvs2 callee2 vw st2 hk2 hkE2 hk2_112 _ hshw => ?_
   obtain ⟨W, rfl⟩ := val_of_shapeEq_one' hshw
@@ -607,7 +608,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   have hLa := la_set hL2 (nm "access_cost") (.val (.word (BitVec.ofNat 64 100)))
   refine hc_seq (R := fun ro t => ro = none ∧ FA t) (hc_ite ?_ ?_)
     (fun r t _ hr _ h => absurd h.1 hr) ?_
-  · refine hc_cost (hoareG_assign fun t _ ⟨ht, _⟩ w hw _ => ?_) (Walk.cost_guest_costAH23 (B := 0) (by decide_cbv))
+  · refine hc_cost (hoareG_assign fun t _ ⟨ht, _⟩ w hw _ => ?_) (cost_assign _ _ _)
     subst ht
     rw [ev_cw] at hw
     cases hw
@@ -617,7 +618,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   refine hc_pt fun t3 ⟨_, hm3, hg3, hd3, hb3, AC, hAC, hL3⟩ => ?_
   have hk3 : KC Bs 0 t3 := kcall_congr hk2 hm3 hg3 hd3 hb3
   -- `vz = u256_is_zero(value)`
-  refine hcq_pure (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hQ (Struct.pure_u256_is_zero guestCtx_code)
+  refine hcq_pure (hcf := callsH23_cost (B := 0)) hQ (Struct.pure_u256_is_zero guestCtx_code)
     fun vs hvs callee v st3 hm3' hg3' hd3' hb3' hR3 _ => ?_
   rw [evs_cons (la_ev hL3 (lk_cons_ne (by decide) (lk_cons_ne (by decide) (lk_cons_ne (by decide)
     lv7)))) evs_nil] at hvs
@@ -646,7 +647,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
       LocsAre t.locals ((nm "transfer_cost", .val (.word TC)) :: ys3)
   refine hc_seq (R := fun ro t => ro = none ∧ FT t) (hc_ite ?_ ?_)
     (fun r t _ hr _ h => absurd h.1 hr) ?_
-  · refine hc_cost (hoareG_assign fun t _ ⟨ht, w, hw, hw0⟩ w' hw' _ => ?_) (Walk.cost_guest_costAH23 (B := 0) (by decide_cbv))
+  · refine hc_cost (hoareG_assign fun t _ ⟨ht, w, hw, hw0⟩ w' hw' _ => ?_) (cost_assign _ _ _)
     subst ht
     rw [ev_cw] at hw'
     cases hw'
@@ -671,7 +672,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
   have hACn : AC.toNat = 100 ∨ AC.toNat = 3000 := by rcases hAC with rfl | rfl <;> decide
   have hTCn : TC.toNat = 0 ∨ TC.toNat = 11300 := by
     rw [hTC]; split <;> decide
-  refine hcq_pure (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hQ (Struct.pure_add_sat guestCtx_code)
+  refine hcq_pure (hcf := callsH23_cost (B := 0)) hQ (Struct.pure_add_sat guestCtx_code)
     fun vs hvs callee v st5 hm5 hg5 hd5 hb5 hR5 _ => ?_
   rw [evs_cons (ev_add2 (la_ev hL4 (lk_cons_ne (by decide) (lk_cons_ne (by decide) rfl)))
     (la_ev hL4 rfl))
@@ -686,7 +687,7 @@ theorem hcc_k1 (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ B
     kcall_congr hk4 hm5 hg5 hd5 hb5
   have hL5 := la_set (s := { st5 with locals := t4.locals }) hL4 (nm "need") (.val (.word NEED))
   -- `charge_gas(need)`
-  refine hcq_charge (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs hPh hQ.toC (a := NEED) hk5 (la_ev hL5 rfl)
+  refine hcq_charge (hcf := callsH23_cost (B := 0)) hfs hPh hQ.toC (a := NEED) hk5 (la_ev hL5 rfl)
     fun st6 hk6 hN1 _ hm6 _ => ?_
   have hACTC : (AC + TC).toNat = AC.toNat + TC.toNat := by
     rw [BitVec.toNat_add]; exact Nat.mod_eq_of_lt (by omega)
@@ -802,15 +803,15 @@ theorem hcc_body (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ
   unfold ccBody
   have hL0 := la_nil u0.locals
   -- `gasv`, `tov`
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 hu fun v1 st1 hk1 hv1 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 hu fun v1 st1 hk1 hv1 _ _ _ => ?_
   obtain ⟨w1, hw1, rfl⟩ := hv1
   obtain ⟨g0, g1, g2, g3, rfl⟩ := Struct.wv4 hw1
   have hL1 := la_set (s := { st1 with locals := u0.locals }) hL0 (nm "gasv") (wv [g0, g1, g2, g3])
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk1 rfl rfl rfl rfl) fun v2 st2 hk2 hv2 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk1 rfl rfl rfl rfl) fun v2 st2 hk2 hv2 _ _ _ => ?_
   obtain ⟨w2, hw2, rfl⟩ := hv2
   have hL2 := la_set (s := { st2 with locals := _ }) hL1 (nm "cav") (wv w2)
   -- `to = to_address_masked(tov)`
-  refine hcq_tab (hcf := Walk.hFind23_cost (B := 9) (by decide_cbv)) hfs ha0 (fun g h => h) tam_memC tam_fpC callE_tam (tam_spec (σ := σ))
+  refine hcq_tab (hcf := callsH23_cost (B := 9)) hfs ha0 (fun g h => h) tam_memC tam_fpC callE_tam (tam_spec (σ := σ))
     (kcall_congr hk2 rfl rfl rfl rfl)
     (fun vs hvs Γ1 p1 _ _ _ _ => argsOK_any (by simp [tamSgC]) (by rw [evs_len hvs]; rfl))
     fun vs3 hvs3 callee3 v3 st3 hk3 _ _ hR3 _ => ?_
@@ -821,23 +822,23 @@ theorem hcc_body (hP : PreHyps σ) (hCH : CallHyps σ) {Bgc : Nat} (hcg : GcC σ
   subst hGe
   have hL3 := la_set (s := { st3 with locals := _ }) hL2 (nm "code_address0") (.val (.word (G + BitVec.ofNat 64 240)))
   -- `value`, `in_start`, `in_size`, `out_start`, `out_size`
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk3 rfl rfl rfl rfl) fun v4 st4 hk4 hv4 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk3 rfl rfl rfl rfl) fun v4 st4 hk4 hv4 _ _ _ => ?_
   obtain ⟨w4, hw4, rfl⟩ := hv4
   obtain ⟨v0, v1', v2', v3', rfl⟩ := Struct.wv4 hw4
   have hL4 := la_set (s := { st4 with locals := _ }) hL3 (nm "value") (wv [v0, v1', v2', v3'])
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk4 rfl rfl rfl rfl) fun v5 st5 hk5 hv5 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk4 rfl rfl rfl rfl) fun v5 st5 hk5 hv5 _ _ _ => ?_
   obtain ⟨w5, hw5, rfl⟩ := hv5
   obtain ⟨a0, a1, a2, a3, rfl⟩ := Struct.wv4 hw5
   have hL5 := la_set (s := { st5 with locals := _ }) hL4 (nm "in_start") (wv [a0, a1, a2, a3])
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk5 rfl rfl rfl rfl) fun v6 st6 hk6 hv6 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk5 rfl rfl rfl rfl) fun v6 st6 hk6 hv6 _ _ _ => ?_
   obtain ⟨w6, hw6, rfl⟩ := hv6
   obtain ⟨b0, b1, b2, b3, rfl⟩ := Struct.wv4 hw6
   have hL6 := la_set (s := { st6 with locals := _ }) hL5 (nm "in_size") (wv [b0, b1, b2, b3])
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk6 rfl rfl rfl rfl) fun v7 st7 hk7 hv7 _ _ _ => ?_
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk6 rfl rfl rfl rfl) fun v7 st7 hk7 hv7 _ _ _ => ?_
   obtain ⟨w7, hw7, rfl⟩ := hv7
   obtain ⟨o0, o1, o2, o3, rfl⟩ := Struct.wv4 hw7
   have hL7 := la_set (s := { st7 with locals := _ }) hL6 (nm "out_start") (wv [o0, o1, o2, o3])
-  refine hcq_pop (hcf := Walk.hFind23_cost (B := 0) (by decide_cbv)) hfs ha0 (kcall_congr hk7 rfl rfl rfl rfl)
+  refine hcq_pop (hcf := callsH23_cost (B := 0)) hfs ha0 (kcall_congr hk7 rfl rfl rfl rfl)
     fun v8 st8 hk8 hv8 hsp8 _ _ => ?_
   obtain ⟨w8, hw8, rfl⟩ := hv8
   obtain ⟨z0, z1, z2, z3, rfl⟩ := Struct.wv4 hw8

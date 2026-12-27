@@ -52,8 +52,8 @@ theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
     refine cw_seqN (hc := regularCallCost (f := nm "state_fresh_tx"))
       (pt_enter hPX.toPtPre ⟨hlt, hli⟩) ?_
     exact cchain1 hPX.toPtPre hypEncTx_closed (locIns_ptEnd _) (cx0_enter _)
-      (fun En' S' rp rl buf n CV w a b c pr mg rs C3 =>
-        cchain2 (le_rfl) hPX hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 C3)
+      (fun En' S' rp rl buf n CV w a b c pr mg rs hAuth C3 =>
+        cchain2 (le_rfl) hPX hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 hAuth C3)
   have hres := hcw.1 s hs rfl hgood
   have hpot : hpPotVal BaseHp.val = InitECandidate.Solver.Tight2.hpPotPure s := by
     change hpPotVal p.hp = _

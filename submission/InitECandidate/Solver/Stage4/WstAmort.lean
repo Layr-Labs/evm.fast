@@ -6,6 +6,8 @@ import InitECandidate.Solver.MemSafe.Stor3.Final
 import InitECandidate.Solver.MemSafe.Dn.Final
 import InitECandidate.Solver.MemSafe.Frames.DearG
 import InitECandidate.Solver.M6.WdPhiHp
+import InitECandidate.Solver.M6.WarmDelegG
+import InitECandidate.Solver.MemSafe.Stor3.Store12
 
 /-!
 # Pure-heap amortized `ws_storage_trie` → `op_sload` & `op_sstore` (`Stage4/WstAmort.lean`)
@@ -1063,11 +1065,47 @@ theorem wgs_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWS
       exact wgsSuf_amhp.pre fun t _ ht => by subst ht; exact hpState_congr_glob rfl hHp3
   exact main s0 hs0 ⟨Γ0, p0, hG0, hp0, trivial⟩ hg0
 
-/-- Pure-heap amortized `get_storage_original` (`gsoBnFast ≈ 1.81T` vs `gsoB = 62.68Q`)! -/
+private theorem gaCaps_reqOK_w {s : State σ} {Γ : Gam} : ReqOK M6.GetAcctG.gaCaps s Γ := by
+  intro c hc hne
+  simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact (hne rfl).elim
+
+private theorem skCaps_reqOK_w {s : State σ} {Γ : Gam}
+    (hG : G guestC (Hooks.guestHooksR (σ := σ)) Γ s) (hJ : JrNZ s) :
+    ReqOK M6.WarmDelegG.skCaps s Γ := by
+  intro c hc _
+  simp only [M6.WarmDelegG.skCaps, List.mem_singleton] at hc; subst hc
+  obtain ⟨e, he, het, hgw⟩ := Frames.sk_obj hG hJ
+  exact ⟨e, he, het, hgw⟩
+
+private theorem gcCaps_reqOK_w {s : State σ} {Γ : Gam}
+    (hG : G guestC (Hooks.guestHooksR (σ := σ)) Γ s) (hJ : JrNZ s) :
+    ReqOK M6.GetAcctG.gcCaps s Γ := by
+  intro c hc hne
+  rcases List.mem_cons.mp hc with rfl | hm
+  · obtain ⟨e, he, het, hgw⟩ := Frames.sk_obj hG hJ
+    exact ⟨e, he, het, hgw⟩
+  · exact gaCaps_reqOK_w c hm hne
+
+private theorem argsOK_sl {Γ : Gam} {p : Ptrs} {th : Nat} {T : BitVec 64} {v1 v2 : ValueHOL 64}
+    (hT : Fits Γ (.ptr th) T) :
+    ArgsOK guestC Γ p [PT.fits (.ptr th), .any, .any] [.val (.word T), v1, v2] := by
+  refine ⟨rfl, fun i pt w hpt hw => ?_⟩
+  rcases i with _ | _ | _ | i
+  · simp only [List.getElem?_cons_zero, Option.some.injEq] at hpt hw
+    subst hpt hw; exact ⟨T, rfl, hT⟩
+  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp at hpt
+
+/-- Pure-heap amortized `get_storage_original` (`gsoBnFast ≈ 1.54T` vs `gsoB = 62.68Q`)! -/
 def gsoBnFast : Nat :=
-  1 + 44023414832 + (1 + Band6.WgsAmort.bStorFast + (1 + Band6.WgsAmort.bRpsrFast + (1 + wgsBnFast + 0)))
+  1 + 44023414832 + (1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + (1 + wgsBnFast + 0)))
 private def gsoBaFast : Nat :=
-  1 + 44023414832 + (1 + Band6.WgsAmort.bStorFast + (1 + Band6.WgsAmort.bRpsrFast + max (1 + Band3.wgsB) (1 + wgsBnFast + 0)))
+  1 + 44023414832 + (1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + max (1 + Band3.wgsB) (1 + wgsBnFast + 0)))
 private theorem gsoBaFast_le : gsoBaFast ≤ Band3.gsoB := by decide +kernel
 
 theorem gso_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR)) :
@@ -1091,16 +1129,27 @@ theorem gso_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWS
       (fun s st callee Γ p Γ' p' vs v _ hG hA hvs _ hcore hq =>
         auxA_step hA (stp_of_core_s hH hG hcore) (Band3.lk_sv (by decide) v st s.locals)) ?_
     refine amhp_guard ?_
-    refine amhp_decCall_S hH (Aux' := AuxA (nm "addr") 20) (PreC := fun _ _ => True) cs_stor
-      (Inv.calleeCostP_of_calleeCost (Band6.WgsAmort.wgsH23_cost (by simp [Band6.WgsAmort.wgsH23List])))
-      (fun _ _ _ _ _ _ => trivial)
+    refine amhp_decCall_S hH (Aux' := AuxA (nm "addr") 20) cs_stor
+      M6.WarmDelegG.stor_lookup_bs_cost_G
+      (fun s hs0 ⟨Γ, p, hG, hp, _⟩ vs hvs cal => by
+        obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+        obtain ⟨a2, r2, rfl, -, hr2⟩ := evs_cons_inv hr1
+        obtain ⟨a3, r3, rfl, -, hr3⟩ := evs_cons_inv hr2
+        rw [evs_nil] at hr3; cases hr3
+        obtain ⟨T, rfl, hT⟩ := ldG_fits hs0 hG (g := nm "bs") (t := tBS) (by decide) (k := 4)
+          (th := tHTbt20) (off := 32) rfl (by omega) (by decide) rfl h1
+        exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+          argsOK_sl hT, Band3.reqOK_nil⟩)
       (fun s _ Γ p _ _ _ vs hvs _ => ⟨hargs_any (by simp) rfl hvs, Band3.reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v _ hG hA hvs _ hcore hq =>
         auxA_step hA (stp_of_core_s hH hG hcore) (Band3.lk_sv (by decide) v st s.locals)) ?_
     refine amhp_guard ?_
-    refine amhp_seq_callD_S hH (Aux' := AuxA (nm "addr") 20) (PreC := fun _ _ => True) cs_rpsr
-      (Inv.calleeCostP_of_calleeCost (Band6.WgsAmort.wgsH23_cost (by simp [Band6.WgsAmort.wgsH23List])))
-      (fun _ _ _ _ _ _ => trivial)
+    refine amhp_seq_callD_S hH (Aux' := AuxA (nm "addr") 20) cs_rpsr
+      M6.GetAcctG.rpsr_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        obtain ⟨A, hAl, hb⟩ := hA
+        exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+          argsOK_addr20 rfl hAl hb hvs, gaCaps_reqOK_w⟩)
       (fun s _ Γ p _ _ hA vs hvs _ => by
         obtain ⟨A, hAl, hb⟩ := hA; exact ⟨argsOK_addr20 rfl hAl hb hvs, reqOK_anyG rpsrCaps_any⟩)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>
@@ -1117,13 +1166,13 @@ theorem gso_amhpE (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tW
       gsoBnFast Band3.gsoB :=
   amhpE_of_amhp_noEvm (gso_amhp hGT) noEvm_gso
 
-/-- Pure-heap amortized `get_storage` (`gsBnFast ≈ 2.31T` vs `gsB = 62.68Q`)! -/
+/-- Pure-heap amortized `get_storage` (`gsBnFast ≈ 1.59T` vs `gsB = 62.68Q`)! -/
 def gsBnFast : Nat :=
-  1 + Band3.bSk + (1 + Wit.bHtabSet + (1 + Band6.WgsAmort.bStorFast +
-    (1 + Band6.WgsAmort.bStorFast + (1 + Band6.WgsAmort.bRpsrFast + (1 + wgsBnFast + 0)))))
+  1 + Htab.bSkMakeFast + (1 + Htab.bSetFast + (1 + M6.WarmDelegG.bStorLookupG +
+    (1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + (1 + wgsBnFast + 0)))))
 private def gsBaFast : Nat :=
-  1 + Band3.bSk + (1 + Wit.bHtabSet + (1 + Band6.WgsAmort.bStorFast +
-    (1 + Band6.WgsAmort.bStorFast + (1 + Band6.WgsAmort.bRpsrFast + max (1 + Band3.wgsB) (1 + wgsBnFast + 0)))))
+  1 + Htab.bSkMakeFast + (1 + Htab.bSetFast + (1 + M6.WarmDelegG.bStorLookupG +
+    (1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + max (1 + Band3.wgsB) (1 + wgsBnFast + 0)))))
 private theorem gsBaFast_le : gsBaFast ≤ Band3.gsB := by decide +kernel
 
 theorem gs_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR)) :
@@ -1142,7 +1191,7 @@ theorem gs_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR
     refine AmortHp.mono (Bn := gsBnFast) (Ba := gsBaFast) ?_ le_rfl gsBaFast_le
     unfold gsBody gsBnFast gsBaFast
     refine amhp_decCall_S hH (Aux' := AuxK) (PreC := fun _ _ => True) cs_sk
-      (Inv.calleeCostP_of_calleeCost cSkMake) (fun _ _ _ _ _ _ => trivial)
+      (Inv.calleeCostP_of_calleeCost Htab.sk_make_cost_fast) (fun _ _ _ _ _ _ => trivial)
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, by
         intro c hc _; simp only [List.mem_singleton] at hc; subst hc
         obtain ⟨e, he, het, hgw⟩ := Frames.sk_obj hG hA.2; exact ⟨e, he, het, hgw⟩⟩)
@@ -1156,8 +1205,21 @@ theorem gs_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR
         exact b64_buf52 (s := setVarHOLFinite (nm "k") (.val (.word K)) { st with locals := s.locals })
           ((Frames.G_locFree hH st _ _).mpr hcore.2.2.2.2.2.1)
           ((Frames.ptrsOf_congr rfl).trans hcore.2.1) hfit) ?_
-    refine amhp_seq_callD_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_set52
-      (Inv.calleeCostP_of_calleeCost Walk.hs_cost3) (fun _ _ _ _ _ _ => trivial)
+    refine amhp_seq_callD_S hH (Aux' := AuxJ) cs_set52
+      Htab.htab_set_cost_fast
+      (fun s hs0 ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+        obtain ⟨a2, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+        obtain ⟨a3, r3, rfl, h3, hr3⟩ := evs_cons_inv hr2
+        rw [evs_nil] at hr3; cases hr3
+        obtain ⟨K, hKl, _⟩ := hA.2
+        rw [ev_lv, hKl] at h2; cases h2
+        rw [ev_cw] at h3; cases h3
+        obtain ⟨T, rfl, hT⟩ := ldG_fits hs0 hG (g := nm "ts") (t := tTS) (by decide) (k := 3)
+          (th := tHTh52) (off := 24) rfl (by omega) (by decide) rfl h1
+        obtain ⟨o, ho, hob, hot⟩ := hT
+        exact Htab.newLeafPre_of_G Hooks.htabHooks_guestR
+          ((Frames.G_locFree hH s _ _).mpr hG) ho hob (by rw [hot]; decide))
       (fun s hs0 Γ p hG _ hA vs hvs _ => by
         obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
         obtain ⟨a2, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
@@ -1173,26 +1235,45 @@ theorem gs_amhp (hGT : Types.guestC.GT.lookup (nm "ws") = some (.nptr Types.tWSR
         ⟨auxA_step hA.1.1 (stp_of_core_s hH hG hcore) rfl,
           jrNZ_core (sg := HtabEntries.setSig tHTh52) jrPG_guest
             (by simp [HtabEntries.setSig, Frames.jrOut_iff]) hA.1.2 hcore rfl⟩) ?_
-    refine amhp_decCall_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_stor
-      (Inv.calleeCostP_of_calleeCost (Band6.WgsAmort.wgsH23_cost (by simp [Band6.WgsAmort.wgsH23List])))
-      (fun _ _ _ _ _ _ => trivial)
+    refine amhp_decCall_S hH (Aux' := AuxJ) cs_stor
+      M6.WarmDelegG.stor_lookup_cost_G
+      (fun s hs0 ⟨Γ, p, hG, hp, _⟩ vs hvs cal => by
+        obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+        obtain ⟨a2, r2, rfl, -, hr2⟩ := evs_cons_inv hr1
+        obtain ⟨a3, r3, rfl, -, hr3⟩ := evs_cons_inv hr2
+        rw [evs_nil] at hr3; cases hr3
+        obtain ⟨T, rfl, hT⟩ := ldG_fits hs0 hG (g := nm "ts") (t := tTS) (by decide) (k := 4)
+          (th := tHTt20) (off := 32) rfl (by omega) (by decide) rfl h1
+        exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+          argsOK_sl hT, Band3.reqOK_nil⟩)
       (fun s _ Γ p _ _ _ vs hvs _ => ⟨hargs_any (by simp) rfl hvs, Band3.reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v _ hG hA hvs _ hcore hq =>
         ⟨auxA_step hA.1 (stp_of_core_s hH hG hcore) (Band3.lk_sv (by decide) v st s.locals),
           jrNZ_core jrPG_guest jrOut_nil hA.2 hcore rfl⟩) ?_
     unfold gsGuardV
     refine amhp_guard ?_
-    refine amhp_seq_callA_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_stor
-      (Inv.calleeCostP_of_calleeCost (Band6.WgsAmort.wgsH23_cost (by simp [Band6.WgsAmort.wgsH23List])))
-      (fun _ _ _ _ _ _ => trivial)
+    refine amhp_seq_callA_S hH (Aux' := AuxJ) cs_stor
+      M6.WarmDelegG.stor_lookup_bs_cost_G
+      (fun s hs0 ⟨Γ, p, hG, hp, _⟩ vs hvs cal => by
+        obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+        obtain ⟨a2, r2, rfl, -, hr2⟩ := evs_cons_inv hr1
+        obtain ⟨a3, r3, rfl, -, hr3⟩ := evs_cons_inv hr2
+        rw [evs_nil] at hr3; cases hr3
+        obtain ⟨T, rfl, hT⟩ := ldG_fits hs0 hG (g := nm "bs") (t := tBS) (by decide) (k := 4)
+          (th := tHTbt20) (off := 32) rfl (by omega) (by decide) rfl h1
+        exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+          argsOK_sl hT, Band3.reqOK_nil⟩)
       (fun s _ Γ p _ _ _ vs hvs _ => ⟨hargs_any (by simp) rfl hvs, Band3.reqOK_nil⟩)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>
         ⟨auxA_step hA.1 (stp_of_core_s hH hG hcore) (lk_set_ne _ _ (by decide)),
           jrNZ_core jrPG_guest jrOut_nil hA.2 hcore rfl⟩) ?_
     refine amhp_guard ?_
-    refine amhp_seq_callD_S hH (Aux' := AuxJ) (PreC := fun _ _ => True) cs_rpsr
-      (Inv.calleeCostP_of_calleeCost (Band6.WgsAmort.wgsH23_cost (by simp [Band6.WgsAmort.wgsH23List])))
-      (fun _ _ _ _ _ _ => trivial)
+    refine amhp_seq_callD_S hH (Aux' := AuxJ) cs_rpsr
+      M6.GetAcctG.rpsr_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        obtain ⟨A, hAl, hb⟩ := hA.1
+        exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
+          argsOK_addr20 rfl hAl hb hvs, gaCaps_reqOK_w⟩)
       (fun s _ Γ p _ _ hA vs hvs _ => by
         obtain ⟨A, hAl, hb⟩ := hA.1; exact ⟨argsOK_addr20 rfl hAl hb hvs, reqOK_anyG rpsrCaps_any⟩)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs _ hcore hq =>
@@ -1353,6 +1434,105 @@ private theorem amhpE_dec_G (hH : HooksLawful guestC (Hooks.guestHooksR (σ := �
       exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp,
         hAux s hs0 Γ p hG hp hA v hv hsh⟩
 
+private theorem amhpE_of_sumSpecA_P {C : Cfg} {H : Hooks σ} {f : MlS} {sg : Sig}
+    {Pre : List (ValueHOL 64) → State σ → Gam → Prop}
+    {PW : List (ValueHOL 64) → State σ → Gam → BitVec 64 → Prop}
+    {Q : List (ValueHOL 64) → State σ → Gam → PanSemResultExact 64 → State σ → Gam → Prop}
+    (hs : SumSpecA σ guestCtx C H f sg Pre PW Q)
+    {PreC : List (ValueHOL 64) → State σ → Prop} {B : Nat}
+    (hc : Inv.CalleeCostP σ guestCtx f PreC B) :
+    AmortCalleeHpE σ guestCtx f
+      (fun vs s => PreC vs s ∧ ∃ Γ p, G C H Γ s ∧ ptrsOf s = some p ∧ ArgsOK C Γ p sg.params vs ∧ Pre vs s Γ) B B := by
+  intro vs body callee rs hl s hctx ⟨hloc, ⟨hpreC, hpre⟩, hne⟩ hg
+  have hc1 := hc vs body callee rs hl s hctx ⟨hloc, hpreC⟩ hg
+  refine ⟨fun hNE => ?_, fun _ => by omega⟩
+  cases hr : (evaluateHOLFiniteState s body).1 with
+  | none => exact absurd hr hne
+  | some rv =>
+    rw [hr] at hNE hg
+    have hna : ¬ Abortive rv := by
+      cases rv with
+      | returned _ => simp [Abortive]
+      | exception eid _ =>
+        simp only [IsNormOrEvm] at hNE; subst hNE; simp [Abortive, nmEvmErr, trapErr]; decide
+      | _ => simp [IsNormOrEvm] at hNE
+    obtain ⟨Γ, p, hG, hp, hargs, hP⟩ := hpre
+    obtain ⟨Γ', p0, p', hcore, -⟩ := hs vs body callee rs hl s hctx hloc rv hr hg hna Γ hG ⟨p, hp, hargs⟩ hP
+    have hp0 : p0 = p := Option.some.inj (hcore.1.symm.trans hp)
+    subst hp0
+    have hle : hpOf s ≤ hpOf (evaluateHOLFiniteState s body).2 := by
+      rw [hpOf_of hp, hpOf_of hcore.2.1]; exact hcore.2.2.1.1
+    have hpot := hpPotPure_anti hle
+    omega
+
+private theorem amhpE_decCall_SP (hH : HooksLawful guestC (Hooks.guestHooksR (σ := σ)))
+    {Aux Aux' : State σ → Gam → Ptrs → Prop}
+    {rn : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {sg : Sig}
+    {Pre : List (ValueHOL 64) → State σ → Gam → Prop}
+    {PW : List (ValueHOL 64) → State σ → Gam → BitVec 64 → Prop}
+    {Q : List (ValueHOL 64) → State σ → Gam → PanSemResultExact 64 → State σ → Gam → Prop}
+    (hs : SumSpecA σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg Pre PW Q)
+    {PreC : List (ValueHOL 64) → State σ → Prop} {Bf Bkn Bka : Nat}
+    (hf : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hpreC : ∀ s, InCtx s guestCtx → PGt guestC (Hooks.guestHooksR (σ := σ)) Aux s →
+      ∀ vs, evs s args = some vs → ∀ callee, PreC vs (callEntryStateHOLFinite s callee))
+    (hargs : ∀ s, InCtx s guestCtx → ∀ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s →
+      ptrsOf s = some p → Aux s Γ p → ∀ vs, evs s args = some vs → ∀ callee,
+        ArgsOK guestC Γ p sg.params vs ∧ Pre vs (callEntryStateHOLFinite s callee) Γ)
+    (hAux : ∀ (s st : State σ) (callee : Lcs) Γ p Γ' p' (vs : List (ValueHOL 64)) (v : ValueHOL 64),
+      shapeEqHOL (shapeOfHOLExact v) sh = true → G guestC (Hooks.guestHooksR (σ := σ)) Γ s → Aux s Γ p →
+      evs s args = some vs → ArgsOK guestC Γ p sg.params vs →
+      SumCore guestC (Hooks.guestHooksR (σ := σ)) sg
+        (fun a => ProtCell guestC Γ a ∧ PW vs (callEntryStateHOLFinite s callee) Γ a) Γ
+        (callEntryStateHOLFinite s callee) vs (.returned v) st Γ' p p' →
+      Q vs (callEntryStateHOLFinite s callee) Γ (.returned v) st Γ' →
+      Aux' (setVarHOLFinite rn v { st with locals := s.locals }) Γ' p')
+    (hk : AmortHpE σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) Aux') k Bkn Bka) :
+    AmortHpE σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) Aux) (.decCall rn sh f args k)
+      (1 + Bf + Bkn) (1 + Bf + Bka) := by
+  have hfA := amhpE_of_sumSpecA_P hs hf
+  refine (amhpE_decCall (Bkn := Bkn) (Bka := Bka) hfA ?_ hs ?_).mono le_rfl (by omega)
+  · intro s hs0 hP vs hvs callee
+    obtain ⟨Γ, p, hG, hp, hA⟩ := hP
+    obtain ⟨hargsOK, hpre⟩ := hargs s hs0 Γ p hG hp hA vs hvs callee
+    exact ⟨hpreC s hs0 ⟨Γ, p, hG, hp, hA⟩ vs hvs callee, Γ, p,
+      (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp, hargsOK, hpre⟩
+  · intro s hs0 hP vs hvs callee v st hR hsh
+    obtain ⟨Γ, p, hG, hp, hA⟩ := hP
+    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee) :=
+      (Frames.G_locFree hH s _ _).mpr hG
+    obtain ⟨hargsOK, hpre⟩ := hargs s hs0 Γ p hG hp hA vs hvs callee
+    obtain ⟨Γ', p0, p', hcore, hq⟩ := hR (by simp [Good]) (by simp [Abortive]) Γ hGe
+      ⟨p, (Frames.ptrsOf_congr rfl).trans hp, hargsOK⟩ hpre
+    have e0 : p0 = p := Option.some.inj (hcore.1.symm.trans ((Frames.ptrsOf_congr rfl).trans hp))
+    subst e0
+    refine hk.pre fun t _ ht => by
+      rw [ht]
+      exact ⟨Γ', p', (Frames.G_locFree hH st _ _).mpr hcore.2.2.2.2.2.1,
+        (Frames.ptrsOf_congr rfl).trans hcore.2.1,
+        hAux s st callee Γ p0 Γ' p' vs v hsh hG hA hvs hargsOK hcore hq⟩
+
+private theorem amhpE_callD_SP (hH : HooksLawful guestC (Hooks.guestHooksR (σ := σ)))
+    {Aux : State σ → Gam → Ptrs → Prop}
+    {f : MlS} {args : List (ExpHOL 64)} {sg : Sig}
+    {Pre : List (ValueHOL 64) → State σ → Gam → Prop}
+    {PW : List (ValueHOL 64) → State σ → Gam → BitVec 64 → Prop}
+    {Q : List (ValueHOL 64) → State σ → Gam → PanSemResultExact 64 → State σ → Gam → Prop}
+    (hs : SumSpecA σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg Pre PW Q)
+    {PreC : List (ValueHOL 64) → State σ → Prop} {Bf : Nat}
+    (hf : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hpreC : ∀ s, InCtx s guestCtx → PGt guestC (Hooks.guestHooksR (σ := σ)) Aux s →
+      ∀ vs, evs s args = some vs → ∀ callee, PreC vs (callEntryStateHOLFinite s callee))
+    (hargs : ∀ s, InCtx s guestCtx → ∀ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s →
+      ptrsOf s = some p → Aux s Γ p → ∀ vs, evs s args = some vs → ∀ callee,
+        ArgsOK guestC Γ p sg.params vs ∧ Pre vs (callEntryStateHOLFinite s callee) Γ) :
+    AmortHpE σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) Aux) (callD f args) (1 + Bf) (1 + Bf) :=
+  amhpE_callD (amhpE_of_sumSpecA_P hs hf) fun s hs0 hP vs hvs callee => by
+    obtain ⟨Γ, p, hG, hp, hA⟩ := hP
+    obtain ⟨hargsOK, hpre⟩ := hargs s hs0 Γ p hG hp hA vs hvs callee
+    exact ⟨hpreC s hs0 ⟨Γ, p, hG, hp, hA⟩ vs hvs callee, Γ, p,
+      (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp, hargsOK, hpre⟩
+
 private theorem amhpE_callD_S (hH : HooksLawful guestC (Hooks.guestHooksR (σ := σ)))
     {Aux : State σ → Gam → Ptrs → Prop}
     {f : MlS} {args : List (ExpHOL 64)} {sg : Sig}
@@ -1371,18 +1551,20 @@ private theorem amhpE_callD_S (hH : HooksLawful guestC (Hooks.guestHooksR (σ :=
     obtain ⟨hargsOK, hpre⟩ := hargs s hs0 Γ p hG hp hA vs hvs callee
     exact ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp, hargsOK, hpre⟩
 
-/-- Normal amortized cost of `op_sload` (`≈ 2.58T`, **23× below `DearG.bCreateG = 60.39T`**!). -/
-private def oslIteBn : Nat := max (1 + 0) ((1 + 0) + (1 + bWskFast))
-private def oslIteBa : Nat := max (1 + 0) (max (1 + 0) ((1 + 0) + (1 + bWskFast)))
+/-- Normal amortized cost of `op_sload` (`≈ 1.62T`, **below `DearG.bCreateG`**!). -/
+private def oslIteBn : Nat := max (1 + 0) ((1 + 0) + (1 + M6.WarmDelegG.bWskG))
+private def oslIteBa : Nat := max (1 + 0) (max (1 + 0) ((1 + 0) + (1 + M6.WarmDelegG.bWskG)))
 def oslBnFast : Nat :=
-  1 + 0 + (1 + bTb + (1 + bIwFast + (oslIteBn + (1 + gsBnFast + oslSufBFast))))
+  1 + 0 + (1 + bTb + (1 + M6.WarmDelegG.bIwskG + (oslIteBn + (1 + gsBnFast + oslSufBFast))))
 private def oslBaFast : Nat :=
-  1 + 0 + (1 + bTb + (1 + bIwFast + max oslIteBa (oslIteBn + max (1 + Band3.gsB) (1 + gsBnFast + oslSufBFast))))
+  1 + 0 + (1 + bTb + (1 + M6.WarmDelegG.bIwskG + max oslIteBa (oslIteBn + max (1 + Band3.gsB) (1 + gsBnFast + oslSufBFast))))
 private theorem oslBaFast_le : oslBaFast ≤ Band3.oslBFast := by
   have hgs : gsBnFast ≤ Band3.gsB := by decide +kernel
+  have hiw : M6.WarmDelegG.bIwskG ≤ Band3.bIwFast := by decide +kernel
+  have hwsk : M6.WarmDelegG.bWskG ≤ Band3.bWskFast := by decide +kernel
   unfold oslBaFast oslIteBa oslIteBn Band3.oslBFast; omega
 
-theorem oslBnFast_le_bCreateG : oslBnFast ≤ DearG.bCreateG := by
+theorem oslBnFast_le_oslBFast : oslBnFast ≤ Band3.oslBFast := by
   decide +kernel
 
 theorem osl_amhpE {M : Nat}
@@ -1437,8 +1619,14 @@ theorem osl_amhpE {M : Nat}
       · obtain ⟨A, hAl, hb⟩ := hA.2 (nm "key", 32) (by simp)
         exact ⟨A, by rw [lk_set_ne _ _ (by decide)]; exact hAl, hb⟩
       · exact ⟨T, lk_set_self _ _ _, hT⟩
-    refine amhpE_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
-      cs_iw (Inv.calleeCostP_of_calleeCost cIwFast)
+    refine amhpE_decCall_SP hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
+      cs_iw M6.WarmDelegG.is_warm_storage_key_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s cal) :=
+          (Frames.G_locFree hH s _ _).mpr hG
+        exact ⟨Γ, p, hGe, (Frames.ptrsOf_congr rfl).trans hp,
+          hargs_any (by simp [M6.WarmDelegG.iwskSig]) rfl hvs,
+          skCaps_reqOK_w hGe (Frames.jrNZ_congr rfl hA.1.1)⟩)
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
       (fun s st callee Γ p Γ' p' vs v hsh hG hA hvs hargsOK hcore hq =>
         auxL_core hH hG hA hargsOK capOK_iw (gw_nil rfl) hcore _ rfl rfl
@@ -1456,9 +1644,15 @@ theorem osl_amhpE {M : Nat}
         (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_cg hG hA⟩)
         (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore hq =>
           auxL_core hH hG hA hargsOK capOK_cg (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl))
-    have hWsk := amhpE_callD_S hH (Aux := AuxL [(nm "key", 32), (nm "target", 20)])
+    have hWsk := amhpE_callD_SP hH (Aux := AuxL [(nm "key", 32), (nm "target", 20)])
       (args := [lv (nm "target"), lv (nm "key")]) cs_wsk
-      (Inv.calleeCostP_of_calleeCost cWskFast)
+      M6.WarmDelegG.warm_storage_key_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s cal) :=
+          (Frames.G_locFree hH s _ _).mpr hG
+        exact ⟨Γ, p, hGe, (Frames.ptrsOf_congr rfl).trans hp,
+          hargs_any (by simp [M6.GetAcctG.gcSig]) rfl hvs,
+          gcCaps_reqOK_w hGe (Frames.jrNZ_congr rfl hA.1.1)⟩)
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_wsk hG hA⟩)
     have hWskH : Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
         (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")])
@@ -1496,21 +1690,243 @@ theorem osl_amhpE {M : Nat}
         fun t _ ht => by subst ht; exact hpState_congr_glob rfl hHpSt
   exact main s hs ⟨Γ, p, hG, hp, opA_init hp hpre, by simp⟩ hg
 
-/-- Normal amortized cost of `op_sstore` (`≈ 10.1T`, **6× below `DearG.bCreateG = 60.39T`**!). -/
-private def ossTailBn : Nat := 1 + gsoBnFast + (1 + gsBnFast + Band3.ossSufBFast)
-private def ossTailBa : Nat := max (1 + Band3.gsoB) (1 + gsoBnFast + max (1 + Band3.gsB) (1 + gsBnFast + Band3.ossSufBFast))
+private theorem pgt_store12 {e1 : ExpHOL 64}
+    (hw1 : ∀ s : State σ, ∀ v, ev s e1 = some v → ∃ x : BitVec 64, v = .val (.word x)) :
+    Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
+      (.store Band3.evR e1)
+      (fun r t => r = none → PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]) t) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  refine Spec.hoare_store fun s _ ⟨Γ, p, hG, hp, hA⟩ a v mem ha hv hmem _ => ?_
+  obtain ⟨hJ, oe, om, hoe, hoet, hoeg, hom, homt, homsz, hrd14, hbuf4⟩ := hA.1
+  obtain ⟨p0, hp0, hord, hL, -⟩ := id hG
+  obtain ⟨w, c, hw, hc, rfl⟩ := Spec.ev_add2_inv (a := .var .global (nm "ev")) (b := cw 0x60) ha
+  rw [ev_cw] at hc; cases hc
+  have hwe : w = oe.base := Option.some.inj ((Frames.gword_of hw).symm.trans hoeg)
+  subst hwe
+  obtain ⟨x, rfl⟩ := hw1 s v hv
+  simp only [flattenHOL] at hmem
+  obtain ⟨-, rfl⟩ := Spec.stores_one hmem
+  have hsc := Stor3.sumCore_store12 hF (t := { s with memory := Frames.upd s.memory (oe.base + BitVec.ofNat 64 96) x })
+    (vs := []) (PW := fun _ => False) hG hp hoe hoet rfl rfl rfl rfl
+  have hse := Frames.ev_size hF hL hoe hoet
+  have hne14 : oe.cell 14 ≠ oe.base + BitVec.ofNat 64 96 :=
+    cell_ne hord hL hoe hoe (k := 112) (k' := 96) (by omega) (by omega) (Or.inr (by omega))
+  have hneM : om.cell 4 ≠ oe.base + BitVec.ofNat 64 96 :=
+    cell_ne hord hL hom hoe (k := 32) (k' := 96) (by omega) (by omega)
+      (Or.inl (base_ne_of_ty hL hom hoe (by rcases homt with h | h <;> rw [h, hoet] <;> decide)))
+  have hr14 : MemSafe.rd (Frames.upd s.memory (oe.base + BitVec.ofNat 64 96) x) (oe.cell 14) = om.base := by
+    rw [Frames.rd_upd, if_neg hne14]; exact hrd14
+  have hr4 : MemSafe.rd (Frames.upd s.memory (oe.base + BitVec.ofNat 64 96) x) (om.cell 4) =
+      MemSafe.rd s.memory (om.cell 4) := by
+    rw [Frames.rd_upd, if_neg hneM]
+  refine ⟨Γ, p, hsc.2.2.2.2.2.1, hp,
+    ⟨hJ, oe, om, hoe, hoet, hoeg, hom, homt, homsz, hr14, by
+      change BufOK guestC Γ p (MemSafe.rd (Frames.upd s.memory (oe.base + BitVec.ofNat 64 96) x) (om.cell 4)).toNat 20
+      rw [hr4]; exact hbuf4⟩,
+    fun q hq => hA.2 q hq⟩
+
+private theorem hoare_evDriver {f : MlS} {args : List (ExpHOL 64)}
+    (hspec : FunSpec σ guestCtx f (fun _ s r t => Good (some r) →
+      ∃ e, gword s nmEv = some e ∧ t.globals = s.globals ∧
+        ModifiesOnly (fun a => ∃ j ∈ evDriverSlots, a = e + BitVec.ofNat 64 (8 * j)) s.memory t.memory)) :
+    Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
+      (callD f args)
+      (fun r t => r = none → PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]) t) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  refine hoare_callD (FunSpec.and hspec (Frames.funSpec_dom _)) ?_
+  intro s _ ⟨Γ, p, hG, hp, hA⟩ vs _ callee v st ⟨hR, hd, hbe⟩ _ _
+  obtain ⟨e, he, hglob, hmod⟩ := hR (by simp [Good])
+  have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee) :=
+    (Frames.G_locFree hH s _ _).mpr hG
+  obtain ⟨p0, hp0, hord, hL, -⟩ := id hGe
+  obtain ⟨hJ, oe, om, hoe, hoet, hoeg, hom, homt, homsz, hrd14, hbuf4⟩ := hA.1
+  have hbe_eq : oe.base = e := Option.some.inj (hoeg.symm.trans he)
+  subst hbe_eq
+  have hsafe : SafeCells guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee)
+      (fun a => ∃ j ∈ evDriverSlots, a = oe.base + BitVec.ofNat 64 (8 * j)) := by
+    rintro a ⟨j, hj, rfl⟩
+    exact Frames.safe_ev hF hL hoe hoet hj (by simp [Obj.cell])
+  have hGt : G guestC (Hooks.guestHooksR (σ := σ)) Γ st :=
+    Frames.G_safe hF.hooks hGe hsafe hmod hglob hd hbe
+  have hse := Frames.ev_size hF hL hoe hoet
+  have hne14 : ¬ (∃ j ∈ evDriverSlots, oe.cell 14 = oe.base + BitVec.ofNat 64 (8 * j)) := by
+    rintro ⟨j, hj, h⟩
+    have hj' : j ≤ 24 ∧ j ≠ 14 := by simp [evDriverSlots] at hj; omega
+    exact cell_ne hord hL hoe hoe (k := 112) (k' := 8 * j) (by omega) (by omega) (Or.inr (by omega)) h
+  have hneM : ¬ (∃ j ∈ evDriverSlots, om.cell 4 = oe.base + BitVec.ofNat 64 (8 * j)) := by
+    rintro ⟨j, hj, h⟩
+    have hj' : j ≤ 24 := by simp [evDriverSlots] at hj; omega
+    exact cell_ne hord hL hom hoe (k := 32) (k' := 8 * j) (by omega) (by omega)
+      (Or.inl (base_ne_of_ty hL hom hoe (by rcases homt with h' | h' <;> rw [h', hoet] <;> decide))) h
+  have hr14 : MemSafe.rd st.memory (oe.cell 14) = om.base := by
+    unfold MemSafe.rd; rw [hmod (oe.cell 14) hne14]; exact hrd14
+  have hr4 : MemSafe.rd st.memory (om.cell 4) = MemSafe.rd s.memory (om.cell 4) := by
+    unfold MemSafe.rd; rw [hmod (om.cell 4) hneM]; rfl
+  refine ⟨Γ, p, (Frames.G_locFree hH st _ _).mpr hGt, (Frames.ptrsOf_congr hglob).trans hp,
+    ⟨Frames.jrNZ_congr hglob hJ, oe, om, hoe, hoet,
+      by unfold gword; dsimp only; rw [hglob]; exact hoeg,
+      hom, homt, homsz, hr14, by rw [hr4]; exact hbuf4⟩,
+    fun q hq => hA.2 q hq⟩
+
+private def ossSufBG : Nat :=
+  1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 + (1 + 0 +
+    (max 0 0 + (max (max 0 0 + (max 0 0 + max 0 0)) 0 +
+      (max 0 0 + (max (1 + 1 + 0) 0 + ((1 + 0 + 0) + ((1 + 1 + 0) +
+        ((1 + M6.WarmDelegG.bSetStorG + 0) + ((1 + 0 + 0) + 0)))))))))))))
+
+private theorem ossSuf_costP_G :
+    Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
+      Band3.ossSuf ossSufBG := by
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  have csEq : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "u256_eq") ⟨[.any, .any], [], [], false⟩ [] :=
+    ctab% Rec.tab26_guestR
+  have csZ : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "u256_is_zero") ⟨[.any], [], [], false⟩ [] :=
+    ctab% Rec.tab26_guestR
+  have hCrDrv : FunSpec σ guestCtx (nm "credit_state_gas_refund") (fun _ s r t => Good (some r) →
+      ∃ e, gword s nmEv = some e ∧ t.globals = s.globals ∧
+        ModifiesOnly (fun a => ∃ j ∈ evDriverSlots, a = e + BitVec.ofNat 64 (8 * j)) s.memory t.memory) :=
+    FunSpec.mono (Frames.credit_spec guestCtx_code) fun _ s _ t h hg => by
+      obtain ⟨e, a, -, he, -, hglob, hm⟩ := h hg
+      refine ⟨e, he, hglob, ?_⟩
+      rw [hm]; unfold Frames.creditMem
+      refine modifiesOnly_upd (modifiesOnly_upd (modifiesOnly_upd (modifiesOnly_refl _ _) ?_ _) ?_ _) ?_ _
+      · exact ⟨8, by simp [evDriverSlots], rfl⟩
+      · exact ⟨24, by simp [evDriverSlots], rfl⟩
+      · exact ⟨9, by simp [evDriverSlots], rfl⟩
+  have hCsDrv : FunSpec σ guestCtx (nm "charge_state_gas") (fun _ s r t => Good (some r) →
+      ∃ e, gword s nmEv = some e ∧ t.globals = s.globals ∧
+        ModifiesOnly (fun a => ∃ j ∈ evDriverSlots, a = e + BitVec.ofNat 64 (8 * j)) s.memory t.memory) :=
+    FunSpec.mono (Frames.csg_spec guestCtx_code) fun _ s _ t h hg => by
+      obtain ⟨e, a, -, he, hglob, hcase⟩ := h hg
+      refine ⟨e, he, hglob, ?_⟩
+      rcases hcase with ⟨-, -, hm⟩ | ⟨-, -, -, hm⟩ | ⟨-, -, -, hm⟩
+      · rw [hm]
+        exact modifiesOnly_upd (modifiesOnly_refl _ _) ⟨9, by simp [evDriverSlots], rfl⟩ _
+      · rw [hm]; unfold Frames.csgMem
+        refine modifiesOnly_upd (modifiesOnly_upd (modifiesOnly_upd (modifiesOnly_refl _ _) ?_ _) ?_ _) ?_ _
+        · exact ⟨9, by simp [evDriverSlots], rfl⟩
+        · exact ⟨8, by simp [evDriverSlots], rfl⟩
+        · exact ⟨24, by simp [evDriverSlots], rfl⟩
+      · rw [hm]; exact modifiesOnly_refl _ _
+  have hcEq : CalleeCost σ guestCtx (nm "u256_eq") 0 := Wire.calleeCost_guest (f := nm "u256_eq") (B := 0) rfl
+  have hcZ : CalleeCost σ guestCtx (nm "u256_is_zero") 0 := Wire.calleeCost_guest (f := nm "u256_is_zero") (B := 0) rfl
+  have hcCr : CalleeCost σ guestCtx (nm "credit_state_gas_refund") 1 :=
+    InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  have hcCg : CalleeCost σ guestCtx (nm "charge_gas") 0 := Wire.calleeCost_guest (f := nm "charge_gas") (B := 0) rfl
+  have hcCs : CalleeCost σ guestCtx (nm "charge_state_gas") 1 :=
+    InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  have hcPc : CalleeCost σ guestCtx (nm "pc_add") 0 := Wire.calleeCost_guest (f := nm "pc_add") (B := 0) rfl
+  have hDC0 : ∀ {rn : MlS} {f : MlS} {args : List (ExpHOL 64)} {k : ProgHOL 64} {sg : Sig} {Bk : Nat},
+      (rn ≠ nm "key" ∧ rn ≠ nm "target") →
+      (∀ p ∈ sg.params, p = .any) → sg.params.length = args.length → sg.gw = [] →
+      CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg [] →
+      CalleeCost σ guestCtx f 0 →
+      Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)])) k Bk →
+      Inv.CostP σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
+        (.decCall rn .one f args k) (1 + 0 + Bk) := by
+    intro rn f args k sg Bk ⟨hneK, hneT⟩ hpa hlen hgw hcs hcf hk
+    refine Band3.costP_decCall_S hH hcs (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcf)
+      (fun _ _ _ _ _ _ => trivial)
+      (fun _ _ _ _ _ _ _ vs hvs _ => ⟨hargs_any hpa hlen hvs, Band3.reqOK_nil⟩)
+      (fun s st _ _ _ _ _ _ v _ hG hA _ hargsOK hcore _ =>
+        auxL_core hH hG hA hargsOK capOK_nil (gw_nil hgw) hcore _ rfl rfl fun q hq => by
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+          rcases hq with rfl | rfl
+          · exact Band3.lk_sv hneK v st s.locals
+          · exact Band3.lk_sv hneT v st s.locals) hk
+  have hxsGc : ∀ q ∈ ([(nm "key", 32), (nm "target", 20)] : List (MlS × Nat)), nm "gas_cost" ≠ q.1 := by
+    intro q hq; simp only [List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl <;> decide
+  have hxsSg : ∀ q ∈ ([(nm "key", 32), (nm "target", 20)] : List (MlS × Nat)), nm "state_gas" ≠ q.1 := by
+    intro q hq; simp only [List.mem_cons, List.not_mem_nil, or_false] at hq; rcases hq with rfl | rfl <;> decide
+  unfold Band3.ossSuf ossSufBG
+  refine hDC0 (by decide) (by simp) rfl rfl csEq hcEq ?_
+  refine hDC0 (by decide) (by simp) rfl rfl csEq hcEq ?_
+  refine hDC0 (by decide) (by simp) rfl rfl csEq hcEq ?_
+  refine hDC0 (by decide) (by simp) rfl rfl csZ hcZ ?_
+  refine hDC0 (by decide) (by simp) rfl rfl csZ hcZ ?_
+  refine hDC0 (by decide) (by simp) rfl rfl csZ hcZ ?_
+  refine Inv.costP_dec fun s _ ⟨Γ, p, hG, hp, hA⟩ v _ _ => ?_
+  refine Inv.CostP.pre (P := PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)])) ?_
+    (fun t _ ht => by subst ht; exact pgt_setVar hH hxsGc v ⟨Γ, p, hG, hp, hA⟩)
+  refine Inv.costP_seq (Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip))
+    (Spec.hoare_ite (Spec.hoare_assign fun _ _ hP v _ _ _ => pgt_setVar hH hxsGc v hP.1)
+      (Spec.hoare_skip fun _ _ h _ => h.1)) ?_
+  refine Inv.costP_seq
+    (Inv.costP_of_cost (cost_ite (cost_seq (cost_ite (cost_store _ _) cost_skip)
+      (cost_seq (cost_ite (cost_store _ _) cost_skip) (cost_ite (cost_store _ _) cost_skip))) cost_skip))
+    (Spec.hoare_ite
+      (Spec.hoare_pre (Spec.hoare_seq
+        (Spec.hoare_ite (Spec.hoare_pre (pgt_store12 fun _ _ hv => by
+            obtain ⟨_, _, -, -, rfl⟩ := Frames.ev_op_add_inv hv; exact ⟨_, rfl⟩) fun _ _ h => h.1)
+          (Spec.hoare_skip fun _ _ h _ => h.1))
+        (fun _ _ _ hr _ _ h => absurd h hr)
+        (Spec.hoare_pre (Spec.hoare_seq
+          (Spec.hoare_ite (Spec.hoare_pre (pgt_store12 fun _ _ hv => by
+              obtain ⟨_, _, -, -, rfl⟩ := Frames.ev_op_sub_inv hv; exact ⟨_, rfl⟩) fun _ _ h => h.1)
+            (Spec.hoare_skip fun _ _ h _ => h.1))
+          (fun _ _ _ hr _ _ h => absurd h hr)
+          (Spec.hoare_pre (Spec.hoare_ite (Spec.hoare_pre (pgt_store12 fun _ _ hv => by
+              obtain ⟨_, _, -, -, rfl⟩ := Frames.ev_op_add_inv hv; exact ⟨_, rfl⟩) fun _ _ h => h.1)
+            (Spec.hoare_skip fun _ _ h _ => h.1)) fun _ _ h => h rfl)) fun _ _ h => h rfl))
+        fun _ _ h => h.1)
+      (Spec.hoare_skip fun _ _ h _ => h.1)) ?_
+  refine Inv.costP_dec fun s _ ⟨Γ, p, hG, hp, hA⟩ v _ _ => ?_
+  refine Inv.CostP.pre (P := PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)])) ?_
+    (fun t _ ht => by subst ht; exact pgt_setVar hH hxsSg v ⟨Γ, p, hG, hp, hA⟩)
+  refine Inv.costP_seq (Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip))
+    (Spec.hoare_ite (Spec.hoare_assign fun _ _ hP v _ _ _ => pgt_setVar hH hxsSg v hP.1)
+      (Spec.hoare_skip fun _ _ h _ => h.1)) ?_
+  refine Inv.costP_seq
+    (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) hcCr (fun _ _ _ _ h => by cases h)) cost_skip))
+    (Spec.hoare_ite (Spec.hoare_pre (hoare_evDriver hCrDrv) fun _ _ h => h.1)
+      (Spec.hoare_skip fun _ _ h _ => h.1)) ?_
+  refine Inv.costP_seq (Inv.costP_of_cost (cost_call (Bh := 0) hcCg (fun _ _ _ _ h => by cases h)))
+    (hoare_callD_S hH cs_cg
+      (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_cg hG hA⟩)
+      (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore _ =>
+        auxL_core hH hG hA hargsOK capOK_cg (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl))) ?_
+  refine Inv.costP_seq (Inv.costP_of_cost (cost_call (Bh := 0) hcCs (fun _ _ _ _ h => by cases h)))
+    (hoare_evDriver hCsDrv) ?_
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_call (Bh := 0) hcPc (fun _ _ _ _ h => by cases h)) (cost_return _)))
+  refine Inv.costP_callD M6.WarmDelegG.set_storage_cost_G ?_
+  intro s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal
+  obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+  obtain ⟨a2, r2, rfl, -, hr2⟩ := evs_cons_inv hr1
+  obtain ⟨a3, r3, rfl, -, hr3⟩ := evs_cons_inv hr2
+  rw [evs_nil] at hr3; cases hr3
+  obtain ⟨T, hTl, hTb⟩ := hA.2 (nm "target", 20) (by simp)
+  rw [ev_lv, hTl] at h1; cases h1
+  refine ⟨Γ, p, (Frames.G_locFree hH s _ _).mpr hG, (Frames.ptrsOf_congr rfl).trans hp, ?_, gaCaps_reqOK_w⟩
+  refine ⟨rfl, fun i pt w hpt hw => ?_⟩
+  rcases i with _ | _ | _ | i
+  · simp only [M6.WarmDelegG.ssCostSig, List.getElem?_cons_zero, Option.some.injEq] at hpt hw
+    subst hpt hw; exact ⟨T, rfl, hTb⟩
+  · simp only [M6.WarmDelegG.ssCostSig, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp only [M6.WarmDelegG.ssCostSig, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp [M6.WarmDelegG.ssCostSig] at hpt
+
+/-- Normal amortized cost of `op_sstore` (`≈ 3.70T < 98 * 38.65B = 3.79T`)! -/
+private def ossTailBn : Nat := 1 + gsoBnFast + (1 + gsBnFast + ossSufBG)
+private def ossTailBa : Nat := max (1 + Band3.gsoB) (1 + gsoBnFast + max (1 + Band3.gsB) (1 + gsBnFast + ossSufBG))
 def ossBnFast : Nat :=
-  1 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + (1 + bIwFast + (0 + (1 + 0 + (1 + 0 + (1 + 0 +
-    (max (1 + bWskFast) 0 + ossTailBn)))))))))
+  1 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + (1 + M6.WarmDelegG.bIwskG + (0 + (1 + 0 + (1 + 0 + (1 + 0 +
+    (max (1 + M6.WarmDelegG.bWskG) 0 + ossTailBn)))))))))
 private def ossBaFast : Nat :=
-  1 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + (1 + bIwFast + max 0 (0 + (1 + 0 + (1 + 0 + (1 + 0 +
-    max (max (1 + bWskFast) 0) (max (1 + bWskFast) 0 + ossTailBa)))))))))
+  1 + 0 + (1 + 0 + (1 + 0 + (1 + bTb + (1 + M6.WarmDelegG.bIwskG + max 0 (0 + (1 + 0 + (1 + 0 + (1 + 0 +
+    max (max (1 + M6.WarmDelegG.bWskG) 0) (max (1 + M6.WarmDelegG.bWskG) 0 + ossTailBa)))))))))
 private theorem ossBaFast_le : ossBaFast ≤ Band3.ossBFast := by
   have hgso : gsoBnFast ≤ Band3.gsoB := by decide +kernel
   have hgs : gsBnFast ≤ Band3.gsB := by decide +kernel
+  have hiw : M6.WarmDelegG.bIwskG ≤ Band3.bIwFast := by decide +kernel
+  have hwsk : M6.WarmDelegG.bWskG ≤ Band3.bWskFast := by decide +kernel
+  have hsuf : ossSufBG ≤ Band3.ossSufBFast := by decide +kernel
   unfold ossBaFast ossTailBa Band3.ossBFast; omega
 
-theorem ossBnFast_le_bCreateG : ossBnFast ≤ DearG.bCreateG := by
+theorem ossBnFast_le_ossBFast : ossBnFast ≤ Band3.ossBFast := by
   decide +kernel
 
 theorem oss_amhpE {M : Nat}
@@ -1578,8 +1994,14 @@ theorem oss_amhpE {M : Nat}
       · obtain ⟨A, hAl, hb⟩ := hA.2 (nm "key", 32) (by simp)
         exact ⟨A, by rw [lk_set_ne _ _ (by decide)]; exact hAl, hb⟩
       · exact ⟨T, lk_set_self _ _ _, hT⟩
-    refine amhpE_decCall_S hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
-      cs_iw (Inv.calleeCostP_of_calleeCost cIwFast)
+    refine amhpE_decCall_SP hH (Aux' := AuxL [(nm "key", 32), (nm "target", 20)])
+      cs_iw M6.WarmDelegG.is_warm_storage_key_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s cal) :=
+          (Frames.G_locFree hH s _ _).mpr hG
+        exact ⟨Γ, p, hGe, (Frames.ptrsOf_congr rfl).trans hp,
+          hargs_any (by simp [M6.WarmDelegG.iwskSig]) rfl hvs,
+          skCaps_reqOK_w hGe (Frames.jrNZ_congr rfl hA.1.1)⟩)
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_iw hG hA⟩)
       (fun s st callee Γ p Γ' p' vs v hsh hG hA hvs hargsOK hcore hq =>
         auxL_core hH hG hA hargsOK capOK_iw (gw_nil rfl) hcore _ rfl rfl
@@ -1614,9 +2036,15 @@ theorem oss_amhpE {M : Nat}
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_cg hG hA⟩)
       (fun s st callee Γ p Γ' p' vs v hG hA hvs hargsOK hcore hq =>
         auxL_core hH hG hA hargsOK capOK_cg (gw_nil rfl) hcore _ rfl rfl (fun _ _ => rfl)) ?_
-    have hWsk := amhpE_callD_S hH (Aux := AuxL [(nm "key", 32), (nm "target", 20)])
+    have hWsk := amhpE_callD_SP hH (Aux := AuxL [(nm "key", 32), (nm "target", 20)])
       (args := [lv (nm "target"), lv (nm "key")]) cs_wsk
-      (Inv.calleeCostP_of_calleeCost cWskFast)
+      M6.WarmDelegG.warm_storage_key_cost_G
+      (fun s _ ⟨Γ, p, hG, hp, hA⟩ vs hvs cal => by
+        have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s cal) :=
+          (Frames.G_locFree hH s _ _).mpr hG
+        exact ⟨Γ, p, hGe, (Frames.ptrsOf_congr rfl).trans hp,
+          hargs_any (by simp [M6.GetAcctG.gcSig]) rfl hvs,
+          gcCaps_reqOK_w hGe (Frames.jrNZ_congr rfl hA.1.1)⟩)
       (fun s _ Γ p hG _ hA vs hvs _ => ⟨hargs_any (by simp) rfl hvs, reqOK_ent hH evsk_wsk hG hA⟩)
     have hWskH : Hoare σ guestCtx (PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)]))
         (callD (nm "warm_storage_key") [lv (nm "target"), lv (nm "key")])
@@ -1654,11 +2082,21 @@ theorem oss_amhpE {M : Nat}
         (Frames.G_locFree hH s _ _).mpr hG
       have hreq : ReqOK Stor3.gsCaps (callEntryStateHOLFinite s callee) Γ :=
         reqOK_evsk (by unfold Stor3.gsCaps; decide) hGe (opA_congr rfl rfl hA.1)
-      obtain ⟨Γ', _, _, hcore, -⟩ := hR (by simp [Good]) (by simp [Abortive]) Γ hGe
+      obtain ⟨Γ', p0, p', hcore, -⟩ := hR (by simp [Good]) (by simp [Abortive]) Γ hGe
         ⟨p, (Frames.ptrsOf_congr rfl).trans hp, argsOK_buf_any rfl hAl hb hvs⟩ hreq
-      have hHpSt : HpState st := hpState_of_G hcore.2.2.2.2.2.1
-      exact amhpE_of_hpMono (Inv.costP_of_cost Band3.ossSuf_cost_fast) hOssSufMono
-        fun t _ ht => by subst ht; exact hpState_congr_glob rfl hHpSt
+      have e0 : p0 = p := Option.some.inj (hcore.1.symm.trans ((Frames.ptrsOf_congr rfl).trans hp))
+      subst e0
+      have hCapGs : CapOK Stor3.gsCaps := by unfold CapOK Stor3.gsCaps rpsrCaps; decide
+      have hAuxSt : PGt guestC (Hooks.guestHooksR (σ := σ)) (AuxL [(nm "key", 32), (nm "target", 20)])
+          (setVarHOLFinite (nm "current") v { st with locals := s.locals }) :=
+        ⟨Γ', p', (Frames.G_locFree hH st _ _).mpr hcore.2.2.2.2.2.1,
+          (Frames.ptrsOf_congr rfl).trans hcore.2.1,
+          auxL_core hH hG hA (argsOK_buf_any rfl hAl hb hvs) hCapGs (gw_nil rfl) hcore _ rfl rfl
+            fun q hq => by
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+              rcases hq with rfl | rfl <;> exact Band3.lk_sv (by decide) v st s.locals⟩
+      exact (amhpE_of_hpMono ossSuf_costP_G hOssSufMono
+        fun t _ ⟨_, _, hGt, _, _⟩ => hpState_of_G hGt).pre fun t _ ht => by subst ht; exact hAuxSt
   exact main s hs ⟨Γ, p, hG, hp, opA_init hp hpre, by simp⟩ hg
 
 #eval ("decBnFast", decBnFast)

@@ -71,9 +71,9 @@ theorem cost_main_body {Bv : Nat}
   refine step_init fs_bls (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_rmd (tbs _ (tbi _ (by simp))) ?_
   refine step_init fs_b2 (tbs _ (tbi _ (by simp))) ?_
-  refine step_init fs_hdr (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_hdr (cost_call calleeCost_headerInit (by intro _ _ _ _ h; cases h)) ?_
   refine step_init fs_evm cost_evm_init ?_
-  refine step_init fs_fork (tbs _ (tbi _ (by simp))) ?_
+  refine step_init fs_fork (cost_call calleeCost_forkInit (by intro _ _ _ _ h; cases h)) ?_
   rw [pn13_nil, ← mainRest_eq]
   exact cost_rest hV
 

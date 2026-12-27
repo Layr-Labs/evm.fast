@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Calls.HK
+import InitECandidate.Solver.M6.GetAcctG2
 import InitECandidate.Solver.MemSafe.Calls.KitB
 
 /-! # The call kit, paired (`HC`), part 2 -/
@@ -280,12 +281,71 @@ theorem hcq_emB (hfs : fs = (e, c) :: rest) {x : ExpHOL 64} {k : ProgHOL 64} {d 
       (not_abortive_ret v)
     exact hk st hk1 hlen hkeep (em_keep112 hfs hu h32 hb hR)
 
+private theorem gaCaps_reqOK_c {s : State σ} {Γ : Gam} : ReqOK M6.GetAcctG.gaCaps s Γ := by
+  intro c hc hne
+  simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact (hne rfl).elim
+
+private theorem ecoCaps_reqOK_c {s : State σ} {Γ : Gam}
+    (hG : G guestC (Hooks.guestHooksR (σ := σ)) Γ s) (hJ : JrNZ s) :
+    ReqOK M6.GetAcctG.ecoCaps s Γ := by
+  intro c hc hne
+  simp only [M6.GetAcctG.ecoCaps, List.mem_append, List.mem_singleton] at hc
+  rcases hc with hga | rfl
+  · exact gaCaps_reqOK_c c hga hne
+  · obtain ⟨e, he, het, hgw⟩ := Frames.sk_obj hG hJ
+    exact ⟨e, he, het, hgw⟩
+
+/-- **`var rn = f(args); k`** for a tab26 callee priced conditionally under `G` (`gaSig`/`gaCaps`). -/
+theorem hcq_tab_G (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {E : GEnv}
+    (hgw : ∀ g ∈ E.gw, g ∈ [Hooks.gJn]) {f : MlS} {cs : List Cap} {n : Nat}
+    (hmem : (f, M6.GetAcctG.gaSig, cs) ∈ ShardsJL.tab26) (hkf : KeepsFp σ guestCtx f)
+    (hok : PlainOKB E f M6.GetAcctG.gaSig cs n)
+    {Rx : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop}
+    (hx : FunSpec σ guestCtx f Rx) {rn : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)}
+    {k : ProgHOL 64} {Bs : List (BitVec 64)} {d : Nat} {Bf Bk : Nat}
+    (hcf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f M6.GetAcctG.gaSig
+      (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) Bf)
+    {u0 : State σ} (hu : KC Bs d u0)
+    (hA : ∀ vs, evs u0 args = some vs → ∀ (Γ1 : Gam) (p1 : Ptrs),
+      RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
+      ChainL guestC tEV tCK Γ1 u0 fs → ChainE GP GR Γ1 u0 fs →
+      (∀ b ∈ Bs, BufOK guestC Γ1 p1 b.toNat 20) → ArgsOK guestC Γ1 p1 M6.GetAcctG.gaSig.params vs)
+    (hk : ∀ vs, evs u0 args = some vs → ∀ callee v (st : State σ), KC Bs d st →
+      (∀ j ∈ evProtSlots, j ∉ evKs cs → fld st.memory e (8 * j) = fld u0.memory e (8 * j)) →
+      fld st.memory e 112 = fld u0.memory e 112 →
+      Rx vs (callEntryStateHOLFinite u0 callee) (.returned v) st →
+      shapeEqHOL (shapeOfHOLExact v) sh = true →
+      HC σ guestCtx (fun t => t = setVarHOLFinite rn v { st with locals := u0.locals }) k QC Bk) :
+    HC σ guestCtx (fun t => t = u0) (.decCall rn sh f args k) QC (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  refine hcq_decCall (Q := QC)
+    (FunSpec.and (FunSpec.and (sumSpecA_relX (tabJL_guestR f M6.GetAcctG.gaSig cs hmem)) hkf) hx)
+    hcf (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    obtain ⟨_, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    exact ⟨Γ1, p1, (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1,
+      (ptrsOf_congr rfl).trans hrun.2.1, hA vs hvs Γ1 p1 hrun hch hE hB, gaCaps_reqOK_c⟩
+  · intro vs hvs callee r st ⟨⟨hR, hfk⟩, _⟩ habn
+    exact fun r' hr' hna => by
+      cases hr'
+      obtain ⟨hk1, -⟩ := kcall_tab hfs hgw hok hu (hA vs hvs) hR (hfk (good_of_abn habn) hna)
+        (good_of_abn habn) hna
+      exact qcall_of_gk ha0 (kcall_gk hk1) (by rw [rbd_abn habn]; exact Nat.zero_le _) r rfl hna
+  · intro vs hvs callee v st ⟨⟨hR, hfk⟩, hRx⟩ hsh
+    obtain ⟨hk1, hkE, hkX⟩ := kcall_tab hfs hgw hok hu (hA vs hvs) hR
+      (hfk (by simp [Good]) (not_abortive_ret v)) (by simp [Good]) (not_abortive_ret v)
+    exact hk vs hvs callee v st hk1 hkE hkX hRx hsh
+
 /-- **`var dl = calculate_delegation_cost(to); k`** (`to = ev + 240`): `dl = <a, b, c>` with
 `a = 0 → b = to`, and `b` a tracked block afterwards. -/
 theorem hcq_dlg (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {rn : MlS}
     {x : ExpHOL 64} {k : ProgHOL 64} {d : Nat} {u0 : State σ} (hu : KC [] d u0)
     (hx : ev u0 x = some (.val (.word (e + BitVec.ofNat 64 240))))
-    {Bf Bk : Nat} (hcf : CalleeCost σ guestCtx (nm "calculate_delegation_cost") Bf)
+    {Bf Bk : Nat}
+    (hcf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "calculate_delegation_cost")
+      M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.ecoCaps s Γ) Bf)
     (hk : ∀ (a b cc : BitVec 64) (st : State σ), KC [b] d st → (a = 0 → b = e + BitVec.ofNat 64 240) →
       (∀ j ∈ evProtSlots, fld st.memory e (8 * j) = fld u0.memory e (8 * j)) →
       fld st.memory e 112 = fld u0.memory e 112 →
@@ -293,6 +353,7 @@ theorem hcq_dlg (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) 
         k QC Bk) :
     HC σ guestCtx (fun t => t = u0) (.decCall rn (shK 3) (nm "calculate_delegation_cost") [x] k)
       QC (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
   have hvs0 : evs u0 [x] = some [.val (.word (e + BitVec.ofNat 64 240))] := evs_cons hx evs_nil
   have hA : ∀ (Γ1 : Gam) (p1 : Ptrs),
       RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
@@ -307,7 +368,14 @@ theorem hcq_dlg (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) 
       exact ⟨_, rfl, addr_bufOK hfs hrun hch⟩
     · simp [dlgSg] at hpt
   refine hcq_decCall (Q := QC) (FunSpec.and (FunSpec.and (sumSpecA_relX hD) dlg_fp)
-      (dlg_val guestCtx_code)) (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcf) (fun ro t l h => qcall_loc h l) (fun _ _ _ => trivial) ?_ ?_
+      (dlg_val guestCtx_code)) hcf (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    rw [hvs0] at hvs; cases hvs
+    obtain ⟨hJ, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u0 callee) :=
+      (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1
+    exact ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+      hA Γ1 p1 hrun hch hE hB, ecoCaps_reqOK_c hGe (jrNZ_congr rfl hJ)⟩
   · intro vs hvs callee r st ⟨⟨hR, hfk⟩, _⟩ habn
     rw [hvs0] at hvs
     cases hvs
@@ -343,13 +411,16 @@ theorem hcq_dlg (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) 
 theorem hcq_eco (hE0 : EcoHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {rn : MlS}
     {x : ExpHOL 64} {k : ProgHOL 64} {d : Nat} {b : BitVec 64} {u0 : State σ} (hu : KC [b] d u0)
     (hx : ev u0 x = some (.val (.word b)))
-    {Bf Bk : Nat} (hcf : CalleeCost σ guestCtx (nm "ext_code_of") Bf)
+    {Bf Bk : Nat}
+    (hcf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "ext_code_of")
+      M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.ecoCaps s Γ) Bf)
     (hk : ∀ (cc n : BitVec 64) (st : State σ), KC [] d st → n.toNat + 63 < 2 ^ 64 →
       (∀ j ∈ evProtSlots, fld st.memory e (8 * j) = fld u0.memory e (8 * j)) →
       fld st.memory e 112 = fld u0.memory e 112 →
       HC σ guestCtx (fun t => t = setVarHOLFinite rn (wv [cc, n]) { st with locals := u0.locals })
         k QC Bk) :
     HC σ guestCtx (fun t => t = u0) (.decCall rn (shK 2) (nm "ext_code_of") [x] k) QC (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
   have hvs0 : evs u0 [x] = some [.val (.word b)] := evs_cons hx evs_nil
   have hA : ∀ (Γ1 : Gam) (p1 : Ptrs),
       RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
@@ -363,8 +434,15 @@ theorem hcq_eco (hE0 : EcoHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1)
       subst hpt; subst hv
       exact ⟨_, rfl, hB b (by simp)⟩
     · simp [eocSg] at hpt
-  refine hcq_decCall (Q := QC) (FunSpec.and (sumSpecA_relX hE0) eoc_fp) (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcf)
-    (fun ro t l h => qcall_loc h l) (fun _ _ _ => trivial) ?_ ?_
+  refine hcq_decCall (Q := QC) (FunSpec.and (sumSpecA_relX hE0) eoc_fp) hcf
+    (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    rw [hvs0] at hvs; cases hvs
+    obtain ⟨hJ, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u0 callee) :=
+      (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1
+    exact ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+      hA Γ1 p1 hrun hch hE hB, ecoCaps_reqOK_c hGe (jrNZ_congr rfl hJ)⟩
   · intro vs hvs callee r st ⟨hR, hfk⟩ habn
     rw [hvs0] at hvs
     cases hvs
@@ -389,7 +467,9 @@ theorem hcq_eco (hE0 : EcoHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1)
 theorem hcq_dlgB (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {rn : MlS}
     {x : ExpHOL 64} {k : ProgHOL 64} {Bs : List (BitVec 64)} {d : Nat} {u0 : State σ} (hu : KC Bs d u0)
     (hx : ev u0 x = some (.val (.word (e + BitVec.ofNat 64 240))))
-    {Bf Bk : Nat} (hcf : CalleeCost σ guestCtx (nm "calculate_delegation_cost") Bf)
+    {Bf Bk : Nat}
+    (hcf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "calculate_delegation_cost")
+      M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.ecoCaps s Γ) Bf)
     (hk : ∀ (a b cc : BitVec 64) (st : State σ), KC (b :: Bs) d st → (a = 0 → b = e + BitVec.ofNat 64 240) →
       (∀ j ∈ evProtSlots, fld st.memory e (8 * j) = fld u0.memory e (8 * j)) →
       fld st.memory e 112 = fld u0.memory e 112 →
@@ -397,6 +477,7 @@ theorem hcq_dlgB (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1)
         k QC Bk) :
     HC σ guestCtx (fun t => t = u0) (.decCall rn (shK 3) (nm "calculate_delegation_cost") [x] k)
       QC (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
   have hvs0 : evs u0 [x] = some [.val (.word (e + BitVec.ofNat 64 240))] := evs_cons hx evs_nil
   have hA : ∀ (Γ1 : Gam) (p1 : Ptrs),
       RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
@@ -411,7 +492,14 @@ theorem hcq_dlgB (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1)
       exact ⟨_, rfl, addr_bufOK hfs hrun hch⟩
     · simp [dlgSg] at hpt
   refine hcq_decCall (Q := QC) (FunSpec.and (FunSpec.and (sumSpecA_relX hD) dlg_fp)
-      (dlg_val guestCtx_code)) (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcf) (fun ro t l h => qcall_loc h l) (fun _ _ _ => trivial) ?_ ?_
+      (dlg_val guestCtx_code)) hcf (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    rw [hvs0] at hvs; cases hvs
+    obtain ⟨hJ, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u0 callee) :=
+      (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1
+    exact ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+      hA Γ1 p1 hrun hch hE hB, ecoCaps_reqOK_c hGe (jrNZ_congr rfl hJ)⟩
   · intro vs hvs callee r st ⟨⟨hR, hfk⟩, _⟩ habn
     rw [hvs0] at hvs
     cases hvs
@@ -448,13 +536,16 @@ theorem hcq_dlgB (hD : DlgHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1)
 theorem hcq_ecoB (hE0 : EcoHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1) {rn : MlS}
     {x : ExpHOL 64} {k : ProgHOL 64} {d : Nat} {b : BitVec 64} {Bs : List (BitVec 64)} {u0 : State σ} (hu : KC Bs d u0) (hbB : b ∈ Bs)
     (hx : ev u0 x = some (.val (.word b)))
-    {Bf Bk : Nat} (hcf : CalleeCost σ guestCtx (nm "ext_code_of") Bf)
+    {Bf Bk : Nat}
+    (hcf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "ext_code_of")
+      M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.ecoCaps s Γ) Bf)
     (hk : ∀ (cc n : BitVec 64) (st : State σ), KC Bs d st → n.toNat + 63 < 2 ^ 64 →
       (∀ j ∈ evProtSlots, fld st.memory e (8 * j) = fld u0.memory e (8 * j)) →
       fld st.memory e 112 = fld u0.memory e 112 →
       HC σ guestCtx (fun t => t = setVarHOLFinite rn (wv [cc, n]) { st with locals := u0.locals })
         k QC Bk) :
     HC σ guestCtx (fun t => t = u0) (.decCall rn (shK 2) (nm "ext_code_of") [x] k) QC (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
   have hvs0 : evs u0 [x] = some [.val (.word b)] := evs_cons hx evs_nil
   have hA : ∀ (Γ1 : Gam) (p1 : Ptrs),
       RunT guestC (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 Γ1 u0 p0 p1 →
@@ -468,8 +559,15 @@ theorem hcq_ecoB (hE0 : EcoHyp σ) (hfs : fs = (e, c) :: rest) (ha0 : act s0 = 1
       subst hpt; subst hv
       exact ⟨_, rfl, hB b hbB⟩
     · simp [eocSg] at hpt
-  refine hcq_decCall (Q := QC) (FunSpec.and (sumSpecA_relX hE0) eoc_fp) (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) hcf)
-    (fun ro t l h => qcall_loc h l) (fun _ _ _ => trivial) ?_ ?_
+  refine hcq_decCall (Q := QC) (FunSpec.and (sumSpecA_relX hE0) eoc_fp) hcf
+    (fun ro t l h => qcall_loc h l) ?_ ?_ ?_
+  · intro vs hvs callee
+    rw [hvs0] at hvs; cases hvs
+    obtain ⟨hJ, ⟨Γ1, p1, hrun, hch, hE, hB⟩, -, -⟩ := hu
+    have hGe : G guestC (Hooks.guestHooksR (σ := σ)) Γ1 (callEntryStateHOLFinite u0 callee) :=
+      (G_locFree hF.hooks u0 _ _).mpr hrun.2.2.2.2.2.1
+    exact ⟨Γ1, p1, hGe, (ptrsOf_congr rfl).trans hrun.2.1,
+      hA Γ1 p1 hrun hch hE hB, ecoCaps_reqOK_c hGe (jrNZ_congr rfl hJ)⟩
   · intro vs hvs callee r st ⟨hR, hfk⟩ habn
     rw [hvs0] at hvs
     cases hvs

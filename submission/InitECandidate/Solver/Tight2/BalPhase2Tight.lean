@@ -1198,7 +1198,7 @@ private theorem slotBody_tail_amort {a : AwE σ} (hK : AwOK a) (hc : CsE a)
         (.seq (MemSafe.BalEnc.entryLoop bJ bN bCs bLp bE bC bHl 40 (nm "rlp_put_u256") [ld4 bE 8])
           (MemSafe.BalEnc.wrapS bHl2 bR bCs (MemSafe.BalEnc.wrapS bHl3 bQ bR (.assign .local bI (.op .add [lv bI, cw 1])))))).2.locals.lookup bQ =
         some (.val (.word Q')) ∧
-      Q0.toNat + 3 + 3 * N.toNat ≤ Q'.toNat ∧ Q'.toNat ≤ B0 + 9 ∧
+      Q0.toNat + 3 + 3 * N.toNat ≤ Q'.toNat ∧ Q'.toNat ≤ BalCursorAmort.domTopTight ∧
       s.clock ≤ (evaluateHOLFiniteState s
         (.seq (MemSafe.BalEnc.entryLoop bJ bN bCs bLp bE bC bHl 40 (nm "rlp_put_u256") [ld4 bE 8])
           (MemSafe.BalEnc.wrapS bHl2 bR bCs (MemSafe.BalEnc.wrapS bHl3 bQ bR (.assign .local bI (.op .add [lv bI, cw 1])))))).2.clock +
@@ -1241,7 +1241,7 @@ private theorem slotBody_tail_amort {a : AwE σ} (hK : AwOK a) (hc : CsE a)
         have hk := keepsB_sound (σ := σ) bR (MemSafe.BalEnc.entryLoop bJ bN bCs bLp bE bC bHl 40 (nm "rlp_put_u256") [ld4 bE 8]) (by decide) s (Or.inl heln)
         rw [hel] at hk; exact hk.trans hR
       -- First wrap: `wrapS bHl2 bR bCs (...)`
-      obtain ⟨HL2, s2, hHL2a, hHL2b, hs2_clk, hs2_ctx, hs2_loc, hs2_n, hs2_eq⟩ :=
+      obtain ⟨HL2, s2, hHL2a, hHL2b, hs2_clk, hs2_ctx, hs2_loc, hs2_n, hs2_eq, _⟩ :=
         BalCursorAmort.wrapS_step (by decide) (by decide) (by decide) hcal htl_ctx htl_R hCs1 (by omega) (by omega) hn
       set R2 : BitVec 64 := R1 + HL2 + (Cs1 - (R1 + 9#64))
       have hR2nat : R2.toNat = R1.toNat + HL2.toNat + (Cs1.toNat - (R1.toNat + 9)) := by
@@ -1253,9 +1253,10 @@ private theorem slotBody_tail_amort {a : AwE σ} (hK : AwOK a) (hc : CsE a)
       have hs2_R : s2.locals.lookup bR = some (.val (.word R2)) := by
         rw [hs2_loc]; exact lk_set_self _ _ _
       -- Second wrap: `wrapS bHl3 bQ bR (bI = bI + 1)`
-      obtain ⟨HL3, s3, hHL3a, hHL3b, hs3_clk, hs3_ctx, hs3_loc, hs3_n, hs3_eq⟩ :=
+      obtain ⟨HL3, s3, hHL3a, hHL3b, hs3_clk, hs3_ctx, hs3_loc, hs3_n, hs3_eq, hQ'ram⟩ :=
         BalCursorAmort.wrapS_step (by decide) (by decide) (by decide) hcal hs2_ctx hs2_Q hs2_R (by omega) (by omega) hs2_n
       set Q' : BitVec 64 := Q0 + HL3 + (R2 - (Q0 + 9#64))
+      have hQ'tight : Q'.toNat ≤ BalCursorAmort.domTopTight := hQ'ram (by omega)
       have hQ'nat : Q'.toNat = Q0.toNat + HL3.toNat + (R2.toNat - (Q0.toNat + 9)) := by
         show (Q0 + HL3 + (R2 - (Q0 + 9#64))).toNat = _; bv_omega
       have hinc_clk : s3.clock ≤ (evaluateHOLFiniteState s3 (.assign .local bI (.op .add [lv bI, cw 1]))).2.clock + 0 :=
@@ -1286,9 +1287,9 @@ private theorem slotBody_amort {a : AwE σ} (hK : AwOK a) (hc : CsE a)
     (hn : (evaluateHOLFiniteState s MemSafe.BalEnc.slotBody).1 = none) :
     ∃ Q' : BitVec 64,
       (evaluateHOLFiniteState s MemSafe.BalEnc.slotBody).2.locals.lookup bQ = some (.val (.word Q')) ∧
-      Q'.toNat ≤ B0 + 16 ∧
-      s.clock + slotPhiK * (B0 + 16 - Q'.toNat) ≤
-        (evaluateHOLFiniteState s MemSafe.BalEnc.slotBody).2.clock + slotPhiK * (B0 + 16 - Q0.toNat) + slotBnG := by
+      Q'.toNat ≤ BalCursorAmort.domTopTight ∧
+      s.clock + slotPhiK * (BalCursorAmort.domTopTight - Q'.toNat) ≤
+        (evaluateHOLFiniteState s MemSafe.BalEnc.slotBody).2.clock + slotPhiK * (BalCursorAmort.domTopTight - Q0.toNat) + slotBnG := by
   have hB0v : B0 = 2 ^ 40 + 128 := rfl
   have hQ0bd : a.h0 ≤ Q0.toNat ∧ Q0.toNat ≤ B0 + 16 := by
     obtain ⟨w, hw, h1, h2⟩ := hP.2 (Fct.bd bQ a.h0 (B0 + 16)) (by simp [sJ, cf])
@@ -1298,8 +1299,8 @@ private theorem slotBody_amort {a : AwE σ} (hK : AwOK a) (hc : CsE a)
   have hwP : WriterOK a guestCtx (nm "rlp_put_u256") := writerOK_put hK (by rw [hc.C, hc.H]; exact put_cs)
   obtain ⟨RetP, hAspP, hRetP⟩ := hwP
   let PostS : State σ → State σ → Prop := fun _ t =>
-    ∃ Q' : BitVec 64, t.locals.lookup bQ = some (.val (.word Q')) ∧ Q'.toNat ≤ B0 + 16 ∧
-      s.clock + slotPhiK * (B0 + 16 - Q'.toNat) ≤ t.clock + slotPhiK * (B0 + 16 - Q0.toNat) + slotBnG
+    ∃ Q' : BitVec 64, t.locals.lookup bQ = some (.val (.word Q')) ∧ Q'.toNat ≤ BalCursorAmort.domTopTight ∧
+      s.clock + slotPhiK * (BalCursorAmort.domTopTight - Q'.toNat) ≤ t.clock + slotPhiK * (BalCursorAmort.domTopTight - Q0.toNat) + slotBnG
   have postS_res : ∀ {x : MlS} {o : Option (ValueHOL 64)} {t : State σ}, x ≠ bQ →
       PostS s t → PostS s { t with locals := t.locals.resVarEq (x, o) } := by
     intro x o t hx ⟨Q', hQ', hhi, hclk⟩
@@ -2439,7 +2440,7 @@ private theorem keysSec_cost_G {a : AwE σ} (hK : AwOK a) (hc : CsE a)
       exact hs_upd exbP (hs_mono hm (fun f hf => by simp [kJ, fsSr, ex, hf]))
 
 def slotLoopPriceG : Nat :=
-  slotPhiK * (B0 + 16) + FourthBalEncodeContinuation.slotLimit * (slotBnG + 1) + (slotBodyPriceG + 1)
+  slotPhiK * BalCursorAmort.domTopTight + FourthBalEncodeContinuation.slotLimit * (slotBnG + 1) + (slotBodyPriceG + 1)
 
 def storSecPriceG : Nat :=
   slotLoopPriceG + (Bnm.wrapCostFast + keysSecPriceG)
@@ -2649,12 +2650,12 @@ theorem bal_encode_account_cost_fast {a : AwE σ} (hK : AwOK a) (hc : CsE a) :
       unfold slotLoopPriceG
       let ΦS : State σ → Nat := fun u =>
         match u.locals.lookup bQ with
-        | some (.val (.word Q)) => slotPhiK * (B0 + 16 - Q.toNat)
+        | some (.val (.word Q)) => slotPhiK * (BalCursorAmort.domTopTight - Q.toNat)
         | _ => 0
       refine BalCursorAmort.amort_while_cursor
         (I := fun u => APre a (Hs (sJ a.h0 B0 (Fct.str2 bSlots (fun _ N' => N' = N) :: ex))) u ∧
           ∃ I : BitVec 64, u.locals.lookup bI = some (.val (.word I)) ∧ I.toNat ≤ FourthBalEncodeContinuation.slotLimit)
-        ΦS slotsMuG (slotPhiK * (B0 + 16)) FourthBalEncodeContinuation.slotLimit slotBnG slotBodyPriceG
+        ΦS slotsMuG (slotPhiK * BalCursorAmort.domTopTight) FourthBalEncodeContinuation.slotLimit slotBnG slotBodyPriceG
         (fun u ⟨h1, h2⟩ => ⟨⟨awInv_same hK h1.1 rfl rfl rfl rfl, h1.2⟩, h2⟩) (fun _ => rfl) (fun _ => rfl)
         (fun u _ => by
           unfold ΦS

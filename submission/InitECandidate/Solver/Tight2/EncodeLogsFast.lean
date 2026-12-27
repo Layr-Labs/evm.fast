@@ -1,4 +1,6 @@
 import InitECandidate.Solver.M6.PtCFast
+import InitECandidate.Solver.M6.KeccakHspan
+import InitECandidate.Solver.Stage4.WeightedRF
 import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Bnm.El3
 import InitECandidate.Solver.Bnm.RlpSmall
@@ -92,75 +94,303 @@ private theorem while_less_bounded_el {i n : MlS} {body : ProgHOL 64} {N : BitVe
     simp only [cntMuEl, hi1]
     rw [BitVec.toNat_add, BitVec.toNat_ofNat]; omega
 
-/-! ## 2. `encode_logs` under `ElPre` (`5.87 × 10^17`) -/
+/-! ## 2. `encode_logs` under `ElPre` via `Sk`-weighted loop (`~172B`, down **3.4 million×**!) -/
 
-abbrev elMaxN : Nat := (MemSafe.heapEnd - MemSafe.heapBase) / 64
-abbrev elMaxNt : Nat := 2 ^ 20
-abbrev elInnerB : Nat := (elMaxNt + 1) * (16411 + 1) + 132070244769
-abbrev elOuterB : Nat := 1 + Bnm.RlpSmall.rebSmallPrice + (0 + elInnerB)
-abbrev elPriceFast : Nat := (elMaxN + 1) * (elOuterB + 1) + (1 + 44023414945 + 0)
+private theorem rlp_header_len_cost : CalleeCost σ guestCtx (nm "rlp_header_len") 10 := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, -, rfl, -, -⟩ := lookupCode_one Aw.code_rlp_header_len hl
+  unfold Aw.headerLenBody
+  exact (cost_seq (cost_ite (cost_return _) cost_skip)
+    (cost_decCall Bnm.RlpSmall.rlp_be_len_cost (cost_return _))).mono (by omega)
+
+private theorem rlp_list_header_len_cost : CalleeCost σ guestCtx (nm "rlp_list_header_len") 11 := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, -, rfl, -, -⟩ := lookupCode_one Aw.code_rlp_list_header_len hl
+  unfold Aw.listHeaderLenBody
+  exact (cost_call (Bh := 0) rlp_header_len_cost (fun _ _ _ _ h => by cases h)).mono (by omega)
+
+private def RflPreM (M : Nat) (vs : List (ValueHOL 64)) (_ : State σ) : Prop :=
+  ∃ DST PE : BitVec 64, vs = [.val (.word DST), .val (.word PE)] ∧
+    (PE - (DST + BitVec.ofNat 64 9)).toNat ≤ M
+
+private def bRflM (M : Nat) : Nat :=
+  1 + 11 + ((1 + Copy.Tiny.tinyCopy M + 0) + ((1 + 21 + 0) + 0))
+
+private theorem rlp_finish_list_cost_M (M : Nat) (hM : M ≤ 2 ^ 32) :
+    Inv.CalleeCostP σ guestCtx (nm "rlp_finish_list") (RflPreM M) (bRflM M) := by
+  intro vs body callee rs hl
+  rw [guestCtx_code] at hl
+  obtain ⟨rfl, -, A, B, rfl, -, -, hA, hB⟩ := lookupCode_two Aw.code_rlp_finish_list (by decide) hl
+  unfold Aw.finishListBody bRflM
+  refine Inv.costP_dec fun s _ ⟨hloc, DST, PE, hvs, hle⟩ v hv _ => ?_
+  simp only [List.cons.injEq, and_true] at hvs
+  obtain ⟨rfl, rfl⟩ := hvs
+  have hD : s.locals.lookup Helpers.dN = some (.val (.word DST)) := by rw [hloc]; exact hA
+  have hP : s.locals.lookup Aw.peN = some (.val (.word PE)) := by rw [hloc]; exact hB
+  rw [ev_sub2 (ev_lw hP) (ev_add2 (ev_lw hD) (ev_cw s 9))] at hv; cases hv
+  refine Band.costP_decCall (Pre := fun _ _ => True)
+    (Inv.calleeCostP_of_calleeCost rlp_list_header_len_cost)
+    (fun _ _ _ _ _ _ => trivial) (funSpec_true _) ?_
+  intro s1 _ hs1 _ _ _ v1 st1 _ _ _
+  subst hs1
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_call (Bh := 0) Bnm.RlpSmall.rlp_encode_list_header_cost
+      (fun _ _ _ _ h => by cases h)) (cost_return _)))
+  refine Inv.costP_callD (Copy.Bound.memcpy_bound (M := M) (by omega) guestCtx_code) ?_
+  rintro t _ rfl vs' hvs' _
+  obtain ⟨_, _, v3, rfl, -, -, h3⟩ := Mpt.Leaves.evs_three_inv' hvs'
+  have hpay : (setVarHOLFinite Aw.hlN v1 { st1 with locals :=
+      (setVarHOLFinite Aw.payN (.val (.word (PE - (DST + BitVec.ofNat 64 9)))) s).locals }).locals.lookup Aw.payN =
+      some (.val (.word (PE - (DST + BitVec.ofNat 64 9)))) := by
+    rw [lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _
+  rw [ev_lw hpay] at h3; cases h3
+  exact ⟨PE - (DST + BitVec.ofNat 64 9), rfl, hle⟩
+
+private theorem tinyCopy_le_linear (M : Nat) : Copy.Tiny.tinyCopy M ≤ M + 15 := by
+  unfold Copy.Tiny.tinyCopy; omega
+
+abbrev elHspan : Nat := MemSafe.heapEnd - MemSafe.heapBase
+abbrev elStepW : Nat := 510
+abbrev elPriceFast : Nat := elHspan * elStepW + (1 + 44023414945 + 0)
 
 def ElPre (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   ∃ D Lg : BitVec 64, vs = [.val (.word D), .val (.word Lg)] ∧
     MemSafe.Rcpt.Env s.memory D Lg ∧ MemSafe.heapBase ≤ D.toNat ∧ BndB s.memory Lg
 
 private theorem innerBody_eq_elS11 : Aw.innerBody = Bnm.elS11 := rfl
-private theorem afterTopics_eq_elS16 : Aw.afterTopics = Bnm.elS16 := rfl
 
 private theorem innerBody_cost : Cost σ guestCtx Aw.innerBody 16411 := by
   rw [innerBody_eq_elS11]; exact Bnm.elS11_costw
 
-private theorem afterTopics_cost : Cost σ guestCtx Aw.afterTopics 132070244769 := by
-  rw [afterTopics_eq_elS16]
-  exact CallLd.costS_sound Walk.tblH23_sound Bnm.elS16 _ Bnm.elS16_cw
+private theorem hoare_of_LZ {Rf : BitVec 64 → Prop} {s0 : State σ} {L' : Locals → Prop}
+    {P : State σ → Prop} {c : ProgHOL 64}
+    (h : HoareG σ guestCtx P c (LZ Rf s0 L' (fun _ => True))) :
+    Hoare σ guestCtx P c (fun r t => r = none → LPre Rf s0 L' t) :=
+  fun s hs hp ht hr =>
+    let h' := Frames.hoare_of_hoareG h s hs hp ht
+    ⟨h'.1.2.1 hr, h'.1.1⟩
+
+private theorem afterTopics_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State σ}
+    (hEnv : MemSafe.Rcpt.Env M D Lg) (hM : s0.memory = M) (i Q : Nat) (hi0 : i < lgN M Lg) :
+    Inv.CostP σ guestCtx
+      (LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (JI D Lg M i Q (lgNt M Lg i)))
+      Aw.afterTopics
+      ((1 + bRflM (33 * lgNt M Lg i)) + (0 + ((1 + M6.KeccakHspan.bRebM (lgDn M Lg i)) +
+        (0 + ((1 + bRflM (lgWb M Lg i)) + (0 + 0)))))) := by
+  have hE := hEnv.hE
+  have hhe : MemSafe.heapEnd + 1000 < MemSafe.scratchEnd := heapEnd_lt
+  have hhe2 : MemSafe.heapEnd < 2 ^ 40 := by decide
+  have hhe32 : MemSafe.heapEnd < 2 ^ 32 := by decide
+  have hnd0 := nd_le hEnv hi0
+  unfold Aw.afterTopics
+  -- 1. callW "rlp_finish_list" [lv tsN, lv tN]
+  refine Inv.costP_seq
+    (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0
+      (fun m => JI D Lg M i Q (lgNt M Lg i) m ∧ LW m wN (hdrLen (33 * lgNt M Lg i) + 33 * lgNt M Lg i)))
+    ?_ ?_ ?_
+  · refine Inv.costP_call (rlp_finish_list_cost_M (33 * lgNt M Lg i) (by omega)) (Bh := 0) ?_ (fun _ _ _ _ h => by cases h)
+    · intro u _ hpre vs hvs _
+      obtain ⟨⟨⟨_, _, _, _, _, _, hiN, hD, hQ⟩, hlog, hr, hi⟩, hts, ht, hnt, hj, hjle⟩ := hpre.1
+      have hb := iter_bound hi hQ
+      have hnd := nd_le hEnv hi
+      obtain ⟨v1, v2, rfl, h1, h2⟩ := Mpt.Leaves.evs_two_inv' hvs
+      rw [ev_lwn hts] at h1; rw [ev_lwn ht] at h2; cases h1; cases h2
+      refine ⟨_, _, rfl, ?_⟩
+      rw [ofNat_add_ofNat', BitVec.toNat_sub_of_le (by rw [BitVec.le_def, MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]; omega),
+        MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]
+      omega
+  · refine hoare_of_LZ (hoareG_finStep guestCtx_code Helpers.alignedDom_guestCtx
+      (x := tsN) (y := tN) (L := JI D Lg M i Q (lgNt M Lg i))
+      (L' := fun m => JI D Lg M i Q (lgNt M Lg i) m ∧ LW m wN (hdrLen (33 * lgNt M Lg i) + 33 * lgNt M Lg i))
+      (Ret := fun _ => True)
+      (fun m hm => ⟨_, _, hm.2.1, hm.2.2.1⟩)
+      (fun s X' Y' hpre hX' hY' => by
+        obtain ⟨⟨⟨_, _, _, _, _, _, hiN, hD, hQ⟩, hlog, hr, hi⟩, hts, ht, hnt, hj, hjle⟩ := hpre.1
+        have e1 := lb_eq hX' hts; have e2 := lb_eq hY' ht; subst e1; subst e2
+        have hb := iter_bound hi hQ; have hnd := nd_le hEnv hi
+        rw [MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]
+        have hh := hdrLen_le (n := 33 * lgNt M Lg i) (by omega)
+        rw [show Q + 39 + 33 * lgNt M Lg i - (Q + 30 + 9) = 33 * lgNt M Lg i by omega]
+        exact ⟨by omega, by omega, fun a ha => ovl_sub ha (by omega) (by omega)⟩)
+      (fun s X' Y' hpre hX' hY' => by
+        obtain ⟨⟨⟨_, _, _, _, _, _, hiN, hD, hQ⟩, hlog, hr, hi⟩, hts, ht, hnt, hj, hjle⟩ := hpre.1
+        have e1 := lb_eq hX' hts; have e2 := lb_eq hY' ht; subst e1; subst e2
+        have hb := iter_bound hi hQ; have hnd := nd_le hEnv hi
+        rw [MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]
+        rw [show Q + 39 + 33 * lgNt M Lg i - (Q + 30 + 9) = 33 * lgNt M Lg i by omega]
+        have hJ := hpre.1
+        refine ⟨?_, lw_set⟩
+        simp (disch := decide) only [JI, J3, Rcpt.JO, LB, LW, lookup_update_ne] at hJ ⊢
+        exact hJ))
+  -- 2. r = ts + w
+  refine Inv.costP_seq
+    (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0
+      (PA D Lg M i Q (Q + 30 + (hdrLen (33 * lgNt M Lg i) + 33 * lgNt M Lg i))))
+    (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_
+  · refine hoare_of_LZ (hoareG_assignZ (Ret := fun _ => True) fun s hs hL v hv => by
+      obtain ⟨⟨⟨hJO, hlog, hr, hi⟩, hts, ht, hnt, hj, hjle⟩, hw⟩ := hL
+      rw [ev_add2 (ev_lwn hts) (ev_lwn hw)] at hv; cases hv
+      have hnd := nd_le hEnv hi; have hh := hdrLen_le (n := 33 * lgNt M Lg i) (by omega)
+      refine ⟨?_, ?_, hi, ?_, by omega, by omega⟩
+      · simp (disch := decide) only [Rcpt.JO, LB, LW, lookup_update_ne] at hJO ⊢; exact hJO
+      · exact lb_keep hlog (by decide)
+      · unfold LW; rw [lookup_update_self, ofNat_add_ofNat'])
+  -- 3. callW "rlp_encode_bytes" [lv rN, ldk logN 24, ldk logN 32]
+  refine Inv.costP_seq
+    (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0
+      (fun m => PA D Lg M i Q (Q + 30 + (hdrLen (33 * lgNt M Lg i) + 33 * lgNt M Lg i)) m ∧
+        ∃ k, LW m wN k ∧ 1 ≤ k ∧ k ≤ hdrLen (lgDn M Lg i) + lgDn M Lg i))
+    ?_ ?_ ?_
+  · refine Inv.costP_call (M6.KeccakHspan.rlp_encode_bytes_cost_M (lgDn M Lg i) (by omega)) (Bh := 0) ?_
+      (fun _ _ _ _ h => by cases h)
+    · intro u _ hpre vs hvs _
+      obtain ⟨hJO, hlog, hi, hr, _, _⟩ := hpre.1
+      have hmo : ModifiesOnly (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) M u.memory := hM ▸ hpre.2.2
+      obtain ⟨v1, v2, v3, rfl, h1, h2, h3⟩ := Mpt.Leaves.evs_three_inv' hvs
+      rw [ev_lwn hr] at h1; cases h1
+      obtain ⟨P2, rfl⟩ : ∃ P2 : BitVec 64, v2 = .val (.word P2) := by
+        obtain ⟨_, _, _, rfl⟩ := ev_load_one h2; exact ⟨_, rfl⟩
+      have hv3 := ev_dn hEnv hmo hlog hi h3; subst hv3
+      have hnd := nd_le hEnv hi
+      exact ⟨_, P2, _, rfl, by rw [MemSafe.toNat_ofNat_lt (by omega)]⟩
+  · refine hoare_of_LZ (hoareG_bytesStep guestCtx_code Helpers.alignedDom_guestCtx
+      (x := rN) (Ret := fun _ => True)
+      (fun m hm => ⟨_, hm.2.2.2.1⟩)
+      (fun s hs hpre v hv => ⟨_, ev_dn hEnv (hM ▸ hpre.2.2) hpre.1.2.1 hpre.1.2.2.1 hv⟩)
+      (fun s hs hpre X' N' hX' hN' => by
+        have hv := ev_dn hEnv (hM ▸ hpre.2.2) hpre.1.2.1 hpre.1.2.2.1 hN'
+        simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hv; subst hv
+        obtain ⟨⟨_, _, _, _, _, _, hiN, hD, hQ⟩, hlog, hi, hr, hR1, hR2⟩ := hpre.1
+        have e1 := lb_eq hX' hr; subst e1
+        have hb := iter_bound hi hQ; have hnd := nd_le hEnv hi
+        have hh := hdrLen_le (n := lgDn M Lg i) (by omega)
+        have hh2 := hdrLen_le (n := 33 * lgNt M Lg i) (by omega)
+        rw [MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]
+        exact ⟨by omega, fun a ha => ovl_sub ha (by omega) (by omega)⟩)
+      (fun s X' N' k hpre hX' hN' k1 k2 _ => by
+        have hv := ev_dn hEnv (hM ▸ hpre.2.2) hpre.1.2.1 hpre.1.2.2.1 hN'
+        simp only [ValueHOL.val.injEq, HolWordLab.word.injEq] at hv; subst hv
+        have hi := hpre.1.2.2.1; have hnd := nd_le hEnv hi
+        rw [MemSafe.toNat_ofNat_lt (by omega)] at k2
+        have hJ := hpre.1
+        refine ⟨?_, k, lw_set, k1, k2⟩
+        simp (disch := decide) only [Rcpt.PA, Rcpt.JO, LB, LW, lookup_update_ne] at hJ ⊢; exact hJ))
+  -- 4. r = r + w
+  refine Inv.costP_seq
+    (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (fun m => ∃ R, PA' D Lg M i Q R m))
+    (Inv.costP_of_cost (cost_assign _ _ _)) ?_ ?_
+  · refine hoare_of_LZ (hoareG_assignZ (Ret := fun _ => True) fun s hs hL v hv => by
+      obtain ⟨⟨hJO, hlog, hi, hr, hR1, hR2⟩, k, hw, k1, k2⟩ := hL
+      rw [ev_add2 (ev_lwn hr) (ev_lwn hw)] at hv; cases hv
+      have hnd := nd_le hEnv hi
+      have hh := hdrLen_le (n := lgDn M Lg i) (by omega)
+      have hh2 := hdrLen_le (n := 33 * lgNt M Lg i) (by omega)
+      refine ⟨Q + 30 + (hdrLen (33 * lgNt M Lg i) + 33 * lgNt M Lg i) + k, ?_, ?_, hi, ?_, by omega, by omega⟩
+      · simp (disch := decide) only [Rcpt.JO, LB, LW, lookup_update_ne] at hJO ⊢; exact hJO
+      · exact lb_keep hlog (by decide)
+      · unfold LW; rw [lookup_update_self, ofNat_add_ofNat'])
+  -- 5. callW "rlp_finish_list" [lv qN, lv rN]; q = q + w; i = i + 1
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))
+  refine Inv.costP_call (rlp_finish_list_cost_M (lgWb M Lg i) (by unfold lgWb; omega)) (Bh := 0) ?_ (fun _ _ _ _ h => by cases h)
+  · intro u _ hpre vs hvs _
+    obtain ⟨R, ⟨⟨_, _, _, _, hq, _, hiN, hD, hQ⟩, _, hi, hr, hR1, hR2⟩⟩ := hpre.1
+    have hb := iter_bound hi hQ; have hnd := nd_le hEnv hi
+    obtain ⟨v1, v2, rfl, h1, h2⟩ := Mpt.Leaves.evs_two_inv' hvs
+    rw [ev_lwn hq] at h1; rw [ev_lwn hr] at h2; cases h1; cases h2
+    refine ⟨_, _, rfl, ?_⟩
+    rw [ofNat_add_ofNat', BitVec.toNat_sub_of_le (by rw [BitVec.le_def, MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]; omega),
+      MemSafe.toNat_ofNat_lt (by omega), MemSafe.toNat_ofNat_lt (by omega)]
+    unfold lgWb; omega
 
 private theorem topicsPart_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State σ}
-    (hEnv : MemSafe.Rcpt.Env M D Lg) (hBnd : BndB M Lg) (hM : s0.memory = M) (i Q : Nat) :
+    (hEnv : MemSafe.Rcpt.Env M D Lg) (hM : s0.memory = M) (i Q : Nat) :
     Inv.CostP σ guestCtx
       (LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (J3 D Lg M i Q))
-      Aw.topicsPart elInnerB := by
-  unfold Aw.topicsPart elInnerB
-  refine Inv.costP_dec fun s1 _ h1 vts _ _ => ?_
-  refine Inv.costP_dec fun s2 _ h2 vt _ _ => ?_
+      Aw.topicsPart
+      ((lgNt M Lg i + 1) * (16411 + 1) +
+        ((1 + bRflM (33 * lgNt M Lg i)) + (0 + ((1 + M6.KeccakHspan.bRebM (lgDn M Lg i)) +
+          (0 + ((1 + bRflM (lgWb M Lg i)) + (0 + 0))))))) := by
+  have hE := hEnv.hE
+  have hhe2 : MemSafe.heapEnd < 2 ^ 40 := by decide
+  unfold Aw.topicsPart
+  refine Inv.costP_dec fun s1 _ h1 vts hvts _ => ?_
+  rw [ev_lwn h1.1.2.2.1] at hvts; cases hvts
+  refine Inv.costP_dec fun s2 _ h2 vt hvt _ => ?_
+  subst h2
+  have hr2 : LW (setVarHOLFinite tsN (.val (.word (BitVec.ofNat 64 (Q + 30)))) s1).locals rN (Q + 30) :=
+    lw_keep h1.1.2.2.1 (by decide)
+  rw [ev_add2 (ev_lwn hr2) (ev_cw _ 9), ofNat_add_ofNat'] at hvt; cases hvt
   refine Inv.costP_dec fun s3 _ h3 vnt hvnt _ => ?_
-  subst h2; subst h3
+  subst h3
   have hmo : ModifiesOnly (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) M s1.memory := hM ▸ h1.2.2
   have hi : i < lgN M Lg := h1.1.2.2.2
-  have hlog3 : (setVarHOLFinite tN vt (setVarHOLFinite tsN vts s1)).locals.lookup logN =
+  have hlog3 : (setVarHOLFinite tN (.val (.word (BitVec.ofNat 64 (Q + 30 + 9))))
+      (setVarHOLFinite tsN (.val (.word (BitVec.ofNat 64 (Q + 30)))) s1)).locals.lookup logN =
       some (.val (.word (lgRec M Lg i))) := by
     rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact h1.1.2.1
   have hvnt' : vnt = .val (.word (BitVec.ofNat 64 (lgNt M Lg i))) := by
-    have h' := ev_ldk (s := setVarHOLFinite tN vt (setVarHOLFinite tsN vts s1))
+    have h' := ev_ldk (s := setVarHOLFinite tN (.val (.word (BitVec.ofNat 64 (Q + 30 + 9))))
+        (setVarHOLFinite tsN (.val (.word (BitVec.ofNat 64 (Q + 30)))) s1))
       hmo hlog3 (env_rec hEnv hi (Or.inr (Or.inr (Or.inl rfl)))) hvnt
     rw [rec_nt] at h'; exact h'
   subst hvnt'
   refine Inv.costP_dec fun s4 _ h4 vj hvj _ => ?_
   subst h4
   rw [ev_cw] at hvj; cases hvj
-  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
-    (Inv.costP_of_cost afterTopics_cost)
-  have hntLe : (BitVec.ofNat 64 (lgNt M Lg i)).toNat ≤ elMaxNt := by
-    have hle := (hBnd.1 i hi).1
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
-    exact hle
+  have hnd := nd_le hEnv hi
+  have hntLe : (BitVec.ofNat 64 (lgNt M Lg i)).toNat ≤ lgNt M Lg i := by
+    rw [MemSafe.toNat_ofNat_lt (by omega)]
   have hStepJ : Steps σ jN (· + BitVec.ofNat 64 1) Aw.innerBody := by
     have h := stepsB_sound (σ := σ) jN true Aw.innerBody (by decide_cbv)
     simpa [stepFun] using h
   have hKeepNt : Keeps σ ntN Aw.innerBody := keepsB_sound ntN Aw.innerBody (by decide_cbv)
-  refine (while_less_bounded_el hntLe (by decide) innerBody_cost hStepJ hKeepNt).pre ?_
-  rintro t _ rfl
-  exact ⟨(lk_set_ne _ _ (by decide)).trans (lk_set_self _ _ _),
-    BitVec.ofNat 64 0, lk_set_self _ _ _, by simp⟩
+  have hJI0 : JI D Lg M i Q 0
+      (setVarHOLFinite jN (.val (.word (BitVec.ofNat 64 0)))
+        (setVarHOLFinite ntN (.val (.word (BitVec.ofNat 64 (lgNt M Lg i))))
+          (setVarHOLFinite tN (.val (.word (BitVec.ofNat 64 (Q + 30 + 9))))
+            (setVarHOLFinite tsN (.val (.word (BitVec.ofNat 64 (Q + 30)))) s1)))).locals := by
+    refine ⟨?_, ?_, ?_, ?_, lw_set, Nat.zero_le _⟩
+    · have hJ := h1.1
+      simp (disch := decide) only [J3, Rcpt.JO, LB, LW, setVarHOLFinite, lookup_update_ne] at hJ ⊢; exact hJ
+    · simp (disch := decide) only [LW, setVarHOLFinite, lookup_update_ne, lookup_update_self]
+    · have hq39 : Q + 39 + 33 * 0 = Q + 30 + 9 := by omega
+      rw [hq39]
+      simp (disch := decide) only [LW, setVarHOLFinite, lookup_update_ne, lookup_update_self]
+    · simp (disch := decide) only [LW, setVarHOLFinite, lookup_update_ne, lookup_update_self]
+  refine Inv.costP_seq
+    (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (JI D Lg M i Q (lgNt M Lg i)))
+    ?_ ?_ (afterTopics_costP hEnv hM i Q hi)
+  · refine (while_less_bounded_el hntLe (by omega) innerBody_cost hStepJ hKeepNt).pre ?_
+    rintro t _ rfl
+    exact ⟨(lk_set_ne _ _ (by decide)).trans (lk_set_self _ _ _),
+      BitVec.ofNat 64 0, lk_set_self _ _ _, by simp⟩
+  · refine hoare_of_LZ (hoareG_pre
+      (topic_loop guestCtx_code Helpers.alignedDom_guestCtx hEnv i Q (Ret := fun _ => True))
+      fun t _ ht => by subst ht; exact ⟨⟨0, hJI0⟩, h1.2⟩)
 
 private theorem outerBody_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State σ}
-    (hEnv : MemSafe.Rcpt.Env M D Lg) (hBnd : BndB M Lg) (hM : s0.memory = M) (i Q : Nat) :
+    (hEnv : MemSafe.Rcpt.Env M D Lg) (hM : s0.memory = M) (i Q : Nat) :
     Inv.CostP σ guestCtx
       (LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (fun m => JO D Lg M i Q m ∧ i < lgN M Lg))
-      Aw.outerBody elOuterB := by
+      Aw.outerBody (elStepW * lgWb M Lg i - 1) := by
   have hE := hEnv.hE
   have hhe : MemSafe.heapEnd + 1000 < MemSafe.scratchEnd := heapEnd_lt
   have hhe2 : MemSafe.heapEnd < 2 ^ 40 := by decide
-  unfold Aw.outerBody elOuterB
+  have hbound : 1 + M6.KeccakHspan.bRebM 20 +
+      (0 + ((lgNt M Lg i + 1) * (16411 + 1) +
+        ((1 + bRflM (33 * lgNt M Lg i)) + (0 + ((1 + M6.KeccakHspan.bRebM (lgDn M Lg i)) +
+          (0 + ((1 + bRflM (lgWb M Lg i)) + (0 + 0)))))))) ≤ elStepW * lgWb M Lg i - 1 := by
+    have h1 := tinyCopy_le_linear 20
+    have h2 := tinyCopy_le_linear (33 * lgNt M Lg i)
+    have h3 := tinyCopy_le_linear (lgDn M Lg i)
+    have h4 := tinyCopy_le_linear (lgWb M Lg i)
+    unfold M6.KeccakHspan.bRebM bRflM elStepW lgWb at *
+    omega
+  refine Inv.CostP.mono ?_ hbound
+  unfold Aw.outerBody
   refine Inv.costP_dec fun s1 _ h1 vlog hvlog _ => ?_
   have hmo : ModifiesOnly (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) M s1.memory := hM ▸ h1.2.2
   have hvlog' := ev_arr hEnv hmo h1.1.1.2.2.2.1 h1.1.1.2.2.2.2.2.1 h1.1.2 hvlog
@@ -172,12 +402,15 @@ private theorem outerBody_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State
     (lk_set_ne _ _ (by decide)).trans h1.1.1.2.2.2.2.1
   rw [ev_add2 (by rw [ev_lv]; exact hq2) (ev_cw _ 9), ofNat_add_ofNat'] at hvr
   cases hvr
-  refine Band.costP_decCall (Bnm.RlpSmall.rlp_encode_bytes_small_cost (σ := σ)) ?_
+  refine Band.costP_decCall (M6.KeccakHspan.rlp_encode_bytes_cost_M 20 (by decide)) ?_
     (Helpers.footRet_rlp_encode_bytes guestCtx_code Helpers.alignedDom_guestCtx) ?_
   · rintro u _ rfl vs hvs _
-    obtain ⟨v1, v2, v3, rfl, -, -, h3⟩ := Mpt.Leaves.evs_three_inv' hvs
+    obtain ⟨v1, v2, v3, rfl, h1v, h2v, h3⟩ := Mpt.Leaves.evs_three_inv' hvs
+    rw [ev_lv, lk_set_self] at h1v; cases h1v
+    obtain ⟨P2, rfl⟩ : ∃ P2 : BitVec 64, v2 = .val (.word P2) := by
+      obtain ⟨_, _, _, rfl⟩ := ev_load_one h2v; exact ⟨_, rfl⟩
     rw [ev_cw] at h3; cases h3
-    exact ⟨BitVec.ofNat 64 20, by simp, by decide⟩
+    exact ⟨_, P2, BitVec.ofNat 64 20, rfl, by decide⟩
   · rintro u _ rfl vs hvs cal v2 st hRet _ _
     obtain ⟨v1, v3, v4, rfl, h1v, _, h3v⟩ := Mpt.Leaves.evs_three_inv' hvs
     rw [ev_lv, lk_set_self] at h1v; cases h1v
@@ -202,7 +435,7 @@ private theorem outerBody_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State
       exact ovl_sub ha' (by omega) (by omega)
     refine Inv.costP_seq
       (R := LPre (Overlap D.toNat (9 + Sk M Lg (lgN M Lg))) s0 (J3 D Lg M i Q))
-      (Inv.costP_of_cost (cost_assign _ _ _)) ?_ (topicsPart_costP hEnv hBnd hM i Q)
+      (Inv.costP_of_cost (cost_assign _ _ _)) ?_ (topicsPart_costP hEnv hM i Q)
     refine hoare_assign fun t _ ht v' hv' _ _ => ?_
     subst ht
     have hr' : (setVarHOLFinite wN (.val (.word (BitVec.ofNat 64 21)))
@@ -224,10 +457,16 @@ private theorem outerBody_costP {M : MemSafe.Mem} {D Lg : BitVec 64} {s0 : State
     · simp (disch := decide) only [LB, setVarHOLFinite, lookup_update_ne, lookup_update_self]
     · simp only [LW, setVarHOLFinite, lookup_update_self, show Q + 9 + 21 = Q + 30 by omega]
 
-private def elOuterMu (M : MemSafe.Mem) (Lg : BitVec 64) (u : State σ) : Nat :=
+private def elSkMu (M : MemSafe.Mem) (Lg : BitVec 64) (u : State σ) : Nat :=
   match u.locals.lookup iN with
-  | some (.val (.word I)) => lgN M Lg - I.toNat
+  | some (.val (.word I)) => Sk M Lg (lgN M Lg) - Sk M Lg I.toNat
   | _ => 0
+
+private theorem sk_mono (M : MemSafe.Mem) (Lg : BitVec 64) : ∀ {a b : Nat}, a ≤ b → Sk M Lg a ≤ Sk M Lg b := by
+  intro a b hab
+  induction hab with
+  | refl => exact le_rfl
+  | step _ ih => simp only [Sk]; omega
 
 theorem encode_logs_costP_fast :
     Inv.CalleeCostP σ guestCtx (nm "encode_logs") ElPre elPriceFast := by
@@ -242,7 +481,7 @@ theorem encode_logs_costP_fast :
   have hE := hEnv.hE
   have hhe2 : MemSafe.heapEnd < 2 ^ 40 := by decide
   have hN64 : 64 * lgN M Lg ≤ Sk M Lg (lgN M Lg) := sk_ge M Lg _
-  have hNle : lgN M Lg ≤ elMaxN := by unfold elMaxN; omega
+  have hSkLe : Sk M Lg (lgN M Lg) ≤ elHspan := by unfold elHspan; omega
   let Rf : BitVec 64 → Prop := Overlap D.toNat (9 + Sk M Lg (lgN M Lg))
   let L0 : Helpers.Locals → Prop := fun m => LB m Helpers.dN D ∧ LB m logsN Lg
   suffices H : Inv.CostP σ guestCtx (LPre Rf s0 L0) encodeLogsBody elPriceFast from
@@ -276,46 +515,63 @@ theorem encode_logs_costP_fast :
     (Inv.costP_of_cost (cost_decCall
       (Walk.tblH23_sound (nm "rlp_finish_list") 44023414945 (by decide_cbv)) (cost_return _)))
   have hLoop : Inv.CostP σ guestCtx (LPre Rf s0 (fun m => ∃ i Q, JO D Lg M i Q m))
-      (.while (.cmp .less (lv iN) (lv nN)) Aw.outerBody) ((elMaxN + 1) * (elOuterB + 1)) := by
-    refine Inv.costP_while
+      (.while (.cmp .less (lv iN) (lv nN)) Aw.outerBody) (elHspan * elStepW) := by
+    refine Inv.CostP.mono (Stage4.costP_while_weighted
       (I := LPre Rf s0 (fun m => ∃ i Q, JO D Lg M i Q m))
-      (elOuterMu M Lg) elMaxN (fun _ h => h) (fun _ => rfl) ?_ ?_ ?_ ?_
-    · intro u hu ⟨⟨⟨i, Q, hj⟩, hb⟩, hc⟩ hg
+      (elSkMu M Lg) elHspan elStepW 0 (fun _ h => h) (fun _ => rfl) ?_ ?_ ?_) (by omega)
+    · intro u hu ⟨⟨i, Q, hj⟩, hb⟩ hc hg
       have hi : i < lgN M Lg := lt_of_cond hj.2.2.2.2.2.1 hj.2.2.1
         (by have := hj.2.2.2.2.2.2.1; omega) (by omega) hc
-      exact outerBody_costP hEnv hBnd hM i Q u hu ⟨⟨hj, hi⟩, hb⟩ hg
+      have hcost := outerBody_costP hEnv hM i Q u hu ⟨⟨hj, hi⟩, hb⟩ hg
+      have hi0 := hj.2.2.2.2.2.1
+      have e0 : (BitVec.ofNat 64 i).toNat = i := MemSafe.toNat_ofNat_lt (by omega)
+      have hmu0 : elSkMu M Lg u = Sk M Lg (lgN M Lg) - Sk M Lg i := by
+        unfold elSkMu; unfold LW at hi0; rw [hi0]; dsimp only; rw [e0]
+      have hsk_le : Sk M Lg (i + 1) ≤ Sk M Lg (lgN M Lg) := sk_mono M Lg (by omega)
+      have hsk_s : Sk M Lg (i + 1) = Sk M Lg i + lgWb M Lg i := by
+        rw [sk_succ]; unfold lgWb; omega
+      have hwb_pos : 1 ≤ lgWb M Lg i := by unfold lgWb; omega
+      have hstep_pos : 1 ≤ elStepW := by unfold elStepW; omega
+      have hprod_pos : 1 ≤ elStepW * lgWb M Lg i := Nat.mul_le_mul hstep_pos hwb_pos
+      constructor
+      · intro hexit
+        rcases hexit with h | h
+        · have hOB := Rcpt.outer_body guestCtx_code Helpers.alignedDom_guestCtx hEnv hM i Q (Ret := fun _ => True)
+            u hu ⟨⟨hj, hi⟩, hb⟩ (by rw [h]; simp [Good])
+          obtain ⟨Q', hQ'⟩ := hOB.1.2.1 h
+          have hi1 := hQ'.2.2.2.2.2.1
+          have e1 : (BitVec.ofNat 64 (i + 1)).toNat = i + 1 := MemSafe.toNat_ofNat_lt (by omega)
+          have hmu1 : elSkMu M Lg (evaluateHOLFiniteState u Aw.outerBody).2 = Sk M Lg (lgN M Lg) - Sk M Lg (i + 1) := by
+            unfold elSkMu; unfold LW at hi1; rw [hi1]; dsimp only; rw [e1]
+          rw [hmu0, hmu1]
+          have hsub : (Sk M Lg (lgN M Lg) - Sk M Lg (i + 1)) + lgWb M Lg i = Sk M Lg (lgN M Lg) - Sk M Lg i := by omega
+          have hmul : (Sk M Lg (lgN M Lg) - Sk M Lg (i + 1)) * elStepW + lgWb M Lg i * elStepW =
+              (Sk M Lg (lgN M Lg) - Sk M Lg i) * elStepW := by
+            rw [← Nat.add_mul, hsub]
+          have hcomm : lgWb M Lg i * elStepW = elStepW * lgWb M Lg i := Nat.mul_comm _ _
+          exact ⟨by omega, by omega⟩
+        · exact absurd h (noContB_sound Aw.outerBody (by decide_cbv) u)
+      · intro _
+        rw [hmu0]
+        have h1 : lgWb M Lg i ≤ Sk M Lg (lgN M Lg) - Sk M Lg i := by omega
+        have hmul : lgWb M Lg i * elStepW ≤ (Sk M Lg (lgN M Lg) - Sk M Lg i) * elStepW :=
+          Nat.mul_le_mul_right elStepW h1
+        have hcomm : lgWb M Lg i * elStepW = elStepW * lgWb M Lg i := Nat.mul_comm _ _
+        omega
     · intro u hu ⟨⟨⟨i, Q, hj⟩, hb⟩, hc⟩ _ hexit
       have hi : i < lgN M Lg := lt_of_cond hj.2.2.2.2.2.1 hj.2.2.1
         (by have := hj.2.2.2.2.2.2.1; omega) (by omega) hc
       rcases hexit with h | h
       · have hOB := Rcpt.outer_body guestCtx_code Helpers.alignedDom_guestCtx hEnv hM i Q (Ret := fun _ => True)
           u hu ⟨⟨hj, hi⟩, hb⟩ (by rw [h]; simp [Good])
-        have hL' := hOB.1.2.1 h
-        obtain ⟨Q', hQ'⟩ := hL'
+        obtain ⟨Q', hQ'⟩ := hOB.1.2.1 h
         exact ⟨⟨i + 1, Q', hQ'⟩, hOB.1.1⟩
       · exact absurd h (noContB_sound Aw.outerBody (by decide_cbv) u)
     · intro u _ ⟨⟨i, Q, hj⟩, _⟩ _
       have hiL := hj.2.2.2.2.2.1
-      unfold elOuterMu LW at *
+      unfold elSkMu LW at *
       rw [hiL]; dsimp only
-      have : (BitVec.ofNat 64 i).toNat = i := MemSafe.toNat_ofNat_lt (by have := hj.2.2.2.2.2.2.1; omega)
-      rw [this]; omega
-    · intro k u hu ⟨⟨⟨i, Q, hj⟩, hb⟩, hc, hk⟩ _ hexit
-      have hi : i < lgN M Lg := lt_of_cond hj.2.2.2.2.2.1 hj.2.2.1
-        (by have := hj.2.2.2.2.2.2.1; omega) (by omega) hc
-      rcases hexit with h | h
-      · have hOB := Rcpt.outer_body guestCtx_code Helpers.alignedDom_guestCtx hEnv hM i Q (Ret := fun _ => True)
-          u hu ⟨⟨hj, hi⟩, hb⟩ (by rw [h]; simp [Good])
-        obtain ⟨Q', hQ'⟩ := hOB.1.2.1 h
-        have hi0 := hj.2.2.2.2.2.1
-        have hi1 := hQ'.2.2.2.2.2.1
-        unfold elOuterMu at hk ⊢
-        unfold LW at hi0 hi1
-        rw [hi0] at hk; rw [hi1]; dsimp only at hk ⊢
-        have e0 : (BitVec.ofNat 64 i).toNat = i := MemSafe.toNat_ofNat_lt (by omega)
-        have e1 : (BitVec.ofNat 64 (i + 1)).toNat = i + 1 := MemSafe.toNat_ofNat_lt (by omega)
-        rw [e0] at hk; rw [e1]; omega
-      · exact absurd h (noContB_sound Aw.outerBody (by decide_cbv) u)
+      omega
   refine hLoop.pre fun t _ ht => ?_
   subst ht
   refine ⟨⟨0, D.toNat + 9, ?_⟩, h1.2⟩
@@ -496,7 +752,7 @@ private theorem erBloom_costP_fast {s : St σ} {Lg ks kp : BitVec 64} {p0 : Ptrs
     (hlg : L0.lookup Aw.logsN = some (.val (.word Lg)))
     (hp1 : L0.lookup Aw.pN = some (.val (.word P1)))
     (hP1lo : p0.hp ≤ P1.toNat) (hP1hi : P1.toNat ≤ B + 20)
-    (hB0 : p0.hp ≤ B) (hBE : B + 416 + Sk s.memory Lg (lgN s.memory Lg) ≤ MemSafe.heapEnd) :
+    (_hB0 : p0.hp ≤ B) (hBE : B + 416 + Sk s.memory Lg (lgN s.memory Lg) ≤ MemSafe.heapEnd) :
     Inv.CostP σ guestCtx (fun t => MI s p0 t ∧ t.locals = L0) Aw.erBloom
       (1 + 2 + ((1 + bloomPrice3 + 0) + rcptTailFast)) := by
   have hhe : MemSafe.heapEnd < 2 ^ 40 := by decide
@@ -719,9 +975,9 @@ theorem rcpt_body_costP_fast {s : St σ} {Lg CG ks kp : BitVec 64} {p0 : Ptrs} (
     rw [BitVec.toNat_add, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
   exact mid_costP_fast hR (Bloom.mi_eq hMI2 rfl rfl)
     (by rw [lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _) hP hB8 hB0 (by omega)
-    (by simp (config := { decide := true }) only [setVarHOLFinite, lookup_update_ne, ne_eq, not_false_eq_true]
+    (by simp (config := { decide := true }) only [setVarHOLFinite, lookup_update_ne, ne_eq]
         exact hlg)
-    (by simp (config := { decide := true }) only [setVarHOLFinite, lookup_update_ne, ne_eq, not_false_eq_true]
+    (by simp (config := { decide := true }) only [setVarHOLFinite, lookup_update_ne, ne_eq]
         exact hcg)
 
 theorem rcpt_costP_fast : Inv.CalleeCostP σ guestCtx (nm "encode_receipt") Bloom.RPre rcptPriceFast := by

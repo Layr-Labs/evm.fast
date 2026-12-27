@@ -240,26 +240,109 @@ private theorem delDesc_hoare40 (hC : X.code.lookup = guestCode) (G : MlS → Op
 
 /-! ## 3. Early-exit descent loop (`go = 0` terminates on next check) -/
 
-private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 64}
+private def hpKeepEntries : List (MlS × (List (MlS × ShapeHOL) × ProgHOL 64 × ShapeHOL)) := [
+  fnEntry Guest.Software.guestFn_trap_with,
+  fnEntry Guest.Software.guestFn_scratch_alloc,
+  fnEntry Guest.Software.guestFn_scratch_mark,
+  fnEntry Guest.Software.guestFn_scratch_release,
+  fnEntry Guest.Software.guestFn_memeq,
+  fnEntry Guest.Software.guestFn_min,
+  fnEntry Guest.Software.guestFn_mpt_fail,
+  fnEntry Guest.Software.guestFn_common_prefix_length,
+  fnEntry Guest.Software.guestFn_node_invalidate
+]
+
+private def hpKeepNames : List MlS := hpKeepEntries.map Prod.fst
+
+private theorem hpKeepEntries_valid : ∀ e ∈ hpKeepEntries, guestCode e.1 = some e.2 := by
+  intro e he
+  simp only [hpKeepEntries, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 3) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 13) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 14) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 15) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 18) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 31) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 246) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 251) (by decide)) ⟨_, rfl⟩
+  · exact Spec.entry_valid (List.getElem_mem (l := Guest.Software.guestAst) (n := 259) (by decide)) ⟨_, rfl⟩
+
+private theorem hpKeep_gwClosed : Spec.GwClosed MemSafe.gHeap hpKeepNames guestCode := by
+  have hall : hpKeepEntries.all (fun e => Spec.gwFreeB MemSafe.gHeap hpKeepNames e.2.2.1) = true := by
+    decide_cbv
+  intro f hf ps b rs hc
+  simp only [hpKeepNames, List.contains_eq_mem, decide_eq_true_eq, List.mem_map] at hf
+  obtain ⟨⟨en, eps, eb, ers⟩, he, rfl⟩ := hf
+  have hce := hpKeepEntries_valid _ he
+  rw [hce] at hc
+  simp only [Option.some.injEq, Prod.mk.injEq] at hc
+  obtain ⟨rfl, rfl, rfl⟩ := hc
+  exact List.all_eq_true.mp hall _ he
+
+private theorem hpPot_le_of_gHeap {s t : State σ}
+    (hpt : ∃ p, ptrsOf s = some p)
+    (hg : t.globals.lookup MemSafe.gHeap = s.globals.lookup MemSafe.gHeap) :
+    HpAmort.hpPot t ≤ HpAmort.hpPot s := by
+  obtain ⟨p, hp⟩ := hpt
+  unfold HpAmort.hpPot
+  rw [hp]
+  cases ht : ptrsOf t with
+  | none => exact Nat.zero_le _
+  | some q =>
+    dsimp only
+    have hEq : q.hp = p.hp := by
+      unfold ptrsOf at hp ht
+      have hg' : MemSafe.gword t MemSafe.gHeap = MemSafe.gword s MemSafe.gHeap := by
+        unfold MemSafe.gword; rw [hg]
+      rw [hg'] at ht
+      cases h1 : MemSafe.gword s MemSafe.gHeap with
+      | none => simp [h1] at hp
+      | some wh =>
+        simp only [h1] at hp ht
+        cases h2 : MemSafe.gword s MemSafe.gFrame <;> simp [h2] at hp
+        cases h3 : MemSafe.gword s MemSafe.gScratch <;> simp [h3] at hp
+        cases h4 : MemSafe.gword t MemSafe.gFrame <;> simp [h4] at ht
+        cases h5 : MemSafe.gword t MemSafe.gScratch <;> simp [h5] at ht
+        rw [← hp, ← ht]
+    rw [hEq]
+
+private theorem hpCostP_of_cost_gHeap {P : State σ → Prop} {p : ProgHOL 64} {B : Nat}
+    (hc : Inv.CostP σ guestCtx P p B)
+    (hpt : ∀ s, P s → ∃ q, ptrsOf s = some q)
+    (hgw : Spec.gwFreeB MemSafe.gHeap hpKeepNames p = true) :
+    HpAmort.HpCostP σ guestCtx P p B := by
+  intro s hs hp hgood
+  have h1 := hc s hs hp hgood
+  have hg := Spec.gw_preserved hpKeep_gwClosed p s hgw (by rw [hs.1]; exact guestCtx_code)
+  have h2 := hpPot_le_of_gHeap (hpt s hp) hg
+  omega
+
+private theorem hpCostP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 64}
     (mu : State σ → Nat) (B_cont B_exit : Nat)
     (hclk : ∀ s, I s → I (decClockHOLFinite s))
     (hmuclk : ∀ s, mu (decClockHOLFinite s) = mu s)
     (hstep : ∀ s, InCtx s guestCtx → I s → CondTrue s goCond →
       Good (evaluateHOLFiniteState s body).1 →
       ((evaluateHOLFiniteState s body).1 = none ∧ wl (evaluateHOLFiniteState s body).2 go_ ≠ 0 →
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_cont ∧
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_cont ∧
         I (evaluateHOLFiniteState s body).2 ∧
         mu (evaluateHOLFiniteState s body).2 < mu s) ∧
       ((evaluateHOLFiniteState s body).1 = none ∧ wl (evaluateHOLFiniteState s body).2 go_ = 0 →
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_exit) ∧
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_exit) ∧
       ((evaluateHOLFiniteState s body).1 ≠ none →
         (evaluateHOLFiniteState s body).1 ≠ some .continue ∧
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_exit)) :
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_exit)) :
     ∀ M (s : State σ), InCtx s guestCtx → I s → mu s ≤ M →
       Good (evaluateHOLFiniteState s (.while goCond body)).1 →
-      s.clock ≤ (evaluateHOLFiniteState s (.while goCond body)).2.clock + (M * (B_cont + 1) + (B_exit + 1)) := by
+      s.clock + HpAmort.hpPot (evaluateHOLFiniteState s (.while goCond body)).2 ≤
+        (evaluateHOLFiniteState s (.while goCond body)).2.clock + HpAmort.hpPot s +
+          (M * (B_cont + 1) + (B_exit + 1)) := by
   have hGo0 : ∀ t : State σ, wl t go_ = 0 →
-      t.clock ≤ (evaluateHOLFiniteState t (.while goCond body)).2.clock := by
+      (evaluateHOLFiniteState t (.while goCond body)).2 = t := by
     intro t hwl
     rw [evaluateHOLFiniteState_eq_evaluate_def t (.while goCond body)]
     dsimp only
@@ -274,7 +357,7 @@ private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 6
         simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] at hxy
         exact hxy
       subst hwd0; simp
-    · simp
+    · rfl
   intro M
   induction M with
   | zero =>
@@ -291,14 +374,14 @@ private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 6
         · intro hto; exact absurd rfl hto.1
         · rename_i hclock
           have hcl : (decClockHOLFinite s).clock + 1 = s.clock := by simp [decClockHOLFinite]; omega
+          have hpotD : HpAmort.hpPot (decClockHOLFinite s) = HpAmort.hpPot s := rfl
           have hstep' := hstep (decClockHOLFinite s) hs (hclk s hI) (Inv.condTrue_decClock.mpr hcond)
           cases ho : (evaluateHOLFiniteState (decClockHOLFinite s) body).1 with
           | none =>
             simp only []; intro _
             by_cases hgo : wl (evaluateHOLFiniteState (decClockHOLFinite s) body).2 go_ = 0
             · have h2 := (hstep' (by rw [ho]; simp [Good])).2.1 ⟨ho, hgo⟩
-              have h3 := hGo0 _ hgo
-              omega
+              rw [hGo0 _ hgo]; omega
             · have h1 := (hstep' (by rw [ho]; simp [Good])).1 ⟨ho, hgo⟩
               rw [hmuclk] at h1; omega
           | some r =>
@@ -331,6 +414,7 @@ private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 6
         · intro hto; exact absurd rfl hto.1
         · rename_i hclock
           have hcl : (decClockHOLFinite s).clock + 1 = s.clock := by simp [decClockHOLFinite]; omega
+          have hpotD : HpAmort.hpPot (decClockHOLFinite s) = HpAmort.hpPot s := rfl
           have hctx := inCtx_eval (X := guestCtx) (s := decClockHOLFinite s) hs body
           have hstep' := hstep (decClockHOLFinite s) hs (hclk s hI) (Inv.condTrue_decClock.mpr hcond)
           cases ho : (evaluateHOLFiniteState (decClockHOLFinite s) body).1 with
@@ -338,8 +422,7 @@ private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 6
             simp only []; intro hto
             by_cases hgo : wl (evaluateHOLFiniteState (decClockHOLFinite s) body).2 go_ = 0
             · have h2 := (hstep' (by rw [ho]; simp [Good])).2.1 ⟨ho, hgo⟩
-              have h3 := hGo0 _ hgo
-              omega
+              rw [hGo0 _ hgo]; omega
             · obtain ⟨hc1, hI', hlt⟩ := (hstep' (by rw [ho]; simp [Good])).1 ⟨ho, hgo⟩
               rw [hmuclk] at hlt
               have r1 := ih _ hctx hI' (by omega) hto
@@ -362,7 +445,7 @@ private theorem costP_while_goZero_aux {I : State σ → Prop} {body : ProgHOL 6
       · intro _; dsimp only; omega
     · intro _; dsimp only; omega
 
-private theorem costP_while_goZero {I : State σ → Prop} {body : ProgHOL 64}
+private theorem hpCostP_while_goZero {I : State σ → Prop} {body : ProgHOL 64}
     (mu : State σ → Nat) (M B_cont B_exit : Nat)
     (hclk : ∀ s, I s → I (decClockHOLFinite s))
     (hmuclk : ∀ s, mu (decClockHOLFinite s) = mu s)
@@ -370,18 +453,21 @@ private theorem costP_while_goZero {I : State σ → Prop} {body : ProgHOL 64}
     (hstep : ∀ s, InCtx s guestCtx → I s → CondTrue s goCond →
       Good (evaluateHOLFiniteState s body).1 →
       ((evaluateHOLFiniteState s body).1 = none ∧ wl (evaluateHOLFiniteState s body).2 go_ ≠ 0 →
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_cont ∧
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_cont ∧
         I (evaluateHOLFiniteState s body).2 ∧
         mu (evaluateHOLFiniteState s body).2 < mu s) ∧
       ((evaluateHOLFiniteState s body).1 = none ∧ wl (evaluateHOLFiniteState s body).2 go_ = 0 →
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_exit) ∧
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_exit) ∧
       ((evaluateHOLFiniteState s body).1 ≠ none →
         (evaluateHOLFiniteState s body).1 ≠ some .continue ∧
-        s.clock ≤ (evaluateHOLFiniteState s body).2.clock + B_exit)) :
-    Inv.CostP σ guestCtx I (.while goCond body) (M * (B_cont + 1) + (B_exit + 1)) := by
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s body).2 ≤
+          (evaluateHOLFiniteState s body).2.clock + HpAmort.hpPot s + B_exit)) :
+    HpAmort.HpCostP σ guestCtx I (.while goCond body) (M * (B_cont + 1) + (B_exit + 1)) := by
   intro s hs hI hg
   by_cases hc : CondTrue s goCond
-  · exact costP_while_goZero_aux mu B_cont B_exit hclk hmuclk hstep M s hs hI (hmuM s hI hc) hg
+  · exact hpCostP_while_goZero_aux mu B_cont B_exit hclk hmuclk hstep M s hs hI (hmuM s hI hc) hg
   · revert hg
     rw [evaluateHOLFiniteState_eq_evaluate_def s (.while goCond body)]
     dsimp only
@@ -395,9 +481,9 @@ private theorem costP_while_goZero {I : State σ → Prop} {body : ProgHOL 64}
 /-! ## 4. Per-iteration costs for `delDescBody` under `DInv` with `KL ≤ 64` -/
 
 private def bMemeqFast : Nat := Copy.Tiny.tinyCopy 64
-private def bCollapseFast : Nat := 1 + HpAmort.bCbHp + (heapEnd - heapBase)
+private def bCollapseHp : Nat := 1 + HpAmort.bCbHp
 private def bDescCont : Nat := 72
-private def bDescExit : Nat := 1 + 0 + (1 + 0 + max (1 + bMemeqFast) (max 70 (max bCollapseFast 3)))
+private def bDescExitHp : Nat := 1 + 0 + (1 + 0 + max (1 + bMemeqFast) (max 70 (max bCollapseHp 3)))
 
 private theorem nh0 : ∀ {r : Option (VarKind × MlS)}, ∀ r' hid hv (hp : ProgHOL 64),
     (some (r, none) : Option (Option (VarKind × MlS) × Option (MlS × MlS × ProgHOL 64))) =
@@ -446,16 +532,18 @@ private theorem cExt64 {be0 : Bool} {Nd : BitVec 64 → Prop} {S0 : Nat} {K KL :
   refine ⟨KL - Lv, rfl, ?_⟩
   rw [BitVec.toNat_sub_of_le (by rw [BitVec.le_def]; exact hle)]; omega
 
-/-- Split cost of `delDescBody`: `≤ bDescCont` (`72`) whenever `go ≠ 0` after execution,
-and `≤ bDescExit` (`19.33e9`) on any execution. -/
-private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S0 : Nat} {K KL : BitVec 64}
+/-- Split `HpCostP` of `delDescBody`: `≤ bDescCont` (`72`) whenever `go ≠ 0` after execution,
+and `≤ bDescExitHp` (`83`, ZERO `heapEnd - heapBase` charge!) on any execution. -/
+private theorem delDescBody_hpCost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S0 : Nat} {K KL : BitVec 64}
     (hKL64 : KL.toNat ≤ 64) (s : State σ) (hs : InCtx s guestCtx)
     (hI : DInv be0 Nd S0 K KL s ∧ s.be = be0) (hc : CondTrue s goCond)
     (hg : Good (evaluateHOLFiniteState s delDescBody).1) :
     ((evaluateHOLFiniteState s delDescBody).1 = none ∧
       wl (evaluateHOLFiniteState s delDescBody).2 go_ ≠ 0 →
-        s.clock ≤ (evaluateHOLFiniteState s delDescBody).2.clock + bDescCont) ∧
-    s.clock ≤ (evaluateHOLFiniteState s delDescBody).2.clock + bDescExit := by
+        s.clock + HpAmort.hpPot (evaluateHOLFiniteState s delDescBody).2 ≤
+          (evaluateHOLFiniteState s delDescBody).2.clock + HpAmort.hpPot s + bDescCont) ∧
+    s.clock + HpAmort.hpPot (evaluateHOLFiniteState s delDescBody).2 ≤
+      (evaluateHOLFiniteState s delDescBody).2.clock + HpAmort.hpPot s + bDescExitHp := by
   have hf : CalleeCost σ guestCtx (nm "mpt_fail") 0 := MemSafe.Wire.calleeCost_guest rfl
   have hi : CalleeCost σ guestCtx (nm "node_invalidate") 0 := MemSafe.Wire.calleeCost_guest rfl
   have ha : CalleeCost σ guestCtx (nm "scratch_alloc") 2 := MemSafe.Wire.calleeCost_guest rfl
@@ -469,7 +557,7 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
     rw [ev_lv] at hx; rw [ev_cw] at hy; cases hy
     rw [show wl s go_ = x from wl_of hx]; exact notEqual_true hxy
   obtain ⟨⟨hdf, _, hda⟩, _⟩ := hI
-  obtain ⟨p0, hp0, hord0, -⟩ := hdf.1
+  obtain ⟨p0, hpt0, hord0, -⟩ := hdf.1
   have hda' := hda hgoNe
   obtain ⟨-, -, Lv, hLv, hkn⟩ := hda'
   have hKLloc := hdf.2.2.2.2
@@ -499,12 +587,10 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
           (funSpec_true _)
           (fun _ _ _ _ _ _ _ _ _ _ _ => Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip)))
         (Inv.costP_of_cost cost_skip))) (by omega)
-  have hBrEndC : Inv.CostP σ guestCtx
+  have hBrEndHp : HpAmort.HpCostP σ guestCtx
       (fun u => ∃ p, ptrsOf u = some p ∧ p.Ordered)
-      delBrEnd bCollapseFast := by
-    unfold delBrEnd bCollapseFast
-    refine HpAmort.hpCostP_to_costP ?_ (fun u ⟨p, hp, hord⟩ => by
-      unfold HpAmort.hpPot; rw [hp]; dsimp only; have := hord.1; omega)
+      delBrEnd bCollapseHp := by
+    unfold delBrEnd bCollapseHp
     refine HpAmort.hpCostP_mono (HpAmort.hpCostP_ite
       HpAmort.hpCostP_assign_local
       (HpAmort.hpCostP_seq (R := fun t => ∃ p, ptrsOf t = some p ∧ p.Ordered)
@@ -518,59 +604,67 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
             rw [evaluateHOLFiniteState_eq_evaluate_def]; dsimp only
             repeat (first | (intro _; exact ht) | split))
           (HpAmort.hpCostP_callRet HpAmort.cb_hpCallee fun _ _ h _ _ _ => h)))) (by omega)
-  -- Evaluate `delDescBody` step by step to track `go` and cost!
-  -- First, total bound `≤ bDescExit` via `CostP` on `delDescBody`
-  have hExit : s.clock ≤ (evaluateHOLFiniteState s delDescBody).2.clock + bDescExit := by
-    have hP : Inv.CostP σ guestCtx
+  -- Evaluate `delDescBody` step by step to track `go` and amortized cost!
+  -- First, total `HpCostP` bound `≤ bDescExitHp` (`83`) on `delDescBody`
+  have hExit : s.clock + HpAmort.hpPot (evaluateHOLFiniteState s delDescBody).2 ≤
+      (evaluateHOLFiniteState s delDescBody).2.clock + HpAmort.hpPot s + bDescExitHp := by
+    have hP : HpAmort.HpCostP σ guestCtx
         (fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
           u.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
           ∃ p, ptrsOf u = some p ∧ p.Ordered)
-        delDescBody bDescExit := by
-      unfold delDescBody delNode failHashed delKinds delBranch bDescExit
-      refine Inv.CostP.mono (Inv.costP_seq
+        delDescBody bDescExitHp := by
+      unfold delDescBody delNode failHashed delKinds delBranch bDescExitHp
+      refine HpAmort.hpCostP_mono (HpAmort.hpCostP_seq
         (R := fun u => u.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
           u.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
           ∃ p, ptrsOf u = some p ∧ p.Ordered)
-        (Inv.costP_of_cost (cost_assign _ _ _))
+        HpAmort.hpCostP_assign_local
         (hoare_assign fun u _ ⟨hkl, hlv, hpt⟩ _ _ _ _ =>
           ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl,
            by rw [lk_set_ne _ _ (by decide)]; exact hlv, hpt⟩)
-        (Inv.costP_ite (Inv.costP_of_cost (cost_assign _ _ _))
-          (Inv.costP_dec fun u _ ⟨⟨hkl, hlv, hpt⟩, _⟩ _ _ _ =>
-            Inv.costP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
-                w.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
-                ∃ p, ptrsOf w = some p ∧ p.Ordered)
-              (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) hf nh0) cost_skip))
-              (hoare_ite
-                (hoare_callD (Spec.Mpt.Leaves.funSpec_mpt_fail_keep guestCtx_code)
-                  fun _ _ _ _ _ _ _ _ h _ _ => False.elim (h.2.2 _ rfl))
-                (hoare_skip fun w _ ⟨hw, _⟩ _ => hw))
-              (Inv.costP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
+        (HpAmort.hpCostP_ite HpAmort.hpCostP_assign_local
+          (HpAmort.hpCostP_dec fun u _ ⟨⟨hkl, hlv, hpt⟩, _⟩ _ _ _ =>
+            HpAmort.hpCostP_pre
+              (HpAmort.hpCostP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
                   w.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
                   ∃ p, ptrsOf w = some p ∧ p.Ordered)
-                (Inv.costP_of_cost (cost_call (Bh := 0) hi nh0))
-                (hoare_callD (Spec.Mpt.funSpec_node_invalidate guestCtx_code)
-                  fun w _ ⟨hkl', hlv', p', hp', hord'⟩ _ _ _ v st hspec _ _ =>
-                    ⟨hkl', hlv', p', by
-                      obtain ⟨_, _, _, hgl⟩ := hspec v rfl
-                      show ptrsOf { st with locals := w.locals } = some p'
-                      unfold ptrsOf MemSafe.gword
-                      dsimp only
-                      rw [hgl]
-                      exact hp', hord'⟩)
-                (Inv.costP_ite (hLeafC.pre fun _ _ ⟨⟨hkl', hlv', _⟩, _⟩ => ⟨hkl', hlv'⟩)
-                  (Inv.costP_ite
-                    ((cExt64 (be0 := be0) (Nd := Nd) (S0 := S0) (K := K) hKL64).pre
-                      fun w _ ⟨⟨⟨hkl', hlv', _⟩, _⟩, _⟩ => ⟨hkl', Lv, hlv', hLvLe⟩)
-                    (Inv.costP_ite
-                      (hBrEndC.pre fun _ _ ⟨⟨⟨⟨_, _, hpt'⟩, _⟩, _⟩, _⟩ => hpt')
-                      (Inv.costP_of_cost hBrPushC))))
-                |>.pre (fun _ _ h => h))
-              |>.pre (fun w _ hw => by
+                (hpCostP_of_cost_gHeap (Inv.costP_of_cost (cost_ite (cost_call (Bh := 0) hf nh0) cost_skip))
+                  (fun _ ⟨_, _, p, hp, _⟩ => ⟨p, hp⟩) (by decide_cbv))
+                (hoare_ite
+                  (hoare_callD (Spec.Mpt.Leaves.funSpec_mpt_fail_keep guestCtx_code)
+                    fun _ _ _ _ _ _ _ _ h _ _ => False.elim (h.2.2 _ rfl))
+                  (hoare_skip fun w _ ⟨hw, _⟩ _ => hw))
+                (HpAmort.hpCostP_seq (R := fun w => w.locals.lookup (nm "klen") = some (.val (.word KL)) ∧
+                    w.locals.lookup (nm "level") = some (.val (.word Lv)) ∧
+                    ∃ p, ptrsOf w = some p ∧ p.Ordered)
+                  (hpCostP_of_cost_gHeap (Inv.costP_of_cost (cost_call (Bh := 0) hi nh0))
+                    (fun _ ⟨_, _, p, hp, _⟩ => ⟨p, hp⟩) (by decide_cbv))
+                  (hoare_callD (Spec.Mpt.funSpec_node_invalidate guestCtx_code)
+                    fun w _ ⟨hkl', hlv', p', hp', hord'⟩ _ _ _ v st hspec _ _ =>
+                      ⟨hkl', hlv', p', by
+                        obtain ⟨_, _, _, hgl⟩ := hspec v rfl
+                        show ptrsOf { st with locals := w.locals } = some p'
+                        unfold ptrsOf MemSafe.gword
+                        dsimp only
+                        rw [hgl]
+                        exact hp', hord'⟩)
+                  (HpAmort.hpCostP_ite
+                    (hpCostP_of_cost_gHeap (hLeafC.pre fun _ _ ⟨⟨hkl', hlv', _⟩, _⟩ => ⟨hkl', hlv'⟩)
+                      (fun _ ⟨⟨_, _, p, hp, _⟩, _⟩ => ⟨p, hp⟩) (by decide_cbv))
+                    (HpAmort.hpCostP_ite
+                      (hpCostP_of_cost_gHeap
+                        ((cExt64 (be0 := be0) (Nd := Nd) (S0 := S0) (K := K) hKL64).pre
+                          fun w _ ⟨⟨⟨hkl', hlv', _⟩, _⟩, _⟩ => ⟨hkl', Lv, hlv', hLvLe⟩)
+                        (fun _ ⟨⟨⟨_, _, p, hp, _⟩, _⟩, _⟩ => ⟨p, hp⟩) (by decide_cbv))
+                      (HpAmort.hpCostP_ite
+                        (HpAmort.hpCostP_pre hBrEndHp fun _ _ ⟨⟨⟨⟨_, _, hpt'⟩, _⟩, _⟩, _⟩ => hpt')
+                        (hpCostP_of_cost_gHeap (Inv.costP_of_cost hBrPushC)
+                          (fun _ ⟨⟨⟨⟨_, _, p, hp, _⟩, _⟩, _⟩, _⟩ => ⟨p, hp⟩) (by decide_cbv)))))))
+              (fun w _ hw => by
                 subst hw
                 exact ⟨by rw [lk_set_ne _ _ (by decide)]; exact hkl,
                        by rw [lk_set_ne _ _ (by decide)]; exact hlv, hpt⟩)))) (by omega)
-    exact hP s hs ⟨hKLloc, hLv, p0, hp0, hord0⟩ hg
+    exact hP s hs ⟨hKLloc, hLv, p0, hpt0, hord0⟩ hg
   refine ⟨?_, hExit⟩
   -- For the `go ≠ 0` case: trace `delDescBody`; any branch with `go = 0` contradicts `hgo'`!
   intro ⟨hr, hgo'⟩
@@ -649,7 +743,8 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
                 unfold wl at h0 ⊢
                 rw [lookup_resVarEq_ne _ _ (by decide)]
                 exact h0
-              change s.clock ≤ (evaluateHOLFiniteState s1 (.seq failHashed (.seq (callD (nm "node_invalidate") [lv (nm "node")]) delKinds))).2.clock + bDescCont
+              change s.clock + HpAmort.hpPot (evaluateHOLFiniteState s1 (.seq failHashed (.seq (callD (nm "node_invalidate") [lv (nm "node")]) delKinds))).2 ≤
+                (evaluateHOLFiniteState s1 (.seq failHashed (.seq (callD (nm "node_invalidate") [lv (nm "node")]) delKinds))).2.clock + HpAmort.hpPot s + bDescCont
               rw [evaluateHOLFiniteState_eq_evaluate_def s1 (.seq _ _)] at hr hgo1 ⊢
               dsimp only at hr hgo1 ⊢
               cases hfh : evaluateHOLFiniteState s1 failHashed with
@@ -659,6 +754,11 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
                 | some _ => dsimp only at hr; simp at hr
                 | none =>
                   dsimp only at hr hgo1 ⊢
+                  have hsfh_gl : sfh.globals.lookup MemSafe.gHeap = s.globals.lookup MemSafe.gHeap := by
+                    have h1 := Spec.gw_preserved hpKeep_gwClosed failHashed s1 (by decide_cbv) (by rw [hs1_ctx.1]; exact guestCtx_code)
+                    rw [show (evaluateHOLFiniteState s1 failHashed).2 = sfh from congrArg Prod.snd hfh] at h1
+                    have h2 : s1.globals = s.globals := by change s0.globals = s.globals; rw [hs0_eq]; rfl
+                    rw [h1, h2]
                   have hsfh_clk : s1.clock ≤ sfh.clock + 1 := by
                     have hc1 : Cost σ guestCtx failHashed 1 :=
                       (cost_ite (cost_call (Bh := 0) hf nh0) cost_skip).mono (by omega)
@@ -702,6 +802,10 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
                     | some _ => dsimp only at hr; simp at hr
                     | none =>
                       dsimp only at hr hgo1 ⊢
+                      have hsinv_gl : sinv.globals.lookup MemSafe.gHeap = s.globals.lookup MemSafe.gHeap := by
+                        have h1 := Spec.gw_preserved hpKeep_gwClosed (callD (nm "node_invalidate") [lv (nm "node")]) sfh (by decide_cbv) (by rw [hsfh_ctx.1]; exact guestCtx_code)
+                        rw [show (evaluateHOLFiniteState sfh _).2 = sinv from congrArg Prod.snd hinv] at h1
+                        exact h1.trans hsfh_gl
                       have hsinv_clk : sfh.clock ≤ sinv.clock + 1 := by
                         have hc1 : Cost σ guestCtx (callD (nm "node_invalidate") [lv (nm "node")]) 1 :=
                           (cost_call (Bh := 0) hi nh0).mono (by omega)
@@ -756,6 +860,11 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
                               · split
                                 · intro hr _
                                   have hc3 := hBrPushC sinv hsinv_ctx (by rw [hr]; simp [Good])
+                                  have hgl := (Spec.gw_preserved hpKeep_gwClosed
+                                    (.dec (nm "idx") .one (.loadByte (.op .add [lv (nm "key"), lv (nm "level")]))
+                                      (.decCall (nm "fr2") .one (nm "scratch_alloc") [cw 40] delPushB))
+                                    sinv (by decide_cbv) (by rw [hsinv_ctx.1]; exact guestCtx_code)).trans hsinv_gl
+                                  have hpot := hpPot_le_of_gHeap ⟨p0, hpt0⟩ hgl
                                   have : s1.clock = s0.clock := rfl
                                   unfold bDescCont; omega
                                 · intro hr hgo1
@@ -764,6 +873,8 @@ private theorem delDescBody_cost_split {be0 : Bool} {Nd : BitVec 64 → Prop} {S
                             · intro hr _
                               have hc70 := cExt64 (be0 := be0) (Nd := Nd) (S0 := S0) (K := K) hKL64
                                 sinv hsinv_ctx ⟨hsinv_kl.1, Lv, hsinv_kl.2, hLvLe⟩ (by rw [hr]; simp [Good])
+                              have hgl := (Spec.gw_preserved hpKeep_gwClosed delExt sinv (by decide_cbv) (by rw [hsinv_ctx.1]; exact guestCtx_code)).trans hsinv_gl
+                              have hpot := hpPot_le_of_gHeap ⟨p0, hpt0⟩ hgl
                               have : s1.clock = s0.clock := rfl
                               unfold bDescCont; omega
                           · intro hr _; simp at hr
@@ -800,20 +911,20 @@ private theorem arenaV_of_ptrs {s : State σ} {p : MemSafe.Ptrs}
   obtain ⟨-, -, hhf, hfs, hse, -⟩ := hord
   exact ⟨hfs, by unfold arenaV; rw [if_pos hfs]; omega⟩
 
-private theorem delDesc_costP_fast64 {be0 : Bool} {Nd : BitVec 64 → Prop} {S0 : Nat} {K KL : BitVec 64}
+private theorem delDesc_hpCostP_fast64 {be0 : Bool} {Nd : BitVec 64 → Prop} {S0 : Nat} {K KL : BitVec 64}
     (hKL64 : KL.toNat ≤ 64) :
-    Inv.CostP σ guestCtx (fun s => DInv be0 Nd S0 K KL s ∧ s.be = be0) (.while goCond delDescBody)
-      (((scratchEnd - heapEnd) / 40) * (bDescCont + 1) + (bDescExit + 1)) := by
+    HpAmort.HpCostP σ guestCtx (fun s => DInv be0 Nd S0 K KL s ∧ s.be = be0) (.while goCond delDescBody)
+      (((scratchEnd - heapEnd) / 40) * (bDescCont + 1) + (bDescExitHp + 1)) := by
   have hNC : NoCont σ delDescBody := noContB_sound delDescBody (by decide_cbv)
-  refine costP_while_goZero (I := fun s => DInv be0 Nd S0 K KL s ∧ s.be = be0)
-    descMu40 ((scratchEnd - heapEnd) / 40) bDescCont bDescExit
+  refine hpCostP_while_goZero (I := fun s => DInv be0 Nd S0 K KL s ∧ s.be = be0)
+    descMu40 ((scratchEnd - heapEnd) / 40) bDescCont bDescExitHp
     (fun _ h => h) (fun _ => rfl) ?_ ?_
   · intro s hI _
     obtain ⟨p, hp, hord, -⟩ := hI.1.1.1
     have hA := (arenaV_of_ptrs hp hord).2
     exact Nat.div_le_div_right hA
   · intro s hs hI hc hg
-    have hsplit := delDescBody_cost_split hKL64 s hs hI hc hg
+    have hsplit := delDescBody_hpCost_split hKL64 s hs hI hc hg
     obtain ⟨p, hp, hord, -⟩ := hI.1.1.1
     have hfpLeSp := (arenaV_of_ptrs hp hord).1
     refine ⟨?_, ?_, ?_⟩
@@ -868,72 +979,71 @@ private theorem delUnwindBody_hpCost {SE S0 : Nat} :
       (fun _ _ _ _ _ => trivial) HpAmort.hpCostP_assign_local
   exact HpAmort.hpCostP_mono hc (by omega)
 
-private theorem delUnwind_costP_fast
+private theorem delUnwind_hpCostP_fast
     (hdef' : BelowSP σ guestCtx (nm "_delete_ext_finish") (fun vs _ => arg0 vs + 56 ≤ heapEnd))
     (hcb' : BelowSP σ guestCtx (nm "_collapse_branch") (fun vs _ => arg0 vs + 176 ≤ heapEnd))
     {SE S0 : Nat} :
-    Inv.CostP σ guestCtx (UInv SE S0) (.while delUnwindCond delUnwindBody)
-      (((scratchEnd - heapEnd) / 40 + 1 + 1) * (max (1 + HpAmort.bDefHp) (1 + HpAmort.bCbHp) + 1) +
-        (heapEnd - heapBase)) := by
-  refine HpAmort.hpCostP_to_costP ?_ fun s hI => ?_
-  · refine HpAmort.hpCostP_while (uMuFast S0) ((scratchEnd - heapEnd) / 40 + 1) (fun _ h => h) (fun _ => rfl)
-      delUnwindBody_hpCost ?_ ?_ ?_
-    · intro s hs ⟨hI, hc⟩ ht
-      obtain ⟨T, hT, hT0⟩ := top_of_cond hc
-      obtain ⟨hr, hu, -⟩ := unwind_step hdef' hcb' s hs ⟨hI, hT, hT0⟩ ht
-      intro _; exact hu
-    · intro s _ hI _
-      unfold uMuFast
-      split
-      · omega
-      · rename_i hne
-        obtain ⟨⟨p, -, hord, hsp⟩, hS0, -, T, hT, hch⟩ := hI
-        rw [wl_of hT] at hne ⊢
-        obtain ⟨h1, -, -, -⟩ := chainOK_unfold hch hne
-        have hhe := heapEnd_le_sp hord
-        omega
-    · intro k s hs ⟨hI, hc, hk⟩ ht
-      obtain ⟨T, hT, hT0⟩ := top_of_cond hc
-      obtain ⟨hr, hu, hm⟩ := unwind_step hdef' hcb' s hs ⟨hI, hT, hT0⟩ ht
-      intro _
-      obtain ⟨T', hT', hch⟩ := hI.2.2.2
-      rw [hT] at hT'
-      simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hT'
-      subst hT'
-      obtain ⟨h1, h2, -, -⟩ := chainOK_unfold hch hT0
-      rw [← hk]
-      unfold uMuFast
-      rw [wl_of hT, if_neg hT0]
-      rcases hm with h0 | hup
-      · rw [if_pos h0]; omega
-      · split <;> omega
-  · obtain ⟨⟨p, hp, hord, -⟩, -⟩ := hI
-    unfold HpAmort.hpPot; rw [hp]; dsimp only; have := hord.1; omega
+    HpAmort.HpCostP σ guestCtx (UInv SE S0) (.while delUnwindCond delUnwindBody)
+      (((scratchEnd - heapEnd) / 40 + 1 + 1) * (max (1 + HpAmort.bDefHp) (1 + HpAmort.bCbHp) + 1)) := by
+  refine HpAmort.hpCostP_while (uMuFast S0) ((scratchEnd - heapEnd) / 40 + 1) (fun _ h => h) (fun _ => rfl)
+    delUnwindBody_hpCost ?_ ?_ ?_
+  · intro s hs ⟨hI, hc⟩ ht
+    obtain ⟨T, hT, hT0⟩ := top_of_cond hc
+    obtain ⟨hr, hu, -⟩ := unwind_step hdef' hcb' s hs ⟨hI, hT, hT0⟩ ht
+    intro _; exact hu
+  · intro s _ hI _
+    unfold uMuFast
+    split
+    · omega
+    · rename_i hne
+      obtain ⟨⟨p, -, hord, hsp⟩, hS0, -, T, hT, hch⟩ := hI
+      rw [wl_of hT] at hne ⊢
+      obtain ⟨h1, -, -, -⟩ := chainOK_unfold hch hne
+      have hhe := heapEnd_le_sp hord
+      omega
+  · intro k s hs ⟨hI, hc, hk⟩ ht
+    obtain ⟨T, hT, hT0⟩ := top_of_cond hc
+    obtain ⟨hr, hu, hm⟩ := unwind_step hdef' hcb' s hs ⟨hI, hT, hT0⟩ ht
+    intro _
+    obtain ⟨T', hT', hch⟩ := hI.2.2.2
+    rw [hT] at hT'
+    simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hT'
+    subst hT'
+    obtain ⟨h1, h2, -, -⟩ := chainOK_unfold hch hT0
+    rw [← hk]
+    unfold uMuFast
+    rw [wl_of hT, if_neg hT0]
+    rcases hm with h0 | hup
+    · rw [if_pos h0]; omega
+    · split <;> omega
 
 /-! ## 7. Combined `_mpt_delete_node_body` and `_mpt_delete_node` under `DelPre64` -/
 
 def DelPre64 (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
   DelPre vs s ∧ ∃ klen : BitVec 64, vs[2]? = some (.val (.word klen)) ∧ klen.toNat ≤ 64
 
-def delBGFast : Nat :=
-  ((scratchEnd - heapEnd) / 40) * (bDescCont + 1) + (bDescExit + 1) +
-    ((((scratchEnd - heapEnd) / 40 + 1 + 1) * (max (1 + HpAmort.bDefHp) (1 + HpAmort.bCbHp) + 1) +
-      (heapEnd - heapBase)) + 0)
+def delBGHpFast : Nat :=
+  ((scratchEnd - heapEnd) / 40) * (bDescCont + 1) + (bDescExitHp + 1) +
+    (((scratchEnd - heapEnd) / 40 + 1 + 1) * (max (1 + HpAmort.bDefHp) (1 + HpAmort.bCbHp) + 1) + 0)
 
-theorem delRoot_fast : Inv.CalleeCostP σ guestCtx (nm "_mpt_delete_node_body") DelPre64 delBGFast := by
+def delBGFast : Nat := delBGHpFast + (heapEnd - heapBase)
+
+private theorem delRoot_hpCostP_fast {vs : List (ValueHOL 64)} {body : ProgHOL 64}
+    {callee : HolFiniteMapExact MlS (ValueHOL 64)} {rs : ShapeHOL}
+    (hl : lookupCodeHOLFinite guestCtx.code.lookup (nm "_mpt_delete_node_body") vs = some (body, callee, rs)) :
+    HpAmort.HpCostP σ guestCtx (fun t => t.locals = callee ∧ DelPre64 vs t) body delBGHpFast := by
   have hdef' := Spec.Mpt.Leaves.belowSP_delete_ext_finish (σ := σ) guestCtx_code MemSafe.Helpers.alignedDom_guestCtx
     Spec.Mpt.Leaves.domTop_guestCtx
   have hcb' := Spec.Mpt.Leaves.belowSP_collapse_branch (σ := σ) guestCtx_code MemSafe.Helpers.alignedDom_guestCtx
     Spec.Mpt.Leaves.domTop_guestCtx
-  intro vs body callee rs hl
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, Cc, D, rfl, hA, hB, hCc, hD⟩ := lookupCode_four code_mpt_delete_node_body
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) hl
-  unfold delBody delBGFast
-  refine Inv.costP_dec fun s _ ⟨hloc, hpre, klen0, hklen0, hkl64⟩ v0 hv0 _ => ?_
-  refine Inv.costP_dec fun s1 _ hs1 v1 hv1 _ => ?_
+  unfold delBody delBGHpFast
+  refine HpAmort.hpCostP_dec fun s _ ⟨hloc, hpre, klen0, hklen0, hkl64⟩ v0 hv0 _ => ?_
+  refine HpAmort.hpCostP_dec fun s1 _ hs1 v1 hv1 _ => ?_
   subst s1
-  refine Inv.costP_dec fun s2 _ hs2 v2 hv2 _ => ?_
+  refine HpAmort.hpCostP_dec fun s2 _ hs2 v2 hv2 _ => ?_
   subst s2
   rw [ev_cw] at hv0 hv1 hv2
   cases hv0; cases hv1; cases hv2
@@ -961,15 +1071,24 @@ theorem delRoot_fast : Inv.CalleeCostP σ guestCtx (nm "_mpt_delete_node_body") 
       rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide), lk_set_self]; rfl
     · show (setVarHOLFinite _ _ _).locals.lookup _ = _
       rw [lk_set_ne _ _ (by decide), lk_set_self]; rfl
-  refine Inv.costP_seq (R := fun t => ∃ SE, UInv SE p.sp t)
-    (Inv.CostP.pre (delDesc_costP_fast64 (be0 := s.be) (Nd := Nd) (S0 := p.sp) (K := key) hkl64)
+  refine HpAmort.hpCostP_seq (R := fun t => ∃ SE, UInv SE p.sp t)
+    (HpAmort.hpCostP_pre (delDesc_hpCostP_fast64 (be0 := s.be) (Nd := Nd) (S0 := p.sp) (K := key) hkl64)
       fun t _ ht => by subst ht; exact ⟨hI3, rfl⟩) ?_ ?_
   · refine hoare_pre (hoare_post (desc_loop (be0 := s.be) (S0 := p.sp) (K := key) (KL := klen)
         guestCtx_code MemSafe.nullSafe_guestCtx (MemSafe.allocSpec_scratch_alloc guestCtx_code) hcb')
       fun r t _ _ h hr => uinv_of_dinv (h hr)) fun t _ ht => by subst ht; exact ⟨hI3, rfl⟩
-  · refine Inv.costP_seq (R := fun _ => True) (Inv.costP_exists fun SE =>
-      delUnwind_costP_fast (SE := SE) (S0 := p.sp) hdef' hcb') (fun _ _ _ _ _ => trivial)
-      (Inv.costP_of_cost (cost_return _))
+  · refine HpAmort.hpCostP_seq (R := fun _ => True)
+      (fun t ht ⟨SE, hSE⟩ hgt => delUnwind_hpCostP_fast (SE := SE) (S0 := p.sp) hdef' hcb' t ht hSE hgt)
+      (fun _ _ _ _ _ => trivial) HpAmort.hpCostP_return
+
+theorem delRoot_hp_fast : HpAmort.HpCalleeP σ guestCtx (nm "_mpt_delete_node_body") DelPre64 delBGHpFast :=
+  fun _ _ _ _ hl s hs hloc hpre _ hres hg => delRoot_hpCostP_fast hl s hs ⟨hloc, hpre⟩ (by rw [hres]; exact hg)
+
+theorem delRoot_fast : Inv.CalleeCostP σ guestCtx (nm "_mpt_delete_node_body") DelPre64 delBGFast := by
+  intro vs body callee rs hl
+  unfold delBGFast
+  exact HpAmort.hpCostP_to_costP (delRoot_hpCostP_fast hl) fun s ⟨_, ⟨_, _, _, _, _, ⟨p, hp, hord⟩, _⟩, _⟩ =>
+    HpAmort.hpPot_le hp hord
 
 def dnBFast : Nat := 1 + 0 + ((1 + delBGFast + (1 + 0 + 0 + 0)) + ((1 + 0 + 0) + 0))
 

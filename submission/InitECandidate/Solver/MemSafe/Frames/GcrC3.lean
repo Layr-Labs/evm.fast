@@ -1,6 +1,7 @@
 import InitECandidate.Solver.MemSafe.Frames.GcrC2
 import InitECandidate.Solver.Walk.H23A
 import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-! # `generic_create` paired: the body walk with `increment_nonce` / `start_child` under `G` -/
 
@@ -30,19 +31,22 @@ structure GcrCosts (σ : Type) (X : Ctx 64) (H : Hooks σ) (M : Nat) (gwS : List
     (fun _ s _ => JrNZ s) Binc
   sc : CondCost σ X guestC H (nm "start_child") (sgSC gwS)
     (PreSCX guestC guestSt tEV tCK M NewPreG XPG) Bsc
-  dep : CalleeCost σ X (nm "account_deployable") InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable
-  al : CalleeCost σ X (nm "is_account_alive") InitECandidate.Solver.Band3.GetAcctFast.pIsAcctAlive
-  ga : CalleeCost σ X (nm "get_account") InitECandidate.Solver.Band3.GetAcctFast.pGetAcct
+  dep : CondCost σ X guestC H (nm "account_deployable") M6.GetAcctG.gaSig
+    (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) M6.GetAcctG.bAdG
+  al : CondCost σ X guestC H (nm "is_account_alive") M6.GetAcctG.gaSig
+    (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) M6.GetAcctG.bIaaG
+  ga : CondCost σ X guestC H (nm "get_account") M6.GetAcctG.gaSig
+    (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) M6.GetAcctG.bGaG
 
 def bMarksG (Bsc : Nat) : Nat := 1 + 0 + (1 + 0 + (1 + 9663676434 + ((1 + Bsc + 0) + 0)))
 def bTailG (Binc Bsc : Nat) : Nat := 0 + ((1 + Binc + 0) + bMarksG Bsc)
 def bUndepG (Binc : Nat) : Nat := (1 + Binc + 0) + (0 + (max 2 0 + 9663676434))
 def bGasG (Binc Bsc : Nat) : Nat :=
-  0 + (1 + InitECandidate.Solver.Band3.GetAcctFast.pAcctDeployable + (max (bUndepG Binc) 0 + bTailG Binc Bsc))
+  0 + (1 + M6.GetAcctG.bAdG + (max (bUndepG Binc) 0 + bTailG Binc Bsc))
 def bAliveG (Binc Bsc : Nat) : Nat :=
-  (1 + 180388626655 + 0) + (1 + InitECandidate.Solver.Band3.GetAcctFast.pIsAcctAlive + (max (0 + 2) 0 + bGasG Binc Bsc))
+  (1 + 180388626655 + 0) + (1 + M6.GetAcctG.bIaaG + (max (0 + 2) 0 + bGasG Binc Bsc))
 def bAcctG (Binc Bsc : Nat) : Nat :=
-  1 + InitECandidate.Solver.Band3.GetAcctFast.pGetAcct + (1 + 0 + (max 9663676434 0 + bAliveG Binc Bsc))
+  1 + M6.GetAcctG.bGaG + (1 + 0 + (max 9663676434 0 + bAliveG Binc Bsc))
 def bBodyG (Binc Bsc : Nat) : Nat :=
   max 0 0 + ((1 + 9663676433 + 0) + bAcctG Binc Bsc)
 
@@ -160,6 +164,32 @@ theorem hc_acctC {f : MlS} (hf : CSumm σ X guestC H f sgB20 tblCaps) (hfF : Kee
     HC σ X (fun t => t = u0) (callD f [lv x]) (PS (KG H gw Γ0 s0 p0 fs e Bs d) u0.locals) (1 + Bf + 0) := by
   refine hc_kgC0 hD hfs hf hfF (Pc := fun _ _ _ => True) (Inv.calleeCostP_of_calleeCost hcf) (fun _ _ _ _ => trivial) (by simp [sgB20]) (by decide) (by decide) hu ?_
     (fun _ _ _ _ hG _ hw => tblCaps_pw hG hw)
+  intro Γ1 p1 _ _ _ _ hB vs hvs
+  rw [evs_lv1 lx hvs]
+  exact ⟨argsOK_b20 (hB b hb), fun _ => tblCaps_req⟩
+
+omit hD hFo hK hMH hKc hCc hgS hfs in
+private theorem gaCaps_reqOK {s : State σ} {Γ : Gam} : ReqOK M6.GetAcctG.gaCaps s Γ := by
+  intro c hc hne
+  simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact (hne rfl).elim
+
+omit hFo hK hMH hgS hKc hCc in
+/-- `var rn = f(x)` for an account function priced conditionally under `G`. -/
+theorem hc_acctDC_G {f : MlS} (hf : CSumm σ X guestC H f sgB20 tblCaps) (hfF : KeepsFp σ X f)
+    {Bf : Nat} (hcf : CondCost σ X guestC H f M6.GetAcctG.gaSig (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) Bf)
+    {Bs : List (BitVec 64)} {b : BitVec 64} (hb : b ∈ Bs) {x : MlS} {d : Nat} {u0 : State σ}
+    (hu : KG H gw Γ0 s0 p0 fs e Bs d u0)
+    (lx : u0.locals.lookup x = some (.val (.word b))) {rn : MlS} {sh : ShapeHOL} {k : ProgHOL 64}
+    {Bk : Nat}
+    (hk : ∀ v (st : State σ), KG H gw Γ0 s0 p0 fs e Bs d st →
+      HC σ X (fun t => t = setVarHOLFinite rn v { st with locals := u0.locals }) k
+        (QB H gw Γ0 s0 p0) Bk) :
+    HC σ X (fun t => t = u0) (.decCall rn sh f [lv x] k) (QB H gw Γ0 s0 p0) (1 + Bf + Bk) := by
+  have hcf' : CondCost σ X guestC H f sgB20 (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) Bf := hcf
+  refine hc_kgDC0 hD hfs hf hfF hcf' (fun _ _ _ _ => gaCaps_reqOK) (by simp [sgB20]) (by decide) (by decide) hu ?_
+    (fun _ _ _ _ hG _ hw => tblCaps_pw hG hw) hk
   intro Γ1 p1 _ _ _ _ hB vs hvs
   rw [evs_lv1 lx hvs]
   exact ⟨argsOK_b20 (hB b hb), fun _ => tblCaps_req⟩
@@ -319,7 +349,7 @@ theorem hc_gas {sa ca mz nac : BitVec 64} {u : State σ}
   rw [Nat.zero_add] at hu3
   have L3 : ∀ x, x ≠ nm "create_gas" → x ≠ nm "gl" → u3.locals.lookup x = s.locals.lookup x :=
     fun x h1 h2 => by rw [hl3]; exact L2 x h1 h2
-  refine hc_acctDC hD hfs hKc.dep hKc.depF hCc.dep (b := ca) (by simp) hu3
+  refine hc_acctDC_G hD hfs hKc.dep hKc.depF hCc.dep (b := ca) (by simp) hu3
     ((L3 _ (by decide) (by decide)).trans lca) fun v st hst => ?_
   set u4 := setVarHOLFinite (nm "deployable") v { st with locals := u3.locals } with hu4d
   have L4 : ∀ x, x ≠ nm "deployable" → u4.locals.lookup x = u3.locals.lookup x :=
@@ -362,7 +392,7 @@ theorem hc_alive {sa ca mz : BitVec 64} {u : State σ}
   refine hc_pt fun u1 h => ?_
   rcases h with ⟨-, hu1, hl1⟩ | ⟨h0, -⟩
   swap; · exact absurd rfl h0
-  refine hc_acctDC hD hfs hKc.al hKc.alF hCc.al (b := ca) (by simp) hu1 (by rw [hl1]; exact lca)
+  refine hc_acctDC_G hD hfs hKc.al hKc.alF hCc.al (b := ca) (by simp) hu1 (by rw [hl1]; exact lca)
     fun v st hst => ?_
   refine hc_dec fun s _ hs vn hvn _ => ?_
   rw [hs] at hvn ⊢
@@ -452,7 +482,7 @@ theorem hc_acct {ca mz : BitVec 64} {u : State σ} (hu : KG H gw Γ0 s0 p0 fs e 
     fun x hx => lk_set_ne _ _ (Ne.symm hx)
   have lsa1 : u1.locals.lookup (nm "sender_address") = some (.val (.word sa)) := lk_set_self _ _ _
   refine hc_pre (P := fun t => t = u1) ?_ (fun _ _ h => h)
-  refine hc_acctDC hD hfs hKc.ga hKc.gaF hCc.ga (b := sa) (by simp) hu1 lsa1 fun v st hst => ?_
+  refine hc_acctDC_G hD hfs hKc.ga hKc.gaF hCc.ga (b := sa) (by simp) hu1 lsa1 fun v st hst => ?_
   have hu2 : KG H gw Γ0 s0 p0 fs e [sa, ca] 0
       (setVarHOLFinite (nm "sender") v { st with locals := u1.locals }) :=
     kg_locF hH _ _ (kg_locF hH _ _ hst)

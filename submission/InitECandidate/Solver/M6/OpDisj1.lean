@@ -195,6 +195,101 @@ theorem cd98_decCall {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64
             | timeOut => dsimp only; intro hg'; exact absurd rfl hg'.1
             | error | «break» | «continue» => dsimp only; intro hg'; exact absurd rfl hg'.2
 
+theorem cd98_decCallP {x : MlS} {sh : ShapeHOL} {f : MlS} {args : List (ExpHOL 64)}
+    {k : ProgHOL 64} {s0 u0 : State σ} {c_used Bf B : Nat}
+    {PreC : List (ValueHOL 64) → State σ → Prop}
+    {R : ValueHOL 64 → State σ → Prop}
+    (hf_c : Inv.CalleeCostP σ guestCtx f PreC Bf)
+    (hpreC : ∀ vs callee, evs u0 args = some vs → PreC vs (callEntryStateHOLFinite u0 callee))
+    (hf_h : ∀ vs body callee rs v st,
+      lookupCodeHOLFinite guestCtx.code.lookup f vs = some (body, callee, rs) →
+      evs u0 args = some vs → u0.clock ≠ 0 →
+      evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body = (some (.returned v), st) →
+      shapeEqHOL (shapeOfHOLExact v) sh = true → shapeEqHOL (shapeOfHOLExact v) rs = true →
+      R v (setVarHOLFinite x v { st with locals := u0.locals }))
+    (hclk : s0.clock ≤ u0.clock + c_used) (hle : c_used + (1 + Bf) ≤ B)
+    (hk : ∀ v u, InCtx u guestCtx → R v u → s0.clock ≤ u.clock + (c_used + (1 + Bf)) →
+      Good (evaluateHOLFiniteState u k).1 →
+      CheapOrDrop98 B s0 (evaluateHOLFiniteState u k).1 (evaluateHOLFiniteState u k).2) :
+    InCtx u0 guestCtx → Good (evaluateHOLFiniteState u0 (.decCall x sh f args k)).1 →
+      CheapOrDrop98 B s0 (evaluateHOLFiniteState u0 (.decCall x sh f args k)).1
+        (evaluateHOLFiniteState u0 (.decCall x sh f args k)).2 := by
+  intro hu0 hg
+  revert hg
+  rw [evaluateHOLFiniteState_eq_evaluate_def u0 (.decCall x sh f args k)]
+  dsimp only
+  split
+  · intro hg'; exact absurd rfl hg'.2
+  · rename_i vs hvs
+    rw [hu0.1]
+    split
+    · intro hg'; exact absurd rfl hg'.2
+    · rename_i body callee rs hlook
+      split
+      · intro hg'; exact absurd rfl hg'.1
+      · rename_i hclk0
+        have heCtx : InCtx (callEntryStateHOLFinite u0 callee) guestCtx := hu0
+        have hceClk : (callEntryStateHOLFinite u0 callee).clock + 1 = u0.clock := by
+          simp [callEntryStateHOLFinite]; omega
+        have hpc : PreC vs (callEntryStateHOLFinite u0 callee) := hpreC vs callee hvs
+        cases hres : evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body with
+        | mk r st =>
+          try dsimp only
+          cases r with
+          | none => intro hg'; exact absurd rfl hg'.2
+          | some rv =>
+            cases rv with
+            | returned v =>
+              dsimp only
+              split
+              · rename_i hsh
+                intro hg'
+                have ⟨hsh1, hsh2⟩ := (Bool.and_eq_true _ _).mp hsh
+                have hGoodB : Good (evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body).1 := by
+                  rw [hres]; simp [Good]
+                have hcB := hf_c vs body callee rs hlook (callEntryStateHOLFinite u0 callee) heCtx ⟨rfl, hpc⟩ hGoodB
+                rw [hres] at hcB; dsimp only at hcB
+                set u1 := setVarHOLFinite x v { st with locals := u0.locals }
+                have hu1Ctx : InCtx u1 guestCtx := by
+                  have := inCtx_eval heCtx body; rw [hres] at this; exact this
+                have hR := hf_h vs body callee rs v st hlook hvs hclk0 hres hsh1 hsh2
+                have h1 := hk v u1 hu1Ctx hR (by change s0.clock ≤ st.clock + _; omega) hg'
+                cases hresk : evaluateHOLFiniteState u1 k with
+                | mk rk stk =>
+                  rw [hresk] at h1; dsimp only at h1 ⊢
+                  have hph : Phi { stk with locals := stk.locals.resVarEq (x, u0.locals.lookup x) } = Phi stk := phi_locFree stk _ _
+                  have hac : act { stk with locals := stk.locals.resVarEq (x, u0.locals.lookup x) } = act stk := act_locFree stk _ _
+                  exact ⟨fun w hw => by rw [hph]; exact h1.1 w hw,
+                    fun w hw => by rw [hph, hac]; exact h1.2 w hw⟩
+              · intro hg'; exact absurd rfl hg'.2
+            | exception eid v =>
+              dsimp only
+              intro hg'
+              have hGoodB : Good (evaluateHOLFiniteState (callEntryStateHOLFinite u0 callee) body).1 := by
+                rw [hres]; exact hg'
+              have hcB := hf_c vs body callee rs hlook (callEntryStateHOLFinite u0 callee) heCtx ⟨rfl, hpc⟩ hGoodB
+              rw [hres] at hcB; dsimp only at hcB
+              exact ⟨(fun _ h => by cases h), (fun _ _ => Or.inl (by change s0.clock ≤ st.clock + B; omega))⟩
+            | finalFfi _ =>
+              dsimp only; intro _; exact ⟨(fun _ h => by cases h), (fun _ h => by cases h)⟩
+            | timeOut => dsimp only; intro hg'; exact absurd rfl hg'.1
+            | error | «break» | «continue» => dsimp only; intro hg'; exact absurd rfl hg'.2
+
+theorem any1_reqOK_gk {gw : List MlS} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
+    {fs : List Frame} {d : Nat} {u : State σ}
+    (hu : GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs d u)
+    {vs : List (ValueHOL 64)} {args : List (ExpHOL 64)} (hlen : args.length = 1)
+    (hvs : evs u args = some vs) (cal : Locs) :
+    ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite u cal) ∧
+      ptrsOf (callEntryStateHOLFinite u cal) = some p ∧
+      ArgsOK guestC Γ p M6.GetAcctG.any1Sig.params vs ∧
+      ReqOK [] (callEntryStateHOLFinite u cal) Γ := by
+  have hH := Hooks.guestHooksR_lawful (σ := σ)
+  obtain ⟨⟨-, Γ1, p1, hrun, -, -⟩, -, -⟩ := hu
+  exact ⟨Γ1, p1, (G_locFree hH u _ _).mpr hrun.2.2.2.2.2.1, (ptrsOf_congr rfl).trans hrun.2.1,
+    argsOK_any (by simp [M6.GetAcctG.any1Sig]) (by rw [evs_len hvs, hlen]; rfl),
+    fun _ hc => by cases hc⟩
+
 /-! ## 2. Ghost-`Φ` subtraction (`ghostSub`) & `act` preservation -/
 
 /-- Subtract `a` from `EV_GAS_LEFT` (`e + 64`) in `u0` as a ghost state `u0'`, preserving
@@ -921,8 +1016,10 @@ theorem op_selfdestruct_disj {M : Nat} :
       exact ⟨rfl, kok_loc hK (hH.1.1 rfl) _, lk_set_self _ _ _⟩)
     hclk2 (by decide +kernel) ?_ hu2 hg2
   intro vben u3 hu3 ⟨hvben, hku3, lB3⟩ hclk3 hg3
-  -- 4. `warm = is_warm_address(beneficiary)` (`44.02B`)
-  refine cd98_decCall (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9)) cost_iwa
+  -- 4. `warm = is_warm_address(beneficiary)` (`506` ticks via `M6.WarmDelegG`)
+  refine cd98_decCallP (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9))
+    M6.WarmDelegG.is_warm_address_cost_G
+    (fun vs1 cal1 hvs1 => any1_reqOK_gk hku3 rfl hvs1 cal1)
     (R := fun _ u => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 p0 fs 0 u ∧
       u.locals.lookup (nm "beneficiary") = some (.val (.word (e + 240#64))))
     (fun vs1 b1 cal1 rs1 v1 st1 hl1 hvs1 hclki hres1 _ hsh2 => by
@@ -938,7 +1035,7 @@ theorem op_selfdestruct_disj {M : Nat} :
   set u5 := setVarHOLFinite (nm "gas_cost") (.val (.word 5000#64)) u4
   have hku5 : GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 p0 fs 0 u5 := kok_loc hK hku4 _
   -- 6. `if warm == 0 { gas_cost = gas_cost + 3000 }` (`0` ticks, gives `5000 ≤ gas_cost`)
-  refine cd98_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9) + (1 + 44023414833)) (Ba := max 0 0)
+  refine cd98_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9) + (1 + M6.WarmDelegG.bIwaG)) (Ba := max 0 0)
     (R := fun t => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 p0 fs 0 t ∧
       (∃ g, t.locals.lookup (nm "gas_cost") = some (.val (.word g)) ∧ 5000 ≤ g.toNat) ∧
       t.locals.lookup (nm "beneficiary") = some (.val (.word (e + 240#64))))
@@ -948,7 +1045,7 @@ theorem op_selfdestruct_disj {M : Nat} :
     hclk4 (by decide +kernel) ?_ (hu4 : InCtx u5 guestCtx) hg5'
   intro u6 hu6 ⟨hku6, ⟨gc, hgc, hgc5⟩, lB6⟩ hclk6 hg6
   -- 7. `charge_gas(gas_cost)` (`0` ticks, establishes `GK ... 5000 u7`)
-  refine cd98_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9) + (1 + 44023414833) + max 0 0) (Ba := 1 + 0 + 0)
+  refine cd98_seq (c_used := 0 + (1 + 0 + 0) + (1 + 0) + (1 + 9) + (1 + M6.WarmDelegG.bIwaG) + max 0 0) (Ba := 1 + 0 + 0)
     (R := fun t => GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γ0 s0 p0 fs 5000 t ∧
       t.locals.lookup (nm "beneficiary") = some (.val (.word (e + 240#64))))
     (Inv.costP_of_cost (cost_call cost_cg (fun _ _ _ _ h => by cases h)))

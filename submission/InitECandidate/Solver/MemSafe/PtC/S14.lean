@@ -31,12 +31,13 @@ private theorem cbd_call :
 private theorem pmc_amhp_cost :
     InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx (nm "process_message_call")
       (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧
-        ArgsOK guestC Γ p (sg1 []).params vs ∧ AuthorizationBothEntry2.PmPreC (2 ^ 24 + 2) vs s Γ)
+        ArgsOK guestC Γ p (sg1 []).params vs ∧ AuthorizationBothEntry2.PmPreC (2 ^ 24 + 2) vs s Γ ∧
+        ∀ msg, vs = [.val (.word msg)] → M6.FrameOpenHeapKeep.AuthPre2144 msg s)
       (tbl (nm "process_message_call")) (tbl (nm "process_message_call")) := by
   rw [tbl_pmc, bPmc]
-  have h1 := InitECandidate.Solver.Stage4.pmc_amhp_weighted (σ := σ) (M := 2 ^ 24 + 2) (by decide)
-  have hbn : InitECandidate.Solver.Stage4.pmcBnFast (2 ^ 24 + 2) ≤ 7897718439150046439 := by decide_cbv
-  have hba : InitECandidate.Solver.Stage4.pmcBaFast (2 ^ 24 + 2) ≤ 7897718439150046439 := by decide_cbv
+  have h1 := InitECandidate.Solver.Stage4.pmc_amhp_weighted_2144 (σ := σ) (M := 2 ^ 24 + 2) (by decide)
+  have hbn : InitECandidate.Solver.Stage4.pmcBnFast2144 (2 ^ 24 + 2) ≤ 1190523389923602051 := by decide +kernel
+  have hba : InitECandidate.Solver.Stage4.pmcBaFast2144 (2 ^ 24 + 2) ≤ 1190523389923602051 := by decide +kernel
   intro vs body callee rs hl s hs hp hg
   obtain ⟨hn, ha⟩ := h1 vs body callee rs hl s hs hp hg
   exact ⟨fun hN => by have := hn hN; omega, fun hA => by have := ha hA; omega⟩
@@ -147,7 +148,7 @@ private theorem cw_decCallA {P : State σ → Prop} {Q : Option (PanSemResultExa
   exact (h s hs hp vs hvs callee v st hR hctx hsh).1
 
 theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)}
-    {w wt wa ak nv nkv wm aaw akw v32 v96 v120 mg : BitVec 64} {nbl : Nat}
+    {w wt wa ak nv nkv wm aaw akw v32 v96 v120 mg v2 : BitVec 64} {nbl : Nat}
     (hH0 : H0.val ≤ E.p0.hp)
     (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
     (hcoinR : heapBase ≤ (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat ∧
@@ -156,7 +157,8 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
     (K : MsK E En S rp rl buf n CV w wt wa ak nv nkv wm nbl (MsL [(40, mg), (24, rd E.s0.memory (E.tx + BitVec.ofNat 64 152)), (16, w), (8, wt)] v32 v96 v120 aaw akw))
     (hoa : S (Fct.obj aaw tHTh20 0)) (hoak : S (Fct.obj akw tHTh52 0)) (hb32 : S (Fct.bufok0 v32 20))
     (htg : S (tgtF (rd E.s0.memory (E.tx + BitVec.ofNat 64 152)) v32))
-    (hp120 : S (Fct.prop (v120.toNat + 63 < 2 ^ 64))) (hd96 : S (Fct.prop (v96.toNat < 2 ^ 32))) :
+    (hp120 : S (Fct.prop (v120.toNat + 63 < 2 ^ 64))) (hd96 : S (Fct.prop (v96.toNat < 2 ^ 32)))
+    (hcv152 : S (Fct.cellv (wt + BitVec.ofNat 64 152) v2)) (hv2 : v2.toNat ≤ 2144) :
     CW' (PA E En S) ptS113 (cbd ptS113)
       (fun r t => r = some (.returned (.val (.word 0))) ∧ PtEnd E t) := by
   have hQT := locIns_ptEnd E
@@ -185,7 +187,47 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
       ptRun_loc hrun callee (s.clock - 1)
     have hfo' : FoPre (2 ^ 24 + 2) wm (Γ ++ [⟨wm, tMSGh, 176⟩]) (callEntryStateHOLFinite s callee) :=
       fopre_loc callee (s.clock - 1) hfo
-    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, wm, rfl, hfo', htc⟩
+    have hAuth : M6.FrameOpenHeapKeep.AuthPre2144 wm s := by
+      obtain ⟨⟨D0, Γ0, p0, hr0, hD0, hL0⟩, _⟩ := hpa
+      have hord0 := ptRun_ord0 hr0
+      have hord := ptRun_ord hr0
+      have hmono := ptRun_mono hr0
+      have hfb := hL0 _ K.hfbm
+      obtain ⟨hw8, hwb, hwe⟩ := hL0 _ K.hppm
+      have hlive := fbuf_end_le hL0 hord0 hord K.hfbm K.hppm (by norm_num) (by norm_num)
+      have hG0 := ptRun_G hr0
+      have hp0 := ptRun_ptrs hr0
+      obtain ⟨q0, hq0, -, hLay0, -⟩ := id hG0
+      obtain rfl : q0 = p0 := Option.some.inj (hq0.symm.trans hp0)
+      have hbytes := fresh_bytes hLay0 hfb (by norm_num) hwb hwe hlive hord hord0
+      let xAcc : Obj := ⟨wm, tACC, 176⟩
+      have hGAcc : G guestC (HR σ) (Γ0 ++ [xAcc]) s :=
+        G_addObjL (Hooks.guestHooksR_mono (σ := σ)) hG0 hw8
+          (by show 176 % 8 = 0; norm_num) (by show 0 < 176; norm_num)
+          (by show (guestC.ty tACC).minSz ≤ 176; decide)
+          (fun p' hp' => by
+            obtain rfl := Option.some.inj (hp'.symm.trans hp0)
+            rw [Hooks.acc_heap]; exact ⟨hwb, hlive⟩)
+          (fun a ⟨h1, h2⟩ => (hbytes a.toNat h1 h2).2.2)
+          (fun k _ => by rw [Hooks.acc_prot k]; trivial)
+          (by show guestC.tags.lookup tACC = none; decide)
+          (fun _ _ => Hooks.wf_sub (Or.inl rfl))
+      have h8 : rd s.memory (wm + BitVec.ofNat 64 8) = wt := (hL0 _ (K.hL (8, wt) (by simp [MsL])).2.2).1
+      have h32 : rd s.memory (wm + BitVec.ofNat 64 32) = v32 := (hL0 _ (K.hL (32, v32) (by simp [MsL])).2.2).1
+      have h152 : rd s.memory (wt + BitVec.ofNat 64 152) = v2 := (hL0 _ hcv152).1
+      have hfr : ∀ a : BitVec 64, xAcc.lo ≤ a.toNat → a.toNat < xAcc.hi → Fresh E.p0 q0 a := fun a h1 h2 =>
+        Or.inl ⟨(hbytes a.toNat h1 h2).1, (hbytes a.toNat h1 h2).2.1⟩
+      have hbk32 : BufOK guestC (Γ0 ++ [xAcc]) q0 v32.toNat 20 :=
+        (holds_adopt (x := xAcc) hord0 hord hmono hfr (f := Fct.bufok0 v32 20) trivial (hL0 _ hb32)).1
+      obtain ⟨ot, hot, hotb, hott, -⟩ := hL0 _ K.A.hobjte
+      refine ⟨by unfold fld; rw [h8, h152]; exact hv2, Γ0 ++ [xAcc], q0, hGAcc, hp0,
+        ⟨xAcc, List.mem_append_right _ (List.mem_singleton.mpr rfl), rfl, rfl, le_rfl⟩,
+        ⟨ot, List.mem_append_left _ hot, by unfold fld; rw [h8]; exact hotb, hott⟩,
+        by unfold fld; rw [h32]; exact hbk32⟩
+    exact ⟨_, p, ptRun_G hrun', ptRun_ptrs hrun', argsOK_anys (by simp [sg1]) rfl, ⟨wm, rfl, hfo', htc⟩,
+      fun msg hmsg => by
+        simp only [List.cons.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq, and_true] at hmsg
+        subst hmsg; exact M6.FrameOpenHeapKeep.authPre2144_loc hAuth callee (s.clock - 1)⟩
   intro s hs hpa vs hvs callee v st ⟨hRs, hgl⟩ hst hsh
   obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pa_adopt_m K hoa hoak hb32 htg hp120 hd96 (K.h40 mg (by simp [MsL])) le_rfl hpa
   obtain ⟨x, rfl, hx⟩ := evs_single hvs

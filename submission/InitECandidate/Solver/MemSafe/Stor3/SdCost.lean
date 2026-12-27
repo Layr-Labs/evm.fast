@@ -4,6 +4,7 @@ import InitECandidate.Solver.Dst.Me
 import InitECandidate.Solver.MemSafe.Frames.HC
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Band3.GetAcctFast
+import InitECandidate.Solver.M6.GetAcctG
 
 /-!
 # `op_selfdestruct` under `G`: the cost
@@ -211,6 +212,76 @@ theorem hcl_decCallS2 {f : MlS} {Bf Bk : Nat} (cf : CalleeCost σ guestCtx f Bf)
     rw [rbd_abn habn]
     exact hK.congr _ st _ (hK.mono _ _ _ (K2_mk (b := true) hk) (Nat.zero_le _)) rfl rfl rfl rfl
 
+private theorem gaCaps_reqOK_sd {s : State σ} {Γ : Gam} : ReqOK M6.GetAcctG.gaCaps s Γ := by
+  intro c hc hne
+  simp only [M6.GetAcctG.gaCaps, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact (hne rfl).elim
+
+theorem hcl_decCallS2_G {f : MlS} {Bf Bk : Nat} {sg : Sig} {cs : List Cap}
+    (cf : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg
+      (fun _ s Γ => ReqOK M6.GetAcctG.gaCaps s Γ) Bf)
+    (hS : CSumm σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg cs)
+    (hfpm : KeepsFp σ guestCtx f)
+    {gw : List MlS} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame} {e c : BitVec 64}
+    {rest : List Frame} (hfs : fs = (e, c) :: rest) {args : List (ExpHOL 64)}
+    {E : GEnv} (hok : PlainOKB E f sg cs args.length)
+    (hgwE : ∀ g ∈ E.gw, g ∈ gw) {rn : MlS} {sh : ShapeHOL} {p : ProgHOL 64} {b b' : Bool}
+    {u0 : State σ}
+    (hu : K2 (GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs) (bd b) u0)
+    (hA : ∀ vs, evs u0 args = some vs → ∀ (Γ1 : Gam) (p1 : Ptrs),
+      RunT guestC (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 Γ1 u0 p0 p1 →
+      ChainL guestC tEV tCK Γ1 u0 fs → ChainE GP GR Γ1 u0 fs → ArgsOK guestC Γ1 p1 sg.params vs)
+    (hcont : ∀ t : State σ, K2 (GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs) (bd b) t →
+      t.locals = u0.locals → ∀ v : ValueHOL 64, shapeEqHOL (shapeOfHOLExact v) sh = true →
+      HC σ guestCtx (fun s => s = setVarHOLFinite rn v t) p
+        (GQ (K2 (GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs)) b') Bk) :
+    HC σ guestCtx (fun t => t = u0) (.decCall rn sh f args p)
+      (GQ (K2 (GK (Hooks.guestHooksR (σ := σ)) gw Γ0 s0 p0 fs)) b') (1 + Bf + Bk) := by
+  have hF := Hooks.frameCfg_guestHooksR (σ := σ)
+  have hK' := kOK_gk (σ := σ) (H := Hooks.guestHooksR) hF.hooks (gw := gw) (Γ0 := Γ0)
+    (s0 := s0) (p0 := p0) (fs := fs)
+  have hK := kOK_K2 hK'
+  have hu' := K2_of hu
+  refine hc_decCall
+    (Rf := fun vs s r t => SumRelX guestC (Hooks.guestHooksR (σ := σ)) sg
+      (fun _ s Γ => ReqOK cs s Γ)
+      (fun vs s Γ a => ProtCell guestC Γ a ∧ CapPW cs s Γ a) (fun _ _ _ _ _ _ => True) vs s r t ∧
+      (Good (some r) → ¬ Abortive r → t.globals.lookup gFrame = s.globals.lookup gFrame))
+    (FunSpec.and (sumSpecA_relX hS) hfpm) cf ?_ ?_ ?_
+  · intro s _ hs vs hvs callee
+    subst hs
+    obtain ⟨⟨_, Γ1, p1, hrun, hch, hE⟩, -, -⟩ := hu'
+    exact ⟨Γ1, p1, (G_locFree hF.hooks s _ _).mpr hrun.2.2.2.2.2.1,
+      (ptrsOf_congr rfl).trans hrun.2.1, hA vs hvs Γ1 p1 hrun hch hE, gaCaps_reqOK_sd⟩
+  · intro s _ hs vs hvs callee v st ⟨hR, hfk⟩ _ hsh
+    subst hs
+    have hg : Good (some (.returned v)) := by simp [Good]
+    have hk := gk_plainA hF hfs hgwE hok hu' hvs (hA vs hvs) hR (hfk hg (not_abortive_ret v)) hg
+      (not_abortive_ret v)
+    exact hc_conseq (hcont { st with locals := s.locals }
+        (kok_loc hK (K2_mk hk) _) rfl v hsh)
+      (fun _ _ h => h) fun r t _ _ hq => gq_loc hK hq _
+  · intro s _ hs vs hvs callee r st ⟨hR, hfk⟩ _ habn
+    subst hs
+    refine ⟨fun h0 => (by cases h0), fun r' hr' hna => ?_⟩
+    simp only [Option.some.injEq] at hr'; subst hr'
+    have hk := gk_plainA hF hfs hgwE hok hu' hvs (hA vs hvs) hR (hfk (good_of_abn habn) hna)
+      (good_of_abn habn) hna
+    rw [rbd_abn habn]
+    exact hK.congr _ st _ (hK.mono _ _ _ (K2_mk (b := true) hk) (Nat.zero_le _)) rfl rfl rfl rfl
+
+theorem hcA_cc_G {P : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop} {f x : MlS}
+    {args : List (ExpHOL 64)} {sg : Sig} {Pre : List (ValueHOL 64) → State σ → Gam → Prop} {B : Nat}
+    (h : HoareG σ guestCtx P (.call (some (some (.local, x), none)) f args) Q)
+    (hcc : CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) f sg Pre B)
+    (hpre : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs → ∀ callee,
+      ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s callee) ∧
+        ptrsOf (callEntryStateHOLFinite s callee) = some p ∧
+        ArgsOK guestC Γ p sg.params vs ∧ Pre vs (callEntryStateHOLFinite s callee) Γ) :
+    HC σ guestCtx P (.call (some (some (.local, x), none)) f args) Q (1 + B + 0) :=
+  ⟨h, Inv.costP_call (Bh := 0) hcc hpre (fun _ _ _ _ h => by cases h)⟩
+
 /-- **`move_ether(args)`** at its conditional price under `G`. -/
 theorem hc_me {gw : List MlS} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : List Frame}
     {e c : BitVec 64} {rest : List Frame} (hfs : fs = (e, c) :: rest) {args : List (ExpHOL 64)}
@@ -243,13 +314,13 @@ def bSdG : Nat :=
             (max 0 0 +
               (1 + (Walk.hFind23 (nm "charge_gas")).getD 0 + 0 +
                 (max (1 + (Walk.hFind23 (nm "warm_address")).getD 0 + 0) 0 +
-                  (1 + Band3.GetAcctFast.pIsAcctAlive +
-                    (1 + Band3.GetAcctFast.pGetAcct +
+                  (1 + M6.GetAcctG.bIaaG +
+                    (1 + M6.GetAcctG.bGaG +
                       (1 + (Walk.hFind23 (nm "u256_is_zero")).getD 0 +
                         (max (0 + 0) 0 +
                           (1 + (Walk.hFind23 (nm "charge_gas")).getD 0 + 0 +
                             (1 + (Walk.hFind23 (nm "charge_state_gas")).getD 0 + 0 +
-                              (1 + Band3.GetAcctFast.pGetAcct + 0 +
+                              (1 + M6.GetAcctG.bGaG + 0 +
                                 (1 + Dst.bME + 0 +
                                   (1 + (Walk.hFind23 (nm "memeq")).getD 0 +
                                     (max (1 + (Walk.hFind23 (nm "emit_transfer_log")).getD 0 + 0) 0 +
@@ -333,13 +404,13 @@ theorem sd_hc (hEtl : EtlStep σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (fs : 
     have hu9 : K2 (GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u8 pd fs) (bd true)
         (setVarHOLFinite (nm "originator") (.val (.word T)) u8) := K2_mk (kok_loc hK' hk0' _)
     -- alive = is_account_alive(beneficiary)
-    rfn hcl_decCallS2 Band3.GetAcctFast.is_account_alive_cost (E := iaE) (args := [lv (nm "beneficiary")]) (tabJL_guestR _ _ _ ia_mem) ia_fp' hfs iaE_ok (fun g h => h) hu9
+    rfn hcl_decCallS2_G M6.GetAcctG.is_account_alive_cost_G (E := iaE) (args := [lv (nm "beneficiary")]) (tabJL_guestR _ _ _ ia_mem) ia_fp' hfs iaE_ok (fun g h => h) hu9
       (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK9.1 hvs (addr_bufOK hfs hrun hch)) ?_
     intro t4 ht4 hloc4 alive hsh4
     have LK4 : LkBO e T (setVarHOLFinite (nm "alive") alive t4).locals :=
       lkBO_set (by decide) (by decide) _ _ (lkBO_loc hloc4 LK9)
     -- oa = get_account(originator)
-    rfn hcl_decCallS2 Band3.GetAcctFast.get_account_cost (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp hfs opsBE_ga (fun g h => h)
+    rfn hcl_decCallS2_G M6.GetAcctG.get_account_cost_G (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp hfs opsBE_ga (fun g h => h)
       (kok_loc hK2 ht4 _)
       (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK4.2 hvs (bufOK_runT hGd hrun hBuf)) ?_
     intro t5 ht5 hloc5 oa hsh5
@@ -381,9 +452,15 @@ theorem sd_hc (hEtl : EtlStep σ) (Γ0 : Gam) (s0 : State σ) (p0 : Ptrs) (fs : 
             ∀ y, y ≠ nm "oa" → t.locals.lookup y = u11.locals.lookup y) ∧
         ∀ r, ro = some r → ¬ Abortive r →
           K2 (GK (Hooks.guestHooksR (σ := σ)) [Hooks.gJn] Γd u8 pd fs) (rbd r) t)
-      (hcA_cc (hl_callAsgS2 (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp
+      (hcA_cc_G (hl_callAsgS2 (E := opsBE) (args := [lv (nm "originator")]) (tabJL_guestR _ _ _ ga_mem) ga_fp
         hfs opsBE_ga (fun g h => h) hu11
-        (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK11.2 hvs (bufOK_runT hGd hrun hBuf))) Band3.GetAcctFast.get_account_cost)
+        (fun vs hvs Γ1 p1 hrun hch _ => ao_buf1 LK11.2 hvs (bufOK_runT hGd hrun hBuf)))
+        M6.GetAcctG.get_account_cost_G fun s _ hs vs hvs callee => by
+          subst hs
+          obtain ⟨⟨_, Γ1, p1, hrun, hch, hE⟩, -, -⟩ := K2_of hu11
+          exact ⟨Γ1, p1, (G_locFree hF.hooks s _ _).mpr hrun.2.2.2.2.2.1,
+            (ptrsOf_congr rfl).trans hrun.2.1,
+            ao_buf1 LK11.2 hvs (bufOK_runT hGd hrun hBuf), gaCaps_reqOK_sd⟩)
       (fun r t _ hr _ h => ⟨fun h0 => absurd h0 hr, h.2⟩) (hc_pt fun u hu => ?_)
     obtain ⟨hKu12, voa, hvoa, hy⟩ := hu.1 rfl
     have LK12 : LkBO e T u.locals :=

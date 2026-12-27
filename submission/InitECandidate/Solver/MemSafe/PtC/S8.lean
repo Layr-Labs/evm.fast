@@ -29,6 +29,7 @@ theorem cpt_c9 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 
     (hk : ∀ (En' : Env) (S' : FS) (wm mg : BitVec 64), En' (nm "mgas") = some (.val (.word mg)) →
       S' (Fct.prop (mg.toNat ≤ 2 ^ 24)) →
       MsK E En' S' rp rl buf n CV w wt wa ak nv nkv wm nbl [(40, mg), (24, rd E.s0.memory (E.tx + BitVec.ofNat 64 152)), (16, w), (8, wt)] →
+      (∀ f, S f → S' f) →
       CW' (PA E En' S') ptS87 (cbd ptS87) QT) :
     CW' (PA E En S) ptS79 (cbd ptS79) QT := by
   obtain ⟨mg, hmgE, hmgS⟩ := K.hmg
@@ -72,6 +73,7 @@ theorem cpt_c9 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 
   refine cw_seqN (hn_stMs M3 (off := 56) (k := 4) (fun s hpa v hv => len_ld4 hv) (by norm_num) (by norm_num)
     (by simp)) ?_
   exact hk _ _ wm mg e_mg (Or.inl (Or.inl (Or.inl (Or.inl e_mgS)))) M3
+    (fun f hf => Or.inl (Or.inl (Or.inl (Or.inl (Or.inl hf)))))
 
 theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w wt wa ak nv nkv wm : BitVec 64} {nbl : Nat}
@@ -81,6 +83,7 @@ theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
       MsK E En' S' rp rl buf n CV w wt wa ak nv nkv wm nbl L →
       En' (nm "aa") = some (.val (.word aaw)) → En' (nm "ak") = some (.val (.word akw)) →
       S' (Fct.obj aaw tHTh20 0) → S' (Fct.obj akw tHTh52 0) →
+      (∀ f, S f → S' f) →
       CW' (PA E En' S') ptS104 (cbd ptS104) QT) :
     CW' (PA E En S) ptS87 (cbd ptS87) QT := by
   obtain ⟨pav, hlook, o0, ho0, hb0, ht0, hsz0, hbd0⟩ := pre_pa hP.toPtPre
@@ -155,6 +158,7 @@ theorem cpt_c10 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
   refine cw_seqN hn_skip ?_
   refine hk _ _ aaw akw (msk_gen K (Lf := [Fct.obj aaw tHTh20 0, Fct.obj pav tB360 360,
       Fct.prop (pav.toNat + 360 ≤ heapEnd), Fct.obj akw tHTh52 0]) ?_ ?_ ?_ ?_ ?_) ?_ ?_ ?_ ?_
+      (fun f hf => Or.inl (Or.inl (Or.inl (Or.inl hf))))
   · intro y hy u h
     obtain ⟨h1, h2, h3⟩ := msv_ne3 hy
     rw [env_set_ne _ _ h2, env_set_ne _ _ h3, env_set_ne _ _ h2, env_set_ne _ _ h1]; exact h

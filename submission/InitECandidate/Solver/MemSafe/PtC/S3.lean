@@ -47,14 +47,15 @@ theorem regularCallCost {dst : Option (VarKind × MlS)} {f : MlS} {args : List (
 
 theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w : BitVec 64}
-    (hQT : LocIns QT) (C : Cx2 E En S rp rl buf n CV w)
+    (hP : PtPre E) (hQT : LocIns QT) (C : Cx2 E En S rp rl buf n CV w)
     (hk : ∀ (En' : Env) (S' : FS) (a b c : BitVec 64) (pr : List (BitVec 64)), pr.length = 4 →
+      AuthImplProp E →
       CxB E En' S' rp rl buf n CV w [(nm "price", wv pr), (nm "intrinsic", wv [a, b, c])]
         [Fct.prop (a.toNat ≤ 2 ^ 24)] → CW' (PA E En' S') ptS23 (cbd ptS23) QT) :
     CW' (PA E En S) ptS14 (cbd ptS14) QT := by
   unfold ptS14
-  refine cw_dec_validate (locIns_resIns hQT _) (fun g ty h => (C.1.gl g ty h).1) ?_
-  intro a b c
+  refine cw_dec_validate hP (locIns_resIns hQT _) C.1.tx ⟨w, C.2.1⟩ (fun g ty h => (C.1.gl g ty h).1) ?_
+  intro a b c hAuth
   have C1 := cx2_prop C (x := nm "intrinsic") (by decide) (by decide) (wv [a, b, c]) (a.toNat ≤ 2 ^ 24)
   have hex1 := ex_cons (ex_nil En) (x := nm "intrinsic") (by simp) (wv [a, b, c])
   have hfx1 : FXs (fun f => S f ∨ f = Fct.prop (a.toNat ≤ 2 ^ 24)) [Fct.prop (a.toNat ≤ 2 ^ 24)] := by
@@ -94,7 +95,7 @@ theorem cpt_c3A {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
   refine cw_seqN hn_skip ?_
   unfold ptS22
   refine cw_decF (locIns_resIns hQT _) (C2.1.un _ (by decide)) ?_
-  exact hk _ _ a b c pr hpr ⟨C2, hex2, hfx1⟩
+  exact hk _ _ a b c pr hpr hAuth ⟨C2, hex2, hfx1⟩
 
 /-- Piece B: `ptS23` to `ptS28` (blob fee branch, `gas`, `egf`, `execution_gas`). -/
 
@@ -290,15 +291,16 @@ theorem cpt_c3D {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
 
 theorem cpt_c3 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) → State σ → Prop}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w : BitVec 64}
-    (hQT : LocIns QT) (C : Cx2 E En S rp rl buf n CV w)
+    (hP : PtPre E) (hQT : LocIns QT) (C : Cx2 E En S rp rl buf n CV w)
     (hk : ∀ (En' : Env) (S' : FS) (a b c : BitVec 64) (pr : List (BitVec 64)) (mg rs : BitVec 64),
+      AuthImplProp E →
       Cx3 E En' S' rp rl buf n CV w a b c pr mg rs → CW' (PA E En' S') ptS38 (cbd ptS38) QT) :
     CW' (PA E En S) ptS14 (cbd ptS14) QT :=
-  cpt_c3A hQT C fun En1 S1 a b c pr hpr C1 =>
+  cpt_c3A hP hQT C fun En1 S1 a b c pr hpr hAuth C1 =>
   cpt_c3B hQT C1 fun En2 S2 eg C2 =>
   cpt_c3C hQT C2 fun En3 S3 z rs C3 =>
   cpt_c3D hQT C3 fun C4 =>
-  hk _ _ a b c pr z rs ⟨C4.1, ex_get C4.2.1 (by simp), ex_get C4.2.1 (by simp), hpr, ex_get C4.2.1 (by simp),
+  hk _ _ a b c pr z rs hAuth ⟨C4.1, ex_get C4.2.1 (by simp), ex_get C4.2.1 (by simp), hpr, ex_get C4.2.1 (by simp),
     ex_get C4.2.1 (by simp), C4.2.2 _ (List.mem_cons_self ..)⟩
 
 end InitECandidate.Solver.MemSafe.PtC

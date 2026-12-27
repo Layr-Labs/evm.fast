@@ -921,21 +921,19 @@ private theorem le_maxH_8 : MemSafe.DearG.bDelegateG ≤ maxHandlerHp :=
 private theorem le_maxH_9 : MemSafe.Stor3.bSdG ≤ maxHandlerHp :=
   (le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans ((le_max_right _ _).trans (le_max_right _ _))))))))
 
+private theorem oslBFast_le_bOpG : Band3.oslBFast ≤ bOpG := by decide +kernel
+private theorem ossBFast_le_bOpG : Band3.ossBFast ≤ bOpG := by decide +kernel
+
 private theorem maxHandlerHp_le_bOpG : maxHandlerHp ≤ bOpG := by
-  have h1 := oslBnFast_le_bCreateG
-  have h2 := ossBnFast_le_bCreateG
+  have h1 := le_trans oslBnFast_le_oslBFast oslBFast_le_bOpG
+  have h2 := le_trans ossBnFast_le_ossBFast ossBFast_le_bOpG
   have hle : max boundR (max MemSafe.DearG.bCreateG (max MemSafe.DearG.bCreate2G
       (max MemSafe.DearG.bCallG (max MemSafe.DearG.bCallcodeG
         (max MemSafe.DearG.bStaticG (max MemSafe.DearG.bDelegateG MemSafe.Stor3.bSdG)))))) ≤ bOpG := by
     decide +kernel
   unfold maxHandlerHp
   exact max_le (le_trans (le_max_left _ _) hle)
-    (max_le (le_trans h1 (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) hle)))
-      (max_le (le_trans h2 (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) hle)))
-        (le_trans (le_max_right _ _) hle)))
-
-private theorem oslBFast_le_bOpG : Band3.oslBFast ≤ bOpG := by decide +kernel
-private theorem ossBFast_le_bOpG : Band3.ossBFast ≤ bOpG := by decide +kernel
+    (max_le h1 (max_le h2 (le_trans (le_max_right _ _) hle)))
 
 /-- Per-unit-`Φ` amortized cost rate (`maxHandlerHp + 1`). -/
 def R_step_hp : Nat := maxHandlerHp + 1

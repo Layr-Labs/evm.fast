@@ -278,7 +278,7 @@ private theorem call_emc2_warm_ac_disj {Γ0 : Gam} {s0 u0 : State σ} {p0 : Ptrs
     (l3 : xs.lookup (nm "out_start") = some (wv [o0, o1, o2, o3]))
     (l4 : xs.lookup (nm "out_size") = some (wv [z0, z1, z2, z3]))
     {addrVar : MlS} {K : ProgHOL 64} {c_used : Nat}
-    (hclk : s0.clock ≤ u0.clock + c_used) (hleC : c_used + 44023414878 ≤ B_pre)
+    (hclk : s0.clock ≤ u0.clock + c_used) (hleC : c_used + 600 ≤ B_pre)
     (hk : ∀ (W AC : BitVec 64) (t3 : State σ),
       InCtx t3 guestCtx →
       (AC = 100#64 ∨ AC = 3000#64) →
@@ -287,7 +287,7 @@ private theorem call_emc2_warm_ac_disj {Γ0 : Gam} {s0 u0 : State σ} {p0 : Ptrs
       Calls.LocsAre t3.locals ((nm "access_cost", .val (.word AC)) :: (nm "warm", .val (.word W)) ::
         (nm "x", wv [(emc2F a0 a1 a2 a3 b0 b1 b2 b3 o0 o1 o2 o3 z0 z1 z2 z3 (fld u0.memory e 32)).1,
                      (emc2F a0 a1 a2 a3 b0 b1 b2 b3 o0 o1 o2 o3 z0 z1 z2 z3 (fld u0.memory e 32)).2]) :: xs) →
-      s0.clock ≤ t3.clock + (c_used + 44023414878) →
+      s0.clock ≤ t3.clock + (c_used + 600) →
       Good (evaluateHOLFiniteState t3 K).1 →
       CheapOrDrop98 B_pre s0 (evaluateHOLFiniteState t3 K).1 (evaluateHOLFiniteState t3 K).2) :
     InCtx u0 guestCtx →
@@ -344,8 +344,11 @@ private theorem call_emc2_warm_ac_disj {Γ0 : Gam} {s0 u0 : State σ} {p0 : Ptrs
       hv ▸ Calls.la_set (s := { st with locals := u0.locals }) hL _ _, hm, hg⟩
   intro vx u1 hu1 ⟨_, hK1, hL1, hm1, hg1⟩ hclk1 hg1'
   have hau1 : act u1 = 1 := (act_congr hm1 hg1).trans hau0
-  -- 2. `warm = is_warm_address(addrVar)`
-  refine cd98_decCall (c_used := c_used + (1 + 42)) cost_iwa
+  -- 2. `warm = is_warm_address(addrVar)` (`506` ticks via `M6.WarmDelegG`)
+  have hIwaLe : M6.WarmDelegG.bIwaG ≤ 550 := by decide +kernel
+  refine cd98_decCallP (c_used := c_used + (1 + 42))
+    M6.WarmDelegG.is_warm_address_cost_G
+    (fun vs1 cal1 hvs1 => any1_reqOK_gk (Calls.kcall_gk hK1) rfl hvs1 cal1)
     (R := fun v t => ∃ W : BitVec 64, v = .val (.word W) ∧ Calls.KCall Γ0 s0 p0 fs Bs 0 t ∧
       Calls.Slots e t.memory u0.memory ∧ act t = 1 ∧
       Calls.LocsAre t.locals ((nm "warm", .val (.word W)) :: (nm "x", wv [XX.1, XX.2]) :: xs))
@@ -390,13 +393,13 @@ private theorem call_emc2_warm_ac_disj {Γ0 : Gam} {s0 u0 : State σ} {p0 : Ptrs
       exact fun _ => ⟨rfl, rfl, rfl, rfl, 3000#64, Or.inr rfl, Calls.la_shadow (Calls.la_set hLa _ _)⟩
     · exact hoareG_skip fun t _ ⟨ht, _⟩ _ => by
         subst ht; exact ⟨rfl, rfl, rfl, rfl, 100#64, Or.inl rfl, hLa⟩
-  refine cd98_seq (c_used := c_used + (1 + 42) + (1 + 44023414833)) (Ba := 0)
+  refine cd98_seq (c_used := c_used + (1 + 42) + (1 + M6.WarmDelegG.bIwaG)) (Ba := 0)
     (Inv.costP_of_cost (cost_ite (cost_assign _ _ _) cost_skip))
     hIteH hclk2 (by omega) ?_ hu2 hg3
   intro t3 ht3 ⟨hm3, hg3', hd3, hb3, AC, hAC, hL3⟩ hclk3 hg3''
   exact hk W AC t3 ht3 hAC (Calls.kcall_congr hK2 hm3 hg3' hd3 hb3)
     ((act_congr hm3 hg3').trans hau2) (by intro k hk'; rw [hm3]; exact hS2 k hk')
-    hL3 (Nat.le_trans hclk3 (Nat.add_le_add_left (by simp only [Nat.add_assoc]; exact Nat.add_le_add_left (by decide) _) _)) hg3''
+    hL3 (by omega) hg3''
 
 /-- Shared `ocK1b` / `ccK1b` continuation (`transfer_cost` + `add_sat` + `charge_gas(need)`). -/
 private theorem call_k1b_disj {Γ0 : Gam} {s0 u3 : State σ} {p0 : Ptrs} {fs : List Frame}
@@ -861,7 +864,7 @@ theorem op_callcode_disj {M : Nat} :
   intro W AC t3 ht3 hAC hK3t haut3 hS3 hL3t hclk3t hg3t
   -- `vz = u256_is_zero(value)` then `ccK1b`
   set Z := Struct.isZeroF v0 v1 v2 v3 with hZ
-  refine cd98_decCall (c_used := 2 + (1 + 9) + 1 + 1 + 1 + 1 + 1 + 44023414878) cost_u256z
+  refine cd98_decCall (c_used := 2 + (1 + 9) + 1 + 1 + 1 + 1 + 1 + 600) cost_u256z
     (R := fun v t => v = .val (.word Z) ∧ Calls.KCall Γ0 s0 p0 fs [TO] 0 t ∧
       Calls.LocsAre t.locals ((nm "vz", .val (.word Z)) :: (nm "access_cost", .val (.word AC)) ::
         (nm "warm", .val (.word W)) :: (nm "x", wv [XX.1, XX.2]) ::
@@ -1042,7 +1045,7 @@ private theorem sc_dc_disj_core {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {fs : Li
   intro W AC t3 ht3 hAC hK3t haut3 hS3 hL3t hclk3t hg3t
   have hACn : AC.toNat = 100 ∨ AC.toNat = 3000 := by rcases hAC with rfl | rfl <;> decide
   set NEED := Struct.addSatF AC XX.1 with hNEED
-  refine cd98_decCall (c_used := 2 + (1 + 9) + 1 + 1 + 1 + 1 + 44023414878) cost_as
+  refine cd98_decCall (c_used := 2 + (1 + 9) + 1 + 1 + 1 + 1 + 600) cost_as
     (R := fun v t => v = .val (.word NEED) ∧ Calls.KCall Γ0 s0 p0 fs [] 0 t ∧
       Calls.LocsAre t.locals ((nm "need", .val (.word NEED)) :: (nm "access_cost", .val (.word AC)) ::
         (nm "warm", .val (.word W)) :: (nm "x", wv [XX.1, XX.2]) :: (nm "msg", .val (.word MSG)) ::
