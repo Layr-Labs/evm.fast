@@ -22,6 +22,7 @@ INSTANCE = Path("/sys/kernel/tracing/instances/execfail")
 EVENT = re.compile(r"^\s*(.+)-(\d+)\s+\[\d+\].*sys_execve(?:at)?\s*->\s*(0x[0-9a-f]+|-?\d+)")
 OURS = ("python", "nsenter", "timeout", "sh", "bash", "execfail-probe")
 MAX_SNAPSHOTS, MAX_LOG = 4, 5_000_000
+MAX_NOT_FOUND, NOT_FOUND_GAP = 4, 3600
 
 
 def parse(line: str) -> tuple[str, int, int] | None:
@@ -102,7 +103,8 @@ def main() -> None:
     if len(sys.argv) == 2:
         self_test(trace)
     (folder / "ready").write_text("ready\n")
-    taken = written = 0
+    taken = written = not_found = 0
+    next_not_found = 0.0
     with (folder / "events.log").open("a") as log:
         for line in trace:
             event = parse(line)
@@ -113,7 +115,15 @@ def main() -> None:
             if written < MAX_LOG:
                 written += log.write(label + "\n")
                 log.flush()
-            if wanted(name, code) and taken < MAX_SNAPSHOTS:
+            if not wanted(name, code):
+                continue
+            if code == errno.ENOENT:
+                # Usually harmless PATH lookups, so they get their own snapshots, at most one an hour.
+                if not_found < MAX_NOT_FOUND and time.monotonic() >= next_not_found:
+                    not_found += 1
+                    next_not_found = time.monotonic() + NOT_FOUND_GAP
+                    snapshot(folder / f"not-found-{not_found}.txt", label)
+            elif taken < MAX_SNAPSHOTS:
                 taken += 1
                 snapshot(folder / f"snapshot-{taken}.txt", label)
 

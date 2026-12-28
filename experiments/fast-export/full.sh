@@ -6,6 +6,8 @@ root="$(cd "${here}/../.." && pwd)"
 results="${root}/work/fast-export/results"
 grep -q '^export COMPARATOR_LEAN4EXPORT=".*/lean4export-fast/' "${root}/verifier/.tools/env.sh" || {
   echo 'the verifier does not point at the new exporter; run build.sh first' >&2; exit 1; }
+grep -q '^export COMPARATOR_BIN=".*/comparator-recheck/' "${root}/verifier/.tools/env.sh" || {
+  echo 'the verifier does not point at the new checker; run build.sh first' >&2; exit 1; }
 mkdir -p "${results}"
 python3 "${here}/sample.py" record "${results}/samples.jsonl" &
 sampler=$!

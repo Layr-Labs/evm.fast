@@ -1,0 +1,400 @@
+--- a/Main.lean
++++ b/Main.lean
+@@ -250,6 +250,14 @@
+ private def replayHooks : Comparator.ParallelReplay.Hooks := {
+   onConfigure := EIO.catchExceptions (mimallocConfigurePurge ()) (fun _ => pure ())
+   onCollect := EIO.catchExceptions (mimallocCollectForce ()) (fun _ => pure ())
++  -- The runner's VM has about 98 GiB. Checks need a few seconds to stop, so leave a wide margin.
++  memoryLimitMiB := 65536
++  -- Names come from the submission, so they are left out of the log.
++  onTrace := fun line => EIO.catchExceptions (do
++    let fields := line.splitOn "\t"
++    let at' (i : Nat) := (fields[i]?.bind (·.toNat?)).getD 0
++    if fields.head? != some "check" || at' 3 - at' 2 ≥ 10000 then
++      IO.eprintln s!"[recheck] {" ".intercalate (fields.take (if fields.head? == some "stopped" then 4 else 6))}") (fun _ => pure ())
+ }
+ 
+ @[noinline]
+@@ -402,7 +410,7 @@
+     if n == 0 then
+       throw <| .userError "kernel_threads must be positive"
+     return n
+-  return 6
++  return 12
+ 
+ def M.run (x : M α) (cfg : Config) : IO α := do
+   let cwd ← IO.Process.getCurrentDir
+--- a/Comparator/ParallelReplay.lean
++++ b/Comparator/ParallelReplay.lean
+@@ -14,6 +14,9 @@
+ structure Hooks where
+   onConfigure : BaseIO Unit := pure ()
+   onCollect : BaseIO Unit := pure ()
++  onTrace : String → BaseIO Unit := fun _ => pure ()
++  /-- Resident memory in MiB above which the newest check is stopped and redone later. -/
++  memoryLimitMiB : Nat := 61440
+ 
+ private def mixHash64 (h : UInt64) : UInt64 :=
+   let h := (h ^^^ (h >>> 30)) * 0xbf58476d1ce4e5b9
+@@ -151,38 +154,18 @@
+     | .recInfo val => acc.union (NameSet.ofList val.all)
+     | _ => acc
+ 
+-private def readProcessAnonRssGiB : BaseIO Nat := do
++private def readProcessAnonRssMiB : BaseIO Nat := do
+   let act : IO Nat := do
+     let text ← IO.FS.readFile "/proc/self/statm"
+-    let parts := text.trimAscii.toString.splitOn " "
+-    match parts with
++    match text.trimAscii.toString.splitOn " " with
+     | _ :: residentStr :: sharedStr :: _ =>
+-      let resident := residentStr.toNat?.getD 0
+-      let shared := sharedStr.toNat?.getD 0
+-      let anonPages := resident - shared
+-      return (anonPages * 4096) / (1024 * 1024 * 1024)
+-    | _ :: residentStr :: _ =>
+-      let resident := residentStr.toNat?.getD 0
+-      return (resident * 4096) / (1024 * 1024 * 1024)
+-    | _ =>
+-      return 0
+-  EIO.catchExceptions act (fun _ => pure 0)
++      return (residentStr.toNat?.getD 0 - sharedStr.toNat?.getD 0) * 4096 / (1024 * 1024)
++    | _ => throw <| .userError "unexpected /proc/self/statm"
++  -- Unknown memory use counts as full, so only one check runs at a time.
++  EIO.catchExceptions act (fun _ => pure (1 <<< 40))
+ 
+-private def allowedWorkersForRssGiB (numWorkers rssGiB : Nat) : Nat :=
+-  let cap :=
+-    if rssGiB < 34 then numWorkers
+-    else if rssGiB < 44 then 3
+-    else if rssGiB < 52 then 2
+-    else 1
+-  Nat.max 1 (Nat.min numWorkers cap)
+-
+-private def maxHeavyWorkersForRssGiB (numWorkers rssGiB : Nat) : Nat :=
+-  if numWorkers ≤ 1 then
+-    1
+-  else if rssGiB < 36 then
+-    Nat.min 2 numWorkers
+-  else
+-    1
++/-- A check stopped this many times runs until it finishes. -/
++private def maxStops : Nat := 2
+ 
+ private structure DeferredDecl where
+   name : Name
+@@ -190,6 +173,13 @@
+   expected : ConstantInfo
+   decl : Declaration
+   isHeavy : Bool
++  stops : Nat := 0
++
++private structure ActiveCheck where
++  id : Nat
++  stops : Nat
++  cancelTk : IO.CancelToken
++  stopping : Bool := false
+ 
+ private structure WorkQueueState where
+   ring : Array (Option DeferredDecl)
+@@ -197,8 +187,14 @@
+   tail : Nat := 0
+   count : Nat := 0
+   closed : Bool := false
+-  activeWorkers : Nat := 0
+-  activeHeavy : Nat := 0
++  /-- Checks stopped to free memory. They must still be checked. -/
++  retry : Array DeferredDecl := #[]
++  /-- Running checks, oldest first. -/
++  active : Array ActiveCheck := #[]
++  nextId : Nat := 0
++  /-- How many checks may run at once. Falls after a stop and recovers while memory is low. -/
++  slots : Nat
++  finished : Bool := false
+   checkedCount : Nat := 0
+   firstError : Option String := none
+ 
+@@ -206,6 +202,8 @@
+   capacity : Nat
+   numWorkers : Nat
+   hooks : Hooks
++  /-- New checks start below this: 60% of the way from the memory held at the start to the limit. -/
++  lowMiB : Nat
+   mutex : Std.Mutex WorkQueueState
+   notEmpty : Std.Condvar
+   notFull : Std.Condvar
+@@ -214,15 +212,17 @@
+ private def WorkQueue.new (capacity numWorkers : Nat) (hooks : Hooks) : BaseIO WorkQueue := do
+   let cap := Nat.max 1 capacity
+   let nw := Nat.max 1 numWorkers
+-  let mutex ← Std.Mutex.new { ring := Array.replicate cap none }
++  let base ← readProcessAnonRssMiB
++  let lowMiB := base + (hooks.memoryLimitMiB - base) * 60 / 100
++  let mutex ← Std.Mutex.new { ring := Array.replicate cap none, slots := nw }
+   let notEmpty ← Std.Condvar.new
+   let notFull ← Std.Condvar.new
+   let cancelTk ← IO.CancelToken.new
+-  return { capacity := cap, numWorkers := nw, hooks, mutex, notEmpty, notFull, cancelTk }
++  return { capacity := cap, numWorkers := nw, hooks, lowMiB, mutex, notEmpty, notFull, cancelTk }
+ 
+ private def WorkQueue.recordError (q : WorkQueue) (msg : String) : BaseIO Unit := do
+   q.cancelTk.set
+-  q.mutex.atomically do
++  let active ← q.mutex.atomically do
+     modify fun s => {
+       s with
+       closed := true
+@@ -230,6 +230,9 @@
+         | some prev => some prev
+         | none => some msg
+     }
++    return (← get).active
++  for c in active do
++    c.cancelTk.set
+   q.notEmpty.notifyAll
+   q.notFull.notifyAll
+ 
+@@ -256,89 +259,108 @@
+     q.notEmpty.notifyAll
+   return pushed
+ 
+-private def findAdmissibleOffset? (s : WorkQueueState) (cap maxHeavy : Nat) : Option Nat := Id.run do
+-  for off in [0:s.count] do
+-    let idx := (s.head + off) % cap
+-    if let some cand := s.ring[idx]! then
+-      if !cand.isHeavy || s.activeHeavy < maxHeavy || s.activeWorkers == 0 then
+-        return some off
+-  return none
+-
+ private inductive PopOutcome where
+   | done
+   | waitEmpty
+   | waitAdmit
+-  | popped (item : DeferredDecl)
++  | popped (item : DeferredDecl) (id : Nat)
+ 
+-private def removeRingAtOffset (s : WorkQueueState) (cap off : Nat) : Option DeferredDecl × WorkQueueState := Id.run do
+-  let targetIdx := (s.head + off) % cap
+-  let item? := s.ring[targetIdx]!
+-  let mut ring := s.ring
+-  let mut cur := off
+-  while cur > 0 do
+-    let dst := (s.head + cur) % cap
+-    let src := (s.head + cur - 1) % cap
+-    ring := ring.set! dst ring[src]!
+-    cur := cur - 1
+-  ring := ring.set! s.head none
+-  let head := if s.head + 1 == cap then 0 else s.head + 1
+-  return (item?, { s with ring, head, count := s.count - 1 })
+-
+-private partial def WorkQueue.pop (q : WorkQueue) : BaseIO (Option DeferredDecl) := do
+-  let rssGiB ← readProcessAnonRssGiB
+-  let allowedWorkers := allowedWorkersForRssGiB q.numWorkers rssGiB
+-  let maxHeavy := maxHeavyWorkersForRssGiB q.numWorkers rssGiB
++/-- Take the oldest queued check, or a stopped one. A check stopped `maxStops` times only starts alone. -/
++private def takeNext? (s : WorkQueueState) (cap : Nat) : Option (DeferredDecl × WorkQueueState) := Id.run do
++  let alone := s.active.isEmpty
++  if s.count == 0 || alone then
++    if let some i := s.retry.findIdx? (fun d => alone || d.stops < maxStops) then
++      if let some d := s.retry[i]? then
++        return some (d, { s with retry := s.retry.eraseIdx! i })
++  if s.count == 0 then
++    return none
++  match s.ring[s.head]! with
++  | some d =>
++    let head := if s.head + 1 == cap then 0 else s.head + 1
++    return some (d, { s with ring := s.ring.set! s.head none, head, count := s.count - 1 })
++  | none => return none
++
++private partial def WorkQueue.pop (q : WorkQueue) : BaseIO (Option (DeferredDecl × Nat × IO.CancelToken)) := do
++  let rss ← readProcessAnonRssMiB
++  let tk ← IO.CancelToken.new
+   let outcome : PopOutcome ← q.mutex.atomically do
+     let s ← get
+     if s.firstError.isSome then
+       return .done
+-    if s.count == 0 then
+-      if s.closed then
+-        return .done
+-      else
+-        return .waitEmpty
+-    if s.activeWorkers == 0 || s.activeWorkers < allowedWorkers then
+-      if let some off := findAdmissibleOffset? s q.capacity maxHeavy then
+-        let (item?, s') := removeRingAtOffset s q.capacity off
+-        if let some item := item? then
+-          let activeHeavy := if item.isHeavy then s'.activeHeavy + 1 else s'.activeHeavy
+-          set { s' with activeWorkers := s'.activeWorkers + 1, activeHeavy }
+-          return .popped item
+-    if s.activeWorkers == 0 then
+-      let (item?, s') := removeRingAtOffset s q.capacity 0
+-      if let some item := item? then
+-        let activeHeavy := if item.isHeavy then s'.activeHeavy + 1 else s'.activeHeavy
+-        set { s' with activeWorkers := 1, activeHeavy }
+-        return .popped item
++    if s.count == 0 && s.retry.isEmpty then
++      return if s.closed then .done else .waitEmpty
++    if s.active.isEmpty || (s.active.size < s.slots && rss < q.lowMiB) then
++      if let some (item, s') := takeNext? s q.capacity then
++        let id := s'.nextId
++        set { s' with nextId := id + 1, active := s'.active.push { id, stops := item.stops, cancelTk := tk } }
++        return .popped item id
+     return .waitAdmit
+   match outcome with
+-  | .done =>
+-    return none
+-  | .popped item =>
++  | .done => return none
++  | .popped item id =>
+     q.notFull.notifyOne
+-    return some item
++    return some (item, id, tk)
+   | .waitEmpty =>
+     q.mutex.atomically do
+       let s ← get
+-      if s.firstError.isNone && s.count == 0 && !s.closed then
++      if s.firstError.isNone && s.count == 0 && s.retry.isEmpty && !s.closed then
+         q.notEmpty.wait q.mutex
+     WorkQueue.pop q
+   | .waitAdmit =>
+-    if rssGiB ≥ 36 then
+-      q.hooks.onCollect
++    q.hooks.onCollect
+     IO.sleep 25
+     WorkQueue.pop q
+ 
+-private def WorkQueue.finishItem (q : WorkQueue) (isHeavy ok : Bool) : BaseIO Unit := do
++private def WorkQueue.finishItem (q : WorkQueue) (id : Nat) (ok : Bool) : BaseIO Unit := do
+   q.mutex.atomically do
+     modify fun s => {
+       s with
+-      activeWorkers := s.activeWorkers - 1
+-      activeHeavy := if isHeavy then s.activeHeavy - 1 else s.activeHeavy
++      active := s.active.filter (·.id != id)
+       checkedCount := if ok then s.checkedCount + 1 else s.checkedCount
+     }
+   q.notEmpty.notifyAll
+ 
++/-- Put a stopped check back. It does not count as checked. Returns false if this check was not stopped for memory. -/
++private def WorkQueue.requeue (q : WorkQueue) (id : Nat) (item : DeferredDecl) : BaseIO Bool := do
++  let ok ← q.mutex.atomically do
++    let s ← get
++    if s.firstError.isSome || !(s.active.any fun c => c.id == id && c.stopping) then
++      return false
++    set { s with
++      active := s.active.filter (·.id != id)
++      retry := s.retry.push { item with stops := item.stops + 1 } }
++    return true
++  q.notEmpty.notifyAll
++  return ok
++
++/-- Above the memory limit, stop the newest check, unless it is the only one or was already stopped `maxStops` times. -/
++private partial def WorkQueue.guardMemory (q : WorkQueue) (peak calm : Nat := 0) : BaseIO Unit := do
++  let rss ← readProcessAnonRssMiB
++  let peak := Nat.max peak rss
++  let (finished, victim?) ← q.mutex.atomically do
++    let s ← get
++    if calm ≥ 200 && s.slots < q.numWorkers then
++      set { s with slots := s.slots + 1 }
++    let running := (s.active.filter (!·.stopping)).size
++    -- Give a stopped check time to free its memory before stopping another.
++    let limit := if running < s.active.size then q.hooks.memoryLimitMiB * 11 / 10 else q.hooks.memoryLimitMiB
++    if s.finished || rss < limit || running ≤ 1 then
++      return (s.finished, none)
++    match s.active.reverse.find? (fun c => !c.stopping && c.stops < maxStops) with
++    | none => return (false, none)
++    | some v =>
++      set { s with slots := Nat.max 1 (running - 1), active := s.active.map (fun (c : ActiveCheck) => if c.id == v.id then { c with stopping := true } else c) }
++      return (false, some v)
++  if let some v := victim? then
++    v.cancelTk.set
++    q.hooks.onTrace s!"stop\t{v.id}\t{rss}\t{← IO.monoMsNow}"
++  if finished then
++    q.hooks.onTrace s!"peak\t{peak}"
++  else
++    IO.sleep 50
++    let low := rss < q.lowMiB
++    q.guardMemory peak (if low && calm < 200 then calm + 1 else 0)
++
+ private partial def workerLoop (q : WorkQueue) (localDone : Nat := 0) : BaseIO Unit := do
+   if ← q.cancelTk.isSet then
+     q.hooks.onCollect
+@@ -347,30 +369,35 @@
+   | none =>
+     q.hooks.onCollect
+     return ()
+-  | some item =>
+-    let isHeavy := item.isHeavy
+-    match item.envBefore.addDeclCore 0 0 item.decl (cancelTk? := some q.cancelTk) with
++  | some (item, id, tk) =>
++    let t0 ← IO.monoMsNow
++    let result := item.envBefore.addDeclCore 0 0 item.decl (cancelTk? := some tk)
++    match result with
+     | .ok envChecked =>
+       match envChecked.find? item.name with
+       | some actual =>
+         if actual == item.expected then
+-          q.finishItem isHeavy true
++          let t1 ← IO.monoMsNow
++          if t1 - t0 ≥ 100 then
++            q.hooks.onTrace s!"check\t{id}\t{t0}\t{t1}\t{item.isHeavy}\t{← readProcessAnonRssMiB}\t{item.name}"
++          q.finishItem id true
+           let nextDone := localDone + 1
+-          if isHeavy || nextDone % 256 == 0 then
++          if item.isHeavy || nextDone % 256 == 0 then
+             q.hooks.onCollect
+-          else if nextDone % 64 == 0 then
+-            let rssGiB ← readProcessAnonRssGiB
+-            if rssGiB ≥ 32 then
+-              q.hooks.onCollect
+           workerLoop q nextDone
+         else
+-          q.finishItem isHeavy false
++          q.finishItem id false
+           q.recordError s!"while replaying declaration '{item.name}':\nkernel constant mismatch"
+       | none =>
+-        q.finishItem isHeavy false
++        q.finishItem id false
+         q.recordError s!"while replaying declaration '{item.name}':\nmissing constant after kernel check"
+     | .error ex =>
+-      q.finishItem isHeavy false
++      if ex matches .interrupted then
++        if ← q.requeue id item then
++          q.hooks.onTrace s!"stopped\t{id}\t{t0}\t{← IO.monoMsNow}\t{item.name}"
++          q.hooks.onCollect
++          return (← workerLoop q localDone)
++      q.finishItem id false
+       if ex matches .interrupted then
+         if ← q.cancelTk.isSet then
+           q.hooks.onCollect
+@@ -721,6 +748,7 @@
+   if numThreads == 0 then
+     throw <| IO.userError "checkParallel requires numThreads >= 1"
+   hooks.onConfigure
++  hooks.onTrace s!"start\t{← readProcessAnonRssMiB}\t{hooks.memoryLimitMiB}\t{numThreads}"
+   let mut roots : Array Name := Array.mkEmpty newConstants.size
+   for (n, ci) in newConstants do
+     if !ci.isUnsafe && !ci.isPartial then
+@@ -737,6 +765,7 @@
+   for _ in [0:workers] do
+     let task ← BaseIO.asTask (prio := .dedicated) (workerLoop queue)
+     tasks := tasks.push task
++  let guard ← BaseIO.asTask (prio := .dedicated) queue.guardMemory
+   let mut prepError : Option IO.Error := none
+   let mut totalEnqueued : Nat := 0
+   try
+@@ -749,12 +778,15 @@
+         checkPostponedRecursors
+         checkPostponedQuotients
+     totalEnqueued := s.enqueued
++    hooks.onTrace s!"prepared\t{← IO.monoMsNow}"
+     queue.close
+   catch ex =>
+     prepError := some ex
+     queue.recordError ex.toString
+   for task in tasks do
+     let () ← IO.wait task
++  queue.mutex.atomically do modify fun s => { s with finished := true }
++  let () ← IO.wait guard
+   hooks.onCollect
+   let finalState ← queue.mutex.atomically get
+   if let some err := prepError then
