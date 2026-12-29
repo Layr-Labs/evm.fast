@@ -19,40 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_45 : cbd ptS45 = 2538797325858348442 := by
+theorem cbk_45 : cbd ptS45 = 2067289242201192814 := by
   rw [ptS45, cbd, cbk_46]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_44 : cbd ptS44 = 2538797325858348442 := by
+theorem cbk_44 : cbd ptS44 = 2067289242201192814 := by
   rw [ptS44, cbd, cbk_45]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_43 : cbd ptS43 = 0 := by
   rw [ptS43]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_42 : cbd ptS42 = 2538797325858348442 := by
+theorem cbk_42 : cbd ptS42 = 2067289242201192814 := by
   rw [ptS42, cbd, cbk_44]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_41 : cbd ptS41 = 2538797325858348442 := by
+theorem cbk_41 : cbd ptS41 = 2067289242201192814 := by
   rw [ptS41, cbd, cbk_43, cbk_42] <;> omega
 
-theorem cbk_40 : cbd ptS40 = 2538797325858348442 := by
+theorem cbk_40 : cbd ptS40 = 2067289242201192814 := by
   rw [ptS40, cbd, cbk_41]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_39 : cbd ptS39 = 2538797325858348442 := by
+theorem cbk_39 : cbd ptS39 = 2067289242201192814 := by
   rw [ptS39, cbd, cbk_40]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_38 : cbd ptS38 = 2538797335522024876 := by
+theorem cbk_38 : cbd ptS38 = 2067289251864869248 := by
   rw [ptS38, cbd, tblVal_te_new, cbk_39] <;> omega
 
-theorem cbk_37 : cbd ptS37 = 2538797335522024876 := by
+theorem cbk_37 : cbd ptS37 = 2067289251864869248 := by
   rw [ptS37, cbd, cbk_38]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_36 : cbd ptS36 = 2538797417813494750 := by
+theorem cbk_36 : cbd ptS36 = 2067289311507097534 := by
   rw [ptS36, cbd, cbk_37, cbd_callD, tblVal_set_account_balance] <;> omega
 
-theorem cbk_35 : cbd ptS35 = 2538797417813494751 := by
+theorem cbk_35 : cbd ptS35 = 2067289311507097535 := by
   rw [ptS35, cbd, cbk_36, cbd_callAssign, tblVal_u256_sub] <;> omega
 
-theorem cbk_34 : cbd ptS34 = 2538797417813494752 := by
+theorem cbk_34 : cbd ptS34 = 2067289311507097536 := by
   rw [ptS34, cbd, cbk_35, cbd_callAssign, tblVal_u256_sub] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC

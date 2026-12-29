@@ -10,7 +10,7 @@ def submission : InitE.Submission :=
   InitECandidate.Solver.PanDirect.guestSubmission
 
 /-- The certified step bound. -/
-def claimedScore : InitE.NatE := .finite 225642094325815773839385954
+def claimedScore : InitE.NatE := .finite 195884186946621258551051106
 
 theorem certificate : InitE.Certificate submission claimedScore :=
   InitECandidate.Solver.PanDirect.guest_certificate
