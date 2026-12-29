@@ -1,4 +1,5 @@
 import InitECandidate.Solver.Rlp.LcFast
+import InitECandidate.Solver.Tight2.RlpLcTight
 import InitECandidate.Solver.Rlp.Slices
 import InitECandidate.Solver.Copy.Tiny
 import InitECandidate.Solver.Band3.DecAcct
@@ -55,7 +56,7 @@ private theorem cost_riShort : Cost σ guestCtx riShort 2 := by
   unfold riShort
   exact (cost_dec (cost_seq (cost_failIf _ _) (cost_seq (cost_ite (cost_failIf _ _) cost_skip) (cost_return _)))).mono (by omega)
 
-abbrev bRiShortList : Nat := 1 + ((1 + bLcFast + 0) + 0)
+abbrev bRiShortList : Nat := 1 + ((1 + Tight2.bLcTight + 0) + 0)
 
 private theorem cost_riShortList :
     Inv.CostP σ guestCtx
@@ -78,7 +79,7 @@ private theorem cost_riShortList :
       (fun t _ ht => by subst ht; exact lk_set_self _ _ _)
   · refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
       (Inv.costP_of_cost (cost_return _))
-    refine Inv.costP_callD lc_callee_hspan_fast ?_
+    refine Inv.costP_callD Tight2.lc_callee_hspan_tight ?_
     intro t _ hn vs hvs _
     obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
     obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
@@ -89,7 +90,7 @@ private theorem cost_riShortList :
     exact ⟨P, N, rfl, hN⟩
 
 abbrev bRiLongStr : Nat := 1 + (1 + rrlP + (1 + (1 + 0)))
-abbrev bRiLongList : Nat := 1 + (1 + rrlP + (1 + (1 + ((1 + bLcFast + 0) + 0))))
+abbrev bRiLongList : Nat := 1 + (1 + rrlP + (1 + (1 + ((1 + Tight2.bLcTight + 0) + 0))))
 
 private theorem cost_riLongStr :
     Inv.CostP σ guestCtx
@@ -169,7 +170,7 @@ private theorem cost_riLongList :
     exact ⟨hNt, by omega⟩
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_return _))
-  refine Inv.costP_callD lc_callee_hspan_fast ?_
+  refine Inv.costP_callD Tight2.lc_callee_hspan_tight ?_
   intro t _ ⟨hNt, hNH⟩ vs hvs _
   obtain ⟨a1, r1, rfl, ha1, hr1⟩ := evs_cons_inv hvs
   obtain ⟨a2, r2, rfl, ha2, hr2⟩ := evs_cons_inv hr1
@@ -312,7 +313,7 @@ def SlPreFast (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
     ∃ p : Ptrs, ptrsOf s = some p ∧ p.Ordered ∧ heapBase ≤ P.toNat ∧ P.toNat + N.toNat ≤ p.hp
 
 abbrev lsLBFast : Nat := 1 + Rlp.HdrFast.ituPFast + 0
-abbrev bLsFast : Nat := 1 + bLcFast + (1 + 2 + ((Hspan + 1) * (lsLBFast + 1) + 0))
+abbrev bLsFast : Nat := 1 + Tight2.bLcTight + (1 + 2 + ((Hspan + 1) * (lsLBFast + 1) + 0))
 
 private theorem lsLB_cost_fast : Cost σ guestCtx lsLB lsLBFast := by
   rw [e_lb, e_k]
@@ -335,7 +336,7 @@ theorem ls_callee_hspan : Inv.CalleeCostP σ guestCtx (nm "rlp_list_to_slices") 
   suffices hC : Inv.CostP σ guestCtx (fun t => t = s0) lsBody bLsFast from hC s0 hs0 rfl hg
   rw [e_ls]
   unfold bLsFast
-  refine Band.costP_decCall lc_callee_hspan_fast ?_ (funSpec_rlp_list_count_parsed guestCtx_code) ?_
+  refine Band.costP_decCall Tight2.lc_callee_hspan_tight ?_ (funSpec_rlp_list_count_parsed guestCtx_code) ?_
   · rintro t _ rfl vs' hvs' _
     change evs t [lv (nm "p"), lv (nm "len")] = some vs' at hvs'
     rw [evs_cons (ev_lw hp0) (evs_cons (ev_lw hl0) evs_nil)] at hvs'; cases hvs'

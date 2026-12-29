@@ -84,10 +84,10 @@ theorem tblVal_compute_contract_address : tbl (nm "compute_contract_address") = 
   have hval : InitECandidate.Solver.Tight2.ccaPriceFast = 104531974517 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "compute_contract_address" ≠ nm "encode_receipt"), if_neg (by decide : nm "compute_contract_address" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "compute_contract_address" ≠ nm "encode_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "check_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "validate_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "compute_contract_address" ≠ nm "increment_nonce"), if_neg (by decide : nm "compute_contract_address" ≠ nm "set_account_balance"), if_neg (by decide : nm "compute_contract_address" ≠ nm "create_ether"), if_neg (by decide : nm "compute_contract_address" ≠ nm "get_account"), if_neg (by decide : nm "compute_contract_address" ≠ nm "keccak256"), if_pos rfl]
 
-theorem tblVal_create_ether : tbl (nm "create_ether") = 82291469874 := by
+theorem tblVal_create_ether : tbl (nm "create_ether") = 59642228286 := by
   have h1 : (Shards.finalState.1.lookup (nm "create_ether")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "create_ether") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Dst.bCE = 82291469874 := by decide +kernel
+  have hval : InitECandidate.Solver.Dst.bCE = 59642228286 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "create_ether" ≠ nm "encode_receipt"), if_neg (by decide : nm "create_ether" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "create_ether" ≠ nm "encode_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "check_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "validate_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "create_ether" ≠ nm "increment_nonce"), if_neg (by decide : nm "create_ether" ≠ nm "set_account_balance"), if_pos rfl]; exact hval
 
 theorem tblVal_encode_receipt : tbl (nm "encode_receipt") = 6298269851337557 := by
@@ -132,13 +132,13 @@ theorem tblVal_htab_set : tbl (nm "htab_set") = 180388626654 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "htab_set", 180388626654) (by decide)))
 
-theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 1174230720503859995 := by
+theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 1005147908897622550 := by
   rw [tbl_inc]; decide +kernel
 
-theorem tblVal_increment_nonce : tbl (nm "increment_nonce") = 82291469873 := by
+theorem tblVal_increment_nonce : tbl (nm "increment_nonce") = 59642228285 := by
   have h1 : (Shards.finalState.1.lookup (nm "increment_nonce")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "increment_nonce") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Dst.bIN = 82291469873 := by decide +kernel
+  have hval : InitECandidate.Solver.Dst.bIN = 59642228285 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "increment_nonce" ≠ nm "encode_receipt"), if_neg (by decide : nm "increment_nonce" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "increment_nonce" ≠ nm "encode_transaction"), if_neg (by decide : nm "increment_nonce" ≠ nm "check_transaction"), if_neg (by decide : nm "increment_nonce" ≠ nm "validate_transaction"), if_neg (by decide : nm "increment_nonce" ≠ nm "calculate_blob_gas_price"), if_pos rfl]; exact hval
 
 theorem tblVal_keccak256 : tbl (nm "keccak256") = 50844883090 := by
@@ -183,7 +183,7 @@ theorem tblVal_msg_new : tbl (nm "msg_new") = 9663676433 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "msg_new", 9663676433) (by decide)))
 
-theorem tblVal_process_message_call : tbl (nm "process_message_call") = 1190523389923602051 := by
+theorem tblVal_process_message_call : tbl (nm "process_message_call") = 810289213151028567 := by
   rw [tbl_pmc, bPmc_eq]; rfl
 
 theorem tblVal_recover_sender_with_chain_id : tbl (nm "recover_sender_with_chain_id") = 385602695682329 := by
@@ -198,10 +198,10 @@ theorem tblVal_scratch_release : tbl (nm "scratch_release") = 0 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "scratch_release", 0) (by decide)))
 
-theorem tblVal_set_account_balance : tbl (nm "set_account_balance") = 82291469873 := by
+theorem tblVal_set_account_balance : tbl (nm "set_account_balance") = 59642228285 := by
   have h1 : (Shards.finalState.1.lookup (nm "set_account_balance")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "set_account_balance") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Dst.bSAB = 82291469873 := by decide +kernel
+  have hval : InitECandidate.Solver.Dst.bSAB = 59642228285 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "set_account_balance" ≠ nm "encode_receipt"), if_neg (by decide : nm "set_account_balance" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "set_account_balance" ≠ nm "encode_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "check_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "validate_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "set_account_balance" ≠ nm "increment_nonce"), if_pos rfl]; exact hval
 
 theorem tblVal_state_fresh_tx : tbl (nm "state_fresh_tx") = 107 :=

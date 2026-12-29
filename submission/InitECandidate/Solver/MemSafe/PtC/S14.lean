@@ -36,8 +36,8 @@ private theorem pmc_amhp_cost :
       (tbl (nm "process_message_call")) (tbl (nm "process_message_call")) := by
   rw [tbl_pmc, bPmc]
   have h1 := InitECandidate.Solver.Stage4.pmc_amhp_weighted_2144 (σ := σ) (M := 2 ^ 24 + 2) (by decide)
-  have hbn : InitECandidate.Solver.Stage4.pmcBnFast2144 (2 ^ 24 + 2) ≤ 1190523389923602051 := by decide +kernel
-  have hba : InitECandidate.Solver.Stage4.pmcBaFast2144 (2 ^ 24 + 2) ≤ 1190523389923602051 := by decide +kernel
+  have hbn : InitECandidate.Solver.Stage4.pmcBnFast2144 (2 ^ 24 + 2) ≤ 810289213151028567 := by decide +kernel
+  have hba : InitECandidate.Solver.Stage4.pmcBaFast2144 (2 ^ 24 + 2) ≤ 810289213151028567 := by decide +kernel
   intro vs body callee rs hl s hs hp hg
   obtain ⟨hn, ha⟩ := h1 vs body callee rs hl s hs hp hg
   exact ⟨fun hN => by have := hn hN; omega, fun hA => by have := ha hA; omega⟩

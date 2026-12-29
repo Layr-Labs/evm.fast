@@ -49,8 +49,7 @@ private def extU : List (MlS × Nat) :=
    (nm "st_le64", 2),
    (nm "is_valid_delegation", 0),
    (nm "acct_empty", 4),
-   (nm "acct_is_empty", 9663676431),
-   (nm "ws_get_code", 53687091264)]
+   (nm "acct_is_empty", 9663676431)]
 
 private theorem extU_all :
     extU.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by
@@ -68,14 +67,16 @@ private theorem tblU_sound {f : MlS} {B : Nat} (h : (f, B) ∈ tblU) : CalleeCos
 
 private def tblW : List (MlS × Nat) :=
   [(nm "ws_get_account_optional", gaoPFastG),
-   (nm "ws_storage_root_of", rootPFastG)]
+   (nm "ws_storage_root_of", rootPFastG),
+   (nm "ws_get_code", Tight2.WsGetCodeFast.bWsGetCodeFast)]
 
 private theorem tblW_sound {f : MlS} {B : Nat} (h : (f, B) ∈ tblW) :
     Inv.CalleeCostP σ guestCtx f WsGPre B := by
   simp only [tblW, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with heq | heq
+  rcases h with heq | heq | heq
   · cases heq; exact gao_cost_G
   · cases heq; exact root_cost_G
+  · cases heq; exact Tight2.WsGetCodeFast.ws_get_code_cost_G
 
 private def tblBase : CPriceTbl :=
   ⟨tblU, tblW,
@@ -305,7 +306,7 @@ private theorem tinyMc32 {P : State σ → Prop} {dst src : ExpHOL 64} {n : Nat}
 def bIsaG : Nat :=
   (1 + 2 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) +
     (1 + Htab.bGetFast + (0 + (1 + bGptaG + (1 + 2 +
-      ((1 + 9663676429 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) +
+      ((1 + Copy.Tiny.tinyCopy 80 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) +
         (max (0 + (0 + (0 + (1 + Copy.Tiny.tinyCopy 32 + 0)))) 0 +
           ((1 + 2 + 0) + ((1 + Copy.Tiny.tinyCopy 32 + 0) + ((1 + Htab.bSetFast + 0) + 0)))))))))))
 
@@ -460,7 +461,11 @@ theorem idx_start_account_cost_G :
         (fun t _ ht => by subst ht; exact ⟨Γ3, hPI4⟩)
       -- `iaRecBody`
       unfold Bal.iaRecBody
-      refine Inv.costP_seq (Inv.costP_of_cost (cost_call hMz (fun _ _ _ _ h => by cases h)))
+      refine Inv.costP_seq (Inv.costP_callD (Copy.Tiny.memzero_tiny (M := 80) (by decide) guestCtx_code) (fun _ _ _ vs hvs _ => by
+        obtain ⟨_, r1, rfl, -, hr1⟩ := evs_cons_inv hvs
+        obtain ⟨_, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+        rw [evs_nil] at hr2; cases hr2; rw [ev_cw] at h2; cases h2
+        exact ⟨BitVec.ofNat 64 80, rfl, by decide⟩))
         (hoare_of_rr (Bal.ia_mz E)) ?_
       refine Inv.costP_seq (tinyMc32 (n := 32) (by decide))
         (hoare_of_rr (Bal.ia_mcR E (Bal.gvE "empty_code_hash"))) ?_

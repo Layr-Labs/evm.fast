@@ -55,7 +55,7 @@ variable {σ : Type}
 def bGptsAmN : Nat :=
   1 + Band3.bStor + (1 + Band3.bRpsr + (1 + Stage4.wgsBnFast + 0))
 
-private theorem wgsBnFast_eq : Stage4.wgsBnFast = 1371697973373 := by decide_cbv
+private theorem wgsBnFast_eq : Stage4.wgsBnFast = 1349048731785 := by decide_cbv
 
 private theorem wgsBnFast_le_wgsB : Stage4.wgsBnFast ≤ Band3.wgsB := by
   rw [wgsBnFast_eq]

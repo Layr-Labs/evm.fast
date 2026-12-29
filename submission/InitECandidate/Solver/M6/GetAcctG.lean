@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Tight2.WsGetCodeFast
 import InitECandidate.Solver.M6.CostChk
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.CompactCostReplay
@@ -112,8 +113,7 @@ theorem miniTab_sound : CTabSound σ guestCtx guestC (Hooks.guestHooksR (σ := �
 private def baseU : List (MlS × Nat) :=
   [(nm "memeq", 9663676429),
    (nm "acct_empty", 4),
-   (nm "acct_is_empty", 9663676431),
-   (nm "ws_get_code", 53687091264)]
+   (nm "acct_is_empty", 9663676431)]
 
 private theorem baseU_all :
     baseU.all (fun p => InitECandidate.Solver.Walk.hFind23 p.1 == some p.2) = true := by
@@ -131,14 +131,16 @@ private theorem tblU0_sound {f : MlS} {B : Nat} (h : (f, B) ∈ tblU0) : CalleeC
 
 private def tblW0 : List (MlS × Nat) :=
   [(nm "ws_get_account_optional", gaoPFastG),
-   (nm "ws_storage_root_of", rootPFastG)]
+   (nm "ws_storage_root_of", rootPFastG),
+   (nm "ws_get_code", Tight2.WsGetCodeFast.bWsGetCodeFast)]
 
 private theorem tblW0_sound {f : MlS} {B : Nat} (h : (f, B) ∈ tblW0) :
     Inv.CalleeCostP σ guestCtx f WsGPre B := by
   simp only [tblW0, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with heq | heq
+  rcases h with heq | heq | heq
   · cases heq; exact gao_cost_G
   · cases heq; exact root_cost_G
+  · cases heq; exact Tight2.WsGetCodeFast.ws_get_code_cost_G
 
 private def tbl0 : CPriceTbl := ⟨tblU0, tblW0, []⟩
 
@@ -270,7 +272,7 @@ theorem is_account_alive_cost_G :
 def pGc : ShardPair := declPair Guest.Software.guestFn_get_code
 def bGcG : Nat :=
   1 + 9663676429 + (0 + (1 + Htab.bGetFast + (0 + ((1 + Htab.bGetFast + 0) +
-    (0 + (1 + Htab.bSkMakeFast + ((1 + Htab.bSetFast + 0) + (1 + 53687091264 + 0))))))))
+    (0 + (1 + Htab.bSkMakeFast + ((1 + Htab.bSetFast + 0) + (1 + Tight2.WsGetCodeFast.bWsGetCodeFast + 0))))))))
 
 theorem get_code_cost_G :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "get_code")
