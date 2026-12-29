@@ -19,40 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_141 : cbd ptS141 = 1346314010656843596 := by
+theorem cbk_141 : cbd ptS141 = 1255040149070744628 := by
   rw [ptS141, cbd, cbk_142]
 
 theorem cbk_140 : cbd ptS140 = 0 := by
   rw [ptS140]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_139 : cbd ptS139 = 1346314010656843596 := by
+theorem cbk_139 : cbd ptS139 = 1255040149070744628 := by
   rw [ptS139, cbd, cbk_141]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_138 : cbd ptS138 = 0 := by
   rw [ptS138]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_137 : cbd ptS137 = 1346314010656843596 := by
+theorem cbk_137 : cbd ptS137 = 1255040149070744628 := by
   rw [ptS137, cbd, cbk_140, cbk_139] <;> omega
 
 theorem cbk_136 : cbd ptS136 = 0 := by
   rw [ptS136]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_135 : cbd ptS135 = 1346314010656843596 := by
+theorem cbk_135 : cbd ptS135 = 1255040149070744628 := by
   rw [ptS135, cbd, cbk_138, cbk_137] <;> omega
 
 theorem cbk_134 : cbd ptS134 = 0 := by
   rw [ptS134]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_133 : cbd ptS133 = 1346314010656843596 := by
+theorem cbk_133 : cbd ptS133 = 1255040149070744628 := by
   rw [ptS133, cbd, cbk_136, cbk_135] <;> omega
 
-theorem cbk_132 : cbd ptS132 = 1346314010656843596 := by
+theorem cbk_132 : cbd ptS132 = 1255040149070744628 := by
   rw [ptS132, cbd, cbk_134, cbk_133] <;> omega
 
 theorem cbk_131 : cbd ptS131 = 0 := by
   rw [ptS131]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_130 : cbd ptS130 = 1346314010656843597 := by
+theorem cbk_130 : cbd ptS130 = 1255040149070744629 := by
   rw [ptS130, cbd, tblVal_max, cbk_132] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC
