@@ -47,37 +47,35 @@ private theorem ptrsOf_eq_of_glob {s t : State σ} (h : t.globals = s.globals) :
     ptrsOf t = ptrsOf s := by
   unfold ptrsOf gword; rw [h]
 
-/-! ## 1. 1-byte allocation-pays helper -/
+/-! ## 1. 8-byte word-aligned allocation-pays helper -/
 
-/-- An `Inv.CostP` step costing `B ≤ hpU_pure` that raises `hpOf` by at least `1` byte (staying
+/-- An `Inv.CostP` step costing `B ≤ 8 * hpU_pure` that raises `hpOf` by at least `8` bytes (staying
     `≤ heapEnd`) pays its entire normal-return cost out of `hpPotPure`! -/
-theorem amhp_of_cost_alloc1 {X : Ctx 64} {P : State σ → Prop} {p : ProgHOL 64} {B : Nat}
-    (hc : Inv.CostP σ X P p B) (hB : B ≤ hpU_pure)
+theorem amhp_of_cost_alloc8 {X : Ctx 64} {P : State σ → Prop} {p : ProgHOL 64} {B : Nat}
+    (hc : Inv.CostP σ X P p B) (hB : B ≤ 8 * hpU_pure)
     (hm : ∀ s, InCtx s X → P s → Good (evaluateHOLFiniteState s p).1 →
       IsNorm (evaluateHOLFiniteState s p).1 →
-        hpOf s + 1 ≤ hpOf (evaluateHOLFiniteState s p).2 ∧
+        hpOf s + 8 ≤ hpOf (evaluateHOLFiniteState s p).2 ∧
         hpOf (evaluateHOLFiniteState s p).2 ≤ heapEnd) :
     AmortHp σ X P p 0 B := by
   intro s hs hP hg
   have h1 := hc s hs hP hg
   refine ⟨fun hN => ?_, fun _ => by omega⟩
   obtain ⟨h3, h3'⟩ := hm s hs hP hg hN
-  have h4 : hpPotPure (evaluateHOLFiniteState s p).2 + hpU_pure ≤ hpPotPure s := by
+  have h4 : hpPotPure (evaluateHOLFiniteState s p).2 + hpU_pure * 8 ≤ hpPotPure s := by
     unfold hpPotPure
-    have : hpU_pure * (heapEnd - hpOf (evaluateHOLFiniteState s p).2) + hpU_pure * 1 ≤
-        hpU_pure * (heapEnd - hpOf s) := by
-      rw [← Nat.mul_add]
-      exact Nat.mul_le_mul_left _ (by omega)
-    simpa using this
+    rw [← Nat.mul_add]
+    exact Nat.mul_le_mul_left _ (by omega)
+  have hcomm : hpU_pure * 8 = 8 * hpU_pure := Nat.mul_comm _ _
   omega
 
-private theorem bRlpBegin_le_hpU : TrieFinishFast.bRlpBeginFast ≤ hpU_pure := by
+private theorem bRlpBegin_le_hpU : TrieFinishFast.bRlpBeginFast ≤ 8 * hpU_pure := by
   unfold hpU_pure; decide +kernel
 
-private theorem bRlpFinish_le_hpU : TrieFinishFast.priceFast ≤ hpU_pure := by
+private theorem bRlpFinish_le_hpU : TrieFinishFast.priceFast ≤ 8 * hpU_pure := by
   unfold hpU_pure; decide +kernel
 
-private theorem bNhAlloc_le_hpU : 1 + 2 + (1 + Tight.KeccakFast.bKeccakFast + 0) + 0 ≤ hpU_pure := by
+private theorem bNhAlloc_le_hpU : 1 + 2 + (1 + Tight.KeccakFast.bKeccakFast + 0) + 0 ≤ 8 * hpU_pure := by
   unfold hpU_pure; decide +kernel
 
 private theorem amhp_store_pure {P : State σ → Prop} {a e : ExpHOL 64} :
@@ -151,7 +149,7 @@ theorem node_rlp_begin_amhp :
   · have hbr := nrbBody_branch_amhp (FR := FR) (ND := ND) s hs
       ⟨by rw [hloc]; exact hA, by rw [hloc]; exact hB, hk3⟩ hg
     exact ⟨fun hN => by have := hbr.1 hN; omega, fun hA' => by have := hbr.2 hA'; omega⟩
-  · refine amhp_of_cost_alloc1 (P := fun t => t = s)
+  · refine amhp_of_cost_alloc8 (P := fun t => t = s)
       (Inv.costP_of_cost (TrieFinishFast.rlpBeginCostFast _ _ _ _ hl)) bRlpBegin_le_hpU ?_ s hs rfl hg
     intro t ht hts hg' hN
     rcases hts with rfl
@@ -172,6 +170,8 @@ theorem node_rlp_begin_amhp :
       obtain ⟨p1, hp1, hc1, hc2⟩ := hcb (by show rd (evaluateHOLFiniteState t nrbBody).2.memory ND ≠ 3; rw [rd_eq hND_eq]; exact hk3)
       rw [hp'] at hp1; cases hp1
       rw [hpOf_of hp, hpOf_of hp']
+      have h8p : p.hp % 8 = 0 := hord.2.2.2.2.2.1
+      have h8p' : p'.hp % 8 = 0 := hord'.2.2.2.2.2.1
       exact ⟨by omega, hord'.2.1⟩
 
 /-! ## 3. Amortized `_node_rlp_finish` (`0` amortized ticks!) -/
@@ -420,13 +420,13 @@ private theorem fin_ite_off_pos {BUF : BitVec 64} (hBUF : BUF.toNat < 2 ^ 40) :
 
 /-- `finTail` keeps `globals` unchanged, so any `p1.hp ≤ p'.hp ≤ heapEnd` survives to exit. -/
 private theorem finTail_globals {P : State σ → Prop} {p0hp : Nat}
-    (hP : ∀ u, P u → ∃ p' : Ptrs, ptrsOf u = some p' ∧ p'.Ordered ∧ p0hp + 1 ≤ p'.hp) :
-    Hoare σ guestCtx P finTail (fun r t => ∀ v, r = some (.returned v) → p0hp + 1 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
+    (hP : ∀ u, P u → ∃ p' : Ptrs, ptrsOf u = some p' ∧ p'.Ordered ∧ p0hp + 8 ≤ p'.hp) :
+    Hoare σ guestCtx P finTail (fun r t => ∀ v, r = some (.returned v) → p0hp + 8 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
   unfold finTail
-  refine hoare_seq (R := fun r t => r = none ∧ ∃ p' : Ptrs, ptrsOf t = some p' ∧ p'.Ordered ∧ p0hp + 1 ≤ p'.hp)
+  refine hoare_seq (R := fun r t => r = none ∧ ∃ p' : Ptrs, ptrsOf t = some p' ∧ p'.Ordered ∧ p0hp + 8 ≤ p'.hp)
     (hoare_store fun u _ hu _ _ _ _ _ _ => ⟨rfl, hP u hu⟩)
     (fun _ _ _ hr _ h => absurd h.1 hr) ?_
-  refine hoare_seq (R := fun r t => r = none ∧ ∃ p' : Ptrs, ptrsOf t = some p' ∧ p'.Ordered ∧ p0hp + 1 ≤ p'.hp)
+  refine hoare_seq (R := fun r t => r = none ∧ ∃ p' : Ptrs, ptrsOf t = some p' ∧ p'.Ordered ∧ p0hp + 8 ≤ p'.hp)
     (hoare_store fun u _ hu _ _ _ _ _ _ => ⟨rfl, hu.2⟩)
     (fun _ _ _ hr _ h => absurd h.1 hr) ?_
   refine hoare_return fun u _ ⟨_, p', hp', ho', hle⟩ _ _ _ _ => ?_
@@ -434,11 +434,11 @@ private theorem finTail_globals {P : State σ → Prop} {p0hp : Nat}
   rw [hpOf_of hpE]
   exact ⟨hle, ho'.2.1⟩
 
-/-- On any returning call of `_node_rlp_finish` under `FinPreAm`, `hpOf` increases by at least `1`
-    byte (staying `≤ heapEnd`). -/
+/-- On any returning call of `_node_rlp_finish` under `FinPreAm`, `hpOf` increases by at least `8`
+    bytes (staying `≤ heapEnd`). -/
 theorem finish_hp_inc :
     FunSpec σ guestCtx (nm "_node_rlp_finish") (fun vs s r t => ∀ v, r = .returned v →
-      FinPreAm vs s → hpOf s + 1 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
+      FinPreAm vs s → hpOf s + 8 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
   have hC : guestCtx.code.lookup = guestCode := guestCtx_code
   have hA : MemSafe.Helpers.AlignedDom guestCtx := MemSafe.Helpers.alignedDom_guestCtx
   have hT : DomTop guestCtx := domTop_guestCtx
@@ -465,7 +465,7 @@ theorem finish_hp_inc :
   have hhl1 : 1 ≤ hlN := (MemSafe.Helpers.hdrLen_le PL.isLt).1
   have hhl9 : hlN ≤ 9 := (MemSafe.Helpers.hdrLen_le PL.isLt).2
   let QF : Option (PanSemResultExact 64) → State σ → Prop := fun ro t => ∀ v', ro = some (.returned v') →
-    p.hp + 1 ≤ hpOf t ∧ hpOf t ≤ heapEnd
+    p.hp + 8 ≤ hpOf t ∧ hpOf t ≤ heapEnd
   have hSec : Hoare σ guestCtx (fun t => FP1 s0 FR ND K PL CB CL t) finSecond QF := by
     unfold finSecond
     refine hoare_decCallS ((ret_rlp_list_header_len hC).and (Spec.Inv.funSpec_be _))
@@ -551,7 +551,7 @@ theorem finish_hp_inc :
           by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hhl9⟩
     refine hoare_pre (P := fun u' => S2 s0 p1 p.hp FR ND K PL CB CL (hdrLen PL) q (fun _ => False) hlN 0 u')
       ?_ fun u' _ hu' => by subst hu'; exact hS2
-    refine hoare_seq (R := fun r' u' => r' = none ∧ ∃ p' : Ptrs, ptrsOf u' = some p' ∧ p'.Ordered ∧ p.hp + 1 ≤ p'.hp)
+    refine hoare_seq (R := fun r' u' => r' = none ∧ ∃ p' : Ptrs, ptrsOf u' = some p' ∧ p'.Ordered ∧ p.hp + 8 ≤ p'.hp)
       ?_ (fun _ _ _ hr' _ h => absurd h.1 hr') (finTail_globals fun _ h => h.2)
     intro u' hu' hP' ht'
     have h1 := hIte1 u' hu' hP' ht'
@@ -570,6 +570,8 @@ theorem finish_hp_inc :
     have hsum1 : 1 ≤ (hdrLen PL + PL).toNat := by
       rw [← hoff, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; exact hoff1
     obtain ⟨_, p', hp', ho', hle', _⟩ := hS2'.af
+    have h8p : p.hp % 8 = 0 := hord.2.2.2.2.2.1
+    have h8p' : p'.hp % 8 = 0 := ho'.2.2.2.2.2.1
     exact ⟨hr', p', hp', ho', by omega⟩
   have H : Hoare σ guestCtx (fun t => t = s0) finBody QF := by
     unfold finBody
@@ -606,7 +608,7 @@ theorem node_rlp_finish_amhp :
     AmortCalleeHp σ guestCtx (nm "_node_rlp_finish") FinPreAm 0 TrieFinishFast.priceFast := by
   intro vs body callee rs hl
   intro s hs ⟨hloc, hpre, hne⟩ hg
-  refine amhp_of_cost_alloc1 (P := fun t => t = s)
+  refine amhp_of_cost_alloc8 (P := fun t => t = s)
     (Inv.costP_of_cost (TrieFinishFast.calleeFast _ _ _ _ hl)) bRlpFinish_le_hpU ?_ s hs rfl hg
   intro t ht hts hg' hN
   subst hts
@@ -1638,8 +1640,8 @@ theorem node_hash_amhp : AmortCalleeHp σ guestCtx (nm "node_hash") NrPre bNhAmN
   subst hu; rw [evs_cons (by rw [ev_lv]; exact hn) evs_nil] at hvs'; cases hvs'
   obtain ⟨p', hp', hord'⟩ := hOrd v' rfl ⟨nd, rfl, p, hp, hord, Nd, hT, hNd⟩
   -- `var h = alloc(32); keccak256(...); st node + 24, h; return h`:
-  -- `alloc(32)` raises `hpOf` by `≥ 32 ≥ 1` bytes, paying `1 + 2 + 1 + bKeccakFast ≤ hpU_pure` with 0 amortized ticks!
-  refine amhp_of_cost_alloc1
+  -- `alloc(32)` raises `hpOf` by `≥ 32 ≥ 8` bytes, paying `1 + 2 + 1 + bKeccakFast ≤ 8 * hpU_pure` with 0 amortized ticks!
+  refine amhp_of_cost_alloc8
     (Inv.costP_of_cost (cost_decCall (MemSafe.Wire.calleeCost_guest (f := nm "alloc") (B := 2) rfl)
       (cost_seq (cost_call (Bh := 0) Tight.KeccakFast.keccak256_cost_fast (by intro _ _ _ _ h; cases h))
         (cost_seq (cost_store _ _) (cost_return _)))))
@@ -1651,7 +1653,7 @@ theorem node_hash_amhp : AmortCalleeHp σ guestCtx (nm "node_hash") NrPre bNhAmN
     (.seq (callD (nm "keccak256") [.rfield 0 (lv (nm "r")), .rfield 1 (lv (nm "r")), lv (nm "h")])
       (.seq (.store (.op .add [lv (nm "node"), cw 24]) (lv (nm "h"))) (.return (lv (nm "h")))))
   have hH : Hoare σ guestCtx (fun t => t = s1) pNh
-      (fun ro t => IsNorm ro → p'.hp + 1 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
+      (fun ro t => IsNorm ro → p'.hp + 8 ≤ hpOf t ∧ hpOf t ≤ heapEnd) := by
     refine hoare_decCallL (MemSafe.allocSpec_alloc guestCtx_code) (fun _ _ _ h => h) ?_
     intro t _ ht vs2 hvs2 cal2 v2 st2 hA2 _ _
     subst ht
@@ -1660,7 +1662,7 @@ theorem node_hash_amhp : AmortCalleeHp σ guestCtx (nm "node_hash") NrPre bNhAmN
       hp'
     obtain ⟨-, -, p2, hp2, ho2, hmono2, hq2⟩ := hA2 (by simp [Good]) (BitVec.ofNat 64 32) p' rfl hpt' hord'
     obtain ⟨q2, rfl, -, ⟨hq2_lo, hq2_hi⟩, hfree2⟩ := hq2 v2 rfl
-    have hp_inc : p'.hp + 1 ≤ p2.hp := by
+    have hp_inc : p'.hp + 8 ≤ p2.hp := by
       have h32 : (BitVec.ofNat 64 32).toNat = 32 := by decide
       rw [h32] at hq2_hi hfree2
       have hne : ¬ (q2.toNat < p'.hp) := fun hlt => hfree2 q2.toNat (le_refl _) (by omega) (Or.inl ⟨hq2_lo, hlt⟩)
@@ -1680,7 +1682,7 @@ theorem node_hash_amhp : AmortCalleeHp σ guestCtx (nm "node_hash") NrPre bNhAmN
       (hoare_store fun t2 _ ⟨_, hp2'⟩ _ _ _ _ _ _ => ⟨rfl, hp2'⟩)
       (fun _ _ _ hr' _ h => absurd h.1 hr') ?_
     refine hoare_return fun t2 _ ⟨_, hp2'⟩ _ _ _ => ?_
-    change p'.hp + 1 ≤ hpOf t2 ∧ hpOf t2 ≤ heapEnd
+    change p'.hp + 8 ≤ hpOf t2 ∧ hpOf t2 ≤ heapEnd
     rw [hp2']; exact ⟨hp_inc, ho2.2.1⟩
   have htr1 : Tracked (evaluateHOLFiniteState s1 pNh).1 := by
     rcases hN1 with h | ⟨_, h⟩ <;> rw [h] <;> trivial
