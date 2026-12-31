@@ -36,7 +36,7 @@ open InitECandidate.Solver.HpAm (hpOf hpOf_of)
 
 variable {σ : Type}
 
-/-- Pure-heap ticks charged per byte of bump-allocated heap (`390,050,123,988`; `hpPotMaxPure ≈ 9.816 × 10^19`). -/
+/-- Pure-heap ticks charged per byte of bump-allocated heap (`165,174,751,665`; `hpPotMaxPure ≈ 4.157 × 10^19`). -/
 @[irreducible] def hpU_pure : Nat := 165174751665
 
 /-- Pure-heap potential: `hpU_pure` ticks for every byte of unallocated heap. -/

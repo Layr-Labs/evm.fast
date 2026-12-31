@@ -25,7 +25,7 @@ set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
 
 /-- Exact Milestone 6B certified RISC-V step bound: `bootSteps + guestM * guestBMain`. -/
-abbrev guestK : Nat := 158686855480767266830371194
+abbrev guestK : Nat := 150965702593425710954449514
 
 section GuestKProof
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Eb
@@ -141,11 +141,11 @@ private theorem t_eb_arith :
           (41567587296450969600 + (8940 * (bLB PtC.bPtLit + 1) + bLB PtC.bPtLit) +
             (0 +
               (0 +
-                (1 + 42913859287940934035 + 0 +
+                (1 + 42792367925695264259 + 0 +
                   (0 +
                     (1 + (73606580443951706622 + 4 * Puc.bPucLit) + 0 +
                       (0 + (1 + 284000540060775952088 + bTM 411928089542356035184 Plug.bBmiL))))))))) =
-    19009058215512949102615 := by
+    17915100594750473064655 := by
   have h1 : cAlloc = 2 := rfl
   have h1b : cLstNew = 6 := rfl
   have h2 : cMemzero = 137438953508 := rfl
@@ -162,7 +162,7 @@ private theorem t_eb_arith :
 
 private theorem t_eb :
     bExecBlock Puc.bPucLit PtC.bPtLit Wg.bWd (Wg.bGpr (Wg.bCsr Puc.bPucLit)) Plug.bCsrL Plug.bBmiL =
-    19009058215512949102615 := by
+    17915100594750473064655 := by
   rw [t_eb_def, Wg.bWd_eq, Wg.bGpr_bCsr_eq, t_hp, t_bbl, t_csr]
   exact t_eb_arith
 
@@ -194,8 +194,8 @@ private theorem t_ndb : Att.cNdb = 496570181513798136628 := by
 private theorem t_iv : Att.cIvvh = 522436992899890323962 := by decide +kernel
 
 private theorem t_ra :
-    Att.bRunAttempt 19902516287990283 445246465749028312832 19009058215512949102615 =
-    21025247526079665092236 := by
+    Att.bRunAttempt 19902516287990283 445246465749028312832 17915100594750473064655 =
+    19931289905317189054276 := by
   have hHh : Att.cHh = 1167536382300 := headerHashPrice_eq
   rw [Att.bRunAttempt.eq_def, Att.bHead.eq_def, Att.bNdb.eq_def, Att.bTail.eq_def,
       Att.bFront.eq_def, Att.bBe.eq_def, Att.cCgl.eq_def, cAlloc.eq_def, cMemzero.eq_def, cMemeq.eq_def,
@@ -205,7 +205,7 @@ private theorem t_ra :
 private theorem t_boot : bootSteps = 60 := by decide +kernel
 
 private theorem t_final_arith :
-    bootSteps + guestM * (1 + bPre (1 + ((1 + 21025247526079665092236 + (0 + 0) + 0) + 6) +
+    bootSteps + guestM * (1 + bPre (1 + ((1 + 19931289905317189054276 + (0 + 0) + 0) + 6) +
       (0 + 0) + 0) + 0) = guestK := by
   have h01 : tbN "mem_init" = 0 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "mem_init", 0) (by decide))
   have h02 : tbN "sha256_init" = 6 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "sha256_init", 6) (by decide))
