@@ -132,7 +132,7 @@ theorem tblVal_htab_set : tbl (nm "htab_set") = 180388626654 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "htab_set", 180388626654) (by decide)))
 
-theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 1005147908897622550 := by
+theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 883656546651952774 := by
   rw [tbl_inc]; decide +kernel
 
 theorem tblVal_increment_nonce : tbl (nm "increment_nonce") = 59642228285 := by

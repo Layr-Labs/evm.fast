@@ -40,16 +40,16 @@ theorem cbk_172 : cbd ptS172 = 2 := by
 theorem cbk_171 : cbd ptS171 = 118777463808654764 := by
   rw [ptS171, cbd, cbk_176]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_170 : cbd ptS170 = 1005147908897622553 := by
+theorem cbk_170 : cbd ptS170 = 883656546651952777 := by
   rw [ptS170, cbd, callD, cbd, tblVal_incorporate_tx_into_block, cbk_172] <;> omega
 
-theorem cbk_169 : cbd ptS169 = 1123925372706277317 := by
+theorem cbk_169 : cbd ptS169 = 1002434010460607541 := by
   rw [ptS169, cbd, cbk_171, cbk_170] <;> omega
 
-theorem cbk_168 : cbd ptS168 = 1123925372706277317 := by
+theorem cbk_168 : cbd ptS168 = 1002434010460607541 := by
   rw [ptS168, cbd, cbk_169]
 
-theorem cbk_167 : cbd ptS167 = 1123925372706277317 := by
+theorem cbk_167 : cbd ptS167 = 1002434010460607541 := by
   rw [ptS167, cbd, cbk_168]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_166 : cbd ptS166 = 33554432 := by

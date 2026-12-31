@@ -24,40 +24,40 @@ theorem cbd_callD (f : MlS) (args : List (ExpHOL 64)) : cbd (callD f args) = 1 +
 theorem cbd_callAssign (r : Flapjack.VarKind × MlS) (f : MlS) (args : List (ExpHOL 64)) :
     cbd (.call (some (some r, none)) f args) = 1 + tbl f + 0 := rfl
 
-theorem cbk_117 : cbd ptS117 = 1130487655001057248 := by
+theorem cbk_117 : cbd ptS117 = 1008996292755387472 := by
   rw [ptS117, cbd, cbk_118]
 
-theorem cbk_116 : cbd ptS116 = 1130487655001057249 := by
+theorem cbk_116 : cbd ptS116 = 1008996292755387473 := by
   rw [ptS116, cbd, tblVal_min, cbk_117] <;> omega
 
-theorem cbk_115 : cbd ptS115 = 1130487655001057318 := by
+theorem cbk_115 : cbd ptS115 = 1008996292755387542 := by
   rw [ptS115, cbd, tblVal_udiv_small5, cbk_116] <;> omega
 
-theorem cbk_114 : cbd ptS114 = 1130487655001057318 := by
+theorem cbk_114 : cbd ptS114 = 1008996292755387542 := by
   rw [ptS114, cbd, cbk_115]
 
-theorem cbk_113 : cbd ptS113 = 1940776868152085886 := by
+theorem cbk_113 : cbd ptS113 = 1819285505906416110 := by
   rw [ptS113, cbd, tblVal_process_message_call, cbk_114] <;> omega
 
-theorem cbk_112 : cbd ptS112 = 1940776868152085886 := by
+theorem cbk_112 : cbd ptS112 = 1819285505906416110 := by
   rw [ptS112, cbd, cbk_113]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_111 : cbd ptS111 = 1940776868152085886 := by
+theorem cbk_111 : cbd ptS111 = 1819285505906416110 := by
   rw [ptS111, cbd, cbk_112]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_110 : cbd ptS110 = 1940776868152085886 := by
+theorem cbk_110 : cbd ptS110 = 1819285505906416110 := by
   rw [ptS110, cbd, cbk_111]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_109 : cbd ptS109 = 1940777048540712541 := by
+theorem cbk_109 : cbd ptS109 = 1819285686295042765 := by
   rw [ptS109, cbd, cbk_110, cbd_callD, tblVal_htab_set] <;> omega
 
-theorem cbk_108 : cbd ptS108 = 1940777048540712541 := by
+theorem cbk_108 : cbd ptS108 = 1819285686295042765 := by
   rw [ptS108, cbd, cbk_109]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_107 : cbd ptS107 = 5314207762463 := by
   rw [ptS107, cbd, cbk_186, cbk_187] <;> omega
 
-theorem cbk_106 : cbd ptS106 = 1940777048540712541 := by
+theorem cbk_106 : cbd ptS106 = 1819285686295042765 := by
   rw [ptS106, cbd, cbk_108]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC
