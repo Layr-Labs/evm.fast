@@ -15,7 +15,7 @@ open Flapjack.Pancake.PanLang (ProgHOL ExpHOL MlS ShapeHOL)
 open InitECandidate.Solver.SourceCost InitECandidate.Solver.Spec
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 
-def bPmcPLit : Nat := 102177746693130346723
+def bPmcPLit : Nat := 45586006274979455203
 
 theorem bPmcP_eq : bPmcP = bPmcPLit := rfl
 
@@ -114,115 +114,115 @@ theorem cbk_pucS27 : cbdP pucS27 = 1005147918561298986 := by
   rw [pucS27]
   simp only [cbdP, cf_skip, cbk_pucS28]
 
-theorem cbk_pucS26 : cbdP pucS26 = 103182894611691645710 := by
+theorem cbk_pucS26 : cbdP pucS26 = 46591154193540754190 := by
   rw [pucS26]
   simp only [cbdP, tblP_pmc, bPmcP_eq, bPmcPLit, cbk_pucS27]
 
-theorem cbk_pucS25 : cbdP pucS25 = 103182894611691645710 := by
+theorem cbk_pucS25 : cbdP pucS25 = 46591154193540754190 := by
   rw [pucS25]
   simp only [cbdP, cf_skip, cbk_pucS26]
 
-theorem cbk_pucS24 : cbdP pucS24 = 103182894611691645710 := by
+theorem cbk_pucS24 : cbdP pucS24 = 46591154193540754190 := by
   rw [pucS24]
   simp only [cbdP, cf_store, cbk_pucS25]
 
-theorem cbk_pucS23 : cbdP pucS23 = 103182894611691645723 := by
+theorem cbk_pucS23 : cbdP pucS23 = 46591154193540754203 := by
   rw [pucS23]
   simp only [cbdP, tblP_htab_new, cbk_pucS24]
 
-theorem cbk_pucS22 : cbdP pucS22 = 103182894611691645723 := by
+theorem cbk_pucS22 : cbdP pucS22 = 46591154193540754203 := by
   rw [pucS22]
   simp only [cbdP, cf_store, cbk_pucS23]
 
-theorem cbk_pucS21 : cbdP pucS21 = 103182894611691645736 := by
+theorem cbk_pucS21 : cbdP pucS21 = 46591154193540754216 := by
   rw [pucS21]
   simp only [cbdP, tblP_htab_new, cbk_pucS22]
 
-theorem cbk_pucS20 : cbdP pucS20 = 103182894611691645736 := by
+theorem cbk_pucS20 : cbdP pucS20 = 46591154193540754216 := by
   rw [pucS20]
   simp only [cbdP, cf_store, cbk_pucS21]
 
-theorem cbk_pucS19 : cbdP pucS19 = 103182894611691645736 := by
+theorem cbk_pucS19 : cbdP pucS19 = 46591154193540754216 := by
   rw [pucS19]
   simp only [cbdP, cf_store, cbk_pucS20]
 
-theorem cbk_pucS18 : cbdP pucS18 = 103182894611691645736 := by
+theorem cbk_pucS18 : cbdP pucS18 = 46591154193540754216 := by
   rw [pucS18]
   simp only [cbdP, cf_store, cbk_pucS19]
 
-theorem cbk_pucS17 : cbdP pucS17 = 103182894611691645736 := by
+theorem cbk_pucS17 : cbdP pucS17 = 46591154193540754216 := by
   rw [pucS17]
   simp only [cbdP, cf_store, cbk_pucS18]
 
-theorem cbk_pucS16 : cbdP pucS16 = 103182894611691645736 := by
+theorem cbk_pucS16 : cbdP pucS16 = 46591154193540754216 := by
   rw [pucS16]
   simp only [cbdP, cf_store, cbk_pucS17]
 
-theorem cbk_pucS15 : cbdP pucS15 = 103182894611691645736 := by
+theorem cbk_pucS15 : cbdP pucS15 = 46591154193540754216 := by
   rw [pucS15]
   simp only [cbdP, cf_store, cbk_pucS16]
 
-theorem cbk_pucS14 : cbdP pucS14 = 103182894611691645736 := by
+theorem cbk_pucS14 : cbdP pucS14 = 46591154193540754216 := by
   rw [pucS14]
   simp only [cbdP, cf_store, cbk_pucS15]
 
-theorem cbk_pucS13 : cbdP pucS13 = 103182894611691645736 := by
+theorem cbk_pucS13 : cbdP pucS13 = 46591154193540754216 := by
   rw [pucS13]
   simp only [cbdP, cf_store, cbk_pucS14]
 
-theorem cbk_pucS12 : cbdP pucS12 = 103182894611691645736 := by
+theorem cbk_pucS12 : cbdP pucS12 = 46591154193540754216 := by
   rw [pucS12]
   simp only [cbdP, cf_store, cbk_pucS13]
 
-theorem cbk_pucS11 : cbdP pucS11 = 103182894611691645736 := by
+theorem cbk_pucS11 : cbdP pucS11 = 46591154193540754216 := by
   rw [pucS11]
   simp only [cbdP, cf_store, cbk_pucS12]
 
-theorem cbk_pucS10 : cbdP pucS10 = 103182894611691645736 := by
+theorem cbk_pucS10 : cbdP pucS10 = 46591154193540754216 := by
   rw [pucS10]
   simp only [cbdP, cf_store, cbk_pucS11]
 
-theorem cbk_pucS9 : cbdP pucS9 = 103182894611691645736 := by
+theorem cbk_pucS9 : cbdP pucS9 = 46591154193540754216 := by
   rw [pucS9]
   simp only [cbdP, cf_store, cbk_pucS10]
 
-theorem cbk_pucS8 : cbdP pucS8 = 103182894621355322170 := by
+theorem cbk_pucS8 : cbdP pucS8 = 46591154203204430650 := by
   rw [pucS8]
   simp only [cbdP, tblP_msg_new, cbk_pucS9]
 
-theorem cbk_pucS7 : cbdP pucS7 = 103182894621355322170 := by
+theorem cbk_pucS7 : cbdP pucS7 = 46591154203204430650 := by
   rw [pucS7]
   simp only [cbdP, cf_store, cbk_pucS8]
 
-theorem cbk_pucS6 : cbdP pucS6 = 103182894621355322170 := by
+theorem cbk_pucS6 : cbdP pucS6 = 46591154203204430650 := by
   rw [pucS6]
   simp only [cbdP, cf_store, cbk_pucS7]
 
-theorem cbk_pucS5 : cbdP pucS5 = 103182894621355322170 := by
+theorem cbk_pucS5 : cbdP pucS5 = 46591154203204430650 := by
   rw [pucS5]
   simp only [cbdP, cf_store, cbk_pucS6]
 
-theorem cbk_pucS4 : cbdP pucS4 = 103182894621355322170 := by
+theorem cbk_pucS4 : cbdP pucS4 = 46591154203204430650 := by
   rw [pucS4]
   simp only [cbdP, cf_store, cbk_pucS5]
 
-theorem cbk_pucS3 : cbdP pucS3 = 103182894621355322170 := by
+theorem cbk_pucS3 : cbdP pucS3 = 46591154203204430650 := by
   rw [pucS3]
   simp only [cbdP, cf_store, cbk_pucS4]
 
-theorem cbk_pucS2 : cbdP pucS2 = 103182894631018998604 := by
+theorem cbk_pucS2 : cbdP pucS2 = 46591154212868107084 := by
   rw [pucS2]
   simp only [cbdP, tblP_te_new, cbk_pucS3]
 
-theorem cbk_pucS1 : cbdP pucS1 = 103182900191808363425 := by
+theorem cbk_pucS1 : cbdP pucS1 = 46591159773657471905 := by
   rw [pucS1]
   simp only [cbdP, tblP_ext_code_of, cbk_pucS2]
 
-theorem cbk_pucS0 : cbdP pucS0 = 103182900191808363533 := by
+theorem cbk_pucS0 : cbdP pucS0 = 46591159773657472013 := by
   rw [pucS0]
   simp only [callD, cbdP, tblP_state_fresh_tx, cbk_pucS1]
 
-def bPucLit : Nat := 103182900191808363533
+def bPucLit : Nat := 46591159773657472013
 
 theorem bPuc_eq : bPuc = bPucLit := by
   unfold bPuc bPucLit pucBody

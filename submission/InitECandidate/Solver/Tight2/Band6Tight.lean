@@ -6,6 +6,8 @@ import InitECandidate.Solver.Stage4.WstAmort
 import InitECandidate.Solver.M6.IdxAcctG
 import InitECandidate.Solver.M6.GetAcctG2
 import InitECandidate.Solver.Copy.MemeqTiny
+import InitECandidate.Solver.M6.WarmDelegG
+import InitECandidate.Solver.Band6.WgsAmort
 
 /-!
 # Cut #6 (Part 2) — Pure-Heap Amortized `update_builder_from_tx` & `incorporate_tx_into_block`
@@ -16,7 +18,7 @@ Combines:
    dropping `bIRTight` from `10.52B` to `14.16M` (**743× drop**!).
 2. **Pure-heap `AmortHp` (`HpAmort`)**:
    - `isk_amhp`: `idx_start_storage` pays `bIskH` (`≈ 600` ticks) on hit and **`0` amortized ticks**
-     on miss (paid by `hpPotPure` via `Band5.gpts_condCost` + `Band5.cost_suf` + `Bal.is_miss_x`).
+     on a normal miss. The 32-byte allocation pays for `gpts_amhp` and `WgsAmort.isSuf_cost_fast`.
    - `ir_amhp`: `ubInnerRest` pays `bIRTight` (`≈ 14.16M` ticks).
    - `ub_amhp`: `update_builder_from_tx` pays `bUBTight ≈ 4.86 × 10^19` amortized ticks per tx
      (ZERO `hPotMax` paid per tx!).
@@ -53,7 +55,20 @@ variable {σ : Type}
 /-! ## 1. Pure-heap amortized `get_pre_tx_storage` (`gpts_amhp`) & `idx_start_storage` (`isk_amhp`) -/
 
 def bGptsAmN : Nat :=
-  1 + Band3.bStor + (1 + Band3.bRpsr + (1 + Stage4.wgsBnFast + 0))
+  1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + (1 + Stage4.wgsBnFast + 0))
+
+private theorem argsOK_slBs {Γ : Gam} {p : Ptrs} {T : BitVec 64} {v1 v2 : ValueHOL 64}
+    (hT : Fits Γ (.ptr tHTbt20) T) :
+    ArgsOK guestC Γ p [PT.fits (.ptr tHTbt20), .any, .any] [.val (.word T), v1, v2] := by
+  refine ⟨rfl, fun i pt w hpt hw => ?_⟩
+  rcases i with _ | _ | _ | i
+  · simp only [List.getElem?_cons_zero, Option.some.injEq] at hpt hw
+    subst hpt hw; exact ⟨T, rfl, hT⟩
+  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq] at hpt
+    subst hpt; trivial
+  · simp at hpt
 
 private theorem wgsBnFast_eq : Stage4.wgsBnFast = 1349048731785 := by decide_cbv
 
@@ -63,10 +78,9 @@ private theorem wgsBnFast_le_wgsB : Stage4.wgsBnFast ≤ Band3.wgsB := by
   omega
 
 private theorem bGptsMiss_le_32_hpU :
-    1 + bGptsAmN + InitECandidate.Solver.Band5.sufB ≤ 32 * hpU_pure := by
-  have h1 := wgsBnFast_eq
-  unfold hpU_pure bGptsAmN Band3.bStor Band3.bRpsr InitECandidate.Solver.Band5.sufB
-  omega
+    1 + bGptsAmN + InitECandidate.Solver.Band6.WgsAmort.bIsSufFast ≤ 32 * hpU_pure := by
+  unfold hpU_pure bGptsAmN
+  decide +kernel
 
 private theorem gpts_amhp :
     AmortCalleeHp σ guestCtx (nm "get_pre_tx_storage")
@@ -76,21 +90,26 @@ private theorem gpts_amhp :
   have hH := guestHooksR_lawful (σ := σ)
   have hStorAm : AmortCalleeHp σ guestCtx (nm "stor_lookup")
       (fun vs s => ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
-        ArgsOK guestC Γ p Bal.slSg.params vs ∧ ReqOK [] s Γ)
-      Band3.bStor Band3.bStor :=
+        ArgsOK guestC Γ p Bal.slSg.params vs ∧
+        ArgsOK guestC Γ p M6.WarmDelegG.slBsSig.params vs ∧ ReqOK [] s Γ)
+      M6.WarmDelegG.bStorLookupG M6.WarmDelegG.bStorLookupG :=
     amhpCallee_of_cost
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "stor_lookup") (B := Band3.bStor) (by decide_cbv)))
-      (fun _ _ _ => trivial)
-      (FunSpec.mono (hpMono_sumSpecA (Bal.sa_of_cs Bal.sl_cs)) fun _ _ _ _ h hpre v hv => (h hpre v hv).1)
+      (M6.WarmDelegG.stor_lookup_bs_cost_G (σ := σ))
+      (fun _ _ h => by
+        rcases h with ⟨Γ, p, hG, hp, hargs1, hargs2, hreq⟩
+        exact ⟨Γ, p, hG, hp, hargs2, hreq⟩)
+      (FunSpec.mono (hpMono_sumSpecA (Bal.sa_of_cs Bal.sl_cs)) fun _ _ _ _ h hpre v hv => by
+        rcases hpre with ⟨Γ, p, hG, hp, hargs1, -, hreq⟩
+        exact (h ⟨Γ, p, hG, hp, hargs1, hreq⟩ v hv).1)
   have hRpsrAm : AmortCalleeHp σ guestCtx (nm "record_pre_state_read")
       (fun vs s => ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧
         ArgsOK guestC Γ p Bal.rprSig.params vs ∧ Bal.RprPre vs s Γ)
-      Band3.bRpsr Band3.bRpsr :=
+      M6.GetAcctG.bRpsrG M6.GetAcctG.bRpsrG :=
     amhpCallee_of_cost
-      (Inv.calleeCostP_of_calleeCost
-        (InitECandidate.Solver.Walk.hFind_cost (f := nm "record_pre_state_read") (B := Band3.bRpsr) (by decide_cbv)))
-      (fun _ _ _ => trivial)
+      (M6.GetAcctG2.rpsr_cost_any (σ := σ))
+      (fun _ _ h => by
+        rcases h with ⟨Γ, p, hG, hp, hargs, ADDR, hvs, hBs, hkey⟩
+        exact ⟨Γ, p, hG, hp, hargs, hBs⟩)
       (FunSpec.mono (hpMono_sumSpecA (Bal.sumSpec_record_pre_state_read_k (σ := σ))) fun _ _ _ _ h hpre v hv => (h hpre v hv).1)
   intro vs body callee rs hl
   rw [guestCtx_code] at hl
@@ -102,18 +121,26 @@ private theorem gpts_amhp :
       InitECandidate.Solver.Band5.gptsBody bGptsAmN InitECandidate.Solver.Band5.gptsB := by
     unfold InitECandidate.Solver.Band5.gptsBody
     refine AmortHp.mono
-      (Bn := 1 + Band3.bStor + (1 + Band3.bRpsr + (1 + Stage4.wgsBnFast + 0)))
-      (Ba := max (1 + Band3.bStor) (1 + Band3.bStor + max (1 + Band3.bRpsr)
-        (1 + Band3.bRpsr + max (1 + Band3.wgsB) (1 + Stage4.wgsBnFast + 0))))
+      (Bn := 1 + M6.WarmDelegG.bStorLookupG + (1 + M6.GetAcctG.bRpsrG + (1 + Stage4.wgsBnFast + 0)))
+      (Ba := max (1 + M6.WarmDelegG.bStorLookupG) (1 + M6.WarmDelegG.bStorLookupG + max (1 + M6.GetAcctG.bRpsrG)
+        (1 + M6.GetAcctG.bRpsrG + max (1 + Band3.wgsB) (1 + Stage4.wgsBnFast + 0))))
       ?_ (by unfold bGptsAmN; omega)
       (by
         unfold InitECandidate.Solver.Band5.gptsB
+        have hs1 : M6.WarmDelegG.bStorLookupG ≤ Band3.bStor := by decide +kernel
+        have hr1 : M6.GetAcctG.bRpsrG ≤ Band3.bRpsr := by decide +kernel
         have h1 : Stage4.wgsBnFast ≤ Band3.wgsB := wgsBnFast_le_wgsB
         omega)
     refine amhp_decCall hStorAm
-      (fun s0 _ ⟨Γ0, p0, hG0, hp0, _⟩ vs0 hvs0 cal0 =>
-        ⟨Γ0, p0, (Frames.G_locFree hH s0 _ _).mpr hG0, (Frames.ptrsOf_congr rfl).trans hp0,
-          Band3.hargs_any (by simp [Bal.slSg]) rfl hvs0, fun _ h => by cases h⟩)
+      (fun s0 hs0 ⟨Γ0, p0, hG0, hp0, _⟩ vs0 hvs0 cal0 => by
+        obtain ⟨a1, r1, rfl, h1, hr1⟩ := evs_cons_inv hvs0
+        obtain ⟨a2, r2, rfl, -, hr2⟩ := evs_cons_inv hr1
+        obtain ⟨a3, r3, rfl, -, hr3⟩ := evs_cons_inv hr2
+        rw [evs_nil] at hr3; cases hr3
+        obtain ⟨T, rfl, hT⟩ := Band3.ldG_fits hs0 hG0 (g := nm "bs") (t := tBS) (by decide) (k := 4)
+          (th := tHTbt20) (off := 32) rfl (by omega) (by decide) rfl h1
+        exact ⟨Γ0, p0, (Frames.G_locFree hH s0 _ _).mpr hG0, (Frames.ptrsOf_congr rfl).trans hp0,
+          Band3.hargs_any (by simp [Bal.slSg]) rfl hvs0, argsOK_slBs hT, fun _ h => by cases h⟩)
       (FunSpec.and (Bal.sa_of_cs Bal.sl_cs)
         (Bal.funSpec_bal_gw4 (Rec.foldOK_guestR (σ := σ)).hX (f := nm "stor_lookup") (by decide_cbv))) ?_
     intro s0 _ ⟨Γ0, p0, hG0, hp0, hA0⟩ vs0 hvs0 cal0 v0 st0 ⟨hSum0, hgw0⟩ _
@@ -265,7 +292,9 @@ private theorem isSuf_amhp_credit :
       (¬ IsNorm (evaluateHOLFiniteState s Band5.isSuf).1 →
         s.clock ≤ (evaluateHOLFiniteState s Band5.isSuf).2.clock + hpPotPure s + Band5.sufB) := by
   intro s hs hord hg
-  have hc := Inv.costP_of_cost (X := guestCtx) (P := fun _ => True) InitECandidate.Solver.Band5.cost_suf s hs trivial hg
+  have hcOld := Inv.costP_of_cost (X := guestCtx) (P := fun _ => True) InitECandidate.Solver.Band5.cost_suf s hs trivial hg
+  have hcNew := Inv.costP_of_cost (X := guestCtx) (P := fun _ => True)
+    (InitECandidate.Solver.Band6.WgsAmort.isSuf_cost_fast (σ := σ)) s hs trivial hg
   refine ⟨fun hN => ?_, fun _ => by omega⟩
   obtain ⟨h32, hle⟩ := isSuf_alloc32 s hs hord hg hN
   have hdrop : hpPotPure (evaluateHOLFiniteState s Band5.isSuf).2 + hpU_pure * 32 ≤ hpPotPure s := by
@@ -470,8 +499,7 @@ theorem isk_amhp :
     -- Step 5: guard `if m.0 != 0 { return lds(m.1) }`
     refine amhp_guard_return ?_
     -- Step 6: miss path `v := get_pre_tx_storage(addr, key); isSuf`
-    -- `gpts_amhp` uses `hpPotPure` cleanly (`Bn = bGptsAmN ≈ 1.903T`); `isSuf` allocates `32` bytes
-    -- (`32 * hpU_pure = 64T >> 1 + bGptsAmN + sufB`), paying BOTH with 0 amortized normal ticks & zero double-counting!
+    -- On normal return the 32-byte allocation pays for both the lookup and the suffix.
     intro u hu hu_eq hg
     rcases hu_eq.symm with rfl
     obtain ⟨ha1, hk1, _, _, Γ1', p1', _, _, hG1', hp1', hBs1', hkey1', _⟩ := hInv1
@@ -557,6 +585,8 @@ theorem isk_amhp :
                 · have h1 := hsuf_c.2 hA
                   have hle_gpts : bGptsAmN ≤ Band5.gptsB := by
                     unfold bGptsAmN Band5.gptsB
+                    have hs1 : M6.WarmDelegG.bStorLookupG ≤ Band3.bStor := by decide +kernel
+                    have hr1 : M6.GetAcctG.bRpsrG ≤ Band3.bRpsr := by decide +kernel
                     have := wgsBnFast_le_wgsB
                     omega
                   dsimp only

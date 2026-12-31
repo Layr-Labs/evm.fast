@@ -18,7 +18,7 @@ set_option cbv.warning false
 
 namespace InitECandidate.Solver.MemSafe.Wg
 
-theorem bWd_eq : bWd = 99505599706091825555 := by
+theorem bWd_eq : bWd = 42913859287940934035 := by
   decide_cbv
 
 theorem bGpr_bCsr_eq (Bpuc : Nat) : bGpr (bCsr Bpuc) = 73606580443951706622 + 4 * Bpuc := by
