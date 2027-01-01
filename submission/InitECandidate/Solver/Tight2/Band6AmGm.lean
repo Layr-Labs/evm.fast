@@ -5,7 +5,9 @@ import InitECandidate.Solver.Copy.Tiny
 /-!
 # Cut 6B-1: Disjoint-Heap AM-GM Bound for `update_builder_from_tx` (`Band6AmGm.lean`)
 
-In `ubLoop2` of `update_builder_from_tx`, three distinct heap objects coexist simultaneously in `Γ`:
+In `ubLoop2` of `update_builder_from_tx`, these heap objects coexist in `Γ` with
+19 different non-null global buffer types. The latter reserve at least 12,096 bytes.
+- The account-write table (`tHTh20`) and journal together have footprint `≥ 88 + 128 * W`.
 - `outer` (`O : tHTt20`): owned heap objects of total size `≥ 88 + 128 * X` (`OwnedFootprint tHTt20 OW (88 + 128 * X)`),
 - `inner` (`I : tHTh32`): owned heap objects of total size `≥ 88 + 144 * Y` (`OwnedFootprint tHTh32 CIN (88 + 144 * Y)`),
 - `l`'s backing array (`A : tLSTAb` for `L : tLSTc`): size `≥ 40 * lN(L)`.
@@ -13,10 +15,11 @@ In `ubLoop2` of `update_builder_from_tx`, three distinct heap objects coexist si
 Because `OwnedFootprint` is a pure `Gam`-only predicate, it is preserved unconditionally by `Ext Γ Γ'`
 across EVERY call in `ubLoop2` (`htab_item`, `idx_start_storage`, `u256_eq`, `add_storage_write`,
 `remove_storage_write`). Combining all disjoint heap objects in `[heapBase, heapEnd)` (`251,658,240` bytes):
-  `176 + 128 * X + 144 * Y + 40 * lN(L) ≤ 251,658,240`.
+  `12096 + 264 + 128 * (W + X) + 144 * Y + 40 * lN(L) ≤ 251,658,240`.
 
-Applying AM-GM (`4ab ≤ (a+b)^2` and `27ab^2 ≤ 4(a+b)^3`) collapses `bL2NTight` by **`26.5×`**:
-from `21.68 × 10^{18}` down to **`~8.16 × 10^{17}`**, saving **`-186.5 × 10^{21}`** on `bMain`!
+For a fixed per-iteration price C, combine C and the list length before applying AM-GM.
+With H = 251658240 - 12096 - 264, the three terms 128(W+X), 144Y and 40(C + lN(L)) sum to at most
+H + 40C. This bounds both parts of the cost at one common maximum.
 -/
 
 set_option autoImplicit false
@@ -136,65 +139,44 @@ theorem amgm_cubic_le (a b : Nat) :
     mul_nonneg h1 h2
   zify; linarith
 
-abbrev H_amgm : Nat := heapSpanBytes - 176
-abbrev lst40CapXY (X Y : Nat) : Nat := (H_amgm - 128 * X - 144 * Y) / 40
+abbrev H_amgm : Nat := heapSpanBytes - 12096 - 176
+abbrev tripleBudget : Nat := heapSpanBytes - 12096 - 264
+abbrev lst40CapXY (X Y : Nat) : Nat := (tripleBudget - 128 * X - 144 * Y) / 40
 
 theorem lst40CapXY_le (X Y : Nat) : lst40CapXY X Y ≤ lst40MaxN := by
-  unfold lst40CapXY H_amgm lst40MaxN
+  unfold lst40CapXY tripleBudget lst40MaxN
   exact Nat.div_le_div_right (by omega)
 
-/-- Per-outer-iteration AM-GM bound parameterized by `X` (valid for ALL inner counts `Y`). -/
-abbrev bIterX (C_base X : Nat) : Nat :=
-  2 + C_base * ((H_amgm - 128 * X) / 144) + ((H_amgm - 128 * X) * (H_amgm - 128 * X)) / (4 * 144 * 40)
+/-- Shift the heap budget by the fixed cost expressed in units of 40-byte records.
+This makes the inner count and the entire per-record cost share a single bound. -/
+abbrev jointBudget (C_base : Nat) : Nat := tripleBudget + 40 * C_base
 
-/-- Closed-form AM-GM bound for the entire `ubLoop2` double loop (`~8.16 × 10^{17}`). -/
+abbrev bIterX (C_base X : Nat) : Nat :=
+  2 + (jointBudget C_base - 128 * X) * (jointBudget C_base - 128 * X) / (4 * 144 * 40)
+
 abbrev bL2NAmGm (C_base : Nat) : Nat :=
   3 * BuilderHeapCountFast.cap20 +
-  C_base * (H_amgm * H_amgm / (4 * 128 * 144)) +
-  H_amgm * H_amgm * H_amgm / (27 * 128 * 144 * 40)
+  jointBudget C_base * jointBudget C_base * jointBudget C_base / (27 * 128 * 144 * 40)
 
-theorem amgm_inner_le (C_base X Y : Nat) (hXY : 128 * X + 144 * Y ≤ H_amgm) :
+theorem amgm_inner_le (C_base X Y : Nat) (hXY : 128 * X + 144 * Y ≤ tripleBudget) :
     2 + Y * (C_base + lst40CapXY X Y) ≤ bIterX C_base X := by
-  set R := H_amgm - 128 * X
-  have hYR : 144 * Y ≤ R := by omega
-  have hY_le : Y ≤ R / 144 := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
-  have h1 : Y * C_base ≤ C_base * (R / 144) := by
-    rw [Nat.mul_comm Y C_base]; exact Nat.mul_le_mul_left C_base hY_le
-  have h2 : Y * lst40CapXY X Y ≤ (R * R) / (4 * 144 * 40) := by
-    unfold lst40CapXY
-    change Y * ((R - 144 * Y) / 40) ≤ (R * R) / (4 * 144 * 40)
-    refine (Nat.le_div_iff_mul_le (by omega)).mpr ?_
-    have hdiv : 40 * ((R - 144 * Y) / 40) ≤ R - 144 * Y := Nat.mul_div_le _ _
-    have hmul : Y * ((R - 144 * Y) / 40) * (4 * 144 * 40) =
-        4 * (144 * Y) * (40 * ((R - 144 * Y) / 40)) := by ring
-    rw [hmul]
-    have hle1 : 4 * (144 * Y) * (40 * ((R - 144 * Y) / 40)) ≤ 4 * (144 * Y) * (R - 144 * Y) :=
-      Nat.mul_le_mul_left _ hdiv
-    have hq := amgm_quad_le (144 * Y) (R - 144 * Y)
-    have hsum : 144 * Y + (R - 144 * Y) = R := by omega
-    rw [hsum] at hq
-    exact le_trans hle1 hq
-  rw [Nat.mul_add]
+  have hsum : 144 * Y + 40 * (C_base + lst40CapXY X Y) ≤ jointBudget C_base - 128 * X := by
+    unfold jointBudget lst40CapXY
+    omega
   unfold bIterX
-  change 2 + (Y * C_base + Y * lst40CapXY X Y) ≤ 2 + C_base * (R / 144) + R * R / (4 * 144 * 40)
-  omega
+  refine Nat.add_le_add_left ((Nat.le_div_iff_mul_le (by omega)).mpr ?_) _
+  have hmul : Y * (C_base + lst40CapXY X Y) * (4 * 144 * 40) =
+      4 * (144 * Y) * (40 * (C_base + lst40CapXY X Y)) := by ring
+  rw [hmul]
+  exact le_trans (amgm_quad_le _ _) (Nat.mul_le_mul hsum hsum)
 
 theorem amgm_outer_le (C_base X : Nat) (hXcap : X ≤ BuilderHeapCountFast.cap20)
-    (hX : 128 * X ≤ H_amgm) :
+    (hX : 128 * X ≤ jointBudget C_base) :
     X * (bIterX C_base X + 1) ≤ bL2NAmGm C_base := by
-  set R := H_amgm - 128 * X
-  have hsum : 128 * X + R = H_amgm := by omega
-  have hlin : X * (R / 144) ≤ (H_amgm * H_amgm) / (4 * 128 * 144) := by
-    refine (Nat.le_div_iff_mul_le (by omega)).mpr ?_
-    have hdiv : 144 * (R / 144) ≤ R := Nat.mul_div_le _ _
-    have hmul : X * (R / 144) * (4 * 128 * 144) = 4 * (128 * X) * (144 * (R / 144)) := by ring
-    rw [hmul]
-    have hle1 : 4 * (128 * X) * (144 * (R / 144)) ≤ 4 * (128 * X) * R :=
-      Nat.mul_le_mul_left _ hdiv
-    have hq := amgm_quad_le (128 * X) R
-    rw [hsum] at hq
-    exact le_trans hle1 hq
-  have hcub : X * ((R * R) / (4 * 144 * 40)) ≤ (H_amgm * H_amgm * H_amgm) / (27 * 128 * 144 * 40) := by
+  set W := jointBudget C_base
+  set R := W - 128 * X
+  have hsum : 128 * X + R = W := by omega
+  have hcub : X * ((R * R) / (4 * 144 * 40)) ≤ (W * W * W) / (27 * 128 * 144 * 40) := by
     refine (Nat.le_div_iff_mul_le (by omega)).mpr ?_
     have hdiv : (4 * 144 * 40) * ((R * R) / (4 * 144 * 40)) ≤ R * R := Nat.mul_div_le _ _
     have hmul : 4 * (X * ((R * R) / (4 * 144 * 40)) * (27 * 128 * 144 * 40)) =
@@ -204,17 +186,13 @@ theorem amgm_outer_le (C_base X : Nat) (hXcap : X ≤ BuilderHeapCountFast.cap20
     have hle2 : 27 * (128 * X) * (R * R) = 27 * (128 * X) * R * R := by ring
     have hc := amgm_cubic_le (128 * X) R
     rw [hsum] at hc
-    have hle3 : 4 * H_amgm * H_amgm * H_amgm = 4 * (H_amgm * H_amgm * H_amgm) := by ring
+    have hle3 : 4 * W * W * W = 4 * (W * W * W) := by ring
     omega
   have hexp : X * (bIterX C_base X + 1) =
-      3 * X + C_base * (X * (R / 144)) + X * ((R * R) / (4 * 144 * 40)) := by
+      3 * X + X * ((R * R) / (4 * 144 * 40)) := by
     unfold bIterX; ring
-  have h1 : 3 * X ≤ 3 * BuilderHeapCountFast.cap20 := Nat.mul_le_mul_left 3 hXcap
-  have h2 : C_base * (X * (R / 144)) ≤ C_base * ((H_amgm * H_amgm) / (4 * 128 * 144)) :=
-    Nat.mul_le_mul_left C_base hlin
   rw [hexp]
-  unfold bL2NAmGm
-  omega
+  exact Nat.add_le_add (Nat.mul_le_mul_left 3 hXcap) hcub
 
 /-! ## 2. Pure `Gam`-monotonic `OwnedFootprint` & simultaneous heap disjointness -/
 
@@ -619,6 +597,75 @@ private theorem objs_disj_sum_le {p : Ptrs} {Γ : Gam} (hord : p.Ordered) (hLay 
   rw [hsum] at htot
   exact htot
 
+/-- One nonnullable global per buffer type. Two names with the same type could
+refer to one object, so each type is charged exactly once. -/
+private def buffers : List (MlS × Nat) :=
+  [(nm "b2_iv", tB64), (nm "b2_sigma", tB80), (nm "b2_v", tB128),
+   (nm "beacon_roots_address", tB24), (nm "bls_c", tB7136), (nm "bls_discount", tB2048),
+   (nm "bn_expw", tB352), (nm "bn_gamma", tB384), (nm "empty_code_hash", tB32),
+   (nm "evm_empty", tB8), (nm "keccak_pad", tB136), (nm "keccak_rc", tB192),
+   (nm "keccak_st", tB200), (nm "mpt_hash_scratch", tB40), (nm "mpt_key_scratch", tB16),
+   (nm "pre_hdr_buf", tB96), (nm "precompile_addrs", tB360), (nm "rmd_tab", tB160),
+   (nm "u256_ws", tB640)]
+
+private def bufferTys := buffers.map Prod.snd
+
+private theorem buffer_objects {Γ : Gam} {p : Ptrs} {s : State σ}
+    (hL : Layout guestC p Γ) (hg : Globs guestC Γ s) (ls : List (MlS × Nat))
+    (hnd : (ls.map Prod.snd).Nodup)
+    (hok : ∀ a ∈ ls, guestC.GT.lookup a.1 = some (.ptr a.2) ∧ (guestC.ty a.2).region = .heap) :
+    ∃ xs : List Obj, xs.Pairwise (fun x y => x ≠ y) ∧
+      (∀ x ∈ xs, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ∈ ls.map Prod.snd) ∧
+      (ls.map (fun a => (guestC.ty a.2).minSz)).sum ≤ (xs.map Obj.size).sum := by
+  induction ls with
+  | nil => exact ⟨[], .nil, by simp, le_rfl⟩
+  | cons a ls ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    obtain ⟨ht,hr⟩ := hok a (List.mem_cons_self ..)
+    obtain ⟨v, -, o, ho, -, hot⟩ := hg a.1 _ ht
+    obtain ⟨xs,hp,hm,hs⟩ := ih hnd.2 (fun b hb => hok b (List.mem_cons_of_mem _ hb))
+    refine ⟨o :: xs, List.pairwise_cons.mpr ⟨?_,hp⟩, ?_, ?_⟩
+    · intro x hx he
+      have hx' := (hm x hx).2.2
+      rw [← he, hot] at hx'
+      exact hnd.1 hx'
+    · intro x hx
+      rw [List.map_cons]
+      rcases List.mem_cons.mp hx with rfl | h
+      · exact ⟨ho, by rw [hot]; exact hr, by rw [hot]; exact List.mem_cons_self ..⟩
+      · exact ⟨(hm x h).1, (hm x h).2.1, List.mem_cons_of_mem _ (hm x h).2.2⟩
+    · have hsz := (hL.1 o ho).2.2.2.1
+      rw [hot] at hsz
+      simp only [List.map_cons, List.sum_cons]
+      exact Nat.add_le_add hsz hs
+
+private theorem room_after_buffers {p : Ptrs} {Γ : Gam} {s : State σ}
+    (hord : p.Ordered) (hL : Layout guestC p Γ) (hg : Globs guestC Γ s)
+    (xs : List Obj) (hm : ∀ x ∈ xs, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ∉ bufferTys)
+    (hp : xs.Pairwise (fun a b => a ≠ b)) :
+    (xs.map Obj.size).sum + 12096 ≤ heapSpanBytes := by
+  obtain ⟨ys,hq,hn,ht⟩ := buffer_objects hL hg buffers (by decide +kernel) (by decide +kernel)
+  have hmin : (buffers.map (fun a => (guestC.ty a.2).minSz)).sum = 12096 := by decide +kernel
+  rw [hmin] at ht
+  have hpw : (xs ++ ys).Pairwise (fun a b => a ≠ b) := by
+    refine List.pairwise_append.mpr ⟨hp, hq, ?_⟩
+    intro x hx y hy he
+    subst y
+    exact (hm x hx).2.2 (hn x hy).2.2
+  have hmem : ∀ x ∈ xs ++ ys, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap := by
+    intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · exact ⟨(hm x h).1, (hm x h).2.1⟩
+    · exact ⟨(hn x h).1, (hn x h).2.1⟩
+  have htot := objs_disj_sum_le hord hL (xs ++ ys) hmem hpw
+  rw [List.map_append, List.sum_append] at htot
+  omega
+
+private theorem own_not_reserved (w : BitVec 64) : tOwn w ∉ bufferTys := by
+  intro h
+  have hlt : ∀ t ∈ bufferTys, t < ownBase := by decide
+  exact Nat.not_le_of_lt (hlt _ h) (tOwn_ge w)
+
 private theorem cross_ne_20_32 {OW CIN : BitVec 64} (hne_base : OW ≠ CIN) {x y : Obj}
     (hx : (x.base = OW ∧ x.ty = tHTt20) ∨ x.ty = tOwn OW)
     (hy : (y.base = CIN ∧ y.ty = tHTh32) ∨ y.ty = tOwn CIN) : x ≠ y := by
@@ -646,7 +693,7 @@ private theorem base_ne_20_32 {p : Ptrs} {Γ : Gam} {O I : Obj}
 theorem footprint_disj_20_32 {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {s : State σ}
     (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasFP OW CIN X Y Γ) :
     128 * X + 144 * Y ≤ H_amgm := by
-  obtain ⟨p, -, hord, hLay, -⟩ := id hG
+  obtain ⟨p, -, hord, hLay, -, -, hg, -⟩ := id hG
   obtain ⟨⟨O, hO, hOb, hOt⟩, ⟨I, hI, hIb, hIt⟩, ⟨xsO, hpwO, hmemO, hsumO⟩, ⟨xsI, hpwI, hmemI, hsumI⟩⟩ := hFP
   have hne_base : OW ≠ CIN := by rw [← hOb, ← hIb]; exact base_ne_20_32 hLay hO hOt hI hIt
   have hpw : (xsO ++ xsI).Pairwise (fun a b => a ≠ b) :=
@@ -654,26 +701,206 @@ theorem footprint_disj_20_32 {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {s : St
       ⟨hpwO.imp (fun h he => h (congrArg Obj.base he)),
        hpwI.imp (fun h he => h (congrArg Obj.base he)),
        fun x hx y hy => cross_ne_20_32 hne_base (hmemO x hx).2 (hmemI y hy).2⟩
-  have hmem : ∀ x ∈ xsO ++ xsI, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap := by
+  have hmem : ∀ x ∈ xsO ++ xsI, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ∉ bufferTys := by
     intro x hx
     rcases List.mem_append.mp hx with h | h
     · refine ⟨(hmemO x h).1, ?_⟩
       rcases (hmemO x h).2 with ⟨-, ht⟩ | ht
       · rw [ht]; decide
-      · rw [ht]; exact own_region (tOwn_ge OW)
+      · rw [ht]; exact ⟨own_region (tOwn_ge OW), own_not_reserved _⟩
     · refine ⟨(hmemI x h).1, ?_⟩
       rcases (hmemI x h).2 with ⟨-, ht⟩ | ht
       · rw [ht]; decide
-      · rw [ht]; exact own_region (tOwn_ge CIN)
-  have htot := objs_disj_sum_le hord hLay (xsO ++ xsI) hmem hpw
+      · rw [ht]; exact ⟨own_region (tOwn_ge CIN), own_not_reserved _⟩
+  have htot := room_after_buffers hord hLay hg (xsO ++ xsI) hmem hpw
   simp only [List.map_append, List.sum_append] at htot
   unfold H_amgm; omega
 
+theorem ownedFootprint_account {Γ : Gam} {s : State σ} {O : Obj}
+    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hO : O ∈ Γ) (hOt : O.ty = tHTh20) :
+    OwnedFootprint tHTh20 O.base (88 + 128 * Inv.CNT s.memory O.base) Γ := by
+  obtain ⟨-, -, -, -, -, -, -, hw⟩ := id hG
+  have hko : hkOf O.ty = .tab := by rw [hOt]; decide
+  have hreg : (guestC.ty O.ty).region = .heap := by rw [hOt]; decide
+  have htab := ((htabHooks_guestR (σ := σ)).get Γ s O hko (hw O hO)).2.2
+  have hkl0 : (Inv.hdr s.memory O.base 0).toNat = 20 := by
+    rw [htab.2.2.2, hOt]; decide
+  have hs := htab.1.1.2.2.2.2.1
+  have hle := htab.1.1.2.2.2.2.2.1
+  have hS24 : 24 ≤ (Inv.hdr s.memory O.base 8).toNat := by omega
+  have hfp := ownedFootprint_of_G hG hO hko hreg (by omega) hS24
+  rw [hOt] at hfp
+  simpa [show (40 + 24) * (2 * Inv.CNT s.memory O.base) = 128 * Inv.CNT s.memory O.base by omega] using hfp
+
+/-- W counts 128-byte units. The first loop accounts for W-R units,
+and a live journal may occupy the other R. -/
+def AccountFP (W : Nat) (Γ : Gam) : Prop :=
+  ∃ A ∈ Γ, A.ty = tHTh20 ∧ ∃ R ≤ W, (R = 0 ∨ ∃ j ∈ Γ, j.ty = tJOURNAL ∧ 128 * R ≤ j.size) ∧
+    OwnedFootprint tHTh20 A.base (88 + 128 * (W - R)) Γ
+
+theorem accountFP_ext {W : Nat} {Γ Γ' : Gam} (hx : Ext Γ Γ') (h : AccountFP W Γ) :
+    AccountFP W Γ' := by
+  obtain ⟨A, ha, ht, R, hR, hj, hp⟩ := h
+  obtain ⟨B, hb, hbase, hty, -⟩ := hx A ha
+  refine ⟨B, hb, hty.trans ht, R, hR, ?_, by rw [hbase]; exact ownedFootprint_ext hx hp⟩
+  rcases hj with h | ⟨j,hj,hjt,hjs⟩
+  · exact Or.inl h
+  · obtain ⟨k,hk,_,hkt,hks⟩ := hx j hj
+    exact Or.inr ⟨k,hk,hkt.trans hjt,le_trans hjs hks⟩
+
+/-- Both 20-byte-key tables require 128 bytes per entry.
+N is the first loop's account count plus the second loop's outer count. -/
+def DualFP (OW : BitVec 64) (N : Nat) (Γ : Gam) : Prop :=
+  ∃ W X, N = W + X ∧ AccountFP W Γ ∧ OwnedFootprint tHTt20 OW (88 + 128 * X) Γ
+
+theorem dualFP_ext {OW : BitVec 64} {N : Nat} {Γ Γ' : Gam}
+    (hx : Ext Γ Γ') (h : DualFP OW N Γ) : DualFP OW N Γ' := by
+  obtain ⟨W,X,rfl,hA,hO⟩ := h
+  exact ⟨W, X, rfl, accountFP_ext hx hA, ownedFootprint_ext hx hO⟩
+
+def HasTripleFP (OW CIN : BitVec 64) (X Y : Nat) (Γ : Gam) : Prop :=
+  (∃ O ∈ Γ, O.base = OW ∧ O.ty = tHTt20) ∧
+  (∃ I ∈ Γ, I.base = CIN ∧ I.ty = tHTh32) ∧
+  DualFP OW X Γ ∧
+  OwnedFootprint tHTh32 CIN (88 + 144 * Y) Γ
+
+theorem hasTripleFP_ext {OW CIN : BitVec 64} {X Y : Nat} {Γ Γ' : Gam}
+    (hx : Ext Γ Γ') (h : HasTripleFP OW CIN X Y Γ) : HasTripleFP OW CIN X Y Γ' := by
+  obtain ⟨⟨O, hO, hOb, hOt⟩, ⟨I, hI, hIb, hIt⟩, hFO, hFI⟩ := h
+  obtain ⟨O', hO', hO'b, hO't, -⟩ := hx O hO
+  obtain ⟨I', hI', hI'b, hI't, -⟩ := hx I hI
+  exact ⟨⟨O', hO', hO'b.trans hOb, hO't.trans hOt⟩,
+         ⟨I', hI', hI'b.trans hIb, hI't.trans hIt⟩,
+         dualFP_ext hx hFO, ownedFootprint_ext hx hFI⟩
+
+private def Packed (Γ : Gam) (th : Nat) (x : Obj) : Prop :=
+  x ∈ Γ ∧ ∃ T ∈ Γ, T.ty = th ∧ ((x.base = T.base ∧ x.ty = th) ∨ x.ty = tOwn T.base)
+
+private theorem packed_disj {p : Ptrs} {Γ : Gam} {s t : Nat} {x y : Obj}
+    (hL : Layout guestC p Γ) (hs : s < ownBase) (ht : t < ownBase) (hne : s ≠ t)
+    (hx : Packed Γ s x) (hy : Packed Γ t y) : x ≠ y := by
+  rintro rfl
+  obtain ⟨-, A, ha, hta, hu⟩ := hx
+  obtain ⟨-, B, hb, htb, hv⟩ := hy
+  rcases hu with ⟨-, hu⟩ | hu <;> rcases hv with ⟨-, hv⟩ | hv
+  · exact hne (hu.symm.trans hv)
+  · have := tOwn_ge B.base; omega
+  · have := tOwn_ge A.base; omega
+  · have hbase := tOwn_inj (hu.symm.trans hv)
+    have hAB : A ≠ B := fun e => hne (hta.symm.trans ((congrArg Obj.ty e).trans htb))
+    have hd := (gamOK_of_layout hL).2 A ha B hb hAB
+    have hA := (hL.1 A ha).2.2.1
+    have hB := (hL.1 B hb).2.2.1
+    have hlo : A.lo = B.lo := congrArg BitVec.toNat hbase
+    unfold Obj.hi Obj.lo at hd hlo
+    omega
+
+private theorem packed_facts {Γ : Gam} {th : Nat} {x : Obj}
+    (ht : (guestC.ty th).region = .heap) (hne : th ≠ tLSTAb ∧ th ∉ bufferTys) (hx : Packed Γ th x) :
+    x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ≠ tLSTAb ∧ x.ty ∉ bufferTys := by
+  obtain ⟨hx, T, -, -, ⟨-, h⟩ | h⟩ := hx
+  · rw [h]; exact ⟨hx,ht,hne⟩
+  · rw [h]
+    have ha := tOwn_ge T.base
+    have hb : tLSTAb < ownBase := by decide
+    exact ⟨hx, own_region ha, by omega, own_not_reserved _⟩
+
+private theorem pack_table {Γ : Gam} {T : Obj} {th B : Nat}
+    (hT : T ∈ Γ) (ht : T.ty = th) (hf : OwnedFootprint th T.base B Γ) :
+    ∃ xs : List Obj, xs.Pairwise (fun x y => x ≠ y) ∧
+      (∀ x ∈ xs, Packed Γ th x) ∧ B ≤ (xs.map Obj.size).sum := by
+  obtain ⟨xs,hp,hm,hs⟩ := hf
+  exact ⟨xs, hp.imp (fun h e => h (congrArg Obj.base e)),
+    fun x h => ⟨(hm x h).1, T, hT, ht, (hm x h).2⟩, hs⟩
+
+private def InDual (Γ : Gam) (x : Obj) : Prop :=
+  Packed Γ tHTh20 x ∨ Packed Γ tHTt20 x ∨ Packed Γ tJOURNAL x
+
+private theorem dual_pack {p : Ptrs} {OW : BitVec 64} {N : Nat} {Γ : Gam}
+    (hL : Layout guestC p Γ) (hO : FL2 OW Γ) (hF : DualFP OW N Γ) :
+    ∃ xs : List Obj, xs.Pairwise (fun x y => x ≠ y) ∧
+      (∀ x ∈ xs, InDual Γ x) ∧
+      176 + 128 * N ≤ (xs.map Obj.size).sum := by
+  obtain ⟨O, ho, hob, hot⟩ := hO
+  obtain ⟨W,X,rfl,⟨A,ha,hat,R,hR,hj,hA⟩,hf⟩ := hF
+  rw [← hob] at hf
+  obtain ⟨xs,hp,hm,hs⟩ := pack_table ha hat hA
+  obtain ⟨ys,hq,hn,ht⟩ := pack_table ho hot hf
+  have hpw : (xs ++ ys).Pairwise (fun x y => x ≠ y) := by
+    refine List.pairwise_append.mpr ⟨hp,hq,?_⟩
+    intro x hx y hy
+    exact packed_disj hL (by decide) (by decide) (by decide) (hm x hx) (hn y hy)
+  have hmem : ∀ x ∈ xs ++ ys, InDual Γ x := by
+    intro x hx
+    exact (List.mem_append.mp hx).imp (hm x) (fun h => Or.inl (hn x h))
+  rcases hj with rfl | ⟨j,hj,hjt,hjs⟩
+  · refine ⟨xs ++ ys, hpw, hmem, ?_⟩
+    simp only [List.map_append, List.sum_append]; omega
+  · have hJ : Packed Γ tJOURNAL j := ⟨hj,j,hj,hjt,Or.inl ⟨rfl,hjt⟩⟩
+    refine ⟨j :: (xs ++ ys), List.pairwise_cons.mpr ⟨?_,hpw⟩, ?_, ?_⟩
+    · intro x hx
+      rcases List.mem_append.mp hx with h | h
+      · exact packed_disj hL (by decide) (by decide) (by decide) hJ (hm x h)
+      · exact packed_disj hL (by decide) (by decide) (by decide) hJ (hn x h)
+    · intro x hx
+      rcases List.mem_cons.mp hx with rfl | h
+      · exact Or.inr (Or.inr hJ)
+      · exact hmem x h
+    · simp only [List.map_cons, List.sum_cons, List.map_append, List.sum_append]; omega
+
+private theorem dual_facts {Γ : Gam} {x : Obj}
+    (hx : InDual Γ x) :
+    x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ≠ tLSTAb ∧ x.ty ∉ bufferTys := by
+  rcases hx with h | h | h
+  · exact packed_facts (by decide) (by decide) h
+  · exact packed_facts (by decide) (by decide) h
+  · exact packed_facts (by decide) (by decide) h
+
+theorem dual_count {OW : BitVec 64} {N : Nat} {Γ : Gam} {s : State σ}
+    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hO : FL2 OW Γ) (hF : DualFP OW N Γ) :
+    N ≤ BuilderHeapCountFast.cap20 := by
+  obtain ⟨p, -, hord, hL, -, -, hg, -⟩ := id hG
+  obtain ⟨xs,hp,hm,hs⟩ := dual_pack hL hO hF
+  have htot := objs_disj_sum_le hord hL xs (fun x h =>
+    ⟨(dual_facts (hm x h)).1, (dual_facts (hm x h)).2.1⟩) hp
+  unfold heapSpanBytes MemSafe.heapEnd MemSafe.heapBase at htot
+  unfold BuilderHeapCountFast.cap20
+  omega
+
+private theorem triple_pack {p : Ptrs} {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam}
+    (hL : Layout guestC p Γ) (hF : HasTripleFP OW CIN X Y Γ) :
+    ∃ xs : List Obj, xs.Pairwise (fun x y => x ≠ y) ∧
+      (∀ x ∈ xs, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ≠ tLSTAb ∧ x.ty ∉ bufferTys) ∧
+      264 + 128 * X + 144 * Y ≤ (xs.map Obj.size).sum := by
+  obtain ⟨ho,⟨I,hi,hib,hit⟩,hf,hI⟩ := hF
+  rw [← hib] at hI
+  obtain ⟨xs,hp,hm,hs⟩ := dual_pack hL ho hf
+  obtain ⟨ys,hq,hn,ht⟩ := pack_table hi hit hI
+  refine ⟨xs ++ ys, List.pairwise_append.mpr ⟨hp,hq,?_⟩, ?_, ?_⟩
+  · intro x hx y hy
+    rcases hm x hx with h | h | h
+    · exact packed_disj hL (by decide) (by decide) (by decide) h (hn y hy)
+    · exact packed_disj hL (by decide) (by decide) (by decide) h (hn y hy)
+    · exact packed_disj hL (by decide) (by decide) (by decide) h (hn y hy)
+  · intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · exact dual_facts (hm x h)
+    · exact packed_facts (by decide) (by decide) (hn x h)
+  · simp only [List.map_append, List.sum_append]; omega
+
+theorem triple_disj {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {s : State σ}
+    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasTripleFP OW CIN X Y Γ) :
+    128 * X + 144 * Y ≤ tripleBudget := by
+  obtain ⟨p, -, hord, hL, -, -, hg, -⟩ := id hG
+  obtain ⟨xs,hp,hm,hs⟩ := triple_pack hL hFP
+  have htot := room_after_buffers hord hL hg xs (fun x h => ⟨(hm x h).1, (hm x h).2.1, (hm x h).2.2.2⟩) hp
+  unfold tripleBudget; omega
+
 theorem footprint_disj_20_32_lst {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {L : Obj} {s : State σ}
-    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasFP OW CIN X Y Γ)
+    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasTripleFP OW CIN X Y Γ)
     (hL : L ∈ Γ) (hLt : L.ty = tLSTc) :
-    176 + 128 * X + 144 * Y + 40 * (lN s.memory L).toNat ≤ heapSpanBytes := by
-  obtain ⟨p, -, hord, hLay, -, -, -, hW⟩ := id hG
+    12096 + 264 + 128 * X + 144 * Y + 40 * (lN s.memory L).toNat ≤ heapSpanBytes := by
+  obtain ⟨p, -, hord, hLay, -, -, hg, hW⟩ := id hG
   have hLt' : L.ty ∈ lstTys := by rw [hLt]; decide
   have hlw : lstW Γ s L := lstHooks_guestR.get Γ s L hLt' (hW L hL)
   obtain ⟨-, -, -, hNleC, _, A, hA, -, hAt, hAsz⟩ := hlw
@@ -682,52 +909,26 @@ theorem footprint_disj_20_32_lst {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {L 
   rw [hE40] at hAsz
   have hA40 : 40 * (lN s.memory L).toNat ≤ A.size := by
     have := Nat.mul_le_mul_left 40 hNleC; omega
-  obtain ⟨⟨O, hO, hOb, hOt⟩, ⟨I, hI, hIb, hIt⟩, ⟨xsO, hpwO, hmemO, hsumO⟩, ⟨xsI, hpwI, hmemI, hsumI⟩⟩ := hFP
-  have hne_base : OW ≠ CIN := by rw [← hOb, ← hIb]; exact base_ne_20_32 hLay hO hOt hI hIt
-  have hpwOI : (xsO ++ xsI).Pairwise (fun a b => a ≠ b) :=
-    List.pairwise_append.mpr
-      ⟨hpwO.imp (fun h he => h (congrArg Obj.base he)),
-       hpwI.imp (fun h he => h (congrArg Obj.base he)),
-       fun x hx y hy => cross_ne_20_32 hne_base (hmemO x hx).2 (hmemI y hy).2⟩
-  have hpwAll : ((xsO ++ xsI) ++ [A]).Pairwise (fun a b => a ≠ b) := by
-    refine List.pairwise_append.mpr ⟨hpwOI, by simp, ?_⟩
-    intro x hx y hy
-    simp only [List.mem_singleton] at hy; subst hy
-    rintro rfl
-    rcases List.mem_append.mp hx with h | h
-    · rcases (hmemO x h).2 with ⟨-, ht⟩ | ht
-      · rw [hAt'] at ht; exact absurd ht (by decide)
-      · have hge := tOwn_ge OW; have hlt : tLSTAb < ownBase := by decide
-        rw [hAt'] at ht; omega
-    · rcases (hmemI x h).2 with ⟨-, ht⟩ | ht
-      · rw [hAt'] at ht; exact absurd ht (by decide)
-      · have hge := tOwn_ge CIN; have hlt : tLSTAb < ownBase := by decide
-        rw [hAt'] at ht; omega
-  have hmemAll : ∀ x ∈ (xsO ++ xsI) ++ [A], x ∈ Γ ∧ (guestC.ty x.ty).region = .heap := by
+  obtain ⟨xs,hp,hm,hs⟩ := triple_pack hLay hFP
+  have hpw : (A :: xs).Pairwise (fun x y => x ≠ y) := by
+    refine List.pairwise_cons.mpr ⟨?_,hp⟩
+    intro y hy he
+    exact (hm y hy).2.2.1 ((congrArg Obj.ty he.symm).trans hAt')
+  have hmem : ∀ x ∈ A :: xs, x ∈ Γ ∧ (guestC.ty x.ty).region = .heap ∧ x.ty ∉ bufferTys := by
     intro x hx
-    rcases List.mem_append.mp hx with h | h
-    · rcases List.mem_append.mp h with h1 | h2
-      · refine ⟨(hmemO x h1).1, ?_⟩
-        rcases (hmemO x h1).2 with ⟨-, ht⟩ | ht
-        · rw [ht]; decide
-        · rw [ht]; exact own_region (tOwn_ge OW)
-      · refine ⟨(hmemI x h2).1, ?_⟩
-        rcases (hmemI x h2).2 with ⟨-, ht⟩ | ht
-        · rw [ht]; decide
-        · rw [ht]; exact own_region (tOwn_ge CIN)
-    · simp only [List.mem_singleton] at h; subst h
-      exact ⟨hA, by rw [hAt']; decide⟩
-  have htot := objs_disj_sum_le hord hLay ((xsO ++ xsI) ++ [A]) hmemAll hpwAll
-  simp only [List.map_append, List.sum_append, List.map_cons, List.map_nil, List.sum_cons,
-    List.sum_nil, Nat.add_zero] at htot
+    rcases List.mem_cons.mp hx with rfl | h
+    · exact ⟨hA, by rw [hAt']; decide⟩
+    · exact ⟨(hm x h).1, (hm x h).2.1, (hm x h).2.2.2⟩
+  have htot := room_after_buffers hord hLay hg (A :: xs) hmem hpw
+  simp only [List.map_cons, List.sum_cons] at htot
   omega
 
 theorem lst40_len_le_FP {OW CIN : BitVec 64} {X Y : Nat} {Γ : Gam} {L : Obj} {s : State σ}
-    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasFP OW CIN X Y Γ)
+    (hG : G guestC (guestHooksR (σ := σ)) Γ s) (hFP : HasTripleFP OW CIN X Y Γ)
     (hL : L ∈ Γ) (hLt : L.ty = tLSTc) :
     (lN s.memory L).toNat ≤ lst40CapXY X Y := by
   have hsum := footprint_disj_20_32_lst hG hFP hL hLt
-  unfold lst40CapXY H_amgm
+  unfold lst40CapXY tripleBudget
   omega
 
 /-! ## 3. Parameterized `lst_upsert_idx` (`Nmax`) and `bal_list_remove_idx` (`Nmax`) -/
@@ -922,7 +1123,34 @@ theorem upsert40_amhp_N {Nmax : Nat} (hNmax : Nmax ≤ lst40MaxN) :
       exact this hr,
     fun _ hreq h => by rw [hreq] at h; cases h⟩
 
-def bBlr40GN (Nmax : Nat) : Nat := Nmax * (0 + 1) + (BalR.blrB + 1) + 0
+section
+open InitECandidate.Solver.BalR
+
+/-- The storage list carries 40-byte records. Only the exit can copy a record. -/
+abbrev bBlrExit40 : Nat := max (max (1 + Copy.Tiny.splitCopy 40 + 0) 0 + (0 + 0)) 0 + 0
+
+private theorem blr_lb_cost40 {E P : BitVec 64} (hE : E.toNat ≤ 40) :
+    Inv.CostP σ guestCtx (fun s => BI E P s ∧ CondTrue s (.cmp .less (.var .local (nm "i")) (.var .local (nm "n"))))
+      blrLB bBlrExit40 := by
+  rw [e_lb]
+  refine Inv.costP_seq (R := fun _ => True) (Inv.costP_ite ?_ (Inv.costP_of_cost cost_skip))
+    (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (cost_assign _ _ _))
+  rw [e_then]
+  refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+    (Inv.costP_of_cost (cost_seq (cost_store _ _) (cost_return _)))
+  rw [e_copy]
+  refine Inv.costP_ite (Inv.costP_callD (Copy.Tiny.memcpy_split (M := 40) (by decide) guestCtx_code) ?_) (Inv.costP_of_cost cost_skip)
+  rintro t _ ⟨⟨⟨hE', -⟩, -⟩, -⟩ vs hvs _
+  obtain ⟨x1, r1, rfl, -, h1⟩ := evs_cons_inv hvs
+  obtain ⟨x2, r2, rfl, -, h2⟩ := evs_cons_inv h1
+  obtain ⟨x3, r3, rfl, e3, -⟩ := evs_cons_inv h2
+  have : ev t (.var .local (nm "esz")) = some (.val (.word E)) := hE'.1
+  rw [this] at e3; cases e3
+  exact ⟨E, rfl, hE⟩
+
+end
+
+def bBlr40GN (Nmax : Nat) : Nat := Nmax * (0 + 1) + (bBlrExit40 + 1) + 0
 
 theorem blr40_cost_G_N {Nmax : Nat} (hNmax : Nmax ≤ lst40MaxN) :
     Inv.CalleeCostP σ guestCtx (nm "bal_list_remove_idx") (Lst40PreN Nmax) (bBlr40GN Nmax) := by
@@ -973,10 +1201,10 @@ theorem blr40_cost_G_N {Nmax : Nat} (hNmax : Nmax ≤ lst40MaxN) :
     match u.locals.lookup (nm "i") with
     | some (.val (.word iv)) => (lN s0.memory L).toNat - iv.toNat
     | _ => 0
-  refine (BalR.costP_while_split (I := InvB) (Bc := 0) (Be := BalR.blrB) μB Nmax
+  refine (BalR.costP_while_split (I := InvB) (Bc := 0) (Be := bBlrExit40) μB Nmax
     (fun _ h => h) (fun _ => rfl)
     (fun s hs _ _ hcomp => by simpa using BalR.blr_lb_cont_zero hs hcomp)
-    ((BalR.blr_lb_cost (E := BitVec.ofNat 64 40) (P := lP s0.memory L) (by decide)).pre
+    ((blr_lb_cost40 (E := BitVec.ofNat 64 40) (P := lP s0.memory L) (by decide)).pre
       fun u _ ⟨⟨hesz, hp, _, iv, _, hi⟩, hc⟩ => ⟨⟨hesz, hp, iv, hi⟩, hc⟩)
     ?_ ?_ ?_).pre ?_
   · intro u _ ⟨⟨hesz, hp, hn, iv, hiv, hi⟩, hc⟩ _ hcomp
@@ -1019,13 +1247,13 @@ theorem blr40_cost_G_N {Nmax : Nat} (hNmax : Nmax ≤ lst40MaxN) :
     · rw [lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _
     · rw [lk_set_ne _ _ (by decide), lk_set_ne _ _ (by decide)]; exact lk_set_self _ _ _
 
-/-! ## 4. Parameterized `add_storage_write` and `remove_storage_write` under `HasFP` -/
+/-! ## 4. Parameterized `add_storage_write` and `remove_storage_write` under `HasTripleFP` -/
 
 def AswPreFP (OW CIN : BitVec 64) (X Y : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
-  ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ SwPre vs s Γ ∧ HasFP OW CIN X Y Γ
+  ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ SwPre vs s Γ ∧ HasTripleFP OW CIN X Y Γ
 
 def RswPreFP (OW CIN : BitVec 64) (X Y : Nat) (vs : List (ValueHOL 64)) (s : State σ) : Prop :=
-  ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ RsPre vs s Γ ∧ HasFP OW CIN X Y Γ
+  ∃ Γ p, G guestC (guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧ RsPre vs s Γ ∧ HasTripleFP OW CIN X Y Γ
 
 def bAswAmN_XY (X Y : Nat) : Nat :=
   1 + bEnsAmN + (1 + Htab.bGetFast + (0 + (1 + bUpsert40AmNN (lst40CapXY X Y) + 0)))
@@ -1173,7 +1401,7 @@ private theorem blr_gw_ok :
   have h3 : (fnEntry Guest.Software.guestFn_bal_list_remove_idx).1 = nm "bal_list_remove_idx" := rfl
   rw [h3] at hm; exact hm
 
-/-- Pure-heap amortized `add_storage_write` under `HasFP OW CIN X Y`. -/
+/-- Pure-heap amortized `add_storage_write` under `HasTripleFP OW CIN X Y`. -/
 theorem asw_amhp_XY {OW CIN : BitVec 64} {X Y : Nat} :
     AmortCalleeHp σ guestCtx (nm "add_storage_write") (AswPreFP OW CIN X Y)
       (bAswAmN_XY X Y) bAswAmA := by
@@ -1429,14 +1657,14 @@ theorem asw_amhp_XY {OW CIN : BitVec 64} {X Y : Nat} :
       exact ⟨(lk_set_ne _ _ (by decide)).trans hix4, (lk_set_ne _ _ (by decide)).trans hnv4,
         Γ1, b2, lk_set_self _ _ _, Struct.trk_congr hH hSwM.2.2.2.2.2.2.1 rfl rfl rfl rfl,
         hSwM.2.2.2.2.2.2.2.1, L, hL, hLb, hLt⟩
-  -- 6. e = lst_upsert_idx(l, 40, idx) — `HasFP` transfers directly via `hT'.2.2.2.1 : Ext Γ0 Γ'`!
+  -- 6. e = lst_upsert_idx(l, 40, idx) — `HasTripleFP` transfers directly via `hT'.2.2.2.1 : Ext Γ0 Γ'`!
   refine (amhp_decCall (Bkn := 0 + 0) (Bka := 0 + 0) (upsert40_amhp_N (σ := σ) (lst40CapXY_le X Y)) ?_ (funSpec_true _) ?_).mono le_rfl le_rfl
   · intro s _ ⟨hix', _, Γ', LB, hll', hT', _, L, hL', hLb', hLt'⟩ vs' hvs' cal'
     rw [evs_cons (lp_ev_lv hll') (evs_cons (ev_cw _ 40) (evs_cons (lp_ev_lv hix') evs_nil))] at hvs'
     cases hvs'
     have hGs : G guestC (guestHooksR (σ := σ)) Γ' (callEntryStateHOLFinite s cal') :=
       Struct.G_congr (s := s) hH rfl rfl rfl rfl (Struct.trk_G hT')
-    have hFP' : HasFP OW CIN X Y Γ' := hasFP_ext (Struct.trk_ext hT') hFP0
+    have hFP' : HasTripleFP OW CIN X Y Γ' := hasTripleFP_ext (Struct.trk_ext hT') hFP0
     exact ⟨Γ', L, IDX, hGs, hL', hLt', lst40_len_le_FP hGs hFP' hL' hLt', by rw [hLb']⟩
   · intro _ _ _ _ _ _ _ _ _ _
     exact (amhp_seq (R := fun _ => True)
@@ -1450,7 +1678,7 @@ theorem asw_amhp_XY {OW CIN : BitVec 64} {X Y : Nat} :
 
 private theorem rsTail_cost_XY {OW CIN : BitVec 64} {X Y : Nat} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
     (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
-    (hFP0 : HasFP OW CIN X Y Γ0)
+    (hFP0 : HasTripleFP OW CIN X Y Γ0)
     {a2 b2 TB SLOT IDX : BitVec 64} :
     Inv.CostP σ guestCtx (RsT s0 Γ0 p0 a2 b2 TB SLOT IDX) rsTail
       ((1 + bBlr40GN (lst40CapXY X Y) + 0) + (max (1 + Htab.bDelFast + 0) 0 + 0)) := by
@@ -1471,7 +1699,7 @@ private theorem rsTail_cost_XY {OW CIN : BitVec 64} {X Y : Nat} {Γ0 : Gam} {s0 
     rw [Mpt.Leaves.ev_lv' hli] at ha3; cases ha3
     have hGs : G guestC (guestHooksR (σ := σ)) Γ (callEntryStateHOLFinite s cal) :=
       Struct.G_congr (s := s) hH rfl rfl rfl rfl (Struct.trk_G hT)
-    have hFP' : HasFP OW CIN X Y Γ := hasFP_ext (Struct.trk_ext hT) hFP0
+    have hFP' : HasTripleFP OW CIN X Y Γ := hasTripleFP_ext (Struct.trk_ext hT) hFP0
     exact ⟨Γ, L, IDX, hGs, hL, hLt, lst40_len_le_FP hGs hFP' hL hLt, by rw [hLb]; rfl⟩
   · refine hoare_post (Q := fun r t => r = none ∧ RsA s0 Γ0 p0 TB SLOT t) ?_ (fun _ _ _ _ h _ => h.2)
     refine hoare_callD (FunSpec.and (sumRel_fun (sumSpec_bal_list_remove_idx (σ := σ) (X := guestCtx)
@@ -1516,7 +1744,7 @@ private theorem rsTail_cost_XY {OW CIN : BitVec 64} {X Y : Nat} {Γ0 : Gam} {s0 
 
 private theorem rsMid_cost_XY {OW CIN : BitVec 64} {X Y : Nat} {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs}
     (hG0 : G guestC (guestHooksR (σ := σ)) Γ0 s0) (hp0 : ptrsOf s0 = some p0)
-    (hFP0 : HasFP OW CIN X Y Γ0)
+    (hFP0 : HasTripleFP OW CIN X Y Γ0)
     {TB SLOT IDX : BitVec 64} :
     Inv.CostP σ guestCtx (RsM s0 Γ0 p0 TB SLOT IDX) rsMid
       (1 + Htab.bGetFast + (max 0 0 + ((1 + bBlr40GN (lst40CapXY X Y) + 0) + (max (1 + Htab.bDelFast + 0) 0 + 0)))) := by
@@ -1572,7 +1800,7 @@ private theorem rsMid_cost_XY {OW CIN : BitVec 64} {X Y : Nat} {Γ0 : Gam} {s0 :
   show st.globals.lookup (nm "bal_accounts") = s0.globals.lookup (nm "bal_accounts")
   rw [hgs]; exact hb
 
-/-- Tight `remove_storage_write` under `HasFP OW CIN X Y`. -/
+/-- Tight `remove_storage_write` under `HasTripleFP OW CIN X Y`. -/
 theorem rsw_cost_XY {OW CIN : BitVec 64} {X Y : Nat} :
     Inv.CalleeCostP σ guestCtx (nm "remove_storage_write") (RswPreFP OW CIN X Y)
       (bRswTight_XY X Y) := by

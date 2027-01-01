@@ -27,7 +27,7 @@ abbrev bBmiL : Nat := 715729923624834447
 /-- `compute_state_root`'s bound (`CsrCost.bound`). -/
 abbrev bCsrL : Nat := InitECandidate.Solver.MemSafe.CsrCost.bound
 
-theorem condCost_run_attempt_rt {M Bpuc BT : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
+theorem condCost_run_attempt_rt {M Bpuc BT : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypJrPtCost σ M BT)
     (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :
     CondCost σ guestCtx guestC (HR σ) (nm "run_attempt") Band.sgSi (CcPre RaPre0)
       (bRunAttempt Sp.bSi (Sp.bPh bBmiL) (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) bCsrL bBmiL)) :=

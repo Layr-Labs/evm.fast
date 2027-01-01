@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.Puc.Prices
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Band3.GetAcctFast
 import InitECandidate.Solver.MemSafe.Puc.Final
@@ -135,32 +136,6 @@ theorem cw_decCall_gen
       (setVarHOLFinite rn v { st with locals := s.locals }).clock hbw
     exact this
   exact ⟨hB', hLK s st v hp.2⟩
-
-/-- The bound of `process_message_call` at `M = 30000002` (`hpPotMaxPure + Stage4.pmcBaFast 30000002`). -/
-def bPmcP : Nat := 44443854376942308151
-
-/-- Walk-table overrides of table entries. -/
-def ovP : List (MlS × Nat) := [(nm "ext_code_of", InitECandidate.Solver.Band3.GetAcctFast.pExtCodeOf)]
-
-/-- The bound of a callee: the table (with `ovP` and `Walk.hFind23` overrides), else the two conditional callees of `process_unchecked_system_transaction`. -/
-def tblP (f : MlS) : Nat :=
-  match Shards.finalState.1.lookup f with
-  | some B => match ovP.lookup f with
-    | some C => C
-    | none => match InitECandidate.Solver.Walk.hFind23 f with
-      | some B' => B'
-      | none => B
-  | none => if f = nm "process_message_call" then bPmcP else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncTight else 0
-
-/-- The structural bound of a program of the spine. -/
-def cbdP : ProgHOL 64 → Nat
-  | .seq a b => cbdP a + cbdP b
-  | .ite _ a b => max (cbdP a) (cbdP b)
-  | .dec _ _ _ b => cbdP b
-  | .decCall _ _ f _ k => 1 + tblP f + cbdP k
-  | .call none f _ => 1 + tblP f + 0
-  | .call (some (_, none)) f _ => 1 + tblP f + 0
-  | p => (Wg.costFin p).getD 0
 
 /-! ## Leaves -/
 

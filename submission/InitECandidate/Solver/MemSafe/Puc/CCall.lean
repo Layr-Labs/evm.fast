@@ -118,10 +118,12 @@ theorem cw_pu_call {E : PtE σ} {En : Env} {S : FS} {wm wt vmw T N n aaw akw : B
     have hsk : (Wg.costFin .skip).getD 0 = 0 := by simp only [Wg.costFin, costA, Option.getD]
     rw [hsk]
   rw [hcbd]
+  -- On an exceptional return, the entire incorporation allowance remains unused.
   have hle : InitECandidate.Solver.Tight2.hpPotMaxPure +
-      max (InitECandidate.Solver.Stage4.pmcBnFast 30000002) (InitECandidate.Solver.Stage4.pmcBaFast 30000002) ≤ bPmcP := by
-    unfold InitECandidate.Solver.Tight2.hpPotMaxPure InitECandidate.Solver.Tight2.hpU_pure bPmcP
-    decide +kernel
+      InitECandidate.Solver.Stage4.pmcBnFast 30000002 ≤ bPmcP := by decide +kernel
+  have hexit : InitECandidate.Solver.Tight2.hpPotMaxPure +
+      InitECandidate.Solver.Stage4.pmcBaFast 30000002 ≤ bPmcP +
+      InitECandidate.Solver.Tight2.bIncTight := by decide +kernel
   have hspec := (pmc_funSpec (hypPm_of_M hpm) hpcm).and (funSpec_pt_gw_all guestCtx_code pmc_fin)
   intro s hs hpa hg
   obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pu_adopt_m K.fb K.pp K.m8 K.m16 K.m24 K.m32 K.m40 K.m96

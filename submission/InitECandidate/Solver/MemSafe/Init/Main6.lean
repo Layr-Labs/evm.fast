@@ -1,4 +1,5 @@
 import InitECandidate.Solver.MemSafe.Init.Main5
+import InitECandidate.Solver.Tight2.HostDecode
 
 /-!
 # Init: `main`'s walk, part 6 (cost of the `decode_host_input` step, htr/verify composition)
@@ -18,7 +19,6 @@ open InitECandidate.Solver.MemSafe.Eb InitECandidate.Solver.MemSafe.Frames InitE
 
 variable {σ : Type}
 
-theorem tb_dec : (Shards.finalState.1.lookup (nm "decode_host_input")).isSome = true := by decide +kernel
 theorem tb_htr : (Shards.finalState.1.lookup (nm "htr_new_payload_request")).isSome = true := by decide +kernel
 
 theorem cost_decode_step {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a b : ExpHOL 64}
@@ -29,9 +29,9 @@ theorem cost_decode_step {sh : ShapeHOL} {n : MlS} {args : List (ExpHOL 64)} {a 
         .decCall n sh (nm "serialize_result") args
           (.seq (.storeByte a b) (.seq (.call (some (none, none)) (nm "output_write") args2)
             (.seq (.extCall (nm "halt") c1 c2 c3 c4) (.return e))))))) (nm "decode_host_input") []) K1)
-      ((1 + tbN "decode_host_input" + (1 + bSerResFast + (0 + ((1 + tbN "output_write" + 0) + (0 + 0))))) + B1) := by
+      ((1 + InitECandidate.Solver.Tight2.HostDecode.hostPrice + (1 + bSerResFast + (0 + ((1 + tbN "output_write" + 0) + (0 + 0))))) + B1) := by
   refine Inv.costP_seq (R := PD) ?_ (Spec.hoare_post hoare_decode fun r t _ _ h => h) hK1
-  refine Inv.costP_call (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost (calleeCost_tb "decode_host_input" tb_dec))
+  refine Inv.costP_call (Pre := fun _ _ => True) (Inv.calleeCostP_of_calleeCost InitECandidate.Solver.Tight2.HostDecode.host_cost)
     (fun _ _ _ _ _ _ => trivial) ?_
   intro r hid hv hp h
   simp only [Option.some.injEq, Prod.mk.injEq] at h

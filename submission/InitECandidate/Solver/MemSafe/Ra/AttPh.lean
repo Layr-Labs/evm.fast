@@ -1,5 +1,7 @@
 import InitECandidate.Solver.MemSafe.Ra.AttKit7
 
+import InitECandidate.Solver.Improvements.HeapCharge.Journal
+
 /-!
 # `run_attempt`: the call of `payload_header` and the rebase of the walk
 
@@ -55,14 +57,14 @@ theorem prot_in_heap {Γ : Gam} {p : Ptrs} (hC : CPre Γ) (hord : p.Ordered) (hL
 
 theorem ph_post {Γ Γ' : Gam} {p q' : Ptrs} {u t : State σ} {v : ValueHOL 64}
     {si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh : BitVec 64} {p0 : Ptrs} {PL C : BitVec 64}
-    (hK : HypKeepG σ) (hC : CPre Γ) (hG : G guestC (HR σ) Γ u) (hp : ptrsOf u = some p)
+    (hK : HypKeepG σ) (hj : HasJournal Γ) (hC : CPre Γ) (hG : G guestC (HR σ) Γ u) (hp : ptrsOf u = some p)
     (hL : HoldsAll p0 Γ p u (S2b si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh))
     (hG' : G guestC (HR σ) Γ' t) (hq' : ptrsOf t = some q') (hext : Ext Γ Γ')
     (hmod : ModifiesOnly (fun x => WCell guestC Γ x ∨ ¬ (Exb.gp0 p).Allocated x.toNat) u.memory t.memory)
     (hgl : ∀ g ∈ Z1b, t.globals.lookup g = u.globals.lookup g) (hEC : EvCc t)
     (hRy : Exb.PhRy (Exb.gp0 p) u.memory PL C Γ' q' t.memory t.globals v)
     (hPL : PL = rd u.memory (si0 + BitVec.ofNat 64 0)) :
-    ∃ (H C' WD : BitVec 64) (Γk : Gam), v = Exb.Wv H ∧ G guestC (HR σ) Γk t ∧ (∀ o ∈ Γk, KeepTy o.ty) ∧
+    ∃ (H C' WD : BitVec 64) (Γk : Gam), v = Exb.Wv H ∧ G guestC (HR σ) Γk t ∧ (∀ o ∈ Γk, KeepTy o.ty) ∧ HasJournal Γk ∧
       HoldsAll q' Γk q' t (S2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C' WD) := by
   obtain ⟨H, WR, RH, BH, WD, NW, hN32, hNW, hvH, hEC'⟩ := hRy
   have hpcv0 := (hL (Fct.pcv (si0 + BitVec.ofNat 64 0) pl0) (by simp [S2b])).1
@@ -82,7 +84,7 @@ theorem ph_post {Γ Γ' : Gam} {p q' : Ptrs} {u t : State σ} {v : ValueHOL 64}
   let x2 : Obj := ⟨WD, tBOS, nwd0.toNat * 16 + 16⟩
   have hext'' : Ext Γ ((Γ' ++ [x1]) ++ [x2]) := ext_trans hext (ext_trans (Wit.ext_snoc' _ _) (Wit.ext_snoc' _ _))
   have hGk := (hK hG'' hEC.1 hEC.2).1
-  refine ⟨H, C, WD, keepG ((Γ' ++ [x1]) ++ [x2]), hvH, hGk, fun o ho => (mem_keepG.mp ho).2, ?_⟩
+  refine ⟨H, C, WD, keepG ((Γ' ++ [x1]) ++ [x2]), hvH, hGk, fun o ho => (mem_keepG.mp ho).2, (hj.ext hext'').keep, ?_⟩
   have hplm : ∀ a, PlCell Γ a → t.memory a = u.memory a := by
     intro a ha
     have hpr := plCell_prot ha

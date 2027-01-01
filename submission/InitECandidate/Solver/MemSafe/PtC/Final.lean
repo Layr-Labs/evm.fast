@@ -24,12 +24,12 @@ variable {σ : Type}
 /-- **The cost of `process_transaction`**: the structural bound of its body. -/
 def bPt : Nat := cbd ptBody
 
-theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
+theorem hypPtCost : Eb.HypJrPtCost σ (2 ^ 24 + 2) bPt := by
   have hpm : HypPmM σ (2 ^ 24 + 2) := hypPmM_closed (by norm_num)
   have hcf : HypCfL σ := hypCfL_closed
   have hpcm := pcm_funSpec hpm hcf
   intro vs body callee rs hl s hs hpre0 hgood
-  obtain ⟨hloc, ⟨Γ, p, hG, hp, -, hJ, hE, p', hp', hC, tx, idx, bo, be, txs, rcs, hvs, hD, hcoin, hbufG, hbeG⟩, _⟩ := hpre0
+  obtain ⟨hloc, ⟨Γ, p, hG, hp, -, hJrn, hJ, hE, p', hp', hC, tx, idx, bo, be, txs, rcs, hvs, hD, hcoin, hbufG, hbeG⟩, _⟩ := hpre0
   rw [guestCtx_code] at hl
   obtain ⟨rfl, -, A, B, rfl, hsA, hsB, hA, hB⟩ := lookupCode_two code_pt (by decide) hl
   simp only [List.cons.injEq, and_true] at hvs
@@ -53,7 +53,7 @@ theorem hypPtCost : Eb.HypPtCost σ (2 ^ 24 + 2) bPt := by
       (pt_enter hPX.toPtPre ⟨hlt, hli⟩) ?_
     exact cchain1 hPX.toPtPre hypEncTx_closed (locIns_ptEnd _) (cx0_enter _)
       (fun En' S' rp rl buf n CV w a b c pr mg rs hAuth C3 =>
-        cchain2 (le_rfl) hPX hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 hAuth C3)
+        cchain2 (le_rfl) hPX hJrn hpre.own hpre.coinR hpm hpcm hypRcpt_closed Band6.hgs_R C3.2.2.2.1 hAuth C3)
   have hres := hcw.1 s hs rfl hgood
   have hpot : hpPotVal BaseHp.val = InitECandidate.Solver.Tight2.hpPotPure s := by
     change hpPotVal p.hp = _

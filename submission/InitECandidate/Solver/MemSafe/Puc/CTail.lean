@@ -20,20 +20,6 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-theorem lookupP_inc : Shards.finalState.1.lookup (nm "incorporate_tx_into_block") = none := by decide_cbv
-theorem lookupP_pmc : Shards.finalState.1.lookup (nm "process_message_call") = none := by decide_cbv
-
-theorem tblP_inc : tblP (nm "incorporate_tx_into_block") = InitECandidate.Solver.Tight2.bIncTight := by
-  unfold tblP; rw [lookupP_inc]
-  simp only []
-  rw [if_neg (by decide)]
-  simp
-
-theorem tblP_pmc : tblP (nm "process_message_call") = bPmcP := by
-  unfold tblP; rw [lookupP_pmc]
-  simp only []
-  simp
-
 theorem cw_iteP {P : State σ → Prop} {c : ExpHOL 64} {a b : ProgHOL 64}
     {Q : Option (PanSemResultExact 64) → State σ → Prop}
     (ha : CW' (fun s => P s ∧ ∃ w, ev s c = some (.val (.word w)) ∧ w ≠ 0) a (cbdP a) Q)

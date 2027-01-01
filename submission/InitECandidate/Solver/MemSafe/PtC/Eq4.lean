@@ -19,10 +19,10 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_177 : cbd ptS177 = 118777463808654764 := by
+theorem cbk_177 : cbd ptS177 = 58781773400641620 := by
   rw [ptS177, cbd, cbk_178]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_176 : cbd ptS176 = 118777463808654764 := by
+theorem cbk_176 : cbd ptS176 = 58781773400641620 := by
   rw [ptS176, cbd, cbk_177]
 
 theorem cbk_175 : cbd ptS175 = 2 := by
@@ -37,19 +37,19 @@ theorem cbk_173 : cbd ptS173 = 2 := by
 theorem cbk_172 : cbd ptS172 = 2 := by
   rw [ptS172, cbd, cbk_173]
 
-theorem cbk_171 : cbd ptS171 = 118777463808654764 := by
+theorem cbk_171 : cbd ptS171 = 58781773400641620 := by
   rw [ptS171, cbd, cbk_176]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_170 : cbd ptS170 = 883656546651952777 := by
+theorem cbk_170 : cbd ptS170 = 653322319978990030 := by
   rw [ptS170, cbd, callD, cbd, tblVal_incorporate_tx_into_block, cbk_172] <;> omega
 
-theorem cbk_169 : cbd ptS169 = 1002434010460607541 := by
+theorem cbk_169 : cbd ptS169 = 712104093379631650 := by
   rw [ptS169, cbd, cbk_171, cbk_170] <;> omega
 
-theorem cbk_168 : cbd ptS168 = 1002434010460607541 := by
+theorem cbk_168 : cbd ptS168 = 712104093379631650 := by
   rw [ptS168, cbd, cbk_169]
 
-theorem cbk_167 : cbd ptS167 = 1002434010460607541 := by
+theorem cbk_167 : cbd ptS167 = 712104093379631650 := by
   rw [ptS167, cbd, cbk_168]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_166 : cbd ptS166 = 33554432 := by

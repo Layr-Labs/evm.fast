@@ -19,40 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_33 : cbd ptS33 = 1821245335907283767 := by
+theorem cbk_33 : cbd ptS33 = 1295958021132037328 := by
   rw [ptS33, cbd, cbk_34]
 
-theorem cbk_32 : cbd ptS32 = 1821245395549512053 := by
+theorem cbk_32 : cbd ptS32 = 1295958080774265614 := by
   rw [ptS32, cbd, cbk_33, cbd_callD, tblVal_increment_nonce] <;> omega
 
-theorem cbk_31 : cbd ptS31 = 1821245395549512053 := by
+theorem cbk_31 : cbd ptS31 = 1295958080774265614 := by
   rw [ptS31, cbd, cbk_32]
 
-theorem cbk_30 : cbd ptS30 = 1821245395549512054 := by
+theorem cbk_30 : cbd ptS30 = 1295958080774265615 := by
   rw [ptS30, cbd, tblVal_min, cbk_31] <;> omega
 
-theorem cbk_29 : cbd ptS29 = 1821245395549512054 := by
+theorem cbk_29 : cbd ptS29 = 1295958080774265615 := by
   rw [ptS29, cbd, cbk_30]
 
-theorem cbk_28 : cbd ptS28 = 1821245395549512054 := by
+theorem cbk_28 : cbd ptS28 = 1295958080774265615 := by
   rw [ptS28, cbd, cbk_29]
 
-theorem cbk_27 : cbd ptS27 = 1821245395549512054 := by
+theorem cbk_27 : cbd ptS27 = 1295958080774265615 := by
   rw [ptS27, cbd, cbk_28]
 
-theorem cbk_26 : cbd ptS26 = 1821245395549512072 := by
+theorem cbk_26 : cbd ptS26 = 1295958080774265633 := by
   rw [ptS26, cbd, tblVal_fee_mul, cbk_27] <;> omega
 
-theorem cbk_25 : cbd ptS25 = 2115460371850646 := by
+theorem cbk_25 : cbd ptS25 = 391536 := by
   rw [ptS25, cbd, cbk_222]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_24 : cbd ptS24 = 1821245395549512072 := by
+theorem cbk_24 : cbd ptS24 = 1295958080774265633 := by
   rw [ptS24, cbd, cbk_26]
 
-theorem cbk_23 : cbd ptS23 = 1823360855921362718 := by
+theorem cbk_23 : cbd ptS23 = 1295958080774657169 := by
   rw [ptS23, cbd, cbk_25, cbk_24] <;> omega
 
-theorem cbk_22 : cbd ptS22 = 1823360855921362718 := by
+theorem cbk_22 : cbd ptS22 = 1295958080774657169 := by
   rw [ptS22, cbd, cbk_23]
 
 end InitECandidate.Solver.MemSafe.PtC

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Improvements.HeapCharge.Journal
 import InitECandidate.Solver.MemSafe.Eb.Cost14
 
 /-!
@@ -16,6 +17,12 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 
 variable {σ : Type}
+
+/-- Charge each transaction with the live journal established by state initialization. -/
+def HypJrPtCost (σ : Type) (M B : Nat) : Prop :=
+  InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx (nm "process_transaction")
+    (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧
+      ArgsOK guestC Γ p (CcSig 2).params vs ∧ HasJournal Γ ∧ CcPre (PtPre M) vs s Γ) B B
 
 section cw15
 variable {E : EbE σ} {En : Env} {S : FS} {Z : List MlS} {M : Nat}
@@ -55,7 +62,7 @@ theorem pt_obl (hM : 2 ^ 24 + 2 ≤ M) (hT : Tidy Z S) (hz : ∀ g ∈ Z, ¬ (pt
     obtain rfl : p = q := (Option.some.inj (hq.symm.trans (ebRun_ptrs hr))).symm
     exact dmiss_pt hled hL hord hL0 hlt e f hf a ha
 
-theorem cw_pt (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M) {BT : Nat} (hc : HypPtCost σ M BT)
+theorem cw_pt (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M) {BT : Nat} (hc : HypJrPtCost σ M BT) (hJrn : HasJournal E.Γ0)
     (hT : Tidy Z S) (hz : ∀ g ∈ Z, ¬ (ptW.contains g = true))
     {w t r lg rl be0 c0 wd0 ntx0 nwd0 iv T : BitVec 64}
     (hled : Led S w t r lg rl be0 c0 wd0 ntx0 nwd0 iv) (hlt : iv.toNat < ntx0.toNat)
@@ -76,7 +83,7 @@ theorem cw_pt (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M) {BT : Nat} (hc : HypPtC
   have hre := ebRun_loc hr callee (s.clock - 1)
   have hpre := hobl.pre s ⟨⟨Γ, p, hr, hL, hX⟩, hlk⟩ vs hvs callee Γ p hr hL hX
   exact ⟨Γ, p, ebRun_G hre, ebRun_ptrs hre, argsOK_cc (by rw [evs_length hvs]; rfl),
-    ebRun_jr hre, ⟨ebRun_ev hre, ebRun_cc hre⟩, p, ebRun_ptrs hre, hpre⟩
+    hJrn.ext (ebRun_ext hre), ebRun_jr hre, ⟨ebRun_ev hre, ebRun_cc hre⟩, p, ebRun_ptrs hre, hpre⟩
 
 end cw15
 

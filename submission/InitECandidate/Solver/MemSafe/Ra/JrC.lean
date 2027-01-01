@@ -116,8 +116,19 @@ theorem cz_s14 {v1 : ValueHOL 64} {B : Nat}
     Inv.CostP σ guestCtx (PZ si0 pl0 (fun l => Lsp si0 pl0 l ∧ l.lookup (nm "nodedb") = some v1) (RT1 v1))
       raS14 (1 + cNdb + B) := by
   unfold raS14
-  refine Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) cc_ndb)
-    (fun _ _ _ _ _ _ => trivial) Ini.sumSpecA_nodedb_build_79 ?_
+  refine Band.costP_decCall cc_ndb ?_ Ini.sumSpecA_nodedb_build_79 ?_
+  · intro s _ hP vs hvs callee
+    obtain ⟨⟨hL, hn1⟩, Γ, p, hz, ⟨T1, rfl, hN1⟩⟩ := hP
+    obtain ⟨a1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+    obtain ⟨a2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+    rw [evs_nil] at hr2
+    cases hr2
+    have e1 := ev_lLoad_eq (x := "si") (k := 56) hL.1 h1
+    have e2 := ev_lLoad_eq (x := "si") (k := 64) hL.1 h2
+    subst e1 e2
+    have hze := fz_entry hz callee
+    obtain ⟨o, ho, hb, ht⟩ := hze.2.2.2.1
+    exact ndbCount_codes hze.1 ho hb ht
   intro s _ hP vs hvs callee v st hR _ _
   refine (hk v).pre fun t _ ht => ?_
   subst ht
@@ -159,8 +170,19 @@ theorem cz_s13 {B : Nat}
       raS14 B) :
     Inv.CostP σ guestCtx (PT0 si0 pl0) raS13 (1 + cNdb + B) := by
   unfold raS13
-  refine Band.costP_decCall (Inv.calleeCostP_of_calleeCost (Pre := fun _ _ => True) cc_ndb)
-    (fun _ _ _ _ _ _ => trivial) Ini.sumSpecA_nodedb_build_79 ?_
+  refine Band.costP_decCall cc_ndb ?_ Ini.sumSpecA_nodedb_build_79 ?_
+  · intro s _ hP vs hvs callee
+    obtain ⟨hL, Γ, p, hz, -⟩ := hP
+    obtain ⟨a1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+    obtain ⟨a2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+    rw [evs_nil] at hr2
+    cases hr2
+    have e1 := ev_lLoad_eq (x := "si") (k := 40) hL.1 h1
+    have e2 := ev_lLoad_eq (x := "si") (k := 48) hL.1 h2
+    subst e1 e2
+    have hze := fz_entry hz callee
+    obtain ⟨o, ho, hb, ht⟩ := hze.2.2.2.1
+    exact ndbCount_state hze.1 ho hb ht
   intro s _ hP vs hvs callee v st hR _ _
   refine (hk v).pre fun t _ ht => ?_
   subst ht

@@ -28,9 +28,9 @@ section lw17
 variable {E : EbE σ} {En : Env} {M : Nat} {QT : Option (PanSemResultExact 64) → State σ → Prop}
 
 /-- The cost of the loop and what follows it. -/
-def bLoop (BT Bn : Nat) : Nat := InitECandidate.Solver.Tight2.hpPotMaxPure + (8940 * (bLB BT + 1) + bLB BT) + Bn
+def bLoop (BT Bn : Nat) : Nat := HeapRankedLoop.loopPotMax + (7747 * (bLB BT + 1)) + Bn
 
-theorem cw_loop_walk {BT Bn : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
+theorem cw_loop_walk {BT Bn : Nat} (hPtC : HypJrPtCost σ M BT) (hJrn : HasJournal E.Γ0) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
     (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
     {S : FS} {Z : List MlS} {w t r lg rl be0 c0 wd0 ntx0 nwd0 pl0 ptxs0 X : BitVec 64}
     (hled : Led S w t r lg rl be0 c0 wd0 ntx0 nwd0 0) (hS : SafeS S) (hT : Tidy Z S)
@@ -41,7 +41,7 @@ theorem cw_loop_walk {BT Bn : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ)
     (hnext : CW (PA E (EnL En X ptxs0 ntx0) (SLs S t r ntx0.toNat)) ebS33 Bn QT) :
     CW (PA E (EnL En X ptxs0 0) (SLs S t r 0)) ebS27 (bLoop BT Bn) QT := by
   have raw := TransactionHeapCharge.process_heap (Ptx.hypPmM_closed (M := 2 ^ 24 + 2) (by norm_num))
-    (σ := σ) Ptx.hypCfL_closed Ptx.hypRcpt_closed Band6.hgs_R Ptx.hypEncTx_closed
+    (σ := σ) Ptx.hypCfL_closed Ptx.hypRcpt_closed Band6.hgs_R
   have growth : FunSpec σ guestCtx (nm "process_transaction") (BlockBodyHeapCharge.Growth (2^24+2)) := by
     refine FunSpec.mono raw ?_
     rintro vs s r t spec Γ p hg ⟨hc, T, iv, w, be0, tA, rc, vals, hd, coin, buf, beG⟩ v hv
@@ -53,7 +53,7 @@ theorem cw_loop_walk {BT Bn : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ)
         gbi := hd.bal.gbi, gbs2 := hd.bal.gbs2, gsk := hd.bal.gsk, own := hc.2, coinR := coin, txbufG := buf,
         beCoinG := beG }
     exact spec Γ hg hc T iv vals p w be0 tA rc hPre v hv
-  exact HeapRankedLoop.cw_heap_loop_walk hPtC hK hE0 hPt hM hled hS hT hzt hzp hpl h32 h40 hEn hntx
+  exact HeapRankedLoop.cw_heap_loop_walk hPtC hJrn hK hE0 hPt hM hled hS hT hzt hzp hpl h32 h40 hEn hntx
     (fun iv lo hlt => BlockBodyHeapCharge.body_growth (M := 2 ^ 24 + 2) hK hE0 growth le_rfl
       hled hS hT hzt hzp hpl h32 h40 hEn lo hlt) hnext
 

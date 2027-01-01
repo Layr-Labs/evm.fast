@@ -47,7 +47,7 @@ theorem fe_smsc : findEnt ceEnv sabA3 (nm "modify_state_commit")
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bSAB : Nat :=
-  1 + M6.GetAcctG.bGaG + (9663676434 + (0 + ((1 + bMSC + 0) + 0)))
+  1 + M6.CfFast65536.bGaM6 + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + ((1 + HeapClear.bMSC + 0) + 0)))
 
 theorem sab_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC ceCaps) (hsg : a.sg = ceSig) (hcp : a.caps = ceCaps)
@@ -60,11 +60,11 @@ theorem sab_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold sabBody bSAB
   refine costP_dc_cond ha hE hT hsg' hcE fe_cga
-    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
+    (by rw [hCb, hHa]; exact M6.CfFast65536.get_account_cost_m6) ?_ Γ Θ
   intro Γ Θ
   unfold sabK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := sabCp) ceA2_eq
-    (fun _ _ => Inv.costP_of_cost (price_cost (by decide_cbv))) ?_ Γ Θ
+    (fun _ _ => Inv.costP_of_cost (cost_call (Bh := 0) Tight2.QuickCuts.acct_copy_cost_fast (fun _ _ _ _ h => by cases h))) ?_ Γ Θ
   intro Γ Θ
   unfold sabK2
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := sabSt) sabA3_eq
@@ -74,7 +74,7 @@ theorem sab_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (price_cost (by decide_cbv)))
   refine costP_call_chk ha hE hcE fe_smsc ?_ Γ Θ
-  rw [hCb, hHa]; exact msc_cost
+  rw [hCb, hHa]; exact HeapClear.msc_cost
 
 /-- **`set_account_balance` under `G`** and its summary's capabilities. -/
 theorem sab_cost : CondCost σ guestCtx guestC (HRd σ) (nm "set_account_balance") ceSig

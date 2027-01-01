@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Improvements.AcceptedExactWhileCost
 import InitECandidate.Solver.Dst.Ce
 import InitECandidate.Solver.Tight2.Band6Tight
 import InitECandidate.Solver.MemSafe.Wg.Cost1
@@ -26,7 +27,7 @@ variable {σ : Type}
 def bWdBody : Nat := 1 + 7 + ((1 + InitECandidate.Solver.Dst.bCE + 0) + (0 + 0))
 
 /-- The cost of the withdrawal loop (`wdS5`, at most `5719505` iterations). -/
-def bWdLoop : Nat := (5719505 + 1) * (bWdBody + 1)
+def bWdLoop : Nat := 5719505 * (bWdBody + 1)
 
 /-- Syntactic check that a program always exits abnormally or returns (never returns `none`). -/
 def endsRetB : ProgHOL 64 → Bool
@@ -213,7 +214,7 @@ private theorem wd_loop_cost {Sk : FS} {nwd wd : BitVec 64}
     have h := stepsB_sound (σ := σ) (nm "i") true wdS6 (by decide +kernel)
     simpa [stepFun] using h
   unfold wdS5 bWdLoop
-  refine Inv.CostP.pre (Inv.costP_while (I := I) mu 5719505 hclk (fun _ => rfl) ?_ ?_ ?_ ?_) ?_
+  refine Inv.CostP.pre (AcceptedExactWhileCost.costP_while_exact (I := I) mu 5719505 hclk (fun _ => rfl) ?_ ?_ ?_ ?_ ?_) ?_
   · intro s hs ⟨⟨iv, hle, hpa⟩, hc⟩ hgood
     have hlt := hlt_of s iv hle hpa hc
     exact wd_body_cost hlt hin hT hzt hEnw hn1 hn2 hn3 s hs hpa hgood
@@ -224,6 +225,11 @@ private theorem wd_loop_cost {Sk : FS} {nwd wd : BitVec 64}
     exact ⟨iv + BitVec.ofNat 64 1, by omega, hnext⟩
   · intro _ _ _ _
     exact Nat.sub_le _ _
+  · intro s _ ⟨iv, hle, hpa⟩ hc
+    have hlt := hlt_of s iv hle hpa hc
+    have hi0 : s.locals.lookup (nm "i") = some (.val (.word iv)) := hpa.2 _ _ (e_i iv)
+    simp only [mu, hi0]
+    omega
   · intro k s _ ⟨⟨iv, hle, hpa⟩, hc, hmu⟩ _ htr
     have hlt := hlt_of s iv hle hpa hc
     have hi0 : s.locals.lookup (nm "i") = some (.val (.word iv)) := hpa.2 _ _ (e_i iv)

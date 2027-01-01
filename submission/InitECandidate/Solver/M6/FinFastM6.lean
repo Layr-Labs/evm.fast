@@ -1,3 +1,6 @@
+import InitECandidate.Solver.M6.FrameRollback
+import InitECandidate.Solver.M6.FrameSuccess
+import InitECandidate.Solver.M6.CopyPath
 import InitECandidate.Solver.M6.CfFast65536
 import InitECandidate.Solver.M6.CfNoEvmErr
 import InitECandidate.Solver.M6.OpDispM6
@@ -13,22 +16,13 @@ import InitECandidate.Solver.MemSafe.Wire.FinCostsR
 import InitECandidate.Solver.MemSafe.Frames.IcsWire
 
 /-!
-# Fast `frame_epilogue` + `finish_child` + `run_frames` (`M6/FinFastM6.lean`)
+# Gas-weighted frame completion
 
-Cuts `rfStepW` from `242.32B` (`M6/OpDispM6.lean`, which inherited `finBnd finBsGuest = 228.42B` +
-`epi = 13.90B`) down to **`82.30B`** (`-160B` per gas unit, saving **`-24.0 × 10^21`** on `bMain`!)
-by combining 5 independent tightenings with ZERO edits to any upstream file:
-1. **`CfFast65536.cf_condCost_65536`**: `create_finish` drops from `152.47B` → **`54.55B`**.
-2. **`OpsDivBeFast.address_to_u256_cost`**: `address_to_u256` drops from `34.36B` → **`38` ticks**.
-3. **`set_retdata_zero_cost`**: `set_retdata(empty, 0)` in `finOk2` takes **`0` ticks** (vs `9.66B`).
-4. **`stack_push_nocap_cost`**: `stack_push` in `finErr`/`finOk2`/`finOk1` takes **`0` ticks** (vs `9.66B`),
-   using the parent's `SP < STACK_CAP` invariant already proved in `BS ... true` (`FinErr`/`FinOk`).
-5. **`kind == 2` split + `ev[160] == 0` split on `frame_epilogue; finish_child`**:
-   - When `ev[160] == 0`: `frame_epilogue` skips `state_restore` (**`0` ticks**), and `finish_child`
-     costs at most `max (1 + bCf65536 + bH + max bErrNoCap bOk2ZeroNoCap) (max bErrNoCap bOk1NoCap + bCopy) + bR ≈ 82.30B`.
-   - When `ev[160] ≠ 0`: `frame_epilogue` runs `state_restore` (`13.90B`) and preserves `ev[160] ≠ 0`
-     (`state_restore` only writes hash-table regions and free heap, disjoint from `tEV` in scratch!),
-     so `finish_child` skips `create_finish` and costs at most `27.76B` (total `41.66B ≤ 82.30B`).
+Use separate copy-path bounds for set_retdata and the final copy.
+For both rollback and incorporation, include header, node, order and
+key storage in the table count bound across heap and scratch.
+For creation, CfFast65536 uses the heap-resident storage-table bound
+on the deletion branch of modify_state_commit.
 -/
 
 set_option autoImplicit false
@@ -503,13 +497,42 @@ theorem epi_keeps_ev_err :
   rw [hr, hv] at hres
   exact hres v rfl
 
-/-! ## 3. Tight `finish_child` costs (splitting `kind == 2` and `ev[160] == 0`, with `sp = 0`, `sdZero = 0`, `au = 38`, `cf = 54.55B`) -/
+/-! ## 3. Tight `finish_child` costs (splitting `kind == 2` and `ev[160] == 0`, with `sp = 0`, `sdZero = 0`, `au = 38`, `cf = 27.10B`) -/
+
+open InitECandidate.Solver.M6.CopyPath
+
+private theorem set_retdata_paths :
+    CalleeCost σ guestCtx (nm "set_retdata") (copyPathPrice + 4) := by
+  have alloc : CalleeCost σ guestCtx (nm "alloc") 2 :=
+    InitECandidate.Solver.Walk.hFind23_cost (by decide_cbv)
+  intro vs actual callee rs lookup
+  obtain ⟨_, hc⟩ := InitECandidate.Solver.SourceCost.lookupCode_some lookup
+  rw [guestCtx_code, code_rd] at hc
+  cases hc
+  unfold rdBody rdZero rdAlloc rdTail
+  exact (cost_seq (cost_ite (cost_seq (cost_store _ _) (cost_seq (cost_store _ _)
+    (cost_seq (cost_store _ _) (cost_return _)))) cost_skip)
+    (cost_dec (cost_dec (cost_seq
+      (cost_ite (cost_seq (cost_call (Bh := 0) alloc (fun _ _ _ _ h => by cases h))
+        (cost_seq (cost_store _ _) (cost_store _ _))) cost_skip)
+      (cost_seq (cost_call (Bh := 0) memcpy_paths (fun _ _ _ _ h => by cases h))
+        (cost_seq (cost_store _ _) (cost_return _))))))).mono (by decide)
 
 def bSrM6 : Nat := Wire.finBsGuest.sr
-def bRbM6 : Nat := Wire.finBsGuest.rb
-def bIosM6 : Nat := Wire.finBsGuest.ios
-def bSdM6 : Nat := Wire.finBsGuest.sd
-def bMcM6 : Nat := Wire.finBsGuest.mc
+def bRbM6 : Nat := FrameRollback.rollbackPrice
+def bIosM6 : Nat := FrameSuccess.successPrice
+
+private def childBs : FinBs := { Wire.finBsGuest with rb := bRbM6, ios := bIosM6 }
+
+private theorem childCosts :
+    FinCosts σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) tEV Inc.IcsX [Hooks.gJn] [] childBs :=
+  { Wire.finCosts_guestR with
+    rb := FrameRollback.rollback_cost Rec.foldOK_guestR Hooks.htabHooks_guestR
+    ios := FrameSuccess.success_cost Rec.foldOK_guestR Hooks.guestHooksR_mono
+      Hooks.lstHooks_guestR Hooks.htabHooks_guestR Hooks.guestHooksR_hookEV }
+
+def bSdM6 : Nat := copyPathPrice + 4
+def bMcM6 : Nat := copyPathPrice
 
 def bHM6 : Nat := 3 + bSrM6
 def bErrNoCap : Nat := 5 + bRbM6 + 0 + 1 + bSdM6 + 0
@@ -520,12 +543,12 @@ def bFinBKind2 : Nat := max bErrNoCap bOk2ZeroNoCap
 def bFinBOther : Nat := max bErrNoCap bOk1NoCap + bCopyM6
 def bRM6 : Nat := 3
 
-/-- Tight bound of `finish_child` when `ev[160] = 0` at entry (`≈ 68.40B`):
-`create_finish` either returns normally (`≤ 54.55B`, skipping `finH`), or raises `EvmErr`
+/-- Tight bound of `finish_child` when `ev[160] = 0` at entry (`≈ 36.65B`):
+`create_finish` either returns normally (`≤ 27.10B`, skipping `finH`), or raises `EvmErr`
 in `≤ 6` ticks (`CfNoEvmErr.cf_evmErr_cost`) before running `finH` (`13.90B`). -/
 def bFinOkM6 : Nat := max (1 + CfFast65536.bCf65536 + bFinBKind2) bFinBOther + bRM6
 
-/-- Tight bound of `finish_child` when `ev[160] ≠ 0` at entry (`≈ 27.76B`). -/
+/-- Tight bound of `finish_child` when `ev[160] ≠ 0` at entry (`≈ 23.46B`). -/
 def bFinErrM6 : Nat := max (1 + bSrM6 + bFinBKind2) bFinBOther + bRM6
 
 private theorem finH_costP_m6 :
@@ -583,7 +606,7 @@ private theorem finErr_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
     Inv.CostP σ guestCtx (BS guestC (Hooks.guestHooksR (σ := σ)) tEV tCK GP GR sw e c e' c' rest L (Gas0 sw e') true)
       finErr bErrNoCap := by
   have Hy := finHyps_guestR_ic (σ := σ)
-  have K := Wire.finCosts_guestR (σ := σ)
+  have K := childCosts (σ := σ)
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   have hGs0 : ∀ s st : State σ, Gas0 sw e' s → fld st.memory e' 64 = fld s.memory e' 64 →
       fld st.memory e' 192 = fld s.memory e' 192 → Gas0 sw e' { st with locals := s.locals } :=
@@ -610,9 +633,9 @@ private theorem finErr_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
       (Inv.costP_seq (Inv.costP_of_cost (cost_ite (noH K K.cr) cost_skip))
         (hoare_of_bsStep (hoareG_ite (hoareG_pre (bs_credit Hy) fun u _ h => h.1)
           (hoareG_skip fun u _ h => Or.inl ⟨rfl, h.1⟩)))
-        (Inv.costP_seq (Inv.costP_of_cost (noH K K.sd)) (hoare_of_bsStep (bs_setret Hy hGsB))
+        (Inv.costP_seq (Inv.costP_of_cost (noH K set_retdata_paths)) (hoare_of_bsStep (bs_setret Hy hGsB))
           (Inv.costP_callD stack_push_nocap_cost fun s _ hbs _ _ _ => bs_sp_lt (s := s) hsp0 hbs)))))
-    (by unfold bRbM6 bSdM6; dsimp only [Wire.finBsGuest]; omega)
+    (by unfold bRbM6 bSdM6; dsimp only [childBs, Wire.finBsGuest, bRbM6, bIosM6]; omega)
 
 private theorem finOk2_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {L : Locs}
     (hLc : L.lookup (nm "child") = some (.val (.word e)))
@@ -620,7 +643,7 @@ private theorem finOk2_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
     Inv.CostP σ guestCtx (BS guestC (Hooks.guestHooksR (σ := σ)) tEV tCK GP GR sw e c e' c' rest L (Gas0 sw e') true)
       finOk2 bOk2ZeroNoCap := by
   have Hy := finHyps_guestR_ic (σ := σ)
-  have K := Wire.finCosts_guestR (σ := σ)
+  have K := childCosts (σ := σ)
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   have hF := fin_hF Hy
   have hGsB : ∀ s st : State σ, GasB sw e e' s → fld st.memory e' 64 = fld s.memory e' 64 →
@@ -631,7 +654,7 @@ private theorem finOk2_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
     (hoare_of_bsStep (bs_icos Hy hLc))
     (Inv.costP_seq (Ba := 1 + 0 + 0) (Bb := 1 + OpsDivBeFast.bAddrToU256 + (1 + 0 + 0)) ?_
       (hoare_of_bsStep (bs_setret Hy fun s st h k1 k2 => hGsB s st h k1 k2 _)) ?_))
-    (by unfold bIosM6; dsimp only [Wire.finBsGuest]; omega)
+    (by unfold bIosM6; dsimp only [childBs, Wire.finBsGuest, bRbM6, bIosM6]; omega)
   · refine Inv.costP_callD set_retdata_zero_cost fun s _ _ vs hvs _ => ?_
     obtain ⟨v1, r1, rfl, -, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2, r2, rfl, h2, hr2⟩ := evs_cons_inv hr1
@@ -665,7 +688,7 @@ private theorem finOk1_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
     Inv.CostP σ guestCtx (BS guestC (Hooks.guestHooksR (σ := σ)) tEV tCK GP GR sw e c e' c' rest L (Gas0 sw e') true)
       finOk1 bOk1NoCap := by
   have Hy := finHyps_guestR_ic (σ := σ)
-  have K := Wire.finCosts_guestR (σ := σ)
+  have K := childCosts (σ := σ)
   have hH := Hooks.guestHooksR_lawful (σ := σ)
   have hGsB : ∀ s st : State σ, GasB sw e e' s → fld st.memory e' 64 = fld s.memory e' 64 →
       fld st.memory e' 192 = fld s.memory e' 192 → GasB sw e e' { st with locals := s.locals } := by
@@ -673,9 +696,9 @@ private theorem finOk1_costP_m6 {sw : State σ} {e c e' c' : BitVec 64} {rest : 
   unfold finOk1 bOk1NoCap
   refine Inv.CostP.mono (Inv.costP_seq (Inv.CostP.pre (iosCall_costP K hH (e := e)) fun s _ hbs => prbI_of_bs hLc hbs)
     (hoare_of_bsStep (bs_icos Hy hLc))
-    (Inv.costP_seq (Inv.costP_of_cost (noH K K.sd)) (hoare_of_bsStep (bs_setret Hy hGsB))
+    (Inv.costP_seq (Inv.costP_of_cost (noH K set_retdata_paths)) (hoare_of_bsStep (bs_setret Hy hGsB))
       (Inv.costP_callD stack_push_nocap_cost fun s _ hbs _ _ _ => bs_sp_lt (s := s) hsp0 hbs)))
-    (by unfold bIosM6 bSdM6; dsimp only [Wire.finBsGuest]; omega)
+    (by unfold bIosM6 bSdM6; dsimp only [childBs, Wire.finBsGuest, bRbM6, bIosM6]; omega)
 
 /-- `finB` split by `kind == 2` vs `kind ≠ 2`! -/
 private theorem finB_costP_kind2 {sw : State σ} {e c e' c' : BitVec 64} {rest : List Frame} {L : Locs}
@@ -709,6 +732,8 @@ private theorem finB_costP_other {sw : State σ} {e c e' c' : BitVec 64} {rest :
     Inv.CostP σ guestCtx (BS guestC (Hooks.guestHooksR (σ := σ)) tEV tCK GP GR sw e c e' c' rest L (Gas0 sw e') true)
       finB bFinBOther := by
   have K := Wire.finCosts_guestR (σ := σ)
+  have hcopy : Cost σ guestCtx finCopy bCopyM6 :=
+    Cost.mono (cost_decCall K.mn (cost_ite (noH K memcpy_paths) cost_skip)) (by decide)
   unfold finB bFinBOther
   refine Inv.CostP.mono (Inv.costP_ite (Ba := 0) (Bb := max bErrNoCap bOk1NoCap + bCopyM6) (costP_false' fun u h => ?_) ?_) (by omega)
   · obtain ⟨hbs, hc⟩ := h
@@ -719,8 +744,8 @@ private theorem finB_costP_other {sw : State σ} {e c e' c' : BitVec 64} {rest :
   · refine Inv.CostP.mono (Inv.costP_seq (R := fun _ => True)
       (Inv.costP_ite (Inv.CostP.pre (finErr_costP_m6 (c := c) (c' := c') (rest := rest) hLc hsp0) fun t _ h => h.1.1)
         (Inv.CostP.pre (finOk1_costP_m6 (c := c) (c' := c') (rest := rest) hLc hsp0) fun t _ h => h.1.1))
-      (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (finCopy_cost K)))
-      (by unfold bCopyM6 bCopy bMcM6; dsimp only [Wire.finBsGuest]; omega)
+      (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost hcopy))
+      (by omega)
 
 /-- Call with exception handler where raising `hid` takes at most `BfEx` ticks while all other exits
 take at most `Bf` ticks, yielding `max (1 + Bf) (1 + BfEx + Bh)` instead of `1 + Bf + Bh`. -/
@@ -1056,7 +1081,7 @@ private theorem finTail_costP_m6 {s0 : State σ} {e c e' c' : BitVec 64} {rest :
       (hRest bFinBOther fun u _ u2 hbs hsp0 =>
         Inv.CostP.pre (finB_costP_other hLc hLk hkd hsp0) fun w _ hw => hw ▸ hbs)) (by omega)
 
-/-- **`finish_child` tight cost (any `ev[160]`)**: `bFinOkM6 ≈ 82.30B`. -/
+/-- **`finish_child` tight cost (any `ev[160]`)**: `bFinOkM6 ≈ 36.65B`. -/
 theorem fin_condCost_m6_ok (M : Nat) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "finish_child") (sg0 [])
       (PreFinX guestC tEV tCK GP GR M) bFinOkM6 := by
@@ -1108,7 +1133,7 @@ theorem fin_condCost_m6_ok (M : Nat) :
       _ hu ⟨rfl, hpa⟩ hg'
   exact H0 s0 hs0 ⟨⟨s0.locals, rfl⟩, fun _ h => by simp at h⟩ hg
 
-/-- **`finish_child` tight cost when `ev[160] ≠ 0`**: `bFinErrM6 ≈ 27.76B` (skips `create_finish`!). -/
+/-- **`finish_child` tight cost when `ev[160] ≠ 0`**: `bFinErrM6 ≈ 23.46B` (skips `create_finish`!). -/
 theorem fin_condCost_m6_err (M : Nat) :
     CondCost σ guestCtx guestC (Hooks.guestHooksR (σ := σ)) (nm "finish_child") (sg0 [])
       (fun vs s Γ => PreFinX guestC tEV tCK GP GR M vs s Γ ∧
@@ -1162,12 +1187,12 @@ theorem fin_condCost_m6_err (M : Nat) :
       _ hu ⟨rfl, hpa⟩ hg'
   exact H0 s0 hs0 ⟨⟨s0.locals, rfl⟩, fun _ h => by simp at h⟩ hg
 
-/-! ## 4. Combined `rfFin_cost_m6` and `run_frames_amhp_m6_fast` (`82.30B` per gas!) -/
+/-! ## 4. Combined `rfFin_cost_m6` and `run_frames_amhp_m6_fast` -/
 
-/-- Combined `rfFin` cost (`≈ 82.30B`), splitting on `ev[160] = 0` vs `ev[160] ≠ 0`. -/
+/-- Combined `rfFin` cost, splitting on `ev[160] = 0` vs `ev[160] ≠ 0`. -/
 def bRfFinM6 : Nat := max (bFinOkM6 + 5) (1 + bSrM6 + bFinErrM6 + 6)
 
-/-- Per-gas weight of `run_frames_amhp_m6_fast` (`≈ 82.30B`, down `2.94×` from `242.32B`!). -/
+/-- Per-gas weight of `run_frames_amhp_m6_fast`. -/
 def rfStepWHpM6Fast : Nat := max (R_step_m6 + 2 + 3) (bRfFinM6 + 1)
 
 def bRFHpM6FastN (M : Nat) : Nat := (M + 1) * rfStepWHpM6Fast
@@ -1773,7 +1798,7 @@ private theorem loopBody_amhp_m6_fast {M Bop Bfin : Nat}
       have h1W : W ≤ rfμ Phi s * W := by rw [hμs, Nat.add_mul, Nat.one_mul]; omega
       omega
 
-/-- **`run_frames` M6B fast pure-heap amortized gas-weighted bound** (`≈ 82.30B` per gas!). -/
+/-- **`run_frames` M6B fast pure-heap amortized gas-weighted bound**. -/
 theorem run_frames_amhp_m6_fast {M : Nat} (hM : M ≤ 30000002) :
     AmortCalleeHp σ guestCtx (nm "run_frames")
       (fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧

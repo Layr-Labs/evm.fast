@@ -34,7 +34,7 @@ theorem cchain1 {E : PtE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact
 
 theorem cchain2 {E : PtE σ} {En : Env} {S : FS}
     {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)} {w a b c : BitVec 64} {pr : List (BitVec 64)}
-    {mg rs : BitVec 64} (hH0 : H0.val ≤ E.p0.hp) (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
+    {mg rs : BitVec 64} (hH0 : H0.val ≤ E.p0.hp) (hP : PtPreX E) (hJrn : Eb.HasJournal E.Γ0) (hOH : OwnerHeap E.Γ0)
     (hcoinR : heapBase ≤ (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat ∧
       (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat + 20 ≤ heapEnd)
     (hpm : HypPmM σ (2 ^ 24 + 2)) (hpcm : HypPcm σ (2 ^ 24 + 2)) (hR : HypRcpt σ) (hgs : Bal.HGS σ)
@@ -118,7 +118,7 @@ theorem cchain2 {E : PtE σ} {En : Env} {S : FS}
   refine cpt_c12 hP.toPtPre K12 hL haa2 hak2 hoa2 hoak2 hb32 hd96 fun S13 K13 hmono12 => ?_
   have hcv152 : S13 (Fct.cellv (wt + BitVec.ofNat 64 152) v2) :=
     hmono12 _ (hmono11 _ (hmono10 _ (hmono9 _ (Or.inr rfl))))
-  exact cpt_call hH0 hP hOH hcoinR hpm hpcm hR hgs K13 (hmono12 _ hoa2) (hmono12 _ hoak2) (hmono12 _ hb32)
+  exact cpt_call hH0 hP hJrn hOH hcoinR hpm hpcm hR hgs K13 (hmono12 _ hoa2) (hmono12 _ hoak2) (hmono12 _ hb32)
     (hmono12 _ htg) (hmono12 _ hp120) (hmono12 _ hd96) hcv152 hv2
 
 end InitECandidate.Solver.MemSafe.PtC

@@ -150,7 +150,7 @@ theorem calleeCostP_tbl {f : MlS} {PreC : List (ValueHOL 64) → State σ → Pr
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     have hne4b : nm "calculate_blob_gas_price" ≠ nm "validate_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4, hne4b] using
-      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ)))
+      (Inv.calleeCostP_of_calleeCost (Pre := PreC) (InitECandidate.Solver.Tight2.calc_blob_cost_tight (σ := σ)))
   by_cases h6 : f = nm "get_account"
   · subst f
     have hne : nm "get_account" ≠ nm "encode_receipt" := by decide
@@ -264,7 +264,7 @@ theorem calleeCost_tbl {f : MlS}
     have hne4 : nm "calculate_blob_gas_price" ≠ nm "check_transaction" := by decide
     have hne4b : nm "calculate_blob_gas_price" ≠ nm "validate_transaction" := by decide
     simpa [tbl, hB, hne, hne2, hne3, hne4, hne4b] using
-      (InitECandidate.Solver.Divm.BlobFast.calc_blob_cost_fast (σ := σ))
+      (InitECandidate.Solver.Tight2.calc_blob_cost_tight (σ := σ))
   by_cases h6 : f = nm "get_account"
   · subst f
     have hne : nm "get_account" ≠ nm "encode_receipt" := by decide

@@ -5,11 +5,10 @@ import InitECandidate.Solver.Improvements.HeapCharge.FreshTxHeap
 /-!
 # Heap growth of the transaction walk
 
-The walk after `state_fresh_tx` allocates the message `m` (176 bytes) above the access-list buffer
-`al_addrs` (at least 8 bytes), and then the warm tables `aa = htab_new(20, 64)` (4248 bytes) and
-`ak = htab_new(52, 16)` (1720 bytes). The exact heap consumption of `htab_new`
-(`funSpec_htab_new_heap_exact`) is carried through the walk as a fact `Fct.hpge`, so the end of the walk
-is at least `6152` bytes above its entry.
+The transaction environment takes 200 bytes, followed by at least 8 bytes for the access-list address
+array and 176 bytes for the message. The two warm tables occupy 4248 and 1720 bytes. The 96-byte
+output record of `process_message_call` is fresh at call entry and lives below the final heap pointer.
+These allocations account for at least 6448 bytes after `state_fresh_tx`.
 -/
 
 set_option autoImplicit false
@@ -266,7 +265,7 @@ theorem pt_callG {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
     (hoa : S (Fct.obj aaw tHTh20 0)) (hoak : S (Fct.obj akw tHTh52 0)) (hb32 : S (Fct.bufok0 v32 20))
     (htg : S (tgtF (rd E.s0.memory (E.tx + BitVec.ofNat 64 152)) v32))
     (hp120 : S (Fct.prop (v120.toNat + 63 < 2 ^ 64))) (hd96 : S (Fct.prop (v96.toNat < 2 ^ 32))) {c : Nat}
-    (hcp' : ∀ (s : State σ), PA E En S s → ∀ D Γ p, PtRun D E.Γ0 E.s0 E.p0 Γ s p → HoldsAll E.p0 Γ p s S → c ≤ p.hp) :
+    (hcp' : ∀ (s : State σ), PA E En S s → ∀ D Γ p, PtRun D E.Γ0 E.s0 E.p0 Γ s p → HoldsAll E.p0 Γ p s S → c ≤ p.hp + 96) :
     Hoare σ guestCtx (PA E En S) ptS113
       (fun r t => r = some (.returned (.val (.word 0))) ∧ PtEnd E t ∧ ∃ p', ptrsOf t = some p' ∧ c ≤ p'.hp) := by
   have hQT := locIns_ptEndG E c
@@ -274,7 +273,7 @@ theorem pt_callG {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
   refine hdecCallK (locIns_resIns hQT _)
     ((pmc_funSpec (hypPm_of_M hpm) hpcm).and (funSpec_pt_gw_all guestCtx_code pmc_fin)) ?_
   intro s hs hpa vs hvs callee v st ⟨hRs, hgl⟩ hst hsh
-  have hcp0 : ∃ p0', ptrsOf s = some p0' ∧ c ≤ p0'.hp := by
+  have hcp0 : ∃ p0', ptrsOf s = some p0' ∧ c ≤ p0'.hp + 96 := by
     obtain ⟨⟨D0, Γ0', p0', hr0, -, hL0⟩, -⟩ := id hpa
     exact ⟨p0', ptRun_ptrs hr0, hcp' s hpa D0 Γ0' p0' hr0 hL0⟩
   obtain ⟨D, Γ, p, hrun, hD, hHold, hlk, hfo, htc⟩ := pa_adopt_m K hoa hoak hb32 htg hp120 hd96 (K.h40 mg (by simp [MsL])) hM hpa
@@ -289,16 +288,26 @@ theorem pt_callG {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
     ptRun_loc hrun callee (s.clock - 1)
   have hfo' : FoPre M wm (Γ ++ [⟨wm, tMSGh, 176⟩]) (callEntryStateHOLFinite s callee) :=
     fopre_loc callee (s.clock - 1) hfo
-  obtain ⟨outw, hv, Γ', hG', hkeep, hbk, hout', hev, hcc, hcase, h48, -⟩ :=
+  obtain ⟨outw, hv, Γ', hG', hkeep, hbk, hout', hev, hcc, hcase, h48, hFreshOut⟩ :=
     hRs _ (ptRun_G hrun') ⟨wm, rfl, hfo', htc⟩ v rfl
   subst hv
   obtain ⟨q, hq, hord, hL, -⟩ := id hG'
   have hpe := ptRun_ptrs hrun'
-  have hcp : c ≤ p.hp := by
+  have hcp : c ≤ p.hp + 96 := by
     obtain ⟨p0', hp0', hle⟩ := hcp0
     have : p0' = p := Option.some.inj (hp0'.symm.trans (ptRun_ptrs hrun))
     subst this; exact hle
-  have hpq : p.hp ≤ q.hp := (hkeep p q hpe hq (ptRun_ord hrun')).1
+  have hpq : p.hp + 96 ≤ q.hp := by
+    obtain ⟨o, ho, hob, hot, hos⟩ := id hout'
+    have hreg : (guestC.ty o.ty).region = .heap := by rw [hot]; decide
+    have hhi := ((live_of hL ho).1 hreg).2
+    unfold Obj.hi at hhi
+    rw [hob] at hhi
+    have hnew := (hkeep p q hpe hq (ptRun_ord hrun')).2.2 o ho hreg outw
+      (by unfold Obj.lo; rw [hob]) (by unfold Obj.hi; rw [hob]; omega)
+    rcases hnew with ⟨old, hold, _, _, hlo, hhi'⟩ | hnew
+    · exact absurd ⟨old, hold, hlo, hhi'⟩ (hFreshOut outw.toNat le_rfl (by omega))
+    · omega
   have hHold' : HoldsAll E.p0 (Γ ++ [⟨wm, tMSGh, 176⟩]) p (callEntryStateHOLFinite s callee) (SAm S wm) :=
     holdsAll_loc hHold callee (s.clock - 1)
   have hSa : ∀ f, S f → SafeK f → SAm S wm f := fun f hf hs => Or.inl ⟨hf, hs⟩
@@ -343,8 +352,8 @@ theorem chain2G {E : PtE σ} {En : Env} {S : FS}
     (hpl : pr.length = 4) (C : Cx3 E En S rp rl buf n CV w a b c pr mg rs) :
     Hoare σ guestCtx (PA E En S) ptS38
       (fun r t => r = some (.returned (.val (.word 0))) ∧ PtEnd E t ∧
-        ∃ p', ptrsOf t = some p' ∧ E.p0.hp + 6152 ≤ p'.hp) := by
-  have hQT := locIns_ptEndG E (E.p0.hp + 6152)
+        ∃ p', ptrsOf t = some p' ∧ E.p0.hp + 6448 ≤ p'.hp) := by
+  have hQT := locIns_ptEndG E (E.p0.hp + 6448)
   refine pt_c4a hQT (cyb_of_cx3 C) (by fresh) fun En1 S1 wt C1 => ?_
   refine pt_c4b (wt := wt) (mg := mg) (rs := rs) (pr := pr) hQT C1 (by simp) (by simp) (by simp) (by simp) hpl
     (by simp) (by simp) (by fresh) fun C2 => ?_
@@ -364,6 +373,16 @@ theorem chain2G {E : PtE σ} {En : Env} {S : FS}
   refine pt_c8a hQT K7 ?_
   refine pt_c8b hP hQT K7 K7.hm144 K7.hm152 fun v1 v2 hc K8 => ?_
   refine pt_c8c hQT K8 fun En9 S9 th K9 hth hobjth => ?_
+  -- Before adopting the transaction environment as a typed object, its fresh
+  -- buffer witnesses another 200 bytes below the access-list address array.
+  by_cases hte : E.p0.hp + 200 ≤ wa.toNat
+  case neg =>
+    intro u _ hu _
+    obtain ⟨⟨D9, Γ9, p9, hr9, _, hL9⟩, _⟩ := hu
+    have hte0 : E.p0.hp ≤ wt.toNat :=
+      fbuf_start_ge (hL9 _ K9.hfbt) (ptRun_ord0 hr9) (ptRun_ord hr9) (hL9 _ K9.hppt) (by decide)
+    have hte1 : wt.toNat + 200 ≤ wa.toNat := hL9 _ K9.hord
+    omega
   refine hoare_pre (P := PA E En9 (SAd S9 wt wa _ (nv.toNat + 1))) ?_ (fun t _ ht => pa_adopt_te hP.toPtPre K9 hc ht)
   refine pt_c9 hP hQT (adk_of_tek K9) (rdin_of_tek K9) fun En10 S10 wm mg' hmgE hmgS K10 => ?_
   refine pt_c10G hP hQT K10 fun En11 S11 aaw akw K11 haa hak hoa hoak hhp11 _ => ?_
@@ -378,8 +397,6 @@ theorem chain2G {E : PtE σ} {En : Env} {S : FS}
   intro s _ D Γ p hr hL
   have h1 : wm.toNat + 6144 ≤ p.hp := hL _ hhp13
   have h2 : wa.toNat + ((nv + BitVec.ofNat 64 1) * BitVec.ofNat 64 8).toNat ≤ wm.toNat := hL _ K13.hordm
-  have h3 := fbuf_start_ge (hL _ K13.A.hfba) (ptRun_ord0 hr) (ptRun_ord hr) (hL _ K13.A.hppa)
-    (by rw [K13.A.hnbl]; omega)
   have h4 := K13.A.hnbl
   omega
 

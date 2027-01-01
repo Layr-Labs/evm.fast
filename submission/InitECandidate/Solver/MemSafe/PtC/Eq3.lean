@@ -60,7 +60,7 @@ theorem tblVal_htab_item : tbl (nm "htab_item") = 0 :=
 theorem cbk_179 : cbd ptS179 = 7368219740333352722054609157028 := by
   rw [ptS179]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise, tblVal_htab_item, cbk_180]; try decide
 
-theorem cbk_178 : cbd ptS178 = 118777463808654764 := by
+theorem cbk_178 : cbd ptS178 = 58781773400641620 := by
   rw [cbdDeletionLoop]
   decide +kernel
 

@@ -30,12 +30,12 @@ theorem funSpec_execute_block_wg {M : Nat} (hPuc : HypPuc σ) (hSft : HypSft σ)
   funSpec_execute_block hPuc hSft hPt hM (hypWd hSft hK hgs) (hypGpr_of_4 (hypGpr4 hSft hPuc hK)) hK
 
 /-- **`execute_block`'s conditional cost**, with `process_withdrawals` / `process_general_purpose_requests` discharged by package Wg. -/
-theorem condCost_execute_block_wg {M Bpuc BT Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
+theorem condCost_execute_block_wg {M Bpuc BT Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypJrPtCost σ M BT)
     (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi)
     (hPuc : HypPuc σ) (hSft : HypSft σ) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
     (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     CondCost σ guestCtx guestC (HR σ) (nm "execute_block") ⟨[.any, .any], [], [nm "journal_n"], true⟩
-      (CcPre EbPre) (bExecBlock Bpuc BT bWd (bGpr (bCsr Bpuc)) Bcsr Bbmi) :=
+      (CcPre EbReserved) (bExecBlock Bpuc BT bWd (bGpr (bCsr Bpuc)) Bcsr Bbmi) :=
   condCost_execute_block hPucC hPtC (hypWdCost hSft hK hgs) (hypGprCost_of_4 (hypGprCost hPucC hSft hPuc hK)) hCsr hBmi
     hPuc hSft hPt hM (hypWd hSft hK hgs) (hypGpr_of_4 (hypGpr4 hSft hPuc hK)) hK
 

@@ -22,7 +22,7 @@ open InitECandidate.Solver.MemSafe.Eb InitECandidate.Solver.MemSafe.Att
 variable {σ : Type}
 
 theorem condCost_run_attempt_sp {M Bpuc BT Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc)
-    (hPtC : HypPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi)
+    (hPtC : HypJrPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi)
     (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :
     CondCost σ guestCtx guestC (HR σ) (nm "run_attempt") Band.sgSi (CcPre RaPre0)
       (bRunAttempt Sp.bSi (Sp.bPh Bbmi) (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi)) :=

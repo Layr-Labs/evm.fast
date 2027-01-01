@@ -13,8 +13,7 @@ import InitECandidate.Solver.Walk.H23A
    across the loop; inside each inner `htab_union_into(binner, c)` (`c : tHTh32`),
    `footprint_disj_20_32` gives `128 * X + 144 * Y ≤ H_amgm`, bounding `c_union3` by
    `bUnFastC ((H_amgm - 128 * X) / 144)` and total loop cost via AM-GM by
-   `cap20 * bIterConst + (H_amgm^2 / (4 * 128 * 144)) * (bUBodyFast + 1) ≈ 2.06 × 10^15`
-   (`465×` below `9.57 × 10^17`, saving `-8.54 × 10^21` on `bMain`!).
+   applied to the shifted product, including the fixed charge in the same budget.
 -/
 
 set_option autoImplicit false
@@ -52,9 +51,25 @@ def bBodyX (X : Nat) : Nat := 1 + 0 + (max (bThenX X) 0 + 0)
 def bIterConst : Nat :=
   1 + 0 + (1 + Htab.bGetFast + (bBinFast + (1 + (MemSafe.heapEnd - MemSafe.heapBase) + 0))) + 1
 
+/-- Joint budget after converting the per-entry fixed charge to the same
+units as an inner iteration. This prices the two terms at a common maximum. -/
+def mergeBudget : Nat := (bUBodyFast + 1) * H_amgm + 144 * bIterConst
+
 def bLoopAmGm : Nat :=
-  BuilderHeapCountFast.cap20 * bIterConst +
-    ((H_amgm * H_amgm) / (4 * 128 * 144)) * (bUBodyFast + 1)
+  mergeBudget * mergeBudget / (4 * 128 * 144 * (bUBodyFast + 1))
+
+private theorem merge_product (X Y H c b : Nat) (hc : 0 < c)
+    (hXY : 128 * X + 144 * Y ≤ H) :
+    X * (b + Y * c) ≤ (c * H + 144 * b) * (c * H + 144 * b) / (4 * 128 * 144 * c) := by
+  have hsum : 128 * X * c + 144 * (b + Y * c) ≤ c * H + 144 * b := by
+    calc
+      _ = c * (128 * X + 144 * Y) + 144 * b := by ring
+      _ ≤ _ := Nat.add_le_add_right (Nat.mul_le_mul_left c hXY) _
+  refine (Nat.le_div_iff_mul_le (by omega)).mpr ?_
+  have hprod : X * (b + Y * c) * (4 * 128 * 144 * c) =
+      4 * (128 * X * c) * (144 * (b + Y * c)) := by ring
+  rw [hprod]
+  exact le_trans (amgm_quad_le _ _) (Nat.mul_le_mul hsum hsum)
 
 private theorem bLoopAmGm_ge (X : Nat) (hXcap : X ≤ BuilderHeapCountFast.cap20) :
     X * (bBodyX X + 1) ≤ bLoopAmGm := by
@@ -64,27 +79,13 @@ private theorem bLoopAmGm_ge (X : Nat) (hXcap : X ≤ BuilderHeapCountFast.cap20
     generalize MemSafe.heapEnd - MemSafe.heapBase = c
     generalize ((H_amgm - 128 * X) / 144) * (bUBodyFast + 1) = d
     omega
-  rw [hbody, Nat.mul_add, ← Nat.mul_assoc]
-  have h1 : X * bIterConst ≤ BuilderHeapCountFast.cap20 * bIterConst :=
-    Nat.mul_le_mul_right _ hXcap
-  have h2 : X * ((H_amgm - 128 * X) / 144) ≤ (H_amgm * H_amgm) / (4 * 128 * 144) := by
-    by_cases hX : 128 * X ≤ H_amgm
-    · set R := H_amgm - 128 * X
-      have hsum : 128 * X + R = H_amgm := by omega
-      refine (Nat.le_div_iff_mul_le (by omega)).mpr ?_
-      have hdiv : 144 * (R / 144) ≤ R := Nat.mul_div_le _ _
-      have hmul : X * (R / 144) * (4 * 128 * 144) = 4 * (128 * X) * (144 * (R / 144)) := by ring
-      rw [hmul]
-      have hle1 : 4 * (128 * X) * (144 * (R / 144)) ≤ 4 * (128 * X) * R :=
-        Nat.mul_le_mul_left _ hdiv
-      have hq := amgm_quad_le (128 * X) R
-      rw [hsum] at hq
-      exact le_trans hle1 hq
-    · have hz : H_amgm - 128 * X = 0 := by omega
-      rw [hz]; simp
-  have h3 := Nat.mul_le_mul_right (bUBodyFast + 1) h2
-  unfold bLoopAmGm
-  omega
+  rw [hbody]
+  by_cases hX : 128 * X ≤ H_amgm
+  · exact merge_product X ((H_amgm - 128 * X) / 144) H_amgm (bUBodyFast + 1) bIterConst (Nat.succ_pos _) (by omega)
+  · have hz : H_amgm - 128 * X = 0 := by omega
+    rw [hz, Nat.zero_div, Nat.zero_mul, Nat.add_zero]
+    exact le_trans (Nat.mul_le_mul_right _ hXcap)
+      (show BuilderHeapCountFast.cap20 * bIterConst ≤ bLoopAmGm by decide +kernel)
 
 section
 variable {Γ0 : Gam} {s0 : State σ} {p0 : Ptrs} {BB TB : BitVec 64}

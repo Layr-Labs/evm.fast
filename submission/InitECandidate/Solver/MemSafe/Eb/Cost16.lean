@@ -35,7 +35,7 @@ private theorem amhp_seq_cw {P P1 : State σ → Prop} {Q : Option (PanSemResult
       le_rfl (Nat.max_le.mpr ⟨Nat.le_add_right _ _, le_rfl⟩),
    hoare_seqP ha.2 hb.2⟩
 
-theorem cw_loop_body {BT : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
+theorem cw_loop_body {BT : Nat} (hPtC : HypJrPtCost σ M BT) (hJrn : HasJournal E.Γ0) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
     {S : FS} {Z : List MlS} {w t r lg rl be0 c0 wd0 ntx0 nwd0 pl0 ptxs0 X iv : BitVec 64}
     (hled : Led S w t r lg rl be0 c0 wd0 ntx0 nwd0 0) (hS : SafeS S) (hT : Tidy Z S)
     (hzt : ∀ g ∈ Z, ¬ (tabW.contains g = true)) (hzp : ∀ g ∈ Z, ¬ (ptW.contains g = true))
@@ -59,7 +59,7 @@ theorem cw_loop_body {BT : Nat} (hPtC : HypPtCost σ M BT) (hK : HypKeepG σ) (h
   unfold ebS30
   refine amhp_seq_cw ⟨InitECandidate.Solver.Tight2.amhp_skip, hn_skip⟩ ?_
   unfold ebS31
-  refine amhp_seq_cw (cw_pt hPt hM hPtC (tidy_add (tidy_sls hT t r _) ⟨fun _ _ _ h => (by cases h), fun _ _ h => (by cases h)⟩) hzp
+  refine amhp_seq_cw (cw_pt hPt hM hPtC hJrn (tidy_add (tidy_sls hT t r _) ⟨fun _ _ _ h => (by cases h), fun _ _ h => (by cases h)⟩) hzp
     (led_noread hled' (Fct.obj T tTX 0) (fun y h => h)) hlt (by simp [Env.set])
     (by simp (config := { decide := true }) [EnL, Env.set]) (Or.inr rfl)) ?_
   unfold ebS32

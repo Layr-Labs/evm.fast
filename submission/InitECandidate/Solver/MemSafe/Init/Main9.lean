@@ -32,7 +32,7 @@ def bTail : Nat := 1 + bSerResFast + (0 + ((1 + tbN "output_write" + 0) + (0 + 0
 def bVerify (Bv : Nat) : Nat := 1 + Bv + bTail
 def bHtrV (Bv : Nat) : Nat := (1 + InitECandidate.Solver.CallLd.NprFast.nprPriceFast + 0) + bVerify Bv
 def bRoot (Bv : Nat) : Nat := 1 + tbN "alloc" + bHtrV Bv
-def bDec (Bv : Nat) : Nat := (1 + tbN "decode_host_input" + bTail) + bRoot Bv
+def bDec (Bv : Nat) : Nat := (1 + InitECandidate.Solver.Tight2.HostDecode.hostPrice + bTail) + bRoot Bv
 def bMz (Bv : Nat) : Nat := (1 + bMemzeroFast + 0) + bDec Bv
 def bRest (Bv : Nat) : Nat := 1 + tbN "alloc" + (1 + tbN "alloc" + bMz Bv)
 

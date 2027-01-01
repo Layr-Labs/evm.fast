@@ -1,3 +1,4 @@
+import InitECandidate.Solver.Dst.HeapClear
 import InitECandidate.Solver.M6.KeccakHspan
 import InitECandidate.Solver.M6.GetAcctG
 import InitECandidate.Solver.M6.GetAcctG2
@@ -62,13 +63,13 @@ private theorem memeq_64_m6 : Inv.CalleeCostP σ guestCtx (nm "memeq") EqPre64 e
   Copy.Tiny.memeq_tiny (M := 64) (by decide)
 
 private theorem leaf_costP64_m6 :
-    Inv.CostP σ guestCtx (fun s => TI s.locals) twLeaf (1 + eqPM6 + 1 + 1) := by
+    Inv.CostP σ guestCtx (fun s => TI s.locals) twLeaf (1 + eqPM6 + 0) := by
   unfold twLeaf
   refine Inv.costP_dec fun s _ hT v _ _ => ?_
-  refine (Inv.costP_seq (Ba := 1 + eqPM6 + 1) (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
+  refine (Inv.costP_seq (Ba := 1 + eqPM6 + 0) (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_return _))).mono (by omega)
-  refine (Inv.costP_ite (Ba := 1 + eqPM6 + 1) ?_ (Inv.costP_of_cost cost_skip)).mono (by omega)
-  refine Band.costP_decCall (Pre := EqPre64) (Bk := 1) memeq_64_m6 ?_ (funSpec_true _)
+  refine (Inv.costP_ite (Ba := 1 + eqPM6 + 0) ?_ (Inv.costP_of_cost cost_skip)).mono (by omega)
+  refine Band.costP_decCall (Pre := EqPre64) (Bk := 0) memeq_64_m6 ?_ (funSpec_true _)
     (fun _ _ _ _ _ _ _ _ _ _ _ => (Inv.costP_of_cost (cost_ite (cost_return _) cost_skip)).mono (by omega))
   rintro t _ ⟨rfl, hc⟩ vs hvs callee
   obtain ⟨P, N, hp, hn, hPN, hN⟩ := hT
@@ -84,17 +85,17 @@ private theorem leaf_costP64_m6 :
   omega
 
 private theorem ext_costP64_m6 :
-    Inv.CostP σ guestCtx (fun s => TI s.locals) twExt (1 + eqPM6 + 1) := by
+    Inv.CostP σ guestCtx (fun s => TI s.locals) twExt (1 + eqPM6 + 0) := by
   unfold twExt
   refine Inv.costP_dec fun s _ hT v _ _ => ?_
   obtain ⟨P, N, hp, hn, hPN, hN⟩ := hT
-  refine (Inv.costP_seq (Ba := 0) (Bb := 1 + eqPM6 + 1) (R := fun t => t = setVarHOLFinite (nm "sl") v s ∧
+  refine (Inv.costP_seq (Ba := 0) (Bb := 1 + eqPM6 + 0) (R := fun t => t = setVarHOLFinite (nm "sl") v s ∧
       ev t (.cmp .lower (.op .sub [lv (nm "nlen"), lv (nm "pos")]) (lv (nm "sl"))) =
         some (.val (.word 0)))
     ((Inv.costP_of_cost (cost_ite (cost_return _) cost_skip)).mono (by omega)) ?_ ?_).mono (by omega)
   · refine hoare_ite (hoare_return fun _ _ _ _ _ h => by simp at h) ?_
     exact hoare_skip fun t _ h _ => h
-  refine Band.costP_decCall (Pre := EqPre64) (Bk := 1) memeq_64_m6 ?_ (funSpec_true _)
+  refine Band.costP_decCall (Pre := EqPre64) (Bk := 0) memeq_64_m6 ?_ (funSpec_true _)
     (fun _ _ _ _ _ _ _ _ _ _ _ => (Inv.costP_of_cost
       (cost_seq (cost_ite (cost_return _) cost_skip) (cost_seq (cost_assign _ _ _) (cost_assign _ _ _)))).mono
         (by omega))
@@ -109,7 +110,8 @@ private theorem ext_costP64_m6 :
   simp [wordCmpHOL, BitVec.lt_def] at hxy
   omega
 
-abbrev twLBM6 : Nat := 1 + bFail + max (1 + eqPM6 + 2) (1 + eqPM6 + 1)
+/-- Both continuations after `memeq` contain only zero-cost operations. -/
+abbrev twLBM6 : Nat := 1 + bFail + max (1 + eqPM6 + 0) (1 + eqPM6 + 0)
 
 private theorem twBody_costP_m6 :
     Inv.CostP σ guestCtx (fun s => TI s.locals) twLoopBody twLBM6 := by
@@ -697,7 +699,7 @@ private theorem scIte_costP_m6 (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb 
     (by rw [hCb, hHa]; exact M6.GetAcctG2.jset_cost_G (th := tHTc32) (by decide) (by decide)) _ Θ1 t ht' higA hg
 
 def bKeccak65536 : Nat := M6.KeccakHspan.bKeccakM 65536
-def bScTM6 : Nat := 1 + bGaM6 + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + ((1 + bMSC + 0) + 0)))
+def bScTM6 : Nat := 1 + bGaM6 + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + ((1 + HeapClear.bMSC + 0) + 0)))
 def bSC65536 : Nat := 1 + 2 + ((1 + bKeccak65536 + 0) + (1 + Copy.Tiny.tinyCopy 32 + (bScIte + bScTM6)))
 
 private theorem sc_body_65536 (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
@@ -798,7 +800,7 @@ private theorem sc_body_65536 (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb =
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (cost_return _))
   refine costP_call_chk ha hE hcE t_fe_msc ?_ Γ5 Θ5
-  rw [hCb, hHa]; exact msc_cost
+  rw [hCb, hHa]; exact HeapClear.msc_cost
 
 theorem sc_cost_65536 : CondCost σ guestCtx guestC (HRd σ) (nm "set_code") MemSafe.Sc.scSig
     (fun vs s Γ => ReqOK MemSafe.Sc.scCaps s Γ ∧ CodeLen65536 vs) bSC65536 := by

@@ -108,14 +108,14 @@ private theorem nkv_le_cap {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w rp rl 
     {buf n : Nat} {CV : List (BitVec 64)}
     (K : L2C E En0 S ak nv nkv w rp rl buf n CV) {s : State σ} {En' : Env}
     (hpa : PA E En' S s) :
-    nkv.toNat ≤ 5162220 := by
+    nkv.toNat ≤ 4839581 := by
   obtain ⟨D, Γ, p, _, _, hHold⟩ := hpa.1
   have ⟨_, hbase, hend⟩ := hHold _ K.hpp
   unfold akN heapEnd at hend
   unfold heapBase at hbase
   omega
 
-private theorem inner_loop_costP_exact (ns : BitVec 64) (hns : ns.toNat ≤ 5162220) :
+private theorem inner_loop_costP_exact (ns : BitVec 64) (hns : ns.toNat ≤ 4839581) :
     Inv.CostP σ guestCtx
       (fun s => s.locals.lookup (nm "ns") = some (.val (.word ns)) ∧
         s.locals.lookup (nm "j") = some (.val (.word 0)))
@@ -155,7 +155,7 @@ private theorem inner_loop_costP_exact (ns : BitVec 64) (hns : ns.toNat ≤ 5162
 
 private theorem outer_body_costP_exact {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w rp rl : BitVec 64}
     {buf n : Nat} {CV : List (BitVec 64)} (hP : PtPreX E) (K : L2C E En0 S ak nv nkv w rp rl buf n CV)
-    (hnkv_le : nkv.toNat ≤ 5162220)
+    (hnkv_le : nkv.toNat ≤ 4839581)
     (iv kv : BitVec 64) (hlt : iv.toNat < nv.toNat) (hkv : kv.toNat = nsS E.s0.memory (lst0 E) iv.toNat) :
     Inv.CostP σ guestCtx (PA E (LE2 En0 iv kv) S) ptS208
       ((rd E.s0.memory (lst0 E + BitVec.ofNat 64 (24 * iv.toNat + 16))).toNat * (32778 + 1)) := by
@@ -164,7 +164,7 @@ private theorem outer_body_costP_exact {E : PtE σ} {En0 : Env} {S : FS} {ak nv 
   have hivb : iv.toNat < 2 ^ 58 := by omega
   have hjc : iv.toNat < (cnt0 E).toNat := by omega
   set ns := rd E.s0.memory (lst0 E + BitVec.ofNat 64 (24 * iv.toNat + 16))
-  have hns_le : ns.toNat ≤ 5162220 := by
+  have hns_le : ns.toNat ≤ 4839581 := by
     have h1 : nsS E.s0.memory (lst0 E) (iv.toNat + 1) ≤ nsS E.s0.memory (lst0 E) nv.toNat :=
       nsS_mono E.s0.memory (lst0 E) (by omega)
     rw [nsS_succ, ← K.hnkv] at h1
@@ -218,7 +218,7 @@ theorem alLoop_costP {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w : BitVec 64}
   unfold ptS61 alLoopPrice
   have hnv_le : nv.toNat ≤ 10485760 := nalOK_le_cap hP.toPtPre K.hnv
   intro s0_init hctx0 hpa0 hg0
-  have hnkv_le : nkv.toNat ≤ 5162220 := nkv_le_cap K hpa0
+  have hnkv_le : nkv.toNat ≤ 4839581 := nkv_le_cap K hpa0
   have e_nal : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "nal") = some (.val (.word nv)) := by
     intro iv kv; unfold LE2; simp (config := {decide := true}) [Env.set]; exact K.hnal
   have e_i : ∀ iv kv : BitVec 64, LE2 En0 iv kv (nm "i") = some (.val (.word iv)) := by
@@ -363,7 +363,7 @@ theorem alLoop_costP {E : PtE σ} {En0 : Env} {S : FS} {ak nv nkv w : BitVec 64}
                 Nat.mul_le_mul_right _ (by omega)
               omega
   have h := main nv.toNat 0 0 s0_init hctx0 (Nat.zero_le _) (by simp) (by simp [nsS]) hpa0 hg0
-  have hmul : (nkv.toNat - (0#64 : BitVec 64).toNat) * (32778 + 1) ≤ 5162220 * (32778 + 1) :=
+  have hmul : (nkv.toNat - (0#64 : BitVec 64).toNat) * (32778 + 1) ≤ 4839581 * (32778 + 1) :=
     Nat.mul_le_mul_right _ (by simp; omega)
   omega
 

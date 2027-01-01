@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.PtC.Eq9
 import InitECandidate.Solver.Stage4.HpPmcWeighted
 import InitECandidate.Solver.MemSafe.PtC.S13
 
@@ -33,11 +34,11 @@ private theorem pmc_amhp_cost :
       (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧
         ArgsOK guestC Γ p (sg1 []).params vs ∧ AuthorizationBothEntry2.PmPreC (2 ^ 24 + 2) vs s Γ ∧
         ∀ msg, vs = [.val (.word msg)] → M6.FrameOpenHeapKeep.AuthPre2144 msg s)
-      (tbl (nm "process_message_call")) (tbl (nm "process_message_call")) := by
+      (tbl (nm "process_message_call")) 617783693573594261 := by
   rw [tbl_pmc, bPmc]
   have h1 := InitECandidate.Solver.Stage4.pmc_amhp_weighted_2144 (σ := σ) (M := 2 ^ 24 + 2) (by decide)
-  have hbn : InitECandidate.Solver.Stage4.pmcBnFast2144 (2 ^ 24 + 2) ≤ 810289213151028567 := by decide +kernel
-  have hba : InitECandidate.Solver.Stage4.pmcBaFast2144 (2 ^ 24 + 2) ≤ 810289213151028567 := by decide +kernel
+  have hbn : InitECandidate.Solver.Stage4.pmcBnFast2144 (2 ^ 24 + 2) ≤ 576803658996298257 := by decide +kernel
+  have hba : InitECandidate.Solver.Stage4.pmcBaFast2144 (2 ^ 24 + 2) ≤ 617783693573594261 := by decide +kernel
   intro vs body callee rs hl s hs hp hg
   obtain ⟨hn, ha⟩ := h1 vs body callee rs hl s hs hp hg
   exact ⟨fun hN => by have := hn hN; omega, fun hA => by have := ha hA; omega⟩
@@ -45,8 +46,9 @@ private theorem pmc_amhp_cost :
 /-- Telescope a pure-heap amortized callee (`AmortCalleeHp`) with a continuation (`AmortFrom (hpOf st)`). -/
 private theorem amortFrom_decCall_amhp {H0 : Nat} {P : State σ → Prop} {rn f : MlS} {sh : ShapeHOL}
     {args : List (ExpHOL 64)} {k : ProgHOL 64}
-    {Pre : List (ValueHOL 64) → State σ → Prop} {Bf Bk : Nat}
-    (hf : InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx f Pre Bf Bf)
+    {Pre : List (ValueHOL 64) → State σ → Prop} {Bf Ba Bk : Nat}
+    (hf : InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx f Pre Bf Ba)
+    (hbudget : Ba ≤ Bf + Bk)
     (hpot : ∀ s, InCtx s guestCtx → P s → InitECandidate.Solver.Tight2.hpPotPure s ≤ hpPotVal H0)
     (hpre : ∀ s, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs →
       ∀ callee, Pre vs (callEntryStateHOLFinite s callee))
@@ -127,9 +129,10 @@ private theorem amortFrom_decCall_amhp {H0 : Nat} {P : State σ → Prop} {rn f 
 private theorem cw_decCallA {P : State σ → Prop} {Q : Option (PanSemResultExact 64) → State σ → Prop}
     {rn f : MlS} {sh : ShapeHOL} {args : List (ExpHOL 64)} {k : ProgHOL 64}
     {R : List (ValueHOL 64) → State σ → PanSemResultExact 64 → State σ → Prop}
-    {PreC : List (ValueHOL 64) → State σ → Prop} {Bf Bk : Nat}
+    {PreC : List (ValueHOL 64) → State σ → Prop} {Bf Ba Bk : Nat}
     (hQ : ResIns rn Q) (hf : FunSpec σ guestCtx f R)
-    (hc : InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx f PreC Bf Bf)
+    (hc : InitECandidate.Solver.Tight2.AmortCalleeHp σ guestCtx f PreC Bf Ba)
+    (hbudget : Ba ≤ Bf + Bk)
     (hpot : ∀ s : State σ, InCtx s guestCtx → P s → InitECandidate.Solver.Tight2.hpPotPure s ≤ hpPotVal H0.val)
     (hpre : ∀ s : State σ, InCtx s guestCtx → P s → ∀ vs, evs s args = some vs →
       ∀ callee, PreC vs (callEntryStateHOLFinite s callee))
@@ -139,7 +142,7 @@ private theorem cw_decCallA {P : State σ → Prop} {Q : Option (PanSemResultExa
         @CW' σ ⟨InitECandidate.Solver.HpAm.hpOf st⟩
           (fun t => t = setVarHOLFinite rn v { st with locals := s.locals }) k Bk Q) :
     CW' P (.decCall rn sh f args k) (1 + Bf + Bk) Q := by
-  refine ⟨amortFrom_decCall_amhp hc hpot hpre ?_,
+  refine ⟨amortFrom_decCall_amhp hc hbudget hpot hpre ?_,
     hdecCallK hQ hf (fun s hs hp vs hvs callee v st hR hst hsh => (h s hs hp vs hvs callee v st hR hst hsh).2)⟩
   intro s hs hp vs hvs body callee rs v st hlook hclk hbody hsh hrs hctx
   have hR : R vs (callEntryStateHOLFinite s callee) (.returned v) st := by
@@ -147,10 +150,17 @@ private theorem cw_decCallA {P : State σ → Prop} {Q : Option (PanSemResultExa
     rw [hbody] at h1; exact h1
   exact (h s hs hp vs hvs callee v st hR hctx hsh).1
 
+/-- An exceptional message call skips the whole continuation. The price of the
+incorporation in that continuation covers the difference between the two call bounds. -/
+private theorem pmc_exit_budget :
+    617783693573594261 ≤ tbl (nm "process_message_call") + cbd ptS114 := by
+  rw [tblVal_process_message_call, cbk_114]
+  decide +kernel
+
 theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : Nat} {CV : List (BitVec 64)}
     {w wt wa ak nv nkv wm aaw akw v32 v96 v120 mg v2 : BitVec 64} {nbl : Nat}
     (hH0 : H0.val ≤ E.p0.hp)
-    (hP : PtPreX E) (hOH : OwnerHeap E.Γ0)
+    (hP : PtPreX E) (hJrn : Eb.HasJournal E.Γ0) (hOH : OwnerHeap E.Γ0)
     (hcoinR : heapBase ≤ (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat ∧
       (rd E.s0.memory (E.be + BitVec.ofNat 64 32)).toNat + 20 ≤ heapEnd)
     (hpm : HypPmM σ (2 ^ 24 + 2)) (hpcm : HypPcm σ (2 ^ 24 + 2)) (hR : HypRcpt σ) (hgs : Bal.HGS σ)
@@ -165,7 +175,7 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
   rw [cbd_call, ptS113]
   refine cw_decCallA (k := ptS114) (Bk := cbd ptS114) (locIns_resIns hQT _)
     ((pmc_funSpec (hypPm_of_M hpm) hpcm).and (funSpec_pt_gw_all guestCtx_code pmc_fin))
-    (pmc_amhp_cost (σ := σ)) ?_ ?_ ?_
+    (pmc_amhp_cost (σ := σ)) pmc_exit_budget ?_ ?_ ?_
   · intro s _ hpa
     obtain ⟨D, Γ, p, hrun, -⟩ := pa_adopt_m K hoa hoak hb32 htg hp120 hd96 (K.h40 mg (by simp [MsL])) le_rfl hpa
     have hhp : H0.val ≤ InitECandidate.Solver.HpAm.hpOf s := by
@@ -261,6 +271,11 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
   have hstart := tl_start Kc hB.hG hB.hJ hB.hev hB.hcc
   have hH0_Kc : InitECandidate.Solver.HpAm.hpOf st ≤ Kc.q0.hp := by
     rw [InitECandidate.Solver.HpAm.hpOf_of hq]; exact le_rfl
+  have hSaved : Eb.HasJournal Γ' := by
+    obtain ⟨j,hj,hjt,hjs⟩ := hJrn.ext (ptRun_ext hrun')
+    obtain ⟨j',hj',_,hjt',hjs'⟩ :=
+      (hkeep p q hpe hq (ptRun_ord hrun')).2.1 j hj (by rw [hjt]; decide)
+    exact ⟨j',hj',hjt'.trans hjt,hjs.trans hjs'⟩
   have hDelCnt : Kc.ref0 (Kc.out + BitVec.ofNat 64 24) ≠ 0 →
       Inv.CNT Kc.E.s0.memory (Kc.ref0 (Kc.out + BitVec.ofNat 64 24)) ≤ delCap := by
     intro hne
@@ -270,11 +285,11 @@ theorem cpt_call {E : PtE σ} {En : Env} {S : FS} {rp rl : BitVec 64} {buf n : N
       · obtain ⟨-, ⟨D', hD', hdb, hdt⟩, -⟩ := hok hz
         show Inv.CNT st.memory (rd st.memory (outw + BitVec.ofNat 64 24)) ≤ delCap
         rw [← hdb]
-        exact del_cnt_small hG' hD' hdt
+        exact del_cnt_small hG' hSaved hD' hdt
       · exact absurd (herr hz).2.2 hne
   refine @cw_post σ ⟨InitECandidate.Solver.HpAm.hpOf st⟩ _ _ _ _ _
     (@cw_pre σ ⟨InitECandidate.Solver.HpAm.hpOf st⟩ _ _ _ _ _
-      (@ctl_tail σ ⟨InitECandidate.Solver.HpAm.hpOf st⟩ Kc hH0_Kc hPre hDelCnt hR hgs) ?_)
+      (@ctl_tail σ ⟨InitECandidate.Solver.HpAm.hpOf st⟩ Kc hH0_Kc hSaved.keep hPre hDelCnt hR hgs) ?_)
     (fun r t _ h => ⟨h.1, Kc, hLink, h.2⟩)
   intro t0 _ ht0
   subst ht0

@@ -74,7 +74,8 @@ def SiPost (Γ' : Gam) (t : State σ) : Prop :=
   (∃ w, gword t (nm "sk_buf") = some w ∧ Fits Γ' (.nptr Types.tB64) w ∧ nullMax ≤ w.toNat) ∧
   (∃ w, gword t (nm "journal") = some w ∧ Fits Γ' (.nptr Types.tJOURNAL) w ∧ nullMax ≤ w.toNat) ∧
   t.globals.lookup (nm "journal_n") = some (.val (.word 0)) ∧
-  t.globals.lookup (nm "ts") = some (.val (.word 0))
+  t.globals.lookup (nm "ts") = some (.val (.word 0)) ∧
+  ∃ j ∈ Γ', j.ty = Types.tJOURNAL ∧ 16777216 ≤ j.size
 
 theorem g_exit {a : Act σ} {db : BitVec 64} (c : Cx a db) {cd : BitVec 64}
     (hNDc : Hooks.NdbR a.Γ0 a.s0.memory cd) {t : State σ} (hF : FinG a db cd t (.val (.word 0))) :
@@ -316,7 +317,7 @@ theorem g_exit {a : Act σ} {db : BitVec 64} (c : Cx a db) {cd : BitVec 64}
     ⟨Jb, AllocImpl.gword_of_lookup hlkJ, Or.inr ⟨_, hmemJ, rfl, rfl⟩, by
       have h1 := cJ.1
       have h2 : nullMax ≤ heapBase := by decide
-      omega⟩, hjn, hts⟩
+      omega⟩, hjn, hts, _, hmemJ, rfl, le_rfl⟩
 
 end InitECandidate.Solver.MemSafe.Ini
 

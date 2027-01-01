@@ -25,7 +25,7 @@ set_option cbv.maxSteps 4000000000
 set_option cbv.warning false
 
 /-- Exact Milestone 6B certified RISC-V step bound: `bootSteps + guestM * guestBMain`. -/
-abbrev guestK : Nat := 150965702593425710954449514
+abbrev guestK : Nat := 83580843550762775025915966
 
 section GuestKProof
 open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Eb
@@ -131,28 +131,28 @@ private theorem t_csr : Plug.bCsrL = 411928089542356035184 := by
 private theorem t_eb_def (a b c d e f : Nat) :
     bExecBlock a b c d e f =
     bHeadAll (1 + cBalInit + 0 +
-      bMid a (InitECandidate.Solver.Tight2.hpPotMaxPure + (8940 * (bLB b + 1) + bLB b) +
+      bMid a (HeapRankedLoop.loopPotMax + (7747 * (bLB b + 1)) +
         (0 + (0 + (1 + c + 0 + (0 + (1 + d + 0 + (0 + (1 + cBbl + bTM e f))))))))) := rfl
 
 private theorem t_eb_arith :
     bHeadAll
       (1 + cBalInit + 0 +
         bMid Puc.bPucLit
-          (41567587296450969600 + (8940 * (bLB PtC.bPtLit + 1) + bLB PtC.bPtLit) +
+          (38796409524428851680 + (7747 * (bLB PtC.bPtLit + 1)) +
             (0 +
               (0 +
-                (1 + 42792367925695264259 + 0 +
+                (1 + 42525467058967199893 + 0 +
                   (0 +
                     (1 + (73606580443951706622 + 4 * Puc.bPucLit) + 0 +
                       (0 + (1 + 284000540060775952088 + bTM 411928089542356035184 Plug.bBmiL))))))))) =
-    17915100594750473064655 := by
+    11184173590463943211581 := by
   have h1 : cAlloc = 2 := rfl
   have h1b : cLstNew = 6 := rfl
   have h2 : cMemzero = 137438953508 := rfl
   have h3 : cSft = 107 := rfl
   have h4 : cTrack = 0 := rfl
   have h5 : cDecTx = 15617018831339 := by decide +kernel
-  have h8 : cCrh = 442721857884993356032 := by unfold cCrh; exact InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB_eq
+  have h8 : cCrh = 122406568306 := by unfold cCrh; exact InitECandidate.Solver.MemSafe.CrhSmall.crhSmallB_eq
   have h9 : cKeccak = 50844883090 := by unfold cKeccak; exact InitECandidate.Solver.Tight.KeccakFast.bKeccakFast_val
   have h10 : bTE = 962072674564 := by decide +kernel
   have hHead : ∀ x : Nat, bHead x = 23 + x := fun x => by unfold bHead; rw [h1, h1b]; omega
@@ -162,12 +162,12 @@ private theorem t_eb_arith :
 
 private theorem t_eb :
     bExecBlock Puc.bPucLit PtC.bPtLit Wg.bWd (Wg.bGpr (Wg.bCsr Puc.bPucLit)) Plug.bCsrL Plug.bBmiL =
-    17915100594750473064655 := by
-  rw [t_eb_def, Wg.bWd_eq, Wg.bGpr_bCsr_eq, t_hp, t_bbl, t_csr]
+    11184173590463943211581 := by
+  rw [t_eb_def, Wg.bWd_eq, Wg.bGpr_bCsr_eq, show HeapRankedLoop.loopPotMax = 38796409524428851680 by decide +kernel, t_bbl, t_csr]
   exact t_eb_arith
 
 private theorem t_si : Sp.bSi = 19902516287990283 := by decide +kernel
-private theorem t_ph : Sp.bPh Plug.bBmiL = 445246465749028312832 := by
+private theorem t_ph : Sp.bPh Plug.bBmiL = 2524607986441525106 := by
   rw [Sp.bPh_eq]; unfold Plug.bBmiL; decide +kernel
 
 private theorem t_vh : Att.cVh = 5351462980677894 := by
@@ -184,18 +184,18 @@ private theorem t_vhd : Att.cVhd = 36893489394791793223 := by
   unfold Att.cVhd InitECandidate.Solver.Divm.Vhd.vhdPrice InitECandidate.Solver.Divm.Vhd.bCalcExcessBlobGasFast
   rw [h1, h2, headerHashPrice_eq]
 
-private theorem t_ndb : Att.cNdb = 496570181513798136628 := by
+private theorem t_ndb : Att.cNdb = 3636988861980563905 := by
   have h2 : InitECandidate.Solver.Tight.KeccakFast.bKeccakFast = 50844883090 :=
     InitECandidate.Solver.Tight.KeccakFast.bKeccakFast_val
   unfold Att.cNdb InitECandidate.Solver.MemSafe.Ini.ndbPrice InitECandidate.Solver.MemSafe.Ini.ndbBodyB
   rw [h2, InitECandidate.Solver.Walk.hsP3_eq]
   decide +kernel
 
-private theorem t_iv : Att.cIvvh = 522436992899890323962 := by decide +kernel
+private theorem t_iv : Att.cIvvh = 20093739438823916936 := by decide +kernel
 
 private theorem t_ra :
-    Att.bRunAttempt 19902516287990283 445246465749028312832 17915100594750473064655 =
-    19931289905317189054276 := by
+    Att.bRunAttempt 19902516287990283 2524607986441525106 11184173590463943211581 =
+    11269431404503370861004 := by
   have hHh : Att.cHh = 1167536382300 := headerHashPrice_eq
   rw [Att.bRunAttempt.eq_def, Att.bHead.eq_def, Att.bNdb.eq_def, Att.bTail.eq_def,
       Att.bFront.eq_def, Att.bBe.eq_def, Att.cCgl.eq_def, cAlloc.eq_def, cMemzero.eq_def, cMemeq.eq_def,
@@ -205,7 +205,7 @@ private theorem t_ra :
 private theorem t_boot : bootSteps = 60 := by decide +kernel
 
 private theorem t_final_arith :
-    bootSteps + guestM * (1 + bPre (1 + ((1 + 19931289905317189054276 + (0 + 0) + 0) + 6) +
+    bootSteps + guestM * (1 + bPre (1 + ((1 + 11269431404503370861004 + (0 + 0) + 0) + 6) +
       (0 + 0) + 0) + 0) = guestK := by
   have h01 : tbN "mem_init" = 0 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "mem_init", 0) (by decide))
   have h02 : tbN "sha256_init" = 6 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "sha256_init", 6) (by decide))
@@ -219,7 +219,7 @@ private theorem t_final_arith :
   have h10 : tbN "blake2_init" = 9 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "blake2_init", 9) (by decide))
   have h14 : tbN "output_write" = 18446744073709551617 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "output_write", 18446744073709551617) (by decide))
   have h15 : tbN "alloc" = 2 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "alloc", 2) (by decide))
-  have h16 : tbN "decode_host_input" = 885443715538058477776 := beq_iff_eq.mp (List.all_eq_true.mp all_tbN (nm "decode_host_input", 885443715538058477776) (by decide))
+  have h16 : InitECandidate.Solver.Tight2.HostDecode.hostPrice = 49392124642 := rfl
   rw [guestM.eq_def, bPre.eq_def, bRest.eq_def, bMz.eq_def, bDec.eq_def, bRoot.eq_def, bHtrV.eq_def,
       bVerify.eq_def, bTail.eq_def, t_boot, mptInitPrice_eq, evmInitPrice_eq,
       h01, h02, h03, h04, h05, h06, h07, h08, h09, h10, h14, h15, h16]

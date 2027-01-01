@@ -1,3 +1,4 @@
+import InitECandidate.Solver.M6.CfFast65536
 import InitECandidate.Solver.Dst.Msc
 import InitECandidate.Solver.MemSafe.Frames.SCGuestJL
 import InitECandidate.Solver.M6.GetAcctG
@@ -8,7 +9,7 @@ import InitECandidate.Solver.M6.GetAcctG
 `create_ether(addr, amount) = a = get_account(addr); a = acct_copy(a); nb = u256_add(a.bal, amount);
 a.bal = nb; modify_state_commit(addr, a)`.
 The memory-safety checker (`ShardsJL.tab26`, the summary environment of `create_ether`) gives the
-invariant at the `modify_state_commit` call, which is then priced under `G` (`msc_cost`).
+invariant at the `modify_state_commit` call, which is then priced under `G` (`HeapClear.msc_cost`).
 -/
 
 set_option autoImplicit false
@@ -81,7 +82,7 @@ theorem fe_cmsc : findEnt ceEnv ceA4 (nm "modify_state_commit")
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bCE : Nat :=
-  1 + M6.GetAcctG.bGaG + (9663676434 + (1 + 0 + (0 + ((1 + bMSC + 0) + 0))))
+  1 + M6.CfFast65536.bGaM6 + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (1 + 0 + (0 + ((1 + HeapClear.bMSC + 0) + 0))))
 
 theorem ce_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC ceCaps) (hsg : a.sg = ceSig) (hcp : a.caps = ceCaps)
@@ -94,11 +95,11 @@ theorem ce_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   have hWS : WinSpecs σ guestCtx := winSpecs_guest guestCtx_code
   unfold ceBody bCE
   refine costP_dc_cond ha hE hT hsg' hcE fe_cga
-    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
+    (by rw [hCb, hHa]; exact M6.CfFast65536.get_account_cost_m6) ?_ Γ Θ
   intro Γ Θ
   unfold ceK
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := ceCp) ceA2_eq
-    (fun _ _ => Inv.costP_of_cost (price_cost (by decide_cbv))) ?_ Γ Θ
+    (fun _ _ => Inv.costP_of_cost (cost_call (Bh := 0) Tight2.QuickCuts.acct_copy_cost_fast (fun _ _ _ _ h => by cases h))) ?_ Γ Θ
   intro Γ Θ
   unfold ceAdd
   refine costP_dc_chk ha hE hT hsg' hcE fs_cadd
@@ -112,7 +113,7 @@ theorem ce_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   refine Inv.costP_seq (R := fun _ => True) ?_ (fun _ _ _ _ _ => trivial)
     (Inv.costP_of_cost (price_cost (by decide_cbv)))
   refine costP_call_chk ha hE hcE fe_cmsc ?_ Γ Θ
-  rw [hCb, hHa]; exact msc_cost
+  rw [hCb, hHa]; exact HeapClear.msc_cost
 
 /-- **`create_ether` under `G`** and its summary's capabilities. -/
 theorem ce_cost : CondCost σ guestCtx guestC (HRd σ) (nm "create_ether") ceSig

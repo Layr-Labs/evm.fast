@@ -28,7 +28,8 @@ theorem p1_tail (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : �
     (hsi : En (nm "si") = some (.val (.word si0))) (hpl : En (nm "pl") = some (.val (.word pl0)))
     (hsub : ∀ f, S2b si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh f → S f) (hT : Tidy Z1b S) (hS : SafeS S)
     (hntx : ntx0.toNat < 2 ^ 24) {Bph B2 : Nat} (hc : HypPhCost σ Bph)
-    (hk : ∀ (E' : EbE σ) (H C WD : BitVec 64), (∀ o ∈ E'.Γ0, KeepTy o.ty) →
+    (hj : JournalRun E S)
+    (hk : ∀ (E' : EbE σ) (H C WD : BitVec 64), (∀ o ∈ E'.Γ0, KeepTy o.ty) → HasJournal E'.Γ0 →
       CW (PA E' (En2 si0 pl0 H) (S2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD)) raS23 B2 QT) :
     CW (PA E En S) raS17 (bTail Bph B2) QT := by
   have hpcv : S (Fct.pcv (pl0 + BitVec.ofNat 64 40) ntx0) := hsub _ (by simp [S2b])
@@ -45,7 +46,7 @@ theorem p1_tail (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : �
   refine cw_loop20 hntx (env_set_self _ _ _) ?_
   unfold raS21
   refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
-  refine cw_decPh hK hE0 (hQ _) ⟨?_, ?_, hsub, hT, hS⟩ hc hk
+  refine cw_decPh hK hE0 (hQ _) ⟨?_, ?_, hsub, hT, hS⟩ hc hj hk
   · exact env_set_keep (env_set_keep (env_set_keep hsi1 (by decide)) (by decide)) (by decide)
   · exact env_set_keep (env_set_keep (env_set_keep hpl1 (by decide)) (by decide)) (by decide)
 

@@ -1,5 +1,5 @@
 import InitECandidate.Solver.M6.PtCFast
-import InitECandidate.Solver.Divm.BlobFast
+import InitECandidate.Solver.Tight2.BlobTight
 import InitECandidate.Solver.Band3.GetAcctFast
 import InitECandidate.Solver.Walk.HFind23
 import InitECandidate.Solver.Improvements.CompactCostReplay
@@ -311,11 +311,11 @@ private theorem ctBlobLoop_costP :
   exact hloop.pre fun s _ ⟨nb, hnb, hln, hlj⟩ => ⟨nb, 0, hnb, by simp, hln, hlj⟩
 
 private def ctTbl : TblState :=
-  overrideCost (overrideCost Walk.HChunk.hd22 (nm "calculate_blob_gas_price") Divm.BlobFast.bCalcBlobFast)
+  overrideCost (overrideCost Walk.HChunk.hd22 (nm "calculate_blob_gas_price") Tight2.bCalcBlobTight)
     (nm "get_account") Band3.GetAcctFast.pGetAcct
 
 private theorem ctTbl_sound : StateSound σ guestCtx ctTbl :=
-  overrideCost_sound (overrideCost_sound Walk.HChunk.hd22_sound Divm.BlobFast.calc_blob_cost_fast)
+  overrideCost_sound (overrideCost_sound Walk.HChunk.hd22_sound Tight2.calc_blob_cost_tight)
     Band3.GetAcctFast.get_account_cost
 
 private theorem ct_price_cost {p : ProgHOL 64} {B : Nat} (h : CompactCostReplay.price ctTbl p = some B) :
@@ -354,7 +354,7 @@ private def ctBlobArm : ProgHOL 64 :=
         (.dec (nm "j") .one (cw 0) (.seq ctBlobLoop ctAfterLoop))))
 
 private def bCtAfterLoop : Nat :=
-  1 + Divm.BlobFast.bCalcBlobFast + (1 + 0 + (0 + (1 + 17 + (0 + (1 + 0 + (0 + 0))))))
+  1 + Tight2.bCalcBlobTight + (1 + 0 + (0 + (1 + 17 + (0 + (1 + 0 + (0 + 0))))))
 
 private theorem ctAfterLoop_eq : CompactCostReplay.price ctTbl ctAfterLoop = some bCtAfterLoop := by
   conv => lhs; cbv
@@ -470,7 +470,7 @@ private theorem priceWithNb_sound {T : TblState} (hT : StateSound σ guestCtx T)
 
 private def ctBody : ProgHOL 64 := (declPair Guest.Software.guestFn_check_transaction).2.2
 
-def bCheckTxFast : Nat := 2129259982234229
+def bCheckTxFast : Nat := 13799610775119
 
 private theorem check_tx_price_eq :
     priceWithNb ctTbl (6 + bCtAfterLoop) ctBody = some (bCheckTxFast, [ctBlobArm]) := by

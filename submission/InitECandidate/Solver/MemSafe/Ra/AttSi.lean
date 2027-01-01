@@ -61,4 +61,24 @@ theorem ndbPre_codes {Γ : Gam} {s : State σ} {si0 : BitVec 64} {o : Obj} (hG :
     rw [Exb.txF_eq hb 8] at this
     exact this
 
+theorem ndbCount_state {Γ : Gam} {s : State σ} {si0 : BitVec 64} {o : Obj} (hG : G guestC (HR σ) Γ s) (ho : o ∈ Γ)
+    (hb : o.base = si0) (ht : o.ty = tSI) :
+    Ini.NdbCount [Exb.Wv (rd s.memory (si0 + BitVec.ofNat 64 40)), Exb.Wv (rd s.memory (si0 + BitVec.ofNat 64 48))] s := by
+  obtain ⟨_, _, _, _, _, _, hW⟩ := id hG
+  obtain ⟨-, -, -, -, -, h5, h7⟩ := Hooks.siW_of_wf ht (hW.2 o ho)
+  have h := IvvhCost.sla_count_bound (A := Hooks.txF s.memory o 5)
+    (N := Hooks.txF s.memory o 6) hG h5.1
+  rw [Exb.txF_eq hb 6] at h
+  exact ⟨_, _, rfl, h⟩
+
+theorem ndbCount_codes {Γ : Gam} {s : State σ} {si0 : BitVec 64} {o : Obj} (hG : G guestC (HR σ) Γ s) (ho : o ∈ Γ)
+    (hb : o.base = si0) (ht : o.ty = tSI) :
+    Ini.NdbCount [Exb.Wv (rd s.memory (si0 + BitVec.ofNat 64 56)), Exb.Wv (rd s.memory (si0 + BitVec.ofNat 64 64))] s := by
+  obtain ⟨_, _, _, _, _, _, hW⟩ := id hG
+  obtain ⟨-, -, -, -, -, h5, h7⟩ := Hooks.siW_of_wf ht (hW.2 o ho)
+  have h := IvvhCost.sla_count_bound (A := Hooks.txF s.memory o 7)
+    (N := Hooks.txF s.memory o 8) hG h7.1
+  rw [Exb.txF_eq hb 8] at h
+  exact ⟨_, _, rfl, h⟩
+
 end InitECandidate.Solver.MemSafe.Att

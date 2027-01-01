@@ -22,7 +22,7 @@ open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 variable {σ : Type}
 
 /-- The literal bound. -/
-def bPtLit : Nat := 1825945174189009790
+def bPtLit : Nat := 1296426938670845131
 
 theorem bPt_eq : bPt = bPtLit := by
   let callCost := cbd (callD (nm "state_fresh_tx") [])
@@ -32,12 +32,12 @@ theorem bPt_eq : bPt = bPtLit := by
   have callValue : callCost = 108 := by
     dsimp only [callCost]
     conv_lhs => rw [callD, cbd, tblVal_state_fresh_tx]
-  have tailValue : tailCost = 1825945174189009682 := cbk_0
-  have total : 108 + 1825945174189009682 = bPtLit := by decide +kernel
+  have tailValue : tailCost = 1296426938670845023 := cbk_0
+  have total : 108 + 1296426938670845023 = bPtLit := by decide +kernel
   exact splitCost.trans (addCostValues callValue tailValue total)
 
-/-- **`HypPtCost σ (2^24 + 2) B` for the literal `B = bPtLit`.** -/
-theorem hypPtCost_lit : Eb.HypPtCost σ (2 ^ 24 + 2) bPtLit := bPt_eq ▸ hypPtCost
+/-- **`HypJrPtCost σ (2^24 + 2) B` for the literal `B = bPtLit`.** -/
+theorem hypPtCost_lit : Eb.HypJrPtCost σ (2 ^ 24 + 2) bPtLit := bPt_eq ▸ hypPtCost
 
 end InitECandidate.Solver.MemSafe.PtC
 

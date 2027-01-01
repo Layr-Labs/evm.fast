@@ -1,5 +1,7 @@
+import InitECandidate.Solver.Dst.HeapClear
 import InitECandidate.Solver.Dst.Msc
 import InitECandidate.Solver.M6.GetAcctG
+import InitECandidate.Solver.M6.CfFast65536
 
 /-!
 # `clear_account_preserving_balance` under `G`
@@ -64,7 +66,7 @@ theorem fe_msc : findEnt clEnv cA5 (nm "modify_state_commit") cAvs5 =
     some (nm "modify_state_commit", mscSig, mscCaps) := by rfl
 
 def bCL : Nat :=
-  (1 + bDSJ + 0) + (1 + M6.GetAcctG.bGaG + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + (0 + ((1 + bMSC + 0) + 0)))))
+  (1 + HeapClear.bDSJ + 0) + (1 + M6.CfFast65536.bGaM6 + ((1 + Tight2.QuickCuts.bAcctCopyFast + 0) + (0 + (0 + ((1 + HeapClear.bMSC + 0) + 0)))))
 
 theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa : a.H = HRd σ)
     (hC : a.C = upg guestC clCaps) (hsg : a.sg = clSig) (hcp : a.caps = clCaps)
@@ -78,12 +80,12 @@ theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   unfold clBody bCL
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (p := cS1) cA1_eq
     (fun Γ Θ => costP_call_chk ha hE hcE fe_ds (by
-      rw [hCb, hHa]; exact ds_cost_J dsSigTab _ (fun _ _ _ h => reqOK_jCaps_of_jr (by decide) h)) Γ Θ)
+      rw [hCb, hHa]; exact HeapClear.ds_cost_J dsSigTab _ (fun _ _ _ h => reqOK_jCaps_of_jr (by decide) h)) Γ Θ)
     ?_ Γ Θ
   intro Γ Θ
   unfold clGet
   refine costP_dc_cond ha hE hT hsg' hcE fe_ga
-    (by rw [hCb, hHa]; exact M6.GetAcctG.get_account_cost_G) ?_ Γ Θ
+    (by rw [hCb, hHa]; exact M6.CfFast65536.get_account_cost_m6) ?_ Γ Θ
   intro Γ Θ
   unfold clCopy
   refine costP_seq_chk' ha hE hT hsg' hcE hWS (A := cA2) (p := cS3) cA3_eq
@@ -100,7 +102,7 @@ theorem cl_body (a : Act σ) (ha : ActOK a guestCtx) (hCb : a.Cb = guestC) (hHa 
   unfold clTail
   refine Inv.costP_seq (R := fun _ => True) (costP_call_chk ha hE hcE fe_msc ?_ Γ Θ)
     (fun _ _ _ _ _ => trivial) (Inv.costP_of_cost (price_cost (by decide_cbv)))
-  rw [hCb, hHa]; exact msc_cost
+  rw [hCb, hHa]; exact HeapClear.msc_cost
 
 /-- **`clear_account_preserving_balance` under `G`** and its summary's capabilities. -/
 theorem cl_cost : CondCost σ guestCtx guestC (HRd σ) (nm "clear_account_preserving_balance") clSig

@@ -26,14 +26,14 @@ open InitECandidate.Solver.MemSafe.Eb InitECandidate.Solver.MemSafe.Att
 variable {σ : Type}
 
 theorem condCost_run_attempt_p {M Bpuc BT Bcsr Bbmi Bsi Bph : Nat} (hPucC : HypPucCost σ Bpuc)
-    (hPtC : HypPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hSiC : HypSiCost σ Bsi)
+    (hPtC : HypJrPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hSiC : HypSiCost σ Bsi)
     (hPhC : HypPhCost σ Bph) (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :
     CondCost σ guestCtx guestC (HR σ) (nm "run_attempt") Band.sgSi (CcPre RaPre0)
       (bRunAttempt Bsi Bph (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi)) :=
   condCost_run_attempt hPucC hPtC hCsr hBmi hSiC hPhC hPuc hypSft_closed (hypPt_closed hM) hM hypKeepG_closed Band6.hgs_R
 
 theorem condCost_verify_p {M Bpuc BT Bcsr Bbmi Bsi Bph : Nat} (hPucC : HypPucCost σ Bpuc)
-    (hPtC : HypPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hSiC : HypSiCost σ Bsi)
+    (hPtC : HypJrPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hSiC : HypSiCost σ Bsi)
     (hPhC : HypPhCost σ Bph) (hPuc : HypPuc σ) (hM : 2 ^ 24 + 2 ≤ M) :
     CondCost σ guestCtx guestC (HR σ) (nm "verify_stateless_new_payload") Band.sgSi (CcPre RaPre0)
       (1 + ((1 + bRunAttempt Bsi Bph (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi) + (0 + 0) + 0) + 6) +

@@ -54,10 +54,10 @@ theorem tblVal_alloc : tbl (nm "alloc") = 2 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "alloc", 2) (by decide)))
 
-theorem tblVal_calculate_blob_gas_price : tbl (nm "calculate_blob_gas_price") = 2115460371850627 := by
+theorem tblVal_calculate_blob_gas_price : tbl (nm "calculate_blob_gas_price") = 391517 := by
   have h1 : (Shards.finalState.1.lookup (nm "calculate_blob_gas_price")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "calculate_blob_gas_price") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast = 2115460371850627 := by decide +kernel
+  have hval : InitECandidate.Solver.Tight2.bCalcBlobTight = 391517 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "calculate_blob_gas_price" ≠ nm "encode_receipt"), if_neg (by decide : nm "calculate_blob_gas_price" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "calculate_blob_gas_price" ≠ nm "encode_transaction"), if_neg (by decide : nm "calculate_blob_gas_price" ≠ nm "check_transaction"), if_neg (by decide : nm "calculate_blob_gas_price" ≠ nm "validate_transaction"), if_pos rfl]; exact hval
 
 theorem tblVal_calculate_total_blob_gas : tbl (nm "calculate_total_blob_gas") = 0 :=
@@ -66,10 +66,10 @@ theorem tblVal_calculate_total_blob_gas : tbl (nm "calculate_total_blob_gas") = 
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "calculate_total_blob_gas", 0) (by decide)))
 
-theorem tblVal_check_transaction : tbl (nm "check_transaction") = 2129259982234229 := by
+theorem tblVal_check_transaction : tbl (nm "check_transaction") = 13799610775119 := by
   have h1 : (Shards.finalState.1.lookup (nm "check_transaction")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "check_transaction") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.M6.PtCFast2.bCheckTxFast = 2129259982234229 := by decide +kernel
+  have hval : InitECandidate.Solver.M6.PtCFast2.bCheckTxFast = 13799610775119 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "check_transaction" ≠ nm "encode_receipt"), if_neg (by decide : nm "check_transaction" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "check_transaction" ≠ nm "encode_transaction"), if_pos rfl]; exact hval
 
 theorem tblVal_clear_account_preserving_balance : tbl (nm "clear_account_preserving_balance") = 7368219740333352722054609157026 :=
@@ -84,10 +84,10 @@ theorem tblVal_compute_contract_address : tbl (nm "compute_contract_address") = 
   have hval : InitECandidate.Solver.Tight2.ccaPriceFast = 104531974517 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "compute_contract_address" ≠ nm "encode_receipt"), if_neg (by decide : nm "compute_contract_address" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "compute_contract_address" ≠ nm "encode_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "check_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "validate_transaction"), if_neg (by decide : nm "compute_contract_address" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "compute_contract_address" ≠ nm "increment_nonce"), if_neg (by decide : nm "compute_contract_address" ≠ nm "set_account_balance"), if_neg (by decide : nm "compute_contract_address" ≠ nm "create_ether"), if_neg (by decide : nm "compute_contract_address" ≠ nm "get_account"), if_neg (by decide : nm "compute_contract_address" ≠ nm "keccak256"), if_pos rfl]
 
-theorem tblVal_create_ether : tbl (nm "create_ether") = 59642228286 := by
+theorem tblVal_create_ether : tbl (nm "create_ether") = 27061829779 := by
   have h1 : (Shards.finalState.1.lookup (nm "create_ether")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "create_ether") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Dst.bCE = 59642228286 := by decide +kernel
+  have hval : InitECandidate.Solver.Dst.bCE = 27061829779 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "create_ether" ≠ nm "encode_receipt"), if_neg (by decide : nm "create_ether" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "create_ether" ≠ nm "encode_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "check_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "validate_transaction"), if_neg (by decide : nm "create_ether" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "create_ether" ≠ nm "increment_nonce"), if_neg (by decide : nm "create_ether" ≠ nm "set_account_balance"), if_pos rfl]; exact hval
 
 theorem tblVal_encode_receipt : tbl (nm "encode_receipt") = 6298269851337557 := by
@@ -132,7 +132,7 @@ theorem tblVal_htab_set : tbl (nm "htab_set") = 180388626654 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "htab_set", 180388626654) (by decide)))
 
-theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 883656546651952774 := by
+theorem tblVal_incorporate_tx_into_block : tbl (nm "incorporate_tx_into_block") = 653322319978990027 := by
   rw [tbl_inc]; decide +kernel
 
 theorem tblVal_increment_nonce : tbl (nm "increment_nonce") = 59642228285 := by
@@ -183,7 +183,7 @@ theorem tblVal_msg_new : tbl (nm "msg_new") = 9663676433 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "msg_new", 9663676433) (by decide)))
 
-theorem tblVal_process_message_call : tbl (nm "process_message_call") = 810289213151028567 := by
+theorem tblVal_process_message_call : tbl (nm "process_message_call") = 576803658996298257 := by
   rw [tbl_pmc, bPmc_eq]; rfl
 
 theorem tblVal_recover_sender_with_chain_id : tbl (nm "recover_sender_with_chain_id") = 385602695682329 := by
@@ -198,10 +198,10 @@ theorem tblVal_scratch_release : tbl (nm "scratch_release") = 0 :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (beq_iff_eq.mp (List.all_eq_true.mp all_hFind23 (nm "scratch_release", 0) (by decide)))
 
-theorem tblVal_set_account_balance : tbl (nm "set_account_balance") = 59642228285 := by
+theorem tblVal_set_account_balance : tbl (nm "set_account_balance") = 27061829778 := by
   have h1 : (Shards.finalState.1.lookup (nm "set_account_balance")).isSome = true := List.all_eq_true.mp all_shards_isSome (nm "set_account_balance") (by decide)
   obtain ⟨B, hB⟩ := Option.isSome_iff_exists.mp h1
-  have hval : InitECandidate.Solver.Dst.bSAB = 59642228285 := by decide +kernel
+  have hval : InitECandidate.Solver.Dst.bSAB = 27061829778 := by decide +kernel
   rw [tbl.eq_def, hB]; dsimp only; rw [if_neg (by decide : nm "set_account_balance" ≠ nm "encode_receipt"), if_neg (by decide : nm "set_account_balance" ≠ nm "recover_sender_with_chain_id"), if_neg (by decide : nm "set_account_balance" ≠ nm "encode_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "check_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "validate_transaction"), if_neg (by decide : nm "set_account_balance" ≠ nm "calculate_blob_gas_price"), if_neg (by decide : nm "set_account_balance" ≠ nm "increment_nonce"), if_pos rfl]; exact hval
 
 theorem tblVal_state_fresh_tx : tbl (nm "state_fresh_tx") = 107 :=
@@ -267,7 +267,7 @@ theorem cbk_224 : cbd ptS224 = 0 := by
 theorem cbk_223 : cbd ptS223 = 18 := by
   rw [ptS223]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise, tblVal_fee_mul, cbk_224]; try decide
 
-theorem cbk_222 : cbd ptS222 = 2115460371850646 := by
+theorem cbk_222 : cbd ptS222 = 391536 := by
   rw [ptS222]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise, tblVal_calculate_blob_gas_price, cbk_223]; try decide
 
 theorem cbk_221 : cbd ptS221 = 0 := by

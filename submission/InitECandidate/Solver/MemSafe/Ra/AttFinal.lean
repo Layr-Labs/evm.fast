@@ -43,14 +43,14 @@ theorem s2b_sub {S'' : FS} {si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh : BitV
 def bRunAttempt (Bsi Bph Beb : Nat) : Nat := bHead (bNdb Bsi (bTail Bph (bFront (bBe Beb))))
 
 theorem condCost_run_attempt {M Bpuc BT Bcsr Bbmi Bsi Bph : Nat} (hPucC : HypPucCost σ Bpuc)
-    (hPtC : HypPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr)
+    (hPtC : HypJrPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr)
     (hBmi : HypBmiCost σ Bbmi) (hSiC : HypSiCost σ Bsi) (hPhC : HypPhCost σ Bph)
     (hPuc : HypPuc σ) (hSft : HypSft σ) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
     (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     CondCost σ guestCtx guestC (HR σ) (nm "run_attempt") Band.sgSi (CcPre RaPre0)
       (bRunAttempt Bsi Bph (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi)) := by
   have hX := (Rec.foldOK_guestR (σ := σ)).hX
-  have hEb : CondCostC σ (nm "execute_block") 2 EbPre (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi) :=
+  have hEb : CondCostC σ (nm "execute_block") 2 EbReserved (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi) :=
     Wg.condCost_execute_block_wg hPucC hPtC hCsr hBmi hPuc hSft hPt hM hK hgs
   intro vs body callee rs hl s hs hpre0 hgood
   obtain ⟨hloc, Γ, p, hG, hp, -, hJ, hE, p', hp', hpre⟩ := hpre0
@@ -82,13 +82,13 @@ theorem condCost_run_attempt {M Bpuc BT Bcsr Bbmi Bsi Bph : Nat} (hPucC : HypPuc
     (safe_S1a si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z)
     (fun En' S' bh nh hsi' hpl' hsub' hbh hnh hT' hS' =>
       p1_ndb hK hE0 hQ hsi' hpl' hsub' hT' hS' hSiC
-        (fun En'' S'' bsw skw hsi'' hpl'' hS'S'' hbs hsk hT'' hS'' =>
+        (fun En'' S'' bsw skw hsi'' hpl'' hS'S'' hbs hsk hT'' hS'' hj =>
           p1_tail hK hE0 hQ hsi'' hpl''
-            (s2b_sub (fun f hf => hS'S'' f (hsub' f hf)) hbs hsk (hS'S'' _ hbh) (hS'S'' _ hnh)) hT'' hS'' hntx hPhC
-            (fun E' H C WD hE0' =>
+            (s2b_sub (fun f hf => hS'S'' f (hsub' f hf)) hbs hsk (hS'S'' _ hbh) (hS'S'' _ hnh)) hT'' hS'' hntx hPhC hj
+            (fun E' H C WD hE0' hj' =>
               p2_front hK hE0' hQ ⟨fun x v hx => hx, fun f hf => hf, tidy_S2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _,
                 safe_S2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _⟩
-                (fun En' S' hOk' => p2_be hK hE0' hOk' hbt hbwd hEb))))
+                (fun En' S' hOk' => p2_be hK hE0' hj' hOk' hbt hbwd hEb))))
   exact hw.1 s hs hpa hgood
 
 end InitECandidate.Solver.MemSafe.Att

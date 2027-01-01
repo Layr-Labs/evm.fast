@@ -19,40 +19,40 @@ open InitECandidate.Solver.MemSafe InitECandidate.Solver.MemSafe.Types
 open InitECandidate.Solver.MemSafe.Frames InitECandidate.Solver.MemSafe.Entry
 open InitECandidate.Solver.MemSafe.Ptx InitECandidate.Solver.MemSafe.Hooks
 
-theorem cbk_93 : cbd ptS93 = 1821244856470811940 := by
+theorem cbk_93 : cbd ptS93 = 1295957584851747789 := by
   rw [ptS93, cbd, cbk_95, cbk_94] <;> omega
 
-theorem cbk_92 : cbd ptS92 = 1821244856470811940 := by
+theorem cbk_92 : cbd ptS92 = 1295957584851747789 := by
   rw [ptS92, cbd, cbk_93]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_91 : cbd ptS91 = 1821244856470811940 := by
+theorem cbk_91 : cbd ptS91 = 1295957584851747789 := by
   rw [ptS91, cbd, cbk_92]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_90 : cbd ptS90 = 1821245036859438595 := by
+theorem cbk_90 : cbd ptS90 = 1295957765240374444 := by
   rw [ptS90, cbd, cbk_91, cbd_callD, tblVal_htab_set] <;> omega
 
-theorem cbk_89 : cbd ptS89 = 1821245036859438595 := by
+theorem cbk_89 : cbd ptS89 = 1295957765240374444 := by
   rw [ptS89, cbd, cbk_90]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 theorem cbk_88 : cbd ptS88 = 0 := by
   rw [ptS88]; simp only [callD, cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_87 : cbd ptS87 = 1821245036859438608 := by
+theorem cbk_87 : cbd ptS87 = 1295957765240374457 := by
   rw [ptS87, cbd, tblVal_htab_new, cbk_89] <;> omega
 
-theorem cbk_86 : cbd ptS86 = 1821245036859438608 := by
+theorem cbk_86 : cbd ptS86 = 1295957765240374457 := by
   rw [ptS86, cbd, cbk_88, cbk_87] <;> omega
 
-theorem cbk_85 : cbd ptS85 = 1821245036859438608 := by
+theorem cbk_85 : cbd ptS85 = 1295957765240374457 := by
   rw [ptS85, cbd, cbk_86]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_84 : cbd ptS84 = 1821245036859438608 := by
+theorem cbk_84 : cbd ptS84 = 1295957765240374457 := by
   rw [ptS84, cbd, cbk_85]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_83 : cbd ptS83 = 1821245036859438608 := by
+theorem cbk_83 : cbd ptS83 = 1295957765240374457 := by
   rw [ptS83, cbd, cbk_84]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
-theorem cbk_82 : cbd ptS82 = 1821245036859438608 := by
+theorem cbk_82 : cbd ptS82 = 1295957765240374457 := by
   rw [ptS82, cbd, cbk_83]; simp only [cbd, cf_skip, cf_store, cf_assign_l, cf_assign_g, cf_return, cf_raise] <;> omega
 
 end InitECandidate.Solver.MemSafe.PtC

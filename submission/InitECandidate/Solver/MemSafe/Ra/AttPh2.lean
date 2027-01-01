@@ -31,7 +31,8 @@ variable {E : EbE σ} {En : Env} {S : FS} {QT : Option (PanSemResultExact 64) �
 
 theorem cw_decPh {Bph B2 : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQT : ResIns (nm "hdr") QT)
     (hOk : Ok1p si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh En S) (hc : HypPhCost σ Bph)
-    (hk : ∀ (E' : EbE σ) (H C WD : BitVec 64), (∀ o ∈ E'.Γ0, KeepTy o.ty) →
+    (hj : JournalRun E S)
+    (hk : ∀ (E' : EbE σ) (H C WD : BitVec 64), (∀ o ∈ E'.Γ0, KeepTy o.ty) → HasJournal E'.Γ0 →
       CW (PA E' (En2 si0 pl0 H) (S2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD)) raS23 B2 QT) :
     CW (PA E En S) raS22 (1 + Bph + B2) QT := by
   have hc' : Inv.CalleeCostP σ guestCtx (nm "payload_header")
@@ -76,11 +77,11 @@ theorem cw_decPh {Bph B2 : Nat} (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepT
       exact ⟨⟨e, by unfold gword; rw [hpg _ hF.pgEv]; exact he, hs1⟩, ⟨c, by unfold gword; rw [hpg _ hF.pgCC]; exact hc', hs2⟩⟩
     have hJ : JrNZ st :=
       jrNZ_of_lookup (fun g hg => hpg g (by rcases jrGs_cases hg with rfl | rfl <;> decide)) (ebRun_jr hre)
-    obtain ⟨H, C', WD, Γk, hvH, hGk, hkeep, hhold⟩ := ph_post hK hC (ebRun_G hre) (ebRun_ptrs hre)
+    obtain ⟨H, C', WD, Γk, hvH, hGk, hkeep, hj', hhold⟩ := ph_post hK (hj hr hL) hC (ebRun_G hre) (ebRun_ptrs hre)
       (holdsAll_mono hLe (fun f hf => hOk.sub f hf)) hG' hq' hext hmod (fun g hg => hgl v rfl g (Or.inl (z1b_ph g hg))) hEv hRy
       (hPLe si0 rfl)
     subst hvH
-    refine cw_pre (hk ⟨Γk, st, q'⟩ H C' WD hkeep) ?_
+    refine cw_pre (hk ⟨Γk, st, q'⟩ H C' WD hkeep hj') ?_
     intro t' _ ht'
     subst ht'
     have hrun0 : EbRun Γk st q' Γk st q' := ebRun_refl hGk hq' hJ hEv.1 hEv.2

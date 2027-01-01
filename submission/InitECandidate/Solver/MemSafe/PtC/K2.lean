@@ -7,7 +7,7 @@ import InitECandidate.Solver.Bloom.Rcpt
 import InitECandidate.Solver.Tight2.TxAccessLinear
 import InitECandidate.Solver.Tight2.EncodeLogsFast
 import InitECandidate.Solver.Tight2.Band6Tight
-import InitECandidate.Solver.Divm.BlobFast
+import InitECandidate.Solver.Tight2.BlobTight
 import InitECandidate.Solver.Divm.Check2
 import InitECandidate.Solver.Tight.Analyzer
 import InitECandidate.Solver.Tight.KeccakFast
@@ -45,8 +45,8 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-/-- The bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted, 2144 auth cap). -/
-def bPmc : Nat := 810289213151028567
+/-- The normal-return bound of `process_message_call` at `M = 2^24 + 2` (Stage 4 pure-heap amortized weighted, 2144 auth cap). -/
+def bPmc : Nat := 576803658996298257
 
 /-- The bound of a callee: the table, else the two conditional callees of `process_transaction`. -/
 def tbl (f : MlS) : Nat :=
@@ -56,7 +56,7 @@ def tbl (f : MlS) : Nat :=
       else if f = nm "encode_transaction" then InitECandidate.Solver.Tight2.encodeTxFastPrice
       else if f = nm "check_transaction" then InitECandidate.Solver.M6.PtCFast2.bCheckTxFast
       else if f = nm "validate_transaction" then InitECandidate.Solver.M6.PtCFast2.bValTxFast
-      else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Divm.BlobFast.bCalcBlobFast
+      else if f = nm "calculate_blob_gas_price" then InitECandidate.Solver.Tight2.bCalcBlobTight
       else if f = nm "increment_nonce" then InitECandidate.Solver.Dst.bIN
       else if f = nm "set_account_balance" then InitECandidate.Solver.Dst.bSAB
       else if f = nm "create_ether" then InitECandidate.Solver.Dst.bCE
@@ -67,12 +67,12 @@ def tbl (f : MlS) : Nat :=
       else match InitECandidate.Solver.Walk.hFind23 f with
         | some B' => B'
         | none => B
-  | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncTight else 0
+  | none => if f = nm "process_message_call" then bPmc else if f = nm "incorporate_tx_into_block" then InitECandidate.Solver.Tight2.bIncJournal else 0
 
 /-- Conditional `G`-typed price of the account-deletion loop body, certified in `Dst/Del.lean`. -/
 def deletionBodyPrice : Nat := InitECandidate.Solver.Dst.bDelBody
 
-/-- The deletion table's typed `tHTs20` count bounds the number of iterations (`≤ 2,063,807`). -/
+/-- The deletion table's typed `tHTs20` count bounds the number of iterations (`≤ 1,932,735`). -/
 def deletionLoopPrice : Nat := delCap * (deletionBodyPrice + 1)
 
 /-- Identify the deletion loop guard in the transaction spine. The cost walk
@@ -84,7 +84,8 @@ private def deletionGuard : ExpHOL 64 → Bool
 /-- The access-list key copy loop body, certified in `AlLoop` (inner loop bounded by the memory domain with stride 52). -/
 def alBodyPrice : Nat := ((2 ^ 35 + 8) / 52 + 2) * (32778 + 1) + 0
 
-def alLoopPrice : Nat := 5162220 * (32778 + 1) + 10485760
+/-- The key buffer uses at least 52 bytes per entry plus 8 bytes within the 251658240-byte heap. -/
+def alLoopPrice : Nat := 4839581 * (32778 + 1) + 10485760
 
 /-- Identify the access-list key copy loop (`while i < nal { var acc2 = …; … }`). -/
 private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool
@@ -95,7 +96,7 @@ private def alLoopGuard : ExpHOL 64 → ProgHOL 64 → Bool
 def warmBodyPrice : Nat := 1 + InitECandidate.Solver.Htab.bSetFast + 0
 def warmPreLoopPrice : Nat := 18 * (warmBodyPrice + 1)
 def warmAddrLoopPrice : Nat := 10485761 * (warmBodyPrice + 1)
-def warmKeyLoopPrice : Nat := 51622202 * (warmBodyPrice + 1)
+def warmKeyLoopPrice : Nat := 4839581 * (warmBodyPrice + 1)
 
 /-- Tight `G`-typed log-append loop price (`nl ≤ 2^25`, `lst_push` under `G`). -/
 def logPushLoopPriceG : Nat := 2 ^ 25 * ((1 + InitECandidate.Solver.Tight2.bLpFast + 0) + 1)

@@ -1,5 +1,7 @@
 import InitECandidate.Solver.MemSafe.Ra.AttPart2d
 
+import InitECandidate.Solver.Improvements.HeapCharge.Journal
+
 /-!
 # `run_attempt`, after `payload_header` (end): `p2_be`
 -/
@@ -25,8 +27,9 @@ section be
 variable {E : EbE σ} {si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD : BitVec 64} {En : Env} {S : FS}
 
 theorem p2_be (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
+    (hj : HasJournal E.Γ0)
     (hOk : Ok2 si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD En S) (hbt : ntx0.toNat < 2 ^ 24)
-    (hbwd : nwd0.toNat < 2 ^ 50) {Beb : Nat} (hEb : CondCostC σ (nm "execute_block") 2 EbPre Beb) :
+    (hbwd : nwd0.toNat < 2 ^ 50) {Beb : Nat} (hEb : CondCostC σ (nm "execute_block") 2 EbReserved Beb) :
     CW (PA E En S) raS35 (bBe Beb) (fun _ _ => True) := by
   have h120 : (BitVec.ofNat 64 120).toNat = 120 := by decide
   have hsi : En (nm "si") = some (.val (.word si0)) := hOk.en _ _ (by simp (config := { decide := true }) [En2, Env.set])
@@ -104,7 +107,7 @@ theorem p2_be (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
   have e1 := evI_lv_pa hpa hsi v1 h1
   have e2 := evI_lv_pa hpa hhdr v2 h2
   subst e1 e2
-  refine ⟨si0, H, pl0, ntx0, ptxs0, nwd0, be0, C, WD, T1, T2, z, bh, nh, bsw, skw, rfl, hC, hbt, hbwd, ?_⟩
+  refine ⟨hj.ext (ebRun_ext hr), si0, H, pl0, ntx0, ptxs0, nwd0, be0, C, WD, T1, T2, z, bh, nh, bsw, skw, rfl, hC, hbt, hbwd, ?_⟩
   exact holds_s0c (fun f hf => hOk.sub f hf) (holdsAll_loc hL callee (s.clock - 1))
 
 end be

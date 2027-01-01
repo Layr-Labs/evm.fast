@@ -1,3 +1,4 @@
+import InitECandidate.Solver.M6.CopyPath
 import InitECandidate.Solver.Stage4.HpWeightedRF
 import InitECandidate.Solver.M6.OpDisj2
 import InitECandidate.Solver.M6.AcctOpsG
@@ -5,27 +6,12 @@ import InitECandidate.Solver.M6.OpsDivBeFast
 import InitECandidate.Solver.M6.OpDropFast
 
 /-!
-# M6B: `op_dispatch` and `run_frames` at `rfStepWHpM6 = 38,654,705,790` (`38.65B`)
+# Gas-weighted opcode dispatch
 
-Crushes `rfStepWHpM6` from **`351.11B` → `38.65B` (9.08× reduction, `-49.5e21` on `bMain`!)**:
-
-- **51 cheap opcodes** (`odS_m6`, `odH_m6`): table cost `≤ boundR_m6 = 38,654,705,784` (`op_mcopy`).
-- **16 div/mod & `u256_from_be` opcodes** (`M6.OpsDivBeFast`):
-  - 15 zero-arg opcodes (`fast15Names`) unconditionally `≤ 28.99B ≤ boundR_m6`.
-  - `op_push(nbytes)`: tracked via `dchkPushB` over `odBody` (`op_push(0)` and `op_push(op - 95)`
-    under `96 ≤ op < 128` → `nbytes.toNat ≤ 32`) → `≤ 28.99B ≤ boundR_m6`!
-- **18 gas-drop opcodes**:
-  - Prefix cost before `charge_gas(≥ D)` is `≤ B_pre = 100M ≤ boundR_m6`,
-  - Total handler cost is `≤ D * boundR_m6`:
-    - `op_selfbalance`: `D = 5`, `74.64B ≤ 5 * 38.65B = 193.3B`
-    - `op_keccak`: `D = 29`, `114.2B ≤ 29 * 38.65B = 1.121T`
-    - 16 opcodes at `D = 98` (`≤ 3.788T`): `op_sload` (`1.470T`), `op_sstore` (`3.497T`),
-      `op_create`–`op_delegatecall` (`≤ 3.064T`), `op_selfdestruct` (`~0.71T`),
-      `op_tload` (`73.0B`), `op_tstore` (`351.1B`), `op_log` (`73.1B`),
-      `op_balance` (`118.7B`), `op_extcodesize` (`182.1B`), `op_extcodehash` (`162.7B`),
-      `op_extcodecopy` (`211.1B`).
-
-Thus every `op_dispatch` step satisfies `OpAmortHpCost` at `R_step_m6 = 38,654,705,785`!
+The three copy handlers are repriced using CopyPath.priced_sound.
+Storage handlers retain the full 100-unit drop established by OpStorGas.
+The 98-unit disjunction continues to cover calls and creation.
+The dispatch weight is the ceiling of the storage-write bound divided by 100.
 -/
 
 set_option autoImplicit false
@@ -47,9 +33,9 @@ open InitECandidate.Solver.Stage4
 
 variable {σ : Type}
 
-/-! ## 1. Tight `boundR_m6 = 38,654,705,784` (`op_mcopy`) for remaining table opcodes -/
+/-! ## 1. Tight `boundR_m6 = 34,288,333,940` for remaining table opcodes -/
 
-def boundR_m6 : Nat := 38654705784
+def boundR_m6 : Nat := 34288333940
 
 def acctOps : List MlS :=
   [nm "op_selfbalance", nm "op_balance", nm "op_extcodehash", nm "op_extcodesize", nm "op_extcodecopy"]
@@ -69,7 +55,7 @@ def tabLeS_m6 (names : List MlS) : Bool := names.all fun n =>
   | none => false
 
 def tabLeH_m6 (names : List MlS) : Bool := names.all fun n =>
-  match InitECandidate.Solver.Walk.HChunk.hd23H.1.lookup n with
+  match CopyPath.priced.1.lookup n with
   | some b => Nat.ble b boundR_m6
   | none => false
 
@@ -106,7 +92,7 @@ theorem handlerR_m6_cost {f : MlS} (hf : f ∈ odRest) (hns : f ∉ specialRestO
     split
     · rename_i price lookup
       intro hle
-      exact (calleeCost_of_tbl (InitECandidate.Solver.Walk.HChunk.hd23H_sound (σ := σ)).1 lookup).mono'
+      exact (calleeCost_of_tbl (CopyPath.priced_sound (σ := σ)).1 lookup).mono'
         (Nat.le_of_ble_eq_true hle)
     · intro impossible; cases impossible
 
@@ -188,7 +174,7 @@ private theorem ece_code : ∃ rs, guestCode (nm "op_extcodecopy") =
     (List.getElem_mem (l := Guest.Software.guestAst) (n := 545) (by decide +kernel)) ⟨_, rfl⟩
   exact ⟨rs, hc⟩
 
-/-! ## 2. Arithmetic bounds: `R_step_m6 = 38,654,705,785` -/
+/-! ## 2. Arithmetic bounds: `R_step_m6 = 34,288,333,941` -/
 
 def R_step_m6 : Nat := boundR_m6 + 1
 
@@ -203,8 +189,13 @@ private theorem bEchG_le_98 : AcctOpsG.bEchG ≤ 98 * boundR_m6 := by decide +ke
 private theorem bEcsG_le_98 : AcctOpsG.bEcsG ≤ 98 * boundR_m6 := by decide +kernel
 private theorem bEceG_le_98 : AcctOpsG.bEceG ≤ 98 * boundR_m6 := by decide +kernel
 
-private theorem oslBnFast_le_98 : oslBnFast ≤ 98 * boundR_m6 := by decide +kernel
-private theorem ossBnFast_le_98 : ossBnFast ≤ 98 * boundR_m6 := by decide +kernel
+private theorem storageDrop {B : Nat} {s0 t : State σ} {ro : Option (PanSemResultExact 64)}
+    (h : CheapOrDrop B s0 ro t) : CheapOrDropD 100 B s0 ro t := by
+  refine ⟨fun v hv => h (.returned v) hv (not_abortive_ret v), fun v hv => ?_⟩
+  exact (h (.exception nmEvmErr v) hv (not_abortive_evm v)).imp id (by omega)
+
+private theorem oslBnFast_le_100 : oslBnFast ≤ 100 * boundR_m6 := by decide +kernel
+private theorem ossBnFast_le_100 : ossBnFast ≤ 100 * boundR_m6 := by decide +kernel
 private theorem bCreateG_le_98 : MemSafe.DearG.bCreateG ≤ 98 * boundR_m6 := by decide +kernel
 private theorem bCreate2G_le_98 : MemSafe.DearG.bCreate2G ≤ 98 * boundR_m6 := by decide +kernel
 private theorem bCallG_le_98 : MemSafe.DearG.bCallG ≤ 98 * boundR_m6 := by decide +kernel
@@ -703,9 +694,9 @@ private theorem damhpE_m6 {hs : List MlS} {P : State σ → Prop} {Pf : List (Va
   | .annot _ _, _, _, _, _, _, h, _, _, _, _, _ | .shMemLoad _ _ _ _, _, _, _, _, _, h, _, _, _, _, _
   | .shMemStore _ _ _, _, _, _, _, _, h, _, _, _, _, _ => by simp [dchkPushB] at h
 
-/-! ## 4. `op_dispatch_amhpE_m6` (`R_step_m6 = 38,654,705,785`) & `run_frames_amhp_m6` -/
+/-! ## 4. `op_dispatch_amhpE_m6` (`R_step_m6 = 34,288,333,941`) & `run_frames_amhp_m6` -/
 
-/-- **`op_dispatch` pure-heap amortized weighted cost** at `R_step_m6 = 38,654,705,785`! -/
+/-- **`op_dispatch` pure-heap amortized weighted cost** at `R_step_m6 = 34,288,333,941`! -/
 theorem op_dispatch_amhpE_m6 {M : Nat} (hM : M ≤ 30000002) :
     OpAmortHpPreOpX σ M R_step_m6 Bab_step_m6 := by
   have hH := Hooks.guestHooksR_lawful (σ := σ)
@@ -732,29 +723,29 @@ theorem op_dispatch_amhpE_m6 {M : Nat} (hM : M ≤ 30000002) :
     have hR1 : R_step_m6 - 1 = boundR_m6 := rfl
     simp only [odNames, List.mem_cons] at hf
     rcases hf with rfl | rfl | hf
-    · -- `op_sload` (`1.470T ≤ 98 * 38.65B = 3.788T`)
+    · -- `op_sload`
       obtain ⟨rs', hc⟩ := sload_code
       have hl' := hlook; rw [guestCtx_code] at hl'
       obtain ⟨-, -, rfl⟩ := lookupCode_zero hc hl'
       have ha := hslA [] body callee rs hlook s hs
         ⟨hloc, ⟨Γ, p, hG, hp, argsOK_any (by simp [sg0]) rfl, hpre⟩, hne0⟩ hg
       have hd := cdD_mono (B' := R_step_m6 - 1) (by rw [hR1]; exact bPre_le)
-        (cdD_of_cd98 (cheapOrDrop98_of_cheapOrDrop (hslD [] body callee rs hlook s hs hloc ⟨Γ, hG, hpre⟩ hg)))
-      refine ⟨fun hNE => Or.inr ⟨98, by decide, hd, Or.inl ?_⟩, ?_⟩
-      · have := ha.1 hNE; have := oslBnFast_le_98; rw [hR1]; omega
+        (storageDrop (hslD [] body callee rs hlook s hs hloc ⟨Γ, hG, hpre⟩ hg))
+      refine ⟨fun hNE => Or.inr ⟨100, by decide, hd, Or.inl ?_⟩, ?_⟩
+      · have := ha.1 hNE; have := oslBnFast_le_100; rw [hR1]; omega
       · by_cases hNE : IsNormOrEvm (evaluateHOLFiniteState s body).1
         · have := ha.1 hNE; have := oslBnFast_le_oslBFast; have := oslBFast_le_bOpG'; unfold Bab_step_m6; omega
         · have := ha.2 hNE; have := oslBFast_le_bOpG'; unfold Bab_step_m6; omega
-    · -- `op_sstore` (`3.497T ≤ 98 * 38.65B = 3.788T`)
+    · -- `op_sstore`
       obtain ⟨rs', hc⟩ := sstore_code
       have hl' := hlook; rw [guestCtx_code] at hl'
       obtain ⟨-, -, rfl⟩ := lookupCode_zero hc hl'
       have ha := hssA [] body callee rs hlook s hs
         ⟨hloc, ⟨Γ, p, hG, hp, argsOK_any (by simp [sg0]) rfl, hpre⟩, hne0⟩ hg
       have hd := cdD_mono (B' := R_step_m6 - 1) (by rw [hR1]; exact bPre_le)
-        (cdD_of_cd98 (cheapOrDrop98_of_cheapOrDrop (hssD [] body callee rs hlook s hs hloc ⟨Γ, hG, hpre⟩ hg)))
-      refine ⟨fun hNE => Or.inr ⟨98, by decide, hd, Or.inl ?_⟩, ?_⟩
-      · have := ha.1 hNE; have := ossBnFast_le_98; rw [hR1]; omega
+        (storageDrop (hssD [] body callee rs hlook s hs hloc ⟨Γ, hG, hpre⟩ hg))
+      refine ⟨fun hNE => Or.inr ⟨100, by decide, hd, Or.inl ?_⟩, ?_⟩
+      · have := ha.1 hNE; have := ossBnFast_le_100; rw [hR1]; omega
       · by_cases hNE : IsNormOrEvm (evaluateHOLFiniteState s body).1
         · have := ha.1 hNE; have := ossBnFast_le_ossBFast; have := ossBFast_le_bOpG'; unfold Bab_step_m6; omega
         · have := ha.2 hNE; have := ossBFast_le_bOpG'; unfold Bab_step_m6; omega
@@ -863,7 +854,7 @@ theorem op_dispatch_amhpE_m6 {M : Nat} (hM : M ≤ 30000002) :
             · have hc1 := (OpsDivBeFast.fast15_cost hf15 vs body callee rs hlook s hs hg).1
               have := bOpBeCap_le; have := boundR_m6_le_bOpG
               exact ⟨fun _ => Or.inl (by rw [hR1]; omega), by unfold Bab_step_m6; omega⟩
-        · -- 51 cheap opcodes (`≤ boundR_m6 = 38.65B`)
+        · -- 51 cheap opcodes (`≤ boundR_m6 = 37B`)
           have hR := (handlerR_m6_cost h hS vs body callee rs hlook s hs hg).1
           have := boundR_m6_le_bOpG
           exact ⟨fun _ => Or.inl (by rw [hR1]; exact hR), by unfold Bab_step_m6; omega⟩
@@ -974,7 +965,7 @@ theorem op_dispatch_amhpE_m6 {M : Nat} (hM : M ≤ 30000002) :
           rw [Nat.mul_comm] at this; exact this
         rcases hDR with h1 | h1 <;> omega
 
-/-! ## 5. Instantiated `run_frames_amhp_m6` at `rfStepWHpM6 = 38,654,705,790`! -/
+/-! ## 5. Instantiate the generic frame bound with `Wire.finBsGuest`. -/
 
 def rfStepWHpM6 : Nat :=
   rfStepW R_step_m6 2 (max (1 + Wire.srBGuest + 0) 0 + 0) (finBnd Wire.finBsGuest)
@@ -983,7 +974,7 @@ def bRFHpM6N (M : Nat) : Nat := (M + 1) * rfStepWHpM6
 
 def bRFHpM6A (M : Nat) : Nat := (M + 1) * rfStepWHpM6 + (Bab_step_m6 + 2)
 
-/-- **`run_frames` M6B pure-heap amortized gas-weighted bound** (`38.65B` per gas!). -/
+/-- Gas-weighted frame bound before the tighter finish-frame analysis in `FinFastM6`. -/
 theorem run_frames_amhp_m6 {M : Nat} (hM : M ≤ 30000002) :
     AmortCalleeHp σ guestCtx (nm "run_frames")
       (fun vs s => ∃ Γ p, G guestC (Hooks.guestHooksR (σ := σ)) Γ s ∧ ptrsOf s = some p ∧

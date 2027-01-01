@@ -12,7 +12,7 @@ table object) and increments `i = i + 1`:
 - Body cost under `PA`: `warmBodyPrice = 1 + Htab.bSetFast + 0` (`23.59M` vs `180.39B`, **7,645×** drop).
 - `ptS95` (`while i < 18`): at most `18` iterations (`warmPreLoopPrice`).
 - `ptS98` (`while i < nal + 1`): `nal ≤ 10485760`, so at most `10485761` iterations (`warmAddrLoopPrice`).
-- `ptS103` (`while i < nkeys`): `nkeys ≤ 51622202` (`warmKeyLoopPrice`).
+- `ptS103` (`while i < nkeys`): `nkeys ≤ 4839581` (`warmKeyLoopPrice`).
 -/
 
 set_option autoImplicit false
@@ -254,15 +254,15 @@ theorem costP_warmKey {E : PtE σ} {En : Env} {S : FS} {akw ak nkv : BitVec 64}
   have e_nk : ∀ x : BitVec 64, (En.set (nm "i") (.val (.word x))) (nm "nkeys") = some (.val (.word nkv)) := fun x => by
     rw [env_set_ne _ _ (by decide)]; exact hnk
   let P (x : BitVec 64) := PA E (En.set (nm "i") (.val (.word x))) S
-  let I (s : State σ) := nkv.toNat ≤ 51622202 ∧ ∃ x : BitVec 64, x.toNat ≤ nkv.toNat ∧ P x s
+  let I (s : State σ) := nkv.toNat ≤ 4839581 ∧ ∃ x : BitVec 64, x.toNat ≤ nkv.toNat ∧ P x s
   let μ (s : State σ) := match s.locals.lookup (nm "i") with
     | some (.val (.word x)) => nkv.toNat - x.toNat
     | _ => 0
-  have hlt_of : ∀ (s : State σ) (x : BitVec 64), nkv.toNat ≤ 51622202 → x.toNat ≤ nkv.toNat → P x s →
+  have hlt_of : ∀ (s : State σ) (x : BitVec 64), nkv.toNat ≤ 4839581 → x.toNat ≤ nkv.toNat → P x s →
       CondTrue s (.cmp .less (lv (nm "i")) (lv (nm "nkeys"))) → x.toNat < nkv.toNat := by
     intro s x hcap hx hpa hc
     exact cond_lt_gen (evI_lv (hpa.2 _ _ (env_set_self _ _ _))) (evI_lv (hpa.2 _ _ (e_nk x))) (by omega) (by omega) hc
-  have hbody : ∀ x : BitVec 64, nkv.toNat ≤ 51622202 → x.toNat < nkv.toNat →
+  have hbody : ∀ x : BitVec 64, nkv.toNat ≤ 4839581 → x.toNat < nkv.toNat →
       HN (P x) ptS200 (P (x + BitVec.ofNat 64 1)) := by
     intro x hcap hx
     have e_ak : (En.set (nm "i") (.val (.word x))) (nm "ak") = some (.val (.word akw)) := by
@@ -301,7 +301,7 @@ theorem costP_warmKey {E : PtE σ} {En : Env} {S : FS} {akw ak nkv : BitVec 64}
       intro t _ h
       exact pa_mono h (fun x v h => h) (fun f hf => Or.inl hf)
   refine Inv.CostP.pre (P := I)
-    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 51622202
+    (AcceptedExactWhileCost.costP_while_exact (I := I) μ 4839581
       (fun s ⟨hcap, x, hx, hpa⟩ => ⟨hcap, x, hx, pa_decClock hpa⟩)
       (fun _ => rfl)
       (fun s hs ⟨⟨_, x, _, hpa⟩, _⟩ hg => by

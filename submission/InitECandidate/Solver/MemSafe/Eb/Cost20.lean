@@ -20,7 +20,7 @@ variable {σ : Type}
 section walk
 variable {E : EbE σ} {M : Nat}
 
-theorem cw_walk {Bpuc BT Bwd Bgpr Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypPtCost σ M BT)
+theorem cw_walk {Bpuc BT Bwd Bgpr Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) (hPtC : HypJrPtCost σ M BT) (hJrn : HasJournal E.Γ0)
     (hWdC : HypWdCost σ Bwd) (hGprC : HypGprCost σ Bgpr) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi)
     (hPuc : HypPuc σ) (hSft : HypSft σ) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M) (hWd : HypWd σ)
     (hGpr : HypGpr σ) (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty)
@@ -70,7 +70,7 @@ theorem cw_walk {Bpuc BT Bwd Bgpr Bcsr Bbmi : Nat} (hPucC : HypPucCost σ Bpuc) 
       · exact hL f hf
       · intro j hj; exact absurd hj (Nat.not_lt_zero _)
       · intro j hj; exact absurd hj (Nat.not_lt_zero _)))
-  refine cw_loop_walk hPtC hK hE0 hPt hM hled hS'' hT'' hzt hzpt (up _ hF.opl) (up _ hF.s32) (up _ hF.snt) hEtx hEnt ?_
+  refine cw_loop_walk hPtC hJrn hK hE0 hPt hM hled hS'' hT'' hzt hzpt (up _ hF.opl) (up _ hF.s32) (up _ hF.snt) hEtx hEnt ?_
   have hT3 := tidy_sls hT'' t r ntx0.toNat
   have hS3 := safe_sls hS'' t r ntx0.toNat
   refine cw_tail_front (w := w) (t := t) (r := r) (lg := lg) (rl := rl) (be0 := be0) (c0 := c0) (wd0 := wd0) (ntx0 := ntx0)

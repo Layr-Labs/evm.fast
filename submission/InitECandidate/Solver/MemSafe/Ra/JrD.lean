@@ -48,7 +48,7 @@ theorem safe_S2b' (si0 pl0 ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh : BitVec 64) :
 
 /-- **The hand-off after `state_init`.** -/
 theorem cz_handoff {si0 pl0 : BitVec 64} {Bph Beb : Nat} (hK : HypKeepG σ) (hPhC : HypPhCost σ Bph)
-    (hEb : CondCostC σ (nm "execute_block") 2 EbPre Beb) :
+    (hEb : CondCostC σ (nm "execute_block") 2 EbReserved Beb) :
     Inv.CostP σ guestCtx (PAfter si0 pl0) raS17 (bTail Bph (bFront (bBe Beb))) := by
   intro t ht hP hg
   obtain ⟨⟨hsi, hpl⟩, Γ1, p1, hz, hJ, hSP⟩ := hP
@@ -63,6 +63,7 @@ theorem cz_handoff {si0 pl0 : BitVec 64} {Bph Beb : Nat} (hK : HypKeepG σ) (hPh
     have h := (hhold (Fct.pcv (si0 + BitVec.ofNat 64 0) pl0') (by simp [S1a])).1
     exact h.symm.trans hrd
   subst hpl0
+  have hj : HasJournal E.Γ0 := HasJournal.keep hSP.2.2.2.2.2.2
   obtain ⟨-, ⟨bsw, hbs, hbsF, hbsn⟩, ⟨skw, hsk, hskF, hskn⟩, -⟩ := hSP
   have hbsO : ∃ o ∈ keepG Γ1, o.base = bsw ∧ o.ty = tBS := by
     rcases hbsF with h | ⟨x, hx, hxb, hxt⟩
@@ -108,22 +109,23 @@ theorem cz_handoff {si0 pl0 : BitVec 64} {Bph Beb : Nat} (hK : HypKeepG σ) (hPh
   have hw := p1_tail (E := E) (En := En) (S := S2b si0 pl0' ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh) hK hE0 hQ hsiE hplE
     (fun f hf => hf) (tidy_S2b si0 pl0' ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh)
     (safe_S2b' si0 pl0' ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh) hntx hPhC
-    (fun E' H C WD hE0' =>
+    (fun hr _ => hj.ext (ebRun_ext hr))
+    (fun E' H C WD hE0' hj' =>
       p2_front hK hE0' hQ ⟨fun x v hx => hx, fun f hf => hf,
         tidy_S2 si0 pl0' ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD,
         safe_S2 si0 pl0' ptxs0 ntx0 nwd0 T1 T2 z bsw skw bh nh H C WD⟩
-        (fun En' S' hOk' => p2_be hK hE0' hOk' hbt hbwd hEb))
+        (fun En' S' hOk' => p2_be hK hE0' hj' hOk' hbt hbwd hEb))
   exact hw.1 t ht ⟨⟨keepG Γ1, p1, ebRun_refl hGk hp hJ hE.1 hE.2, hS2⟩, hlke⟩ hg
 
 /-- **`run_attempt`'s cost without `JrNZ` at entry.** -/
 theorem condCost_run_attempt_nj {M Bpuc BT Bcsr Bbmi Bph : Nat} (hPucC : HypPucCost σ Bpuc)
-    (hPtC : HypPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hPhC : HypPhCost σ Bph)
+    (hPtC : HypJrPtCost σ M BT) (hCsr : HypCsrCost σ Bcsr) (hBmi : HypBmiCost σ Bbmi) (hPhC : HypPhCost σ Bph)
     (hPuc : HypPuc σ) (hSft : HypSft σ) (hPt : HypPt σ M) (hM : 2 ^ 24 + 2 ≤ M)
     (hK : HypKeepG σ) (hgs : Bal.HGS σ) :
     CondCost σ guestCtx guestC (HR σ) (nm "run_attempt") Band.sgSi (CcPreNJ RaPre0)
       (bRunAttempt Sp.bSi Bph (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi)) := by
   have hX := (Rec.foldOK_guestR (σ := σ)).hX
-  have hEb : CondCostC σ (nm "execute_block") 2 EbPre (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi) :=
+  have hEb : CondCostC σ (nm "execute_block") 2 EbReserved (bExecBlock Bpuc BT Wg.bWd (Wg.bGpr (Wg.bCsr Bpuc)) Bcsr Bbmi) :=
     Wg.condCost_execute_block_wg hPucC hPtC hCsr hBmi hPuc hSft hPt hM hK hgs
   intro vs body callee rs hl s hs hpre0 hgood
   obtain ⟨hloc, Γ, p, hG, hp, -, hE, p', hp', hpre⟩ := hpre0

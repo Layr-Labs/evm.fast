@@ -1,5 +1,7 @@
 import InitECandidate.Solver.MemSafe.Ra.AttSi
 
+import InitECandidate.Solver.Improvements.HeapCharge.Journal
+
 /-!
 # `run_attempt`, before `payload_header` (3): the two node DBs and `state_init` (`raS13 .. raS16`)
 -/
@@ -54,7 +56,7 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
     {Bsi B : Nat} (hc : HypSiCost σ Bsi)
     (hnext : ∀ (En' : Env) (S' : FS) (bsw skw : BitVec 64), En' (nm "si") = some (.val (.word si0)) →
       En' (nm "pl") = some (.val (.word pl0)) → (∀ f, S f → S' f) → S' (Fct.gobj (nm "bs") bsw tBS) → S' (Fct.gobj (nm "sk_buf") skw tB64) →
-      Tidy Z1b S' → SafeS S' → CW (PA E En' S') raS17 B QT) :
+      Tidy Z1b S' → SafeS S' → JournalRun E S' → CW (PA E En' S') raS17 B QT) :
     CW (PA E En S) raS13 (bNdb Bsi B) QT := by
   have hc' : Inv.CalleeCostP σ guestCtx (nm "state_init")
       (fun vs s => ∃ Γ p, G guestC (HR σ) Γ s ∧ ptrsOf s = some p ∧ ArgsOK guestC Γ p (CcSig 3).params vs ∧
@@ -63,8 +65,20 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
   unfold raS13
   refine cw_pre (P := PAX E En S (Rm (fun _ _ _ => True))) ?_ (fun s _ hh => pax_of_pa hh)
   refine cw_decCallX (RM := fun _ _ _ => True) (hQ _) cr_ndb (gwk_a (by decide)) (fun _ _ => False) RT
-    (PreC := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cc_ndb) (fun _ _ _ _ _ _ => trivial)
+    cc_ndb ?_
     ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h, (tidy_gmiss hT zpre_a).1, (tidy_gmiss hT zpre_a).2⟩ ?_ ?_
+  · intro s _ hpx vs hvs callee
+    obtain ⟨⟨Γ, p, hr, hL, -⟩, -⟩ := id hpx
+    obtain ⟨v1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+    obtain ⟨v2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+    rw [evs_nil] at hr2
+    cases hr2
+    have hpa := pax_pa hpx
+    have e1 := evI_ld (evI_add (evI_lv_pa hpa hsi) (evI_cw s 40)) v1 h1
+    have e2 := evI_ld (evI_add (evI_lv_pa hpa hsi) (evI_cw s 48)) v2 h2
+    subst e1 e2
+    obtain ⟨o, ho, hb, ht, -⟩ := hL _ hobj
+    exact ndbCount_state (ebRun_G (ebRun_loc hr callee (s.clock - 1))) ho hb ht
   · intro s hpx vs hvs callee Γ p hr hL hR
     obtain ⟨v1, vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2, vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
@@ -85,8 +99,20 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
   have hsi1 : (En.set (nm "nodedb") v1) (nm "si") = some (.val (.word si0)) := env_set_keep hsi (by decide)
   refine cw_decCallX (RM := RT v1) (hQ _) cr_ndb (gwk_a (by decide)) (fun _ _ => False)
     (fun v2 => fun Γ p m => RT v1 Γ p m ∧ RT v2 Γ p m)
-    (PreC := fun _ _ => True) (Inv.calleeCostP_of_calleeCost cc_ndb) (fun _ _ _ _ _ _ => trivial)
+    cc_ndb ?_
     ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h, (tidy_gmiss hT zpre_a).1, (tidy_gmiss hT zpre_a).2⟩ ?_ ?_
+  · intro s _ hpx vs hvs callee
+    obtain ⟨⟨Γ, p, hr, hL, -⟩, -⟩ := id hpx
+    obtain ⟨v1', vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
+    obtain ⟨v2', vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
+    rw [evs_nil] at hr2
+    cases hr2
+    have hpa := pax_pa hpx
+    have e1 := evI_ld (evI_add (evI_lv_pa hpa hsi1) (evI_cw s 56)) v1' h1
+    have e2 := evI_ld (evI_add (evI_lv_pa hpa hsi1) (evI_cw s 64)) v2' h2
+    subst e1 e2
+    obtain ⟨o, ho, hb, ht, -⟩ := hL _ hobj
+    exact ndbCount_codes (ebRun_G (ebRun_loc hr callee (s.clock - 1))) ho hb ht
   · intro s hpx vs hvs callee Γ p hr hL hR
     obtain ⟨v1', vs1, rfl, h1, hr1⟩ := evs_cons_inv hvs
     obtain ⟨v2', vs2, rfl, h2, hr2⟩ := evs_cons_inv hr1
@@ -130,8 +156,9 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
     cases hva
     cases hvb
     exact ⟨Ta, x, Tb, rfl, hNa, hNb⟩
-  refine cw_callXE (RM := fun Γ p m => RT v1 Γ p m ∧ RT v2 Γ p m) (α := BitVec 64 × BitVec 64)
-    cr_si (gwk_si (by decide)) (fun x f => f = Fct.gobj (nm "bs") x.1 tBS ∨ f = Fct.gobj (nm "sk_buf") x.2 tB64)
+  refine cw_callXE (RM := fun Γ p m => RT v1 Γ p m ∧ RT v2 Γ p m) (α := BitVec 64 × BitVec 64 × BitVec 64)
+    cr_si (gwk_si (by decide)) (fun x f => f = Fct.gobj (nm "bs") x.1 tBS ∨ f = Fct.gobj (nm "sk_buf") x.2.1 tB64 ∨
+      f = Fct.obj x.2.2 tJOURNAL 16777216)
     hc' ?_ ⟨?_, fun _ _ _ _ _ _ _ _ _ _ _ _ _ h => h, (tidy_gmiss hT zpre_si).1, (tidy_gmiss hT zpre_si).2⟩ ?_ ?_
   · intro s hs hpx vs hvs callee
     obtain ⟨⟨Γ, p, hr, hL, hR⟩, hlk⟩ := hpx
@@ -147,7 +174,7 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
   · intro s hpx vs hvs callee Γ p hr hL hR
     exact key s vs callee Γ p (pax_pa hpx) hvs hR.1 hR.2
   · intro s vs callee v st Γ Γ' p p' hpx hvs hr hL hstp hq
-    obtain ⟨-, ⟨bsw, hbs, hfb, hnb⟩, ⟨skw, hsk, hfk, hnk⟩, -, -, -⟩ := hq
+    obtain ⟨-, ⟨bsw, hbs, hfb, hnb⟩, ⟨skw, hsk, hfk, hnk⟩, -, -, -, j, hj, hjt, hjs⟩ := hq
     have hb : ∃ o ∈ Γ', o.base = bsw ∧ o.ty = tBS := by
       rcases hfb with h | h
       · exact absurd h (by omega)
@@ -156,33 +183,40 @@ theorem p1_ndb (hK : HypKeepG σ) (hE0 : ∀ o ∈ E.Γ0, KeepTy o.ty) (hQ : ∀
       rcases hfk with h | h
       · exact absurd h (by omega)
       · exact h
-    refine ⟨(bsw, skw), fun f hf => ?_⟩
-    rcases hf with rfl | rfl
+    refine ⟨(bsw, skw, j.base), fun f hf => ?_⟩
+    rcases hf with rfl | rfl | rfl
     · exact ⟨hbs, hb⟩
     · exact ⟨hsk, hk'⟩
+    · exact ⟨j, hj, rfl, hjt, hjs⟩
   intro x
   unfold raS16
   refine cw_seq (cw_hn hn_skip (costP_zero cost_skip)) ?_
-  refine hnext _ _ x.1 x.2 ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  refine hnext _ _ x.1 x.2.1 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · exact env_set_keep (env_set_keep hsi (by decide)) (by decide)
   · exact env_set_keep (env_set_keep hpl (by decide)) (by decide)
   · exact fun f hf => Or.inl hf
   · exact Or.inr (Or.inl rfl)
-  · exact Or.inr (Or.inr rfl)
+  · exact Or.inr (Or.inr (Or.inl rfl))
   · refine ⟨fun g w t h => ?_, fun g w h => ?_⟩
-    · rcases h with h | h | h
+    · rcases h with h | h | h | h
       · exact zpre_sub g (hT.1 g w t h)
       · cases h; simp [Z1b]
       · cases h; simp [Z1b]
-    · rcases h with h | h | h
+      · cases h
+    · rcases h with h | h | h | h
       · exact zpre_sub g (hT.2 g w h)
       · cases h
       · cases h
+      · cases h
   · intro f hf
-    rcases hf with hf | rfl | rfl
+    rcases hf with hf | rfl | rfl | rfl
     · exact hS f hf
     · exact (kt_entry).1
     · exact (kt_entry).2.1
+    · exact journal_keep
+  · intro Γ p u _ hL
+    obtain ⟨j, hj, -, ht, hn⟩ := hL (Fct.obj x.2.2 tJOURNAL 16777216) (Or.inr (Or.inr (Or.inr rfl)))
+    exact ⟨j, hj, ht, hn⟩
 
 end ndb
 

@@ -1,3 +1,4 @@
+import InitECandidate.Solver.MemSafe.PtC.PmcLit
 import InitECandidate.Solver.MemSafe.PtC.S12
 
 /-!
@@ -20,26 +21,11 @@ open InitECandidate.Solver.MemSafe.Ptx
 
 variable {σ : Type}
 
-
-theorem lookup_inc : Shards.finalState.1.lookup (nm "incorporate_tx_into_block") = none := by decide_cbv
-theorem lookup_pmc : Shards.finalState.1.lookup (nm "process_message_call") = none := by decide_cbv
-
-theorem tbl_inc : tbl (nm "incorporate_tx_into_block") = InitECandidate.Solver.Tight2.bIncTight := by
-  unfold tbl; rw [lookup_inc]
-  simp only []
-  rw [if_neg (by decide)]
-  simp
-
-theorem tbl_pmc : tbl (nm "process_message_call") = bPmc := by
-  unfold tbl; rw [lookup_pmc]
-  simp only []
-  simp
-
 section
 variable {K : TlCtx σ} {ref : BitVec 64 → BitVec 64} {Z : BitVec 64 → Prop} {O : List Obj} {En : Env}
 
 /-- The call `incorporate_tx_into_block();` with its pure-heap amortized cost. -/
-theorem amhp_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
+theorem amhp_incorp (hJrn : Eb.HasJournal K.E.Γ0) (hP : TlPre K) (hgs : Bal.HGS σ)
     (hBC : ∀ a, Z a → ∃ o ∈ K.E.Γ0, o.ty ∈ bkTys ∧ ∃ k, o.HasSlot k ∧ a = o.cell k) :
     InitECandidate.Solver.Tight2.AmortHp σ guestCtx (PAg (TLB K ref Z O) En)
       (callD (nm "incorporate_tx_into_block") [])
@@ -50,7 +36,7 @@ theorem amhp_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
   show InitECandidate.Solver.Tight2.AmortHp σ guestCtx _ _
     (1 + tbl (nm "incorporate_tx_into_block") + 0) (1 + tbl (nm "incorporate_tx_into_block") + 0)
   rw [tbl_inc, Nat.add_zero]
-  refine InitECandidate.Solver.Tight2.amhp_callD (InitECandidate.Solver.Tight2.incorp_amhp_symm (σ := σ)) ?_
+  refine InitECandidate.Solver.Tight2.amhp_callD (InitECandidate.Solver.Tight2.incorp_amhp_journal (σ := σ)) ?_
   intro s hs hpa vs hvs callee
   obtain ⟨⟨Γ, p, hr, -⟩, hlk⟩ := hpa
   have hvs' : vs = [] := by rw [evs_nil] at hvs; exact (Option.some.inj hvs).symm
@@ -60,7 +46,7 @@ theorem amhp_incorp (hP : TlPre K) (hgs : Bal.HGS σ)
     ⟨rfl, tl_gf hre hP.B.gbs (by decide), tl_gf hre hP.ts (by decide), tl_gf hre hP.B.gba (by decide),
       tl_gf hre hP.B.gbk (by decide), tl_gf hre hP.B.gbi (by decide), tl_gf hre hP.B.gbs2 (by decide),
       tl_gf hre hP.B.gsk (by decide)⟩
-  exact ⟨Γ, p, hre.hG, hre.hp, argsOK_anys (by simp [Bal.biSig]) rfl, hpre⟩
+  exact ⟨Γ, p, hre.hG, hre.hp, argsOK_anys (by simp [Bal.biSig]) rfl, Or.inr (hJrn.ext hre.ext), hpre⟩
 
 end
 

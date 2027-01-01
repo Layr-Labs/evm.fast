@@ -812,7 +812,7 @@ theorem wdPhi_branch {W : BitVec 64 → Nat → Mem → Prop} (hW : WFrame W)
     have hbvw : ∀ t, Fz t → ∀ (i : Nat) v, ev t (.rfield i (lv (nm "bv"))) = some v →
         ∃ x : BitVec 64, v = .val (.word x) := by
       intro t ht i v hv; rw [ev_rfield (by rw [ev_lv]; exact ht.2.2.2)] at hv
-      simp only [List.getElem?_map] at hv; obtain ⟨w, -, rfl⟩ := Option.map_eq_some_iff.mp hv; exact ⟨w, rfl⟩
+      simp only [wv, List.getElem?_map] at hv; obtain ⟨w, -, rfl⟩ := Option.map_eq_some_iff.mp hv; exact ⟨w, rfl⟩
     have hstoreB : ∀ j : Nat, j < 176 → ∀ t, Fz t → ∀ A, ev t (.op .add [lv (nm "br"), cw j]) =
         some (.val (.word A)) → A.toNat < T.toNat ∧ (A.toNat < heapBase ∨ V ≤ A.toNat) := by
       intro j hj t ht A hA; rw [ev_add_cw ht.2.2.1] at hA; cases hA; rw [toNat_add_lt (by omega)]; exact ⟨by omega, Or.inr (by omega)⟩

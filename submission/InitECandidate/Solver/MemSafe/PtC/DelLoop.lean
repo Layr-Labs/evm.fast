@@ -37,7 +37,8 @@ theorem costP_deletionLoop {σ : Type} {K : TlCtx σ} {ref : BitVec 64 → BitVe
     | some (.val (.word x)) => dw.toNat - x.toNat
     | _ => 0
   have hB := bloc_tlB K ref Z (O := O)
-  have hcnt' : dw.toNat ≤ 2063807 := hdw ▸ hcnt
+  have hcnt' : dw.toNat ≤ delCap := hdw ▸ hcnt
+  unfold delCap at hcnt'
   have hdc (x : BitVec 64) :
       (En.set (nm "i") (.val (.word x))) (nm "dcap") = some (.val (.word dw)) := by
     rw [env_set_ne _ _ (by decide)]
